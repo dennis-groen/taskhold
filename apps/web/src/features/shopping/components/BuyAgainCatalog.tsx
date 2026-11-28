@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 import type { BuyAgainCatalog as CatalogData, BuyAgainCatalogItem } from "../buy-again.ts";
-import type { BulkUndo } from "../buy-again-sheet.hooks.ts";
+import type { BulkUndo } from "../buy-again-sheet.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 import { itemKey } from "../item-entry.ts";
 import type { ShoppingItem } from "../shopping.api.ts";

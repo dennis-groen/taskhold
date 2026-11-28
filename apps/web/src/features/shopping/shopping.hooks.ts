@@ -132,25 +132,9 @@ export function useManageLists() {
   };
 }
 
-/** Changes an item's name or quantity on any list; leave a field out to keep it */
-export function useEditItem(listId: string | undefined) {
-  const edit = useChange(shoppingChanges.edit);
-  return (itemId: string, changes: ItemChanges) => {
-    if (listId) edit.run({ listId, itemId, changes });
-  };
-}
-
 /** Item ids whose ticks are saved on this device and still waiting to reach the server */
 export function usePendingToggleIds(): Set<string> {
   return new Set(useWaitingVars(shoppingChanges.toggle).map((vars) => vars.itemId));
-}
-
-/** Removes an item (and its merged spellings) from Buy again history on the server */
-export function useForgetBuyAgain() {
-  const forget = useChange(shoppingChanges.forgetHistory);
-  return (names: string[]) => {
-    if (names.length > 0) forget.run({ names });
-  };
 }
 
 /**
