@@ -6,13 +6,29 @@ import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { CompletionRecord, ChoreRecord } from "./chores.schema.ts";
-import { chore, choreCompletion, type RepeatUnit } from "./chores.table.ts";
+import { chore, choreCompletion } from "./chores.table.ts";
 
 export type { CompletionRecord, ChoreRecord } from "./chores.schema.ts";
 export type ChoreValues = Pick<
   typeof chore.$inferInsert,
-  "name" | "repeatEvery" | "repeatUnit" | "dueOn" | "assigneeId"
+  | "name"
+  | "repeatEvery"
+  | "repeatUnit"
+  | "repeatKind"
+  | "repeatDays"
+  | "repeatAnchor"
+  | "dueOn"
+  | "assigneeId"
 >;
+
+/** The columns that hold a chore's repeat rule */
+const repeatColumns = {
+  repeatEvery: chore.repeatEvery,
+  repeatUnit: chore.repeatUnit,
+  repeatKind: chore.repeatKind,
+  repeatDays: chore.repeatDays,
+  repeatAnchor: chore.repeatAnchor,
+};
 
 function selectChores(executor: Executor) {
   return (
@@ -20,8 +36,7 @@ function selectChores(executor: Executor) {
       .select({
         id: chore.id,
         name: chore.name,
-        repeatEvery: chore.repeatEvery,
-        repeatUnit: chore.repeatUnit,
+        ...repeatColumns,
         dueOn: chore.dueOn,
         assigneeId: householdMember.userId,
         assigneeName: user.name,
@@ -49,6 +64,9 @@ function toChoreRecord(row: ChoreRow): ChoreRecord {
     name: row.name,
     repeatEvery: row.repeatEvery,
     repeatUnit: row.repeatUnit,
+    repeatKind: row.repeatKind,
+    repeatDays: row.repeatDays,
+    repeatAnchor: row.repeatAnchor,
     dueOn: row.dueOn,
     assignee:
       row.assigneeId && row.assigneeName
@@ -86,19 +104,12 @@ export async function findChore(
 export async function lockChore(
   ref: { householdId: string; choreId: string },
   tx: Transaction,
-): Promise<{
-  id: string;
-  repeatEvery: number | null;
-  repeatUnit: RepeatUnit | null;
-  dueOn: Temporal.PlainDate | null;
-} | null> {
+): Promise<Pick<
+  ChoreRecord,
+  "id" | "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor" | "dueOn"
+> | null> {
   const rows = await tx
-    .select({
-      id: chore.id,
-      repeatEvery: chore.repeatEvery,
-      repeatUnit: chore.repeatUnit,
-      dueOn: chore.dueOn,
-    })
+    .select({ id: chore.id, ...repeatColumns, dueOn: chore.dueOn })
     .from(chore)
     .where(and(eq(chore.id, ref.choreId), eq(chore.householdId, ref.householdId)))
     .for("update");

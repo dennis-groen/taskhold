@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 
 import { db } from "../../db/db.ts";
 import { couldBeToday } from "./client-today.ts";
+import type { repeatInputSchema } from "./chores.schema.ts";
 import { chore as choreTable } from "./chores.table.ts";
 import {
   errorCode,
@@ -20,7 +22,7 @@ async function choreOf(
   person: TestUser,
   chore: {
     name?: string;
-    repeat?: { every: number; unit: "day" | "week" } | null;
+    repeat?: z.input<typeof repeatInputSchema>;
     dueOn?: string | null;
     assigneeId?: string | null;
     id?: string;
@@ -389,6 +391,152 @@ describe("chore rules", () => {
     expect(
       (await owner.api.chores[":choreId"].$delete({ param: { choreId: randomUUID() } })).status,
     ).toBe(204);
+  });
+});
+
+describe("fixed repeats", () => {
+  const today = utcToday();
+  const onToday = (every = 1) => ({
+    kind: "fixed" as const,
+    unit: "week" as const,
+    every,
+    days: [today.dayOfWeek],
+  });
+
+  it("anchors the rule on its due date and answers with it", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const chore = await choreOf(owner, { name: "Bins", repeat: onToday(2) });
+    expect(chore.repeat).toEqual({ ...onToday(2), anchor: today.toString() });
+  });
+
+  it("lands on the next fixed day when done late, dropping missed ones", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const lastWeek = today.subtract({ weeks: 1 });
+    const chore = await choreOf(owner, { repeat: onToday(), dueOn: lastWeek.toString() });
+
+    const { chore: done } = await json(await complete(owner, chore.id), 200);
+    expect(done.dueOn).toBe(today.add({ weeks: 1 }).toString());
+  });
+
+  it("keeps its weeks after being put off", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const chore = await choreOf(owner, { repeat: onToday(2) });
+    const tomorrow = today.add({ days: 1 });
+    const { chore: putOff } = await json(
+      await owner.api.chores[":choreId"].$patch({
+        param: { choreId: chore.id },
+        json: { dueOn: tomorrow.toString() },
+      }),
+      200,
+    );
+    expect(putOff.repeat).toMatchObject({ anchor: today.toString() });
+
+    const { chore: done } = await json(await complete(owner, chore.id, tomorrow), 200);
+    expect(done.dueOn).toBe(today.add({ weeks: 2 }).toString());
+  });
+
+  it("lands monthly on the last day, however long the month", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const endOfMonth = today.with({ day: today.daysInMonth });
+    const chore = await choreOf(owner, {
+      name: "Rent",
+      repeat: { kind: "fixed", unit: "month", every: 1, days: [-1] },
+      dueOn: endOfMonth.toString(),
+    });
+    expect(chore.repeat).toMatchObject({ every: 1, unit: "month" });
+
+    const { chore: done } = await json(await complete(owner, chore.id), 200);
+    const nextMonth = endOfMonth.add({ months: 1 });
+    expect(done.dueOn).toBe(nextMonth.with({ day: nextMonth.daysInMonth }).toString());
+  });
+
+  it("refuses a due date that isn't one of its days", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const response = await owner.api.chores.$post({
+      json: {
+        name: "Bins",
+        repeat: onToday(),
+        dueOn: today.add({ days: 1 }).toString(),
+        assigneeId: null,
+      },
+    });
+    expect(await errorCode(response, 400)).toBe("NOT_A_FIXED_DAY");
+  });
+
+  it.each([
+    ["a 29th", { kind: "fixed", unit: "month", every: 1, days: [29] }],
+    ["no weekdays", { kind: "fixed", unit: "week", every: 1, days: [] }],
+    ["a weekday 8", { kind: "fixed", unit: "week", every: 1, days: [8] }],
+    ["a month as a rolling unit", { every: 1, unit: "month" }],
+  ] as const)("refuses %s", async (_name, repeat) => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const response = await owner.api.chores.$post({
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid
+      json: { name: "Bins", repeat: repeat as never, dueOn: today.toString(), assigneeId: null },
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("reads a rule sent without a kind, as older apps do, as rolling", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const chore = await choreOf(owner, { repeat: { every: 3, unit: "day" } });
+    expect(chore.repeat).toEqual({ kind: "rolling", every: 3, unit: "day" });
+  });
+
+  it("keeps a fixed rule when an app from before fixed repeats edits the chore", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const endOfMonth = today.with({ day: today.daysInMonth });
+    const rent = { kind: "fixed", unit: "month", every: 1, days: [-1] } as const;
+    const chore = await choreOf(owner, {
+      name: "Rent",
+      repeat: { ...rent, days: [-1] },
+      dueOn: endOfMonth.toString(),
+    });
+
+    // An older app reads a monthly rule as weekly, so a rename from it sends a repeat without a kind
+    const { chore: renamed } = await json(
+      await owner.api.chores[":choreId"].$patch({
+        param: { choreId: chore.id },
+        json: { name: "Pay rent", repeat: { every: 1, unit: "week" } },
+      }),
+      200,
+    );
+    expect(renamed).toMatchObject({ name: "Pay rent", repeat: { ...rent, days: [-1] } });
+  });
+
+  it("keeps the history when switching between rolling and fixed", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const chore = await choreOf(owner);
+    await json(await complete(owner, chore.id), 200);
+
+    const { chore: fixed } = await json(
+      await owner.api.chores[":choreId"].$patch({
+        param: { choreId: chore.id },
+        json: { repeat: onToday(), dueOn: today.toString() },
+      }),
+      200,
+    );
+    expect(fixed.history).toHaveLength(1);
+    expect(fixed.repeat).toMatchObject({ kind: "fixed", anchor: today.toString() });
+
+    const { chore: rolling } = await json(
+      await owner.api.chores[":choreId"].$patch({
+        param: { choreId: chore.id },
+        json: { repeat: { kind: "rolling", ...weekly } },
+      }),
+      200,
+    );
+    expect(rolling.history).toHaveLength(1);
+    expect(rolling.repeat).toEqual({ kind: "rolling", ...weekly });
   });
 });
 

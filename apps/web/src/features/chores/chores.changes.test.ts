@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { changeFailed, offerUndo } from "@/lib/feedback.ts";
 import { registerChanges, runChange } from "@/lib/offline-changes.ts";
 
-import type { Chore } from "./chores.api.ts";
+import type { Chore, RepeatInput } from "./chores.api.ts";
 import { choreChanges } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
 
@@ -26,7 +26,7 @@ const me = { id: "me", name: "Me" };
 const bins: Chore = {
   id: "bins",
   name: "Bins out",
-  repeat: { every: 1, unit: "week" },
+  repeat: { kind: "rolling", every: 1, unit: "week" },
   dueOn: "2026-11-09",
   assignee: null,
   lastCompletion: null,
@@ -209,6 +209,39 @@ describe("editing a chore", () => {
     await runChange(queryClient, choreChanges.edit, { choreId: "bins", changes: { repeat: null } });
 
     expect(shown(queryClient)).toMatchObject({ repeat: null, lastCompletion: null, done: false });
+  });
+
+  it("anchors a chore switched to fixed days on its due date, and moves it to its next one when done", async () => {
+    const queryClient = appClient();
+    api.updateChore.mockResolvedValue({});
+    api.completeChore.mockResolvedValue({});
+    // 2026-11-09 is a Monday: Mondays and Thursdays from then on
+    const rule: RepeatInput = { kind: "fixed", unit: "week", every: 1, days: [1, 4] };
+
+    await runChange(queryClient, choreChanges.edit, {
+      choreId: "bins",
+      changes: { repeat: rule, dueOn: "2026-11-09" },
+    });
+    expect(shown(queryClient)?.repeat).toEqual({ ...rule, anchor: "2026-11-09" });
+
+    await runChange(
+      queryClient,
+      choreChanges.complete,
+      { choreId: "bins", on: "2026-11-09", by: me },
+      { message: "Bins out done." },
+    );
+    expect(shown(queryClient)?.dueOn).toBe("2026-11-12");
+  });
+
+  it("shows a repeat waiting from an older app, sent without a kind, as rolling", async () => {
+    const queryClient = appClient();
+    api.updateChore.mockResolvedValue({});
+
+    await runChange(queryClient, choreChanges.edit, {
+      choreId: "bins",
+      changes: { repeat: { every: 3, unit: "day" } },
+    });
+    expect(shown(queryClient)?.repeat).toEqual({ kind: "rolling", every: 3, unit: "day" });
   });
 
   it("rolls a failed edit back with a notice, as its sheet has closed", async () => {

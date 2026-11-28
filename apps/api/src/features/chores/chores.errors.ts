@@ -39,3 +39,6 @@ export const choreLimitReached = () =>
 
 export const choreIdTaken = () =>
   new AppError("conflict", "CHORE_ID_TAKEN", "Another chore already uses this id.");
+
+export const notAFixedDay = () =>
+  new AppError("bad_request", "NOT_A_FIXED_DAY", "Pick a due date on one of the chore's days.");

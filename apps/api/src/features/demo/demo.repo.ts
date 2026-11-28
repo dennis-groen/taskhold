@@ -53,6 +53,9 @@ export async function insertSeed(
       householdId,
       repeatEvery: repeat?.every ?? null,
       repeatUnit: repeat?.unit ?? null,
+      repeatKind: repeat?.kind ?? "rolling",
+      repeatDays: repeat?.kind === "fixed" ? [...repeat.days] : null,
+      repeatAnchor: repeat?.kind === "fixed" ? repeat.anchor : null,
     })),
   );
   const completions = seed.chores.flatMap(({ id, history }) =>

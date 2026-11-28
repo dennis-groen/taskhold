@@ -119,3 +119,86 @@ describe("canPutOff", () => {
     expect(canPutOff(schedule, today)).toBe(allowed);
   });
 });
+
+describe("fixed repeats", () => {
+  // 2026-11-09 is a Monday. Bins every Monday, anchored on the first Monday they were due.
+  const mondays = {
+    kind: "fixed",
+    unit: "week",
+    every: 1,
+    days: [1],
+    anchor: date("2026-11-02"),
+  } as const;
+
+  it("lands on the first fixed day after today when done late, dropping missed days", () => {
+    const late = chore({ repeat: mondays, dueOn: date("2026-10-26") });
+    expect(markDone(late, date("2026-11-11"))).toEqual({
+      kind: "done",
+      dueOn: date("2026-11-16"),
+    });
+  });
+
+  it("counts doing it early for the day it was due", () => {
+    // Done on Saturday, due Monday: next due the Monday after
+    const early = chore({ repeat: mondays, dueOn: date("2026-11-16") });
+    expect(markDone(early, date("2026-11-14"))).toEqual({
+      kind: "done",
+      dueOn: date("2026-11-23"),
+    });
+  });
+
+  it("keeps an every-other-week rhythm on its anchor's weeks, whatever day it was done", () => {
+    const fortnightly = { ...mondays, every: 2 };
+    // Anchored on Monday 2nd, so the 16th and 30th are on. Put off from the 16th to Tuesday 17th
+    // and done then: the 23rd is an off week
+    const putOff = chore({ repeat: fortnightly, dueOn: date("2026-11-17") });
+    expect(markDone(putOff, date("2026-11-17"))).toEqual({
+      kind: "done",
+      dueOn: date("2026-11-30"),
+    });
+  });
+
+  it("falls on any of several weekdays", () => {
+    const monThu = { ...mondays, days: [1, 4] };
+    expect(markDone(chore({ repeat: monThu }), today)).toEqual({
+      kind: "done",
+      dueOn: date("2026-11-12"),
+    });
+  });
+
+  it.each([
+    ["the 1st", 1, "2026-11-01", "2026-12-01"],
+    ["the last day, in a 30-day month", -1, "2026-11-01", "2026-11-30"],
+    ["the last day, in February", -1, "2027-02-01", "2027-02-28"],
+    ["the last day, from the last day", -1, "2027-01-31", "2027-02-28"],
+  ])("lands monthly on %s", (_name, day, dueOn, next) => {
+    const monthly = {
+      kind: "fixed",
+      unit: "month",
+      every: 1,
+      days: [day],
+      anchor: date(dueOn),
+    } as const;
+    expect(markDone(chore({ repeat: monthly, dueOn: date(dueOn) }), date(dueOn))).toEqual({
+      kind: "done",
+      dueOn: date(next),
+    });
+  });
+
+  it.each([
+    ["due today", "2026-11-09", "2026-11-12"],
+    ["overdue", "2026-11-02", "2026-11-12"],
+    ["due later", "2026-11-12", "2026-11-16"],
+  ])("skips a chore %s to its next fixed day", (_name, dueOn, next) => {
+    const monThu = { ...mondays, days: [1, 4] };
+    expect(skip(chore({ repeat: monThu, dueOn: date(dueOn) }), today)).toEqual({
+      kind: "moved",
+      dueOn: date(next),
+    });
+  });
+
+  it("fails rather than searching forever for a rule with no possible day", () => {
+    const never = { ...mondays, days: [8] };
+    expect(() => markDone(chore({ repeat: never }), today)).toThrow();
+  });
+});

@@ -7,21 +7,27 @@ import { Label } from "@/components/ui/label";
 import { today } from "@/lib/dates.ts";
 import { firstName } from "@/lib/shared-with.ts";
 
-import type { ChoreInput, Repeat } from "../chores.api.ts";
+import { fixedDueOn, weeklyAround } from "../chore-dates.ts";
+import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
+import { FixedDayChoices } from "./FixedDayChoices.tsx";
+import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
 
 export type Member = { id: string; name: string; image: string | null };
 
-type RepeatChoice = "once" | "daily" | "weekly" | "custom";
+type RepeatChoice = "once" | "daily" | "weekly" | "custom" | "fixed";
+type RollingUnit = "day" | "week";
 
 const REPEAT_CHOICES: { choice: RepeatChoice; label: string }[] = [
   { choice: "once", label: "Once" },
   { choice: "daily", label: "Daily" },
   { choice: "weekly", label: "Weekly" },
   { choice: "custom", label: "Custom" },
+  { choice: "fixed", label: "On set days" },
 ];
 
-function choiceFor(repeat: Repeat | null): RepeatChoice {
+function choiceFor(repeat: RepeatInput | null): RepeatChoice {
   if (!repeat) return "once";
+  if (repeat.kind === "fixed") return "fixed";
   if (repeat.every === 1) return repeat.unit === "day" ? "daily" : "weekly";
   return "custom";
 }
@@ -29,7 +35,7 @@ function choiceFor(repeat: Repeat | null): RepeatChoice {
 /** A new chore starts weekly from today, with nobody assigned: the most common kind */
 const NEW_CHORE: ChoreInput = {
   name: "",
-  repeat: { every: 1, unit: "week" },
+  repeat: { kind: "rolling", every: 1, unit: "week" },
   dueOn: null,
   assigneeId: null,
 };
@@ -60,25 +66,38 @@ export function ChoreForm({
   const ids = { name: useId(), due: useId(), every: useId() };
   const [name, setName] = useState(initial.name);
   const [choice, setChoice] = useState(choiceFor(initial.repeat));
-  const [every, setEvery] = useState(String(initial.repeat?.every ?? 2));
-  const [unit, setUnit] = useState<Repeat["unit"]>(initial.repeat?.unit ?? "week");
+  const rolling = initial.repeat?.kind === "fixed" ? null : initial.repeat;
+  const [every, setEvery] = useState(String(rolling?.every ?? 2));
+  const [unit, setUnit] = useState<RollingUnit>(rolling?.unit ?? "week");
   const [dueOn, setDueOn] = useState(initial.dueOn ?? (initial.repeat ? today() : ""));
+  const [fixed, setFixed] = useState<FixedRepeatInput>(
+    initial.repeat?.kind === "fixed" ? initial.repeat : weeklyAround(dueOn || today()),
+  );
   const [assigneeId, setAssigneeId] = useState(initial.assigneeId);
   const [error, setError] = useState<string | null>(null);
 
-  const repeat: Repeat | null =
+  const repeat: RepeatInput | null =
     choice === "once"
       ? null
-      : choice === "daily"
-        ? { every: 1, unit: "day" }
-        : choice === "weekly"
-          ? { every: 1, unit: "week" }
-          : { every: Number(every), unit };
+      : choice === "fixed"
+        ? fixed
+        : choice === "daily"
+          ? { kind: "rolling", every: 1, unit: "day" }
+          : choice === "weekly"
+            ? { kind: "rolling", every: 1, unit: "week" }
+            : { kind: "rolling", every: Number(every), unit };
 
   function pickRepeat(next: RepeatChoice) {
     setChoice(next);
+    // Switching to fixed days starts on the first of them from today
+    if (next === "fixed") setDueOn(fixedDueOn(fixed, null, today()));
     // Repeating chores always have a next due date
-    if (next !== "once" && !dueOn) setDueOn(today());
+    else if (next !== "once" && !dueOn) setDueOn(today());
+  }
+
+  function pickFixed(rule: FixedRepeatInput) {
+    setFixed(rule);
+    setDueOn(fixedDueOn(rule, dueOn || null, today()));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -93,7 +112,11 @@ export function ChoreForm({
       setError("Pick when it's next due.");
       return;
     }
-    if (repeat && !(Number.isInteger(repeat.every) && repeat.every >= 1)) {
+    if (
+      repeat?.kind !== "fixed" &&
+      repeat &&
+      !(Number.isInteger(repeat.every) && repeat.every >= 1)
+    ) {
       setError(`Repeat at least every 1 ${repeat.unit}.`);
       return;
     }
@@ -156,31 +179,51 @@ export function ChoreForm({
             </Chips>
           </div>
         )}
+        {choice === "fixed" && (
+          <div className="mt-2">
+            <FixedRepeatPicker rule={fixed} around={dueOn || today()} onChange={pickFixed} />
+          </div>
+        )}
       </fieldset>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.due}>{repeat ? "Next due" : "Due"}</Label>
-        <div className="flex gap-2">
-          <Input
-            id={ids.due}
-            type="date"
-            value={dueOn}
-            required={repeat !== null}
-            onChange={(event) => setDueOn(event.target.value)}
-            className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
+      {repeat?.kind === "fixed" ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-semibold">Next due</legend>
+          <FixedDayChoices
+            rule={repeat}
+            value={dueOn || null}
+            today={today()}
+            onChange={setDueOn}
           />
-          {!repeat && dueOn && (
-            <Button type="button" variant="ghost" size="xl" onClick={() => setDueOn("")}>
-              No date
-            </Button>
+          <p className="text-sm text-muted-foreground">
+            It stays on its days. Done early, it counts for the day it was due.
+          </p>
+        </fieldset>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={ids.due}>{repeat ? "Next due" : "Due"}</Label>
+          <div className="flex gap-2">
+            <Input
+              id={ids.due}
+              type="date"
+              value={dueOn}
+              required={repeat !== null}
+              onChange={(event) => setDueOn(event.target.value)}
+              className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
+            />
+            {!repeat && dueOn && (
+              <Button type="button" variant="ghost" size="xl" onClick={() => setDueOn("")}>
+                No date
+              </Button>
+            )}
+          </div>
+          {repeat && (
+            <p className="text-sm text-muted-foreground">
+              After it's done, it's due again {repeatAfter(repeat)} from that day.
+            </p>
           )}
         </div>
-        {repeat && (
-          <p className="text-sm text-muted-foreground">
-            After it's done, it's due again {repeatAfter(repeat)} from that day.
-          </p>
-        )}
-      </div>
+      )}
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">Assigned to</legend>
@@ -219,7 +262,7 @@ export function ChoreForm({
   );
 }
 
-function repeatAfter({ every, unit }: Repeat): string {
+function repeatAfter({ every, unit }: { every: number; unit: RollingUnit }): string {
   if (every === 1) return `a ${unit}`;
   return `${every} ${unit}s`;
 }

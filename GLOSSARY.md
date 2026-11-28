@@ -57,22 +57,34 @@ Work a household shares, done once or again and again on a repeat rule.
 _Avoid_: task
 
 **Repeat rule**:
-How often a repeating chore comes back: every so many days or weeks, counted from the day it was last done.
+How a repeating chore comes back. It's either rolling or fixed.
 _Avoid_: interval, recurrence, schedule
+
+**Rolling**:
+A repeat rule counted from the day the chore was last done: every so many days or weeks after it.
+_Avoid_: relative, floating
+
+**Fixed**:
+A repeat rule tied to the calendar: on set weekdays every week or every few weeks, or on one day of the month, which can be its last day. Days the household missed don't pile up.
+_Avoid_: absolute, scheduled
+
+**Fixed day**:
+A day a fixed chore falls on.
+_Avoid_: occurrence, slot
 
 **Due date**:
 The calendar day a chore should be done by. A repeating chore always has one; a one-off chore may not.
 
 **Mark done**:
-Recording that someone did a chore today. A repeating chore's due date moves one repeat on from today; a one-off chore is done for good.
+Recording that someone did a chore today. A rolling chore's due date moves one repeat on from today; a fixed chore's moves to its first fixed day after its due date, or after today when it's late, so doing it early counts for the day it was due; a one-off chore is done for good.
 _Avoid_: complete, tick off
 
 **Skip**:
-Letting a repeating chore pass this time: its due date moves one repeat on, the skip goes in its history, and nobody is credited with doing it.
+Letting a repeating chore pass this time: its due date moves one repeat on (a fixed chore's to its next fixed day), the skip goes in its history, and nobody is credited with doing it.
 _Avoid_: completion
 
 **Put off**:
-Moving a due chore to tomorrow. Only the due date changes; nothing goes in its history.
+Moving a due chore to tomorrow. Only the due date changes; nothing goes in its history. A fixed chore put off leaves its fixed day until it's next done or skipped.
 _Avoid_: postpone, snooze
 
 **History**:

@@ -9,10 +9,12 @@ import { rowDueLabel, shortDate, today as todayOnDevice } from "@/lib/dates.ts";
 import { firstName, namesList } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { repeatLabel } from "../chore-dates.ts";
-import type { ChoreInput, Repeat } from "../chores.api.ts";
+import { fixedDueOn, repeatLabel, weeklyAround } from "../chore-dates.ts";
+import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
 import { useManageChores } from "../chores.hooks.ts";
 import type { Member } from "./ChoreForm.tsx";
+import { FixedDayChoices } from "./FixedDayChoices.tsx";
+import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
 
 type Open = "who" | "due" | "repeat" | null;
 
@@ -45,13 +47,19 @@ export function NewChoreForm({
   const today = todayOnDevice();
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const [dueOn, setDueOn] = useState<string | null>(today);
-  const [repeat, setRepeat] = useState<Repeat | null>(null);
+  const [repeat, setRepeat] = useState<RepeatInput | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [error, setError] = useState<string | null>(null);
 
   const assignee = members.find((member) => member.id === assigneeId) ?? null;
   const others = members.filter((member) => member.id !== viewerId);
   const tomorrow = Temporal.PlainDate.from(today).add({ days: 1 }).toString();
+
+  function pickFixed(rule: FixedRepeatInput) {
+    setRepeat(rule);
+    // A fixed chore is due on one of its days
+    setDueOn(fixedDueOn(rule, dueOn, today));
+  }
 
   function toggle(tile: Exclude<Open, null>) {
     setOpen((current) => (current === tile ? null : tile));
@@ -163,7 +171,21 @@ export function NewChoreForm({
         </Panel>
       )}
 
-      {open === "due" && (
+      {open === "due" && repeat?.kind === "fixed" && (
+        <Panel id={ids.due}>
+          <FixedDayChoices
+            rule={repeat}
+            value={dueOn}
+            today={today}
+            onChange={(day) => {
+              setDueOn(day);
+              setOpen(null);
+            }}
+          />
+        </Panel>
+      )}
+
+      {open === "due" && repeat?.kind !== "fixed" && (
         <Panel id={ids.due}>
           <Choices
             label="Due"
@@ -197,17 +219,35 @@ export function NewChoreForm({
         <Panel id={ids.repeat}>
           <Choices
             label="Repeat"
-            value={repeat ? "every" : "once"}
+            value={repeat ? (repeat.kind === "fixed" ? "fixed" : "every") : "once"}
             options={[
               { value: "once", label: "Once" },
               { value: "every", label: "Every…" },
+              { value: "fixed", label: "On set days" },
             ]}
             onChange={(choice) => {
-              setRepeat(choice === "once" ? null : { every: 1, unit: "week" });
+              if (choice === "fixed") {
+                // Starts on the first of its days from today
+                const rule = weeklyAround(dueOn ?? today);
+                setRepeat(rule);
+                setDueOn(fixedDueOn(rule, null, today));
+                return;
+              }
+              setRepeat(choice === "once" ? null : { kind: "rolling", every: 1, unit: "week" });
               if (choice === "every" && !dueOn) setDueOn(today);
             }}
           />
-          {repeat && (
+          {repeat?.kind === "fixed" && (
+            <div className="mt-3">
+              <FixedRepeatPicker rule={repeat} around={dueOn ?? today} onChange={pickFixed} />
+              <p className="mt-3 text-sm text-muted-foreground">
+                {repeatLabel(repeat)}, whenever it's done. First due{" "}
+                {dueOn === today ? "today, " : ""}
+                {shortDate(dueOn ?? today)}.
+              </p>
+            </div>
+          )}
+          {repeat && repeat.kind !== "fixed" && (
             <>
               <div className="mt-3 flex items-center gap-2.5">
                 <span className="flex h-[50px] items-center rounded-[14px] bg-muted">
@@ -244,7 +284,11 @@ export function NewChoreForm({
                     { value: "week", label: repeat.every === 1 ? "week" : "weeks" },
                   ]}
                   onChange={(unit) =>
-                    setRepeat({ unit, every: Math.min(repeat.every, MAX_EVERY[unit]) })
+                    setRepeat({
+                      kind: "rolling",
+                      unit,
+                      every: Math.min(repeat.every, MAX_EVERY[unit]),
+                    })
                   }
                   className="flex-1"
                 />

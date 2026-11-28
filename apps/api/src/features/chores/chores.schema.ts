@@ -9,6 +9,7 @@ import { chore, choreCompletion } from "./chores.table.ts";
 
 const choreColumns = createSelectSchema(chore, {
   dueOn: (schema) => schema.pipe(plainDateSchema),
+  repeatAnchor: (schema) => schema.pipe(plainDateSchema),
   createdAt: (schema) => schema.pipe(instantSchema),
 });
 
@@ -22,18 +23,73 @@ const userColumns = createSelectSchema(user);
 const userSummarySchema = userColumns.pick({ id: true, name: true });
 const assigneeSchema = userColumns.pick({ id: true, name: true, image: true });
 
+const rollingRepeatSchema = z.object({
+  // Optional: apps from before fixed repeats send none (chores.service.ts reads that as rolling,
+  // and won't let it overwrite a fixed rule those apps can't show)
+  kind: z.literal("rolling").optional(),
+  every: choreColumns.shape.repeatEvery
+    .unwrap()
+    .min(1, "Repeat at least every 1 day.")
+    .max(365, "Repeat at most every 365 days or weeks."),
+  unit: z.enum(["day", "week"]),
+});
+
+const fixedWeeklySchema = z.object({
+  kind: z.literal("fixed"),
+  unit: z.literal("week"),
+  every: z.int().min(1, "Repeat at least every week.").max(52, "Repeat at most every 52 weeks."),
+  /** ISO weekdays, 1 for Monday to 7 for Sunday */
+  days: z
+    .array(z.int().min(1).max(7))
+    .min(1, "Pick at least one day.")
+    .max(7)
+    .transform((days) => [...new Set(days)].toSorted((a, b) => a - b)),
+});
+
+const fixedMonthlySchema = z.object({
+  kind: z.literal("fixed"),
+  unit: z.literal("month"),
+  every: z.literal(1),
+  /** One day of the month, 1 to 28, or -1 for the last day (see chore-schedule.ts) */
+  days: z.tuple([
+    z
+      .int()
+      .min(-1)
+      .max(28)
+      .refine((day) => day !== 0, "Pick a day of the month."),
+  ]),
+});
+
+/**
+ * A repeat rule as callers send it. A fixed rule's anchor isn't sent: it's the due date the rule
+ * is set with, which must be one of its fixed days.
+ */
+export const repeatInputSchema = z
+  .union([rollingRepeatSchema, fixedWeeklySchema, fixedMonthlySchema])
+  .nullable();
+
+const anchor = { anchor: plainDateSchema };
+
+/**
+ * A repeat rule as the API answers with it. Rolling and fixed both carry `every` and `unit`, so an
+ * app from before fixed repeats still shows a fixed chore as repeating.
+ */
 export const repeatSchema = z
-  .object({
-    every: choreColumns.shape.repeatEvery
-      .unwrap()
-      .min(1, "Repeat at least every 1 day.")
-      .max(365, "Repeat at most every 365 days or weeks."),
-    unit: choreColumns.shape.repeatUnit.unwrap(),
-  })
+  .union([rollingRepeatSchema, fixedWeeklySchema.extend(anchor), fixedMonthlySchema.extend(anchor)])
   .nullable();
 
 export const choreRecordSchema = choreColumns
-  .pick({ id: true, name: true, repeatEvery: true, repeatUnit: true, dueOn: true, createdAt: true })
+  .pick({
+    id: true,
+    name: true,
+    repeatEvery: true,
+    repeatUnit: true,
+    repeatKind: true,
+    repeatDays: true,
+    repeatAnchor: true,
+    dueOn: true,
+    createdAt: true,
+  })
   .extend({ assignee: assigneeSchema.nullable() });
 
 export const completionRecordSchema = completionColumns
@@ -66,6 +122,7 @@ export const choreSchema = choreRecordSchema
 export const choreDetailSchema = choreSchema.extend({ history: z.array(choreCompletionSchema) });
 
 export type Repeat = NonNullable<z.infer<typeof repeatSchema>>;
+export type RepeatInput = NonNullable<z.output<typeof repeatInputSchema>>;
 export type ChoreRecord = z.infer<typeof choreRecordSchema>;
 export type CompletionRecord = z.infer<typeof completionRecordSchema>;
 export type ChoreCompletion = z.infer<typeof choreCompletionSchema>;
@@ -92,14 +149,14 @@ export const createChoreBody = createInsertSchema(chore, choreFields)
   // Inserts make nullable columns optional; this API requires callers to send explicit values.
   .required()
   .partial({ id: true })
-  .extend({ repeat: repeatSchema });
+  .extend({ repeat: repeatInputSchema });
 
 export const updateChoreBody = z
   .object(
     createUpdateSchema(chore, choreFields).pick({ name: true, dueOn: true, assigneeId: true })
       .shape,
   )
-  .extend({ repeat: repeatSchema.optional() })
+  .extend({ repeat: repeatInputSchema.optional() })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to change.",
   });

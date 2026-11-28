@@ -1,11 +1,10 @@
 // What a demo household starts with: four lists, two months of shopping trips, chores that have
 // been kept up (mostly), and private to-dos. Everything is dated from `today`, so the demo never
 // looks stale. Plain records only; demo.repo.ts inserts them.
+import type { RepeatRule } from "../chores/chore-schedule.ts";
 
 /** The visitor and the two made-up housemates the demo household is shared with */
 export type DemoPeople = { you: string; noor: string; sam: string };
-
-type RepeatRule = { every: number; unit: "day" | "week" };
 
 export type DemoSeed = {
   lists: { id: string; name: string; createdAt: Temporal.Instant }[];
@@ -153,7 +152,7 @@ export function buildDemoSeed(
     purchases: purchaseHistory(listIds, hoursAgo),
     trip: { listId: listIds.groceries, shopperId: noor, startedAt: minutesAgo(12) },
     chores: [
-      weekly("Take out the bins", sam, 1, 2),
+      binsEveryOtherSunday(),
       weekly("Take the recycling out", noor, 1, 1),
       weekly("Hoover the living room", you, 1, 4),
       weekly("Change the bed sheets", you, 2, 0),
@@ -205,6 +204,31 @@ export function buildDemoSeed(
       { name: "Cancel the gym trial", notes: null, dueOn: null, doneAt: hoursAgo(26) },
     ],
   };
+
+  /**
+   * A fixed chore: the bins go out every other Sunday, the next one from today on, and were put
+   * out on the Sundays before it, once by someone else
+   */
+  function binsEveryOtherSunday(): DemoSeed["chores"][number] {
+    // Sunday is ISO weekday 7: the next Sunday, or today when it's Sunday
+    const dueOn = today.add({ days: (7 - today.dayOfWeek) % 7 });
+    return {
+      id: crypto.randomUUID(),
+      name: "Take out the bins",
+      repeat: { kind: "fixed", unit: "week", every: 2, days: [7], anchor: dueOn },
+      dueOn,
+      assigneeId: sam,
+      history: [1, 2, 3, 4]
+        .map((n) => ({
+          completedById: n === 2 ? noor : sam,
+          completedOn: dueOn.subtract({ weeks: 2 * n }),
+          skipped: false,
+        }))
+        .filter(
+          (entry) => Temporal.PlainDate.compare(entry.completedOn, daysAgo(HISTORY_DAYS)) > 0,
+        ),
+    };
+  }
 
   /**
    * A chore repeating every `every` weeks, done on time by its assignee (once by someone else),

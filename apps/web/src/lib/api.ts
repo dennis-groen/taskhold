@@ -14,7 +14,7 @@ export function pathParam(value: string): string {
 
 /** Resolves to the success body, throws DetailedError for any non-2xx response */
 export { parseResponse };
-export type { InferResponseType } from "@taskhold/api/client";
+export type { InferRequestType, InferResponseType } from "@taskhold/api/client";
 
 function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return (
