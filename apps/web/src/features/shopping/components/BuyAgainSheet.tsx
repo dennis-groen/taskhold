@@ -45,20 +45,21 @@ export function BuyAgainSheet({
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const openSheet = () => openBuyAgainSheet(queryClient, { listId, listName, viewer });
-  // One opening per time the sheet opens; content stays mounted until the exit animation ends
-  const [session, setSession] = useState(() => ({
+  // One opening per time the sheet opens, or per list if the list changes under it (a housemate
+  // deleted it); content stays mounted until the exit animation ends
+  const [opening, setOpening] = useState(() => ({
     mounted: open,
     id: open ? 1 : 0,
     wasOpen: open,
     sheet: open ? openSheet() : null,
   }));
-  if (open && !session.wasOpen) {
-    setSession({ mounted: true, id: session.id + 1, wasOpen: true, sheet: openSheet() });
-  } else if (!open && session.wasOpen) {
-    setSession((prev) => ({ ...prev, wasOpen: false }));
+  if (open && (!opening.wasOpen || opening.sheet?.listId !== listId)) {
+    setOpening({ mounted: true, id: opening.id + 1, wasOpen: true, sheet: openSheet() });
+  } else if (!open && opening.wasOpen) {
+    setOpening((prev) => ({ ...prev, wasOpen: false }));
   }
 
-  const keyboard = useKeyboardOffset(session.mounted);
+  const keyboard = useKeyboardOffset(opening.mounted);
 
   const sheetStyle: (CSSProperties & Record<`--${string}`, string>) | undefined = keyboard
     ? {
@@ -80,11 +81,11 @@ export function BuyAgainSheet({
           eventDetails.cancel();
           return;
         }
-        if (!nextOpen) session.sheet?.close();
+        if (!nextOpen) opening.sheet?.close();
         onOpenChange(nextOpen);
       }}
       onOpenChangeComplete={(nextOpen) => {
-        if (!nextOpen) setSession((prev) => ({ ...prev, mounted: false }));
+        if (!nextOpen) setOpening((prev) => ({ ...prev, mounted: false }));
       }}
     >
       <SheetContent
@@ -95,10 +96,10 @@ export function BuyAgainSheet({
         // Rise and settle with the keyboard instead of snapping (bottom and max-height follow --kb)
         className="bg-canvas transition-[transform,height,opacity,filter,bottom,max-height] after:bg-canvas [--drawer-content-max-height:min(86dvh,46rem)] data-[swipe-direction=down]:bottom-(--kb,0px) motion-reduce:transition-[transform,height,opacity,filter]"
       >
-        {session.mounted && session.sheet && (
+        {opening.mounted && opening.sheet && (
           <BuyAgainSheetContent
-            key={`${listId}:${session.id}`}
-            sheet={session.sheet}
+            key={opening.id}
+            sheet={opening.sheet}
             viewerId={viewer.id}
             keyboardUp={keyboard !== null}
             bodyRef={bodyRef}
@@ -244,7 +245,7 @@ function BuyAgainSheetContent({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => sheet.edit(!view.editing)}
+              onClick={() => sheet.setEditing(!view.editing)}
               className={cn(
                 "h-11 rounded-full px-3.5 text-sm font-[700]",
                 view.editing ? "bg-area-tint text-area-fg" : "text-muted-foreground",
@@ -281,7 +282,7 @@ function BuyAgainSheetContent({
         onClearQuery={() => sheet.type("")}
         onSubmit={(event) => {
           event.preventDefault();
-          sheet.enter();
+          sheet.enter(view.resultsFor);
         }}
         onFocus={() => {
           lockHeightIfNeeded();
@@ -325,7 +326,7 @@ function BuyAgainSheetContent({
           typedQuantity={view.typedQuantity}
           onShowAllLists={() => sheet.showOtherLists(true)}
           onExpandRunningLow={sheet.expandRunningLow}
-          onAddAllRunningLow={sheet.addAll}
+          onAddAllRunningLow={() => sheet.addAll(view.resultsFor)}
           onToggleRow={sheet.tap}
           onStepQuantity={sheet.step}
           onHideRow={sheet.hide}

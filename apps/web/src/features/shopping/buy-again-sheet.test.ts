@@ -7,13 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
 
-import {
-  FOLD_MS,
-  HIDE_UNDO_MS,
-  UNDO_MS,
-  openBuyAgainSheet,
-  type SheetEffect,
-} from "./buy-again-sheet.ts";
+import { FOLD_MS, HIDE_UNDO_MS } from "./buy-again-hides.ts";
+import { UNDO_MS, openBuyAgainSheet, type SheetEffect } from "./buy-again-sheet.ts";
 import type { BuyAgainCatalogItem } from "./buy-again.ts";
 import type { BoughtItem, ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
@@ -263,10 +258,23 @@ describe("Enter in the filter", () => {
     expect(sheet.view().lastUndoBar?.message).toBe("Added tofu to Groceries");
   });
 
+  it("acts on the results on screen, even while they lag what's typed", async () => {
+    const { queryClient, sheet } = setup();
+
+    // "cof" is typed, but the results still show "mil", where no past buy fits "cof"
+    sheet.type("cof");
+    expect(sheet.view("mil").enter).toEqual({ kind: "add" });
+    sheet.enter("mil");
+    await settled(queryClient);
+
+    expect(shown(queryClient, "cof")).toBeDefined();
+    expect(shown(queryClient, "Coffee")).toBeUndefined();
+  });
+
   it("does nothing in Edit mode", () => {
     const { sheet } = setup();
 
-    sheet.edit(true);
+    sheet.setEditing(true);
     sheet.type("mil");
 
     expect(sheet.view().enter).toBeNull();
@@ -307,6 +315,25 @@ describe("Add all", () => {
     expect(effects).toContainEqual({ kind: "rescue-lost-focus" });
   });
 
+  it("goes back to Add all once the undone items are back, and stays that way", async () => {
+    const { queryClient, sheet } = setup();
+    sheet.addAll();
+    await settled(queryClient);
+
+    // Undo puts them back on screen straight away, so the button is "Add all 2" again
+    sheet.addAll();
+    await settled(queryClient);
+    expect(sheet.view()).toMatchObject({
+      bulkUndo: null,
+      toAdd: [{ name: "Milk" }, { name: "Butter" }],
+    });
+
+    // One fewer to add doesn't bring the old Undo back
+    sheet.tap(row(sheet, "Milk"));
+    await settled(queryClient);
+    expect(sheet.view().bulkUndo).toBeNull();
+  });
+
   it("lets a tap end the Undo, so the button doesn't take back more than was meant", async () => {
     const { queryClient, sheet } = setup();
 
@@ -318,11 +345,25 @@ describe("Add all", () => {
   });
 });
 
+describe("amounts", () => {
+  it("steps an item's amount up and down", async () => {
+    const { queryClient, sheet } = setup();
+
+    sheet.step(bread, 1);
+    await settled(queryClient);
+    expect(shown(queryClient, "Bread")?.quantity).toBe("3");
+
+    sheet.step(shown(queryClient, "Bread") ?? bread, -1);
+    await settled(queryClient);
+    expect(shown(queryClient, "Bread")?.quantity).toBe("2");
+  });
+});
+
 describe("hiding past buys", () => {
   it("forgets a hidden past buy once its Undo has passed and its row has folded", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { queryClient, sheet, effects, said } = setup();
-    sheet.edit(true);
+    sheet.setEditing(true);
 
     sheet.hide(row(sheet, "Coffee"));
     expect(sheet.view().hidden).toEqual({ coffee: true });
@@ -343,7 +384,7 @@ describe("hiding past buys", () => {
   it("keeps it when Undo is pressed in time", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { queryClient, sheet, effects, said } = setup();
-    sheet.edit(true);
+    sheet.setEditing(true);
 
     sheet.hide(row(sheet, "Coffee"));
     sheet.undoHide("coffee");
@@ -358,11 +399,11 @@ describe("hiding past buys", () => {
 
   it("forgets hidden past buys at once when Edit mode ends", async () => {
     const { queryClient, sheet } = setup();
-    sheet.edit(true);
+    sheet.setEditing(true);
 
     sheet.hide(row(sheet, "Coffee"));
     sheet.hide(row(sheet, "Cookies"));
-    sheet.edit(false);
+    sheet.setEditing(false);
     await settled(queryClient);
 
     expect(api.forgetHistory).toHaveBeenCalledWith(["Coffee"]);
@@ -372,7 +413,7 @@ describe("hiding past buys", () => {
 
   it("leaves a row being hidden out of Add all", () => {
     const { sheet } = setup();
-    sheet.edit(true);
+    sheet.setEditing(true);
 
     sheet.hide(row(sheet, "Butter"));
 
@@ -385,7 +426,7 @@ describe("closing the sheet", () => {
     const { queryClient, sheet } = setup();
     sheet.tap(row(sheet, "Milk"));
     sheet.tap(row(sheet, "Coffee"));
-    sheet.edit(true);
+    sheet.setEditing(true);
     sheet.hide(row(sheet, "Cocoa"));
     await settled(queryClient);
 

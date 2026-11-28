@@ -1,13 +1,15 @@
 // One opening of the Buy again sheet, from open to close: what a tap, Enter or "Add all" puts on
 // the list, what the sheet says about it, the Undo each of those offers, hiding past buys in Edit
-// mode, and the one Undo for everything when the sheet closes. What putting something on the list
-// means is list-entry.ts's; this decides what the sheet shows and says about it. The sheet's
-// component only draws `view()` and turns effects into focus, scrolling and highlights.
+// mode (buy-again-hides.ts), and the one Undo for everything when the sheet closes. What putting
+// something on the list means is list-entry.ts's; this decides what the sheet shows and says about
+// it. The sheet's component only draws `view()` and turns effects into focus, scrolling and
+// highlights.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { runChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
+import { pastBuyHides, type HiddenRows, type HideEvent } from "./buy-again-hides.ts";
 import {
   buyAgainFor,
   filterEnterTarget,
@@ -24,14 +26,10 @@ import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
-/** How long a hidden row's "Hidden · Undo" stays before the past buy is forgotten */
-export const HIDE_UNDO_MS = 5_000;
 /** How long the Undo in place of "Add all", and the "Added x · Undo" bar, stay */
 export const UNDO_MS = 6_000;
-/** How long a hidden row takes to fold away; matches the row's grid-rows transition */
-export const FOLD_MS = 200;
 /** How long "Add all" waits for undone items to come back before letting go of its Undo */
-const UNDONE_FALLBACK_MS = 1_000;
+export const UNDONE_FALLBACK_MS = 1_000;
 
 /** "Add all N" turned into Undo where it was, so focus and thumb stay put */
 export type BulkUndo = {
@@ -88,6 +86,8 @@ export type SheetView = {
   hasHistory: boolean;
   query: string;
   trimmedQuery: string;
+  /** The filter text the results follow; pass it back to `enter` and `addAll` */
+  resultsFor: string;
   /** The amount in what's typed ("3 milk"), which a tap uses */
   typedQuantity: string | null;
   includeOtherLists: boolean;
@@ -109,9 +109,9 @@ export type SheetView = {
   /** Whether this visit to the list added or unticked it (see list-entry.ts) */
   status: (name: string) => "added" | "unticked" | null;
   /** Rows hidden in Edit mode, showing "Hidden · Undo" */
-  hidden: Readonly<Record<string, true>>;
+  hidden: HiddenRows["hidden"];
   /** Hidden rows folding away */
-  folding: Readonly<Record<string, true>>;
+  folding: HiddenRows["folding"];
   bulkUndo: BulkUndo | null;
   bulkUndoActive: boolean;
   undoBar: UndoBar | null;
@@ -129,7 +129,10 @@ export type BuyAgainSheetOpening = {
   snapshot: () => { readonly query: string };
   /** Hears the effects; returns the unsubscribe. Effects with nobody listening are dropped. */
   effects: (listener: (effect: SheetEffect) => void) => () => void;
-  /** What to draw. `resultsFor` is the filter text the results follow, which may lag what's typed. */
+  /**
+   * What to draw. `resultsFor` is the filter text the results follow, which may lag what's typed;
+   * what's typed by default.
+   */
   view: (resultsFor?: string) => SheetView;
   /** The filter field */
   type: (text: string) => void;
@@ -137,15 +140,18 @@ export type BuyAgainSheetOpening = {
   expandRunningLow: () => void;
   /** A tap on a past buy's row: puts it on the list, with the typed amount if any, or takes back */
   tap: (pastBuy: BuyAgainCatalogItem) => void;
-  /** Enter in the filter: does what the sheet shows it will */
-  enter: () => void;
+  /** Enter in the filter: does what the view for `resultsFor` showed it would */
+  enter: (resultsFor?: string) => void;
   /** Adds exactly what was typed */
   addTyped: () => void;
-  /** "Add all N" running low; pressed again while it shows Undo, takes them back */
-  addAll: () => void;
+  /**
+   * "Add all N" running low, as the view for `resultsFor` showed them; pressed again while it
+   * shows Undo, takes them back
+   */
+  addAll: (resultsFor?: string) => void;
   step: (item: ShoppingItem, delta: 1 | -1) => void;
   /** Edit mode on or off. Off forgets the hidden rows straight away. */
-  edit: (on: boolean) => void;
+  setEditing: (on: boolean) => void;
   hide: (pastBuy: BuyAgainCatalogItem) => void;
   undoHide: (key: string) => void;
   /** Forgets every hidden row now, e.g. when the page is hidden or goes away */
@@ -154,13 +160,11 @@ export type BuyAgainSheetOpening = {
   close: () => void;
 };
 
-type State = {
+type State = HiddenRows & {
   query: string;
   includeOtherLists: boolean;
   editing: boolean;
   runningLowExpanded: boolean;
-  hidden: Readonly<Record<string, true>>;
-  folding: Readonly<Record<string, true>>;
   bulkUndo: BulkUndo | null;
   undoBar: UndoBar | null;
   lastUndoBar: UndoBar | null;
@@ -177,6 +181,8 @@ const INITIAL: State = {
   undoBar: null,
   lastUndoBar: null,
 };
+
+type Timeout = ReturnType<typeof setTimeout>;
 
 /**
  * Opens the Buy again sheet on `listId`, as `viewer`. `listName` is said until the list loads;
@@ -196,21 +202,18 @@ export function openBuyAgainSheet(
   let state = INITIAL;
   const listeners = new Set<() => void>();
   const effectListeners = new Set<(effect: SheetEffect) => void>();
+  const hides = pastBuyHides(queryClient, onHidesChange);
 
   /**
    * Which rows are running low, frozen once the list and history have loaded, so tapping never
    * moves a row (or the rows paired with it) between "Running low" and the aisles
    */
-  let sticky: { order: string[]; allOnList: boolean } | null = null;
+  let runningLowOrder: { keys: string[]; allOnList: boolean } | null = null;
   /** What this opening put on the list, for one Undo when it closes */
-  let puts: Outcome[] = [];
-  /** The filter text the last view's results followed, so Enter does what was shown */
-  let shownFor = "";
+  let putOnList: Outcome[] = [];
+  /** An undone "Add all" whose items are back, so the button is "Add all N" again for good */
+  let settledBulkUndo: BulkUndo | null = null;
   let closed = false;
-
-  // Hidden rows while their Undo shows, then while they fold away, with the spellings to forget
-  const hiding = new Map<string, { name: string; variants: string[]; timer: Timeout }>();
-  const folding = new Map<string, { variants: string[]; timer: Timeout }>();
   let bulkTimer: Timeout | undefined;
   let undoBarTimer: Timeout | undefined;
 
@@ -235,7 +238,7 @@ export function openBuyAgainSheet(
     return list()?.name ?? listName;
   }
 
-  function typed(): Entry | null {
+  function typedEntry(): Entry | null {
     const trimmed = state.query.trim();
     return trimmed ? parseEntry(trimmed) : null;
   }
@@ -243,16 +246,15 @@ export function openBuyAgainSheet(
   // --- What's shown -----------------------------------------------------------------------------
 
   function view(resultsFor: string = state.query): SheetView {
-    shownFor = resultsFor;
     const current = list();
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
     const buyAgain = buyAgainFor(history, current, listId, now);
 
-    if (sticky === null && buyAgain.loaded) {
+    if (runningLowOrder === null && buyAgain.loaded) {
       const initial = buyAgain.browse();
       // What's still to add leads; rows already on the list go last (and stay put after that)
-      sticky = {
-        order: [
+      runningLowOrder = {
+        keys: [
           ...initial.runningLow.filter((item) => !item.onList),
           ...initial.runningLow.filter((item) => item.onList),
         ].map((item) => itemKey(item.name)),
@@ -261,12 +263,12 @@ export function openBuyAgainSheet(
     }
 
     const trimmedQuery = state.query.trim();
-    const parsed = typed();
+    const typed = typedEntry();
     const parsedResults = resultsFor.trim() ? parseEntry(resultsFor) : null;
     const catalog = buyAgain.browse({
       query: parsedResults?.name ?? "",
       includeOtherLists: state.includeOtherLists,
-      stickyRunningLowOrder: sticky?.order,
+      stickyRunningLowOrder: runningLowOrder?.keys,
     });
 
     const openByKey = new Map<string, ShoppingItem>();
@@ -280,38 +282,31 @@ export function openBuyAgainSheet(
     const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in state.hidden));
 
     const target =
-      trimmedQuery && parsed?.name && !state.editing && current
+      trimmedQuery && typed?.name && !state.editing && current
         ? filterEnterTarget(
             catalog.sections.flatMap((section) => section.items),
-            parsed.name,
+            typed.name,
           )
         : null;
     const typedOnList =
-      target && parsed?.name && current ? findOnList(current.items, parsed.name) : undefined;
-    // Only mark what Enter would change: on an item already waiting with the same amount, Enter
-    // just says so, and a highlight would promise an action that doesn't happen
-    const enterChangesItem =
-      target?.kind === "item" &&
-      !(
-        target.item.onList &&
-        (!parsed?.quantity ||
-          parsed.quantity === openByKey.get(itemKey(target.item.name))?.quantity)
-      );
-    const enterAddsTyped =
-      target?.kind === "add" &&
-      !(
-        typedOnList &&
-        !typedOnList.checked &&
-        (!parsed?.quantity || parsed.quantity === typedOnList.quantity)
-      );
+      target && typed?.name && current ? findOnList(current.items, typed.name) : undefined;
+    // Already waiting with the amount typed (or none typed), so Enter would only say so
+    const waitingAsTyped = (item: ShoppingItem | undefined) =>
+      item !== undefined && !item.checked && (!typed?.quantity || typed.quantity === item.quantity);
+    // Only mark what Enter would change: a highlight would promise an action that doesn't happen
+    const enterKey =
+      target?.kind === "item" && !waitingAsTyped(openByKey.get(itemKey(target.item.name)))
+        ? itemKey(target.item.name)
+        : null;
     // Offer adding exactly what was typed whenever no past buy has that name
     const showAddTyped =
       target !== null &&
-      parsed?.name !== undefined &&
-      !(target.kind === "item" && itemKey(target.item.name) === itemKey(parsed.name));
+      typed?.name !== undefined &&
+      !(target.kind === "item" && itemKey(target.item.name) === itemKey(typed.name));
 
     // Once undone items are back, "Add all N" stands on its own again
-    const bulkUndo = state.bulkUndo?.undone && toAdd.length >= 2 ? null : state.bulkUndo;
+    if (state.bulkUndo?.undone && toAdd.length >= 2) settledBulkUndo = state.bulkUndo;
+    const bulkUndo = state.bulkUndo === settledBulkUndo ? null : state.bulkUndo;
 
     return {
       listName: name(),
@@ -319,30 +314,31 @@ export function openBuyAgainSheet(
       hasHistory: history.length > 0,
       query: state.query,
       trimmedQuery,
-      typedQuantity: parsed?.quantity ?? null,
+      resultsFor,
+      typedQuantity: typed?.quantity ?? null,
       includeOtherLists: state.includeOtherLists,
       editing: state.editing,
       catalog,
       openByKey,
       openCount,
       toAdd,
-      // On a visit where everything running low is already waiting, the card has nothing to act
-      // on: fold it to one line so the past buys you can still add lead the sheet
+      // When everything running low was already waiting as the sheet opened, the card has nothing
+      // to act on: fold it to one line so the past buys you can still add lead the sheet
       runningLowCollapsed:
-        (sticky?.allOnList ?? false) &&
+        (runningLowOrder?.allOnList ?? false) &&
         toAdd.length === 0 &&
         !state.runningLowExpanded &&
         !state.editing &&
         !trimmedQuery,
       enter: target,
-      enterKey: target?.kind === "item" && enterChangesItem ? itemKey(target.item.name) : null,
+      enterKey,
       addTyped:
-        showAddTyped && parsed?.name
+        showAddTyped && typed?.name
           ? {
-              name: parsed.name,
-              quantity: parsed.quantity,
+              name: typed.name,
+              quantity: typed.quantity,
               existing: typedOnList,
-              enterTarget: enterAddsTyped,
+              enterTarget: target?.kind === "add" && !waitingAsTyped(typedOnList),
             }
           : null,
       status: entry.status,
@@ -359,9 +355,9 @@ export function openBuyAgainSheet(
 
   /** Says what happened, and keeps what closing the sheet can offer to take back */
   function report(outcome: Outcome) {
-    const message = said(outcome, name());
+    const message = announcementFor(outcome, name());
     if (message) announce(message);
-    if (outcome.kind === "added" || outcome.kind === "unticked") puts.push(outcome);
+    if (outcome.kind === "added" || outcome.kind === "unticked") putOnList.push(outcome);
   }
 
   /** The row was on the list before this visit: light it up and say so, rather than delete it */
@@ -389,14 +385,14 @@ export function openBuyAgainSheet(
   }
 
   function addTyped() {
-    const parsed = typed();
-    if (!list() || !parsed?.name) return;
-    const outcome = entry.put(parsed, { onClash: "settle" });
+    const typed = typedEntry();
+    if (!list() || !typed?.name) return;
+    const outcome = entry.put(typed, { onClash: "settle" });
     report(outcome);
     if (outcome.kind === "added") {
       // A new item has no row here yet, so say so where you can see it, with a way back
       showUndoBar({
-        message: said(outcome, name()) ?? "",
+        message: announcementFor(outcome, name()) ?? "",
         undo: () => {
           announce(
             entry.undo([outcome]) > 0
@@ -410,18 +406,17 @@ export function openBuyAgainSheet(
     set({ query: "" });
   }
 
-  function enter() {
-    const parsed = typed();
-    if (!list() || !parsed?.name) return;
-    const target = view(shownFor).enter;
-    if (!target) return;
+  function enter(resultsFor?: string) {
+    const typed = typedEntry();
+    const target = view(resultsFor).enter;
+    if (!list() || !typed?.name || !target) return;
     if (target.kind === "item") {
       emit({ kind: "blur-search" });
       const key = itemKey(target.item.name);
-      if (target.item.onList && !parsed.quantity) {
+      if (target.item.onList && !typed.quantity) {
         alreadyThere(key, target.item.name);
       } else {
-        tapWith(target.item, parsed.quantity);
+        tapWith(target.item, typed.quantity);
       }
       set({ query: "" });
       emit({ kind: "reveal", key });
@@ -434,8 +429,8 @@ export function openBuyAgainSheet(
     }
   }
 
-  function addAll() {
-    const shown = view(shownFor);
+  function addAll(resultsFor?: string) {
+    const shown = view(resultsFor);
     if (shown.bulkUndoActive && shown.bulkUndo) {
       shown.bulkUndo.undo();
       return;
@@ -443,7 +438,7 @@ export function openBuyAgainSheet(
     if (!list() || shown.toAdd.length === 0) return;
     const all = entry.putAll(shown.toAdd);
     if (all.count === 0) return;
-    puts.push(...all.outcomes);
+    putOnList.push(...all.outcomes);
 
     clearTimeout(bulkTimer);
     set({
@@ -498,72 +493,19 @@ export function openBuyAgainSheet(
     set({ undoBar: null });
   }
 
-  // --- Hiding past buys -------------------------------------------------------------------------
+  // --- Hiding past buys (buy-again-hides.ts) ----------------------------------------------------
 
-  function forget(variants: string[]) {
-    // Failures roll back and say so themselves
-    if (variants.length > 0) {
-      runChange(queryClient, shoppingChanges.forgetHistory, { names: variants }).catch(() => {});
+  function onHidesChange(rows: HiddenRows, event: HideEvent | null) {
+    // Before the row changes, so focus can leave what's about to go
+    if (event?.kind === "folding") emit({ kind: "rescue-focus", from: { row: event.key } });
+    set(rows);
+    if (event?.kind === "hidden") {
+      announce(`${event.name} hidden from Buy again. Undo is there for a few seconds`);
+      emit({ kind: "focus-row", key: event.key, control: "undo" });
+    } else if (event?.kind === "back") {
+      announce(`${event.name} is back in Buy again`);
+      emit({ kind: "focus-row", key: event.key, control: "hide" });
     }
-  }
-
-  /** Forget a folding row now and drop its fold, so a rolled-back hide comes back visible */
-  function finishFold(key: string) {
-    const fold = folding.get(key);
-    if (!fold) return;
-    clearTimeout(fold.timer);
-    folding.delete(key);
-    forget(fold.variants);
-    set({ folding: without(state.folding, key) });
-  }
-
-  /** Commit one hide: fold the row away, then forget the past buy once the fold has played */
-  function commitHide(key: string) {
-    const held = hiding.get(key);
-    if (!held) return;
-    clearTimeout(held.timer);
-    hiding.delete(key);
-    emit({ kind: "rescue-focus", from: { row: key } });
-    set({ hidden: without(state.hidden, key), folding: { ...state.folding, [key]: true } });
-    folding.set(key, {
-      variants: held.variants,
-      timer: setTimeout(() => finishFold(key), FOLD_MS),
-    });
-  }
-
-  function commitHides() {
-    if (hiding.size > 0) {
-      for (const held of hiding.values()) {
-        clearTimeout(held.timer);
-        forget(held.variants);
-      }
-      hiding.clear();
-      set({ hidden: {} });
-    }
-    for (const key of folding.keys()) finishFold(key);
-  }
-
-  function hide(pastBuy: BuyAgainCatalogItem) {
-    const key = itemKey(pastBuy.name);
-    clearTimeout(hiding.get(key)?.timer);
-    hiding.set(key, {
-      name: pastBuy.name,
-      variants: pastBuy.variants,
-      timer: setTimeout(() => commitHide(key), HIDE_UNDO_MS),
-    });
-    set({ hidden: { ...state.hidden, [key]: true } });
-    announce(`${pastBuy.name} hidden from Buy again. Undo is there for a few seconds`);
-    emit({ kind: "focus-row", key, control: "undo" });
-  }
-
-  function undoHide(key: string) {
-    const held = hiding.get(key);
-    if (!held) return;
-    clearTimeout(held.timer);
-    hiding.delete(key);
-    set({ hidden: without(state.hidden, key) });
-    announce(`${held.name} is back in Buy again`);
-    emit({ kind: "focus-row", key, control: "hide" });
   }
 
   return {
@@ -582,49 +524,42 @@ export function openBuyAgainSheet(
     type: (text) => set({ query: text }),
     showOtherLists: (on) => set({ includeOtherLists: on }),
     expandRunningLow: () => set({ runningLowExpanded: true }),
-    tap: (pastBuy) => tapWith(pastBuy, typed()?.quantity ?? null),
+    tap: (pastBuy) => tapWith(pastBuy, typedEntry()?.quantity ?? null),
     enter,
     addTyped,
     addAll,
     step: (item, delta) => {
       const next = stepQuantity(item.quantity ?? "", delta);
       if (next === null) return;
+      // Failures roll back and say so themselves
       runChange(queryClient, shoppingChanges.edit, {
         listId,
         itemId: item.id,
         changes: { quantity: next || null },
       }).catch(() => {});
     },
-    edit: (on) => {
-      if (!on && state.editing) commitHides();
+    setEditing: (on) => {
+      if (!on && state.editing) hides.commitAll();
       set({ editing: on });
     },
-    hide,
-    undoHide,
-    commitHides,
+    hide: hides.hide,
+    undoHide: hides.undo,
+    commitHides: hides.commitAll,
     close: () => {
       if (closed) return;
       closed = true;
-      commitHides();
+      hides.commitAll();
       clearTimeout(bulkTimer);
       clearTimeout(undoBarTimer);
       // Closing the sheet hides what it did, so offer to take back what's still there
-      offerUndoAll(entry, puts, name());
-      puts = [];
+      offerUndoAll(entry, putOnList, name());
+      putOnList = [];
     },
   };
 }
 
-type Timeout = ReturnType<typeof setTimeout>;
-
-function without(record: Readonly<Record<string, true>>, key: string) {
-  const next = { ...record };
-  delete next[key];
-  return next;
-}
-
 /** What the sheet says out loud after putting something on the list, or taking it back */
-function said(outcome: Outcome, listName: string): string | null {
+function announcementFor(outcome: Outcome, listName: string): string | null {
   switch (outcome.kind) {
     case "added":
       return `Added ${outcome.quantity ? `${outcome.quantity} ` : ""}${outcome.name} to ${listName}`;
