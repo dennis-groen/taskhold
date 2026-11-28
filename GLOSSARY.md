@@ -46,6 +46,10 @@ _Avoid_: restock, history, suggestions
 A Buy again item whose usual gap between buys has passed, so it's probably needed again.
 _Avoid_: due (that's a chore's word)
 
+**Visit**:
+One stay on a shopping list, from opening it until leaving it. While it lasts, the app remembers what was added or put back on the list, so a second tap on the same thing takes it back.
+_Avoid_: session
+
 ### Chores
 
 **Chore**:

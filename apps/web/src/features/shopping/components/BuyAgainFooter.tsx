@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DrawerClose } from "@/components/ui/drawer";
 import { cn } from "cn";
 
-import type { UndoBar } from "../buy-again-sheet.hooks.ts";
+import type { UndoBar } from "../buy-again-sheet.ts";
 
 /**
  * Bottom controls of the Buy again sheet: the transient "Added x · Undo" bar after quick-adding

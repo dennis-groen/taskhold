@@ -1,14 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FormEvent,
-  type RefObject,
-} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { ClockCounterClockwiseIcon } from "@/components/icons.ts";
 import { SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
@@ -18,34 +9,24 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
 import { cn } from "cn";
 
-import { filterEnterTarget, runningLowToAdd } from "../buy-again.ts";
 import {
-  afterPaint,
-  useBuyAgainSession,
-  usePendingHides,
-  useStickyRunningLowOrder,
-  useTimedValue,
-} from "../buy-again-sheet.hooks.ts";
-import { findOnList, itemKey, parseEntry } from "../item-entry.ts";
-import type { Outcome } from "../list-entry.ts";
-import { offerUndoAll, useListEntry } from "../list-entry.hooks.ts";
-import type { BoughtItem, ShoppingItem } from "../shopping.api.ts";
-import { useBuyAgainFor, useForgetBuyAgain } from "../shopping.hooks.ts";
-import { historyQuery, listQuery } from "../shopping.queries.ts";
+  openBuyAgainSheet,
+  type BuyAgainSheetOpening,
+  type SheetEffect,
+} from "../buy-again-sheet.ts";
+import { afterPaint, useBuyAgainSheet, useTimedValue } from "../buy-again-sheet.hooks.ts";
 import { BuyAgainCatalog } from "./BuyAgainCatalog.tsx";
 import { BuyAgainFooter } from "./BuyAgainFooter.tsx";
 import { BuyAgainQuickAddCard } from "./BuyAgainQuickAddCard.tsx";
 import { BuyAgainSearchBar } from "./BuyAgainSearchBar.tsx";
 
-/** One empty history, so "not loaded yet" doesn't hand memos a new array every render */
-const NO_HISTORY: BoughtItem[] = [];
-
 /**
  * Full "Buy again" restock sheet: "Running low" regulars and basket-paired items at the top,
  * followed by every past buy grouped by supermarket aisle in cards matching the list page.
  *
- * Tap any row to add it (or take back something added in this session), adjust amounts inline
- * with 44px steppers, or switch into Edit mode to hide old items with inline Undo.
+ * Tap any row to add it (or take back something added on this visit), adjust amounts inline
+ * with 44px steppers, or switch into Edit mode to hide old items with inline Undo. What all of
+ * that does is buy-again-sheet.ts's; this draws it.
  */
 export function BuyAgainSheet({
   open,
@@ -60,30 +41,25 @@ export function BuyAgainSheet({
   listName: string;
   viewer: PersonSummary;
 }) {
+  const queryClient = useQueryClient();
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const entry = useListEntry(listId, viewer);
-  // What this opening of the sheet put on the list, for one Undo when it closes
-  const putRef = useRef<Outcome[]>([]);
-  const commitPendingHidesRef = useRef<() => void>(() => {});
-  // Keep content mounted until the drawer's exit animation finishes, and bump sessionId on each open
-  const [session, setSession] = useState({ mounted: open, id: open ? 1 : 0, wasOpen: open });
-  if (open && !session.wasOpen) {
-    setSession({ mounted: true, id: session.id + 1, wasOpen: true });
-  } else if (!open && session.wasOpen) {
-    setSession((prev) => ({ ...prev, wasOpen: false }));
+  const openSheet = () => openBuyAgainSheet(queryClient, { listId, listName, viewer });
+  // One opening per time the sheet opens, or per list if the list changes under it (a housemate
+  // deleted it); content stays mounted until the exit animation ends
+  const [opening, setOpening] = useState(() => ({
+    mounted: open,
+    id: open ? 1 : 0,
+    wasOpen: open,
+    sheet: open ? openSheet() : null,
+  }));
+  if (open && (!opening.wasOpen || opening.sheet?.listId !== listId)) {
+    setOpening({ mounted: true, id: opening.id + 1, wasOpen: true, sheet: openSheet() });
+  } else if (!open && opening.wasOpen) {
+    setOpening((prev) => ({ ...prev, wasOpen: false }));
   }
 
-  const keyboard = useKeyboardOffset(session.mounted);
-
-  // Stable identities, so the content's registration effect runs once per session. If it re-ran,
-  // its cleanup would commit pending hides and cut their Undo short.
-  const handlePut = useCallback((outcomes: readonly Outcome[]) => {
-    putRef.current.push(...outcomes);
-  }, []);
-  const registerCommitPendingHides = useCallback((fn: () => void) => {
-    commitPendingHidesRef.current = fn;
-  }, []);
+  const keyboard = useKeyboardOffset(opening.mounted);
 
   const sheetStyle: (CSSProperties & Record<`--${string}`, string>) | undefined = keyboard
     ? {
@@ -91,12 +67,6 @@ export function BuyAgainSheet({
         "--drawer-content-max-height": `${keyboard.available}px`,
       }
     : undefined;
-
-  /** Closing the sheet hides what it did, so offer to take back what's still there */
-  function offerSessionUndo() {
-    offerUndoAll(entry, putRef.current, listName);
-    putRef.current = [];
-  }
 
   return (
     <Drawer
@@ -111,14 +81,11 @@ export function BuyAgainSheet({
           eventDetails.cancel();
           return;
         }
-        if (!nextOpen) {
-          commitPendingHidesRef.current();
-          offerSessionUndo();
-        }
+        if (!nextOpen) opening.sheet?.close();
         onOpenChange(nextOpen);
       }}
       onOpenChangeComplete={(nextOpen) => {
-        if (!nextOpen) setSession((prev) => ({ ...prev, mounted: false }));
+        if (!nextOpen) setOpening((prev) => ({ ...prev, mounted: false }));
       }}
     >
       <SheetContent
@@ -129,17 +96,14 @@ export function BuyAgainSheet({
         // Rise and settle with the keyboard instead of snapping (bottom and max-height follow --kb)
         className="bg-canvas transition-[transform,height,opacity,filter,bottom,max-height] after:bg-canvas [--drawer-content-max-height:min(86dvh,46rem)] data-[swipe-direction=down]:bottom-(--kb,0px) motion-reduce:transition-[transform,height,opacity,filter]"
       >
-        {session.mounted && (
+        {opening.mounted && opening.sheet && (
           <BuyAgainSheetContent
-            key={`${listId}:${session.id}`}
-            listId={listId}
-            listName={listName}
-            viewer={viewer}
+            key={opening.id}
+            sheet={opening.sheet}
+            viewerId={viewer.id}
             keyboardUp={keyboard !== null}
             bodyRef={bodyRef}
             searchRef={searchRef}
-            onPut={handlePut}
-            registerCommitPendingHides={registerCommitPendingHides}
           />
         )}
       </SheetContent>
@@ -148,28 +112,18 @@ export function BuyAgainSheet({
 }
 
 function BuyAgainSheetContent({
-  listId,
-  listName,
-  viewer,
+  sheet,
+  viewerId,
   keyboardUp,
   bodyRef,
   searchRef,
-  onPut,
-  registerCommitPendingHides,
 }: {
-  listId: string;
-  listName: string;
-  viewer: PersonSummary;
+  sheet: BuyAgainSheetOpening;
+  viewerId: string;
   keyboardUp: boolean;
   bodyRef: RefObject<HTMLDivElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
-  onPut: (outcomes: readonly Outcome[]) => void;
-  registerCommitPendingHides: (fn: () => void) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const deferredQuery = useDeferredValue(query);
-  const [includeOtherLists, setIncludeOtherLists] = useState(false);
-  const [editing, setEditing] = useState(false);
   // Gate row animations until after first paint so arrival/filter never fires a burst of pops
   const [ready, setReady] = useState(false);
   // Transient visual cues: pre-existing row hint, ambiguous-Enter hint, and Enter-changed highlight
@@ -186,12 +140,6 @@ function BuyAgainSheetContent({
   // The search field has focus on a touch device: treat the keyboard as up even where
   // visualViewport can't tell (Android resizes the layout viewport along with it)
   const [touchTyping, setTouchTyping] = useState(false);
-  // Freeze "now" once on open so relative cues and rankings never reshuffle mid-session
-  const [now] = useState(() => Temporal.Now.instant());
-
-  const { data: list } = useQuery(listQuery(listId));
-  const history = useQuery(historyQuery()).data ?? NO_HISTORY;
-  const forget = useForgetBuyAgain();
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true));
@@ -202,198 +150,78 @@ function BuyAgainSheetContent({
     return bodyRef.current?.querySelector(`[data-row-key="${CSS.escape(key)}"]`) ?? null;
   }
 
-  /** Keep keyboard and screen-reader users in place when what they were on goes away */
-  function focusIn(key: string, selector: string) {
-    afterPaint(() => rowElement(key)?.querySelector<HTMLElement>(selector)?.focus());
-  }
-
   /** If focus is inside something about to vanish, park it on the list instead of the page */
   function rescueFocusFrom(element: Element | null | undefined) {
     if (element?.contains(document.activeElement)) bodyRef.current?.focus({ preventScroll: true });
   }
 
-  /** After something focused went away, put focus back on the list rather than the sheet itself */
-  function rescueLostFocus() {
-    afterPaint(() => {
-      const active = document.activeElement;
-      if (active === document.body || active?.matches('[data-slot="drawer-popup"]')) {
-        bodyRef.current?.focus({ preventScroll: true });
+  function onEffect(effect: SheetEffect) {
+    switch (effect.kind) {
+      case "announce":
+        // Cleared first, so saying the same thing twice is heard twice
+        setAnnouncement("");
+        afterPaint(() => setAnnouncement(effect.message));
+        break;
+      case "focus-row": {
+        const selector = effect.control === "undo" ? "button" : 'button[aria-label^="Hide"]';
+        afterPaint(() => rowElement(effect.key)?.querySelector<HTMLElement>(selector)?.focus());
+        break;
       }
-    });
-  }
-
-  function flashHint(key: string, name: string) {
-    setAnnouncement(`${name} is already on ${listName}`);
-    hinted.show(key);
-  }
-
-  /** After Enter, show which row it changed: scroll it into view and light it up once */
-  function revealRow(key: string) {
-    fresh.show(key);
-    afterPaint(() => rowElement(key)?.scrollIntoView({ block: "nearest" }));
-  }
-
-  const { pendingHides, collapsingHides, scheduleHide, undoHide, commitAllPendingHides } =
-    usePendingHides({
-      forget,
-      rescueFocusFromRow: (key) => rescueFocusFrom(rowElement(key)),
-      focusRow: focusIn,
-      onAnnounce: setAnnouncement,
-      registerCommitPendingHides,
-    });
-
-  const buyAgain = useBuyAgainFor(listId, now);
-  const {
-    stickyRunningLowOrder,
-    allRunningLowInitiallyOnList,
-    runningLowExpanded,
-    expandRunningLow,
-  } = useStickyRunningLowOrder(listId, buyAgain);
-
-  const trimmedQuery = query.trim();
-  const parsedQuery = trimmedQuery ? parseEntry(trimmedQuery) : null;
-  const parsedDeferred = deferredQuery.trim() ? parseEntry(deferredQuery) : null;
-
-  const catalog = buyAgain.browse({
-    query: parsedDeferred?.name ?? "",
-    includeOtherLists,
-    stickyRunningLowOrder,
-  });
-
-  // O(1) lookup by itemKey instead of scanning list.items per row
-  const openByKey = new Map<string, ShoppingItem>();
-  for (const item of list?.items ?? []) {
-    if (!item.checked) {
-      const key = itemKey(item.name);
-      if (!openByKey.has(key)) openByKey.set(key, item);
+      case "rescue-focus":
+        rescueFocusFrom(
+          effect.from === "undo-bar" ? undoBarRef.current : rowElement(effect.from.row),
+        );
+        break;
+      case "rescue-lost-focus":
+        afterPaint(() => {
+          const active = document.activeElement;
+          if (active === document.body || active?.matches('[data-slot="drawer-popup"]')) {
+            bodyRef.current?.focus({ preventScroll: true });
+          }
+        });
+        break;
+      case "flash":
+        hinted.show(effect.key);
+        break;
+      case "reveal":
+        fresh.show(effect.key);
+        afterPaint(() => rowElement(effect.key)?.scrollIntoView({ block: "nearest" }));
+        break;
+      case "typing-hint":
+        typingHint.show(effect.message);
+        break;
+      case "blur-search":
+        // Close the phone keyboard to show the result; on a computer, stay ready for the next one
+        if (window.matchMedia("(pointer: coarse)").matches) searchRef.current?.blur();
+        break;
+      default:
+        effect satisfies never;
     }
   }
 
-  // Items, not names, so it matches the count on the list page
-  const openCount = list?.items.filter((item) => !item.checked).length ?? 0;
-  // What "Add all" adds: the one definition the dock counts too, less rows being hidden right now
-  const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in pendingHides));
-
-  const {
-    statusOf,
-    bulkUndo,
-    bulkUndoActive,
-    undoBar,
-    lastUndoBar,
-    toggleRow,
-    addAllRunningLow,
-    quickAddParsed,
-    stepRowQuantity,
-  } = useBuyAgainSession({
-    listId,
-    listName,
-    viewer,
-    list,
-    runningLowToAdd: toAdd,
-    undoBarRef,
-    onAnnounce: setAnnouncement,
-    onFlashHint: flashHint,
-    onClearQuery: () => setQuery(""),
-    onPut,
-    rescueFocusFrom,
-    rescueLostFocus,
-  });
-
-  // On a visit where everything running low is already waiting, the card has nothing to act on:
-  // fold it to one line so the past buys you can still add lead the sheet
-  const runningLowCollapsed =
-    allRunningLowInitiallyOnList &&
-    toAdd.length === 0 &&
-    !runningLowExpanded &&
-    !editing &&
-    !trimmedQuery;
+  const view = useBuyAgainSheet(sheet, onEffect);
+  const { trimmedQuery, listName } = view;
 
   /** Measure the sheet while no filter is applied (its natural size, in whatever mode it's in) */
   function lockHeightIfNeeded() {
-    const sheet = sheetRef.current;
-    if (!sheet || (lockedSheet !== null && trimmedQuery)) return;
-    const popup = sheet.closest('[data-slot="drawer-popup"]');
-    const top = popup ? sheet.getBoundingClientRect().top - popup.getBoundingClientRect().top : 0;
-    setLockedSheet({ height: sheet.offsetHeight, top: Math.max(0, Math.round(top)) });
+    const element = sheetRef.current;
+    if (!element || (lockedSheet !== null && trimmedQuery)) return;
+    const popup = element.closest('[data-slot="drawer-popup"]');
+    const top = popup ? element.getBoundingClientRect().top - popup.getBoundingClientRect().top : 0;
+    setLockedSheet({ height: element.offsetHeight, top: Math.max(0, Math.round(top)) });
   }
 
-  /**
-   * Enter in the filter does what the sheet shows it will: the highlighted row (see
-   * `filterEnterTarget`), or the highlighted "Add" card. When several past buys fit, it says to
-   * keep typing and the keyboard stays up.
-   */
-  function addFromSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!list || !enter || !parsedQuery) return;
-    // Close the phone keyboard to show the result; on a computer, stay ready for the next one
-    const search = window.matchMedia("(pointer: coarse)").matches ? searchRef.current : null;
-    if (enter.kind === "item") {
-      search?.blur();
-      const target = enter.item;
-      const key = itemKey(target.name);
-      if (target.onList && !parsedQuery.quantity) {
-        flashHint(key, target.name);
-      } else {
-        toggleRow(target, parsedQuery.quantity ?? null);
-      }
-      setQuery("");
-      revealRow(key);
-    } else if (enter.kind === "add") {
-      search?.blur();
-      quickAddParsed(parsedQuery);
-    } else {
-      // Cleared first, so pressing Enter again is announced again
-      setAnnouncement("");
-      afterPaint(() => setAnnouncement(`${enter.count} past buys fit. Keep typing to pick one`));
-      typingHint.show(`${enter.count} fit · keep typing`);
-    }
-  }
-
-  const loadingList = list === undefined;
-  const showFooter = !editing && !keyboardUp && !touchTyping;
-  // What Enter would do right now, so the sheet can show it before you press it
-  const enter =
-    trimmedQuery && parsedQuery?.name && !editing && list
-      ? filterEnterTarget(
-          catalog.sections.flatMap((section) => section.items),
-          parsedQuery.name,
-        )
-      : null;
-  const typedOnList =
-    enter && parsedQuery?.name && list ? findOnList(list.items, parsedQuery.name) : undefined;
-  // Only mark what Enter would change: on an item already waiting with the same amount, Enter just
-  // says so, and a highlight would promise an action that doesn't happen
-  const enterChangesItem =
-    enter?.kind === "item" &&
-    !(
-      enter.item.onList &&
-      (!parsedQuery?.quantity ||
-        parsedQuery.quantity === openByKey.get(itemKey(enter.item.name))?.quantity)
-    );
-  const enterKey = enter?.kind === "item" && enterChangesItem ? itemKey(enter.item.name) : null;
-  const enterAddsTyped =
-    enter?.kind === "add" &&
-    !(
-      typedOnList &&
-      !typedOnList.checked &&
-      (!parsedQuery?.quantity || parsedQuery.quantity === typedOnList.quantity)
-    );
-  // Offer adding exactly what was typed whenever no past buy has that name
-  const showAddTyped =
-    enter !== null &&
-    parsedQuery?.name !== undefined &&
-    !(enter.kind === "item" && itemKey(enter.item.name) === itemKey(parsedQuery.name));
-  const addTypedCard =
-    showAddTyped && parsedQuery?.name ? (
-      <BuyAgainQuickAddCard
-        name={parsedQuery.name}
-        quantity={parsedQuery.quantity}
-        existing={typedOnList}
-        listName={listName}
-        enterTarget={enterAddsTyped}
-        onAdd={() => quickAddParsed(parsedQuery)}
-      />
-    ) : null;
+  const showFooter = !view.editing && !keyboardUp && !touchTyping;
+  const addTypedCard = view.addTyped ? (
+    <BuyAgainQuickAddCard
+      name={view.addTyped.name}
+      quantity={view.addTyped.quantity}
+      existing={view.addTyped.existing}
+      listName={listName}
+      enterTarget={view.addTyped.enterTarget}
+      onAdd={sheet.addTyped}
+    />
+  ) : null;
 
   return (
     <div
@@ -412,21 +240,18 @@ function BuyAgainSheetContent({
       <SheetEyebrow
         icon={ClockCounterClockwiseIcon}
         actions={
-          history.length > 0 && (
+          view.hasHistory && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => {
-                if (editing) commitAllPendingHides();
-                setEditing((prev) => !prev);
-              }}
+              onClick={() => sheet.setEditing(!view.editing)}
               className={cn(
                 "h-11 rounded-full px-3.5 text-sm font-[700]",
-                editing ? "bg-area-tint text-area-fg" : "text-muted-foreground",
+                view.editing ? "bg-area-tint text-area-fg" : "text-muted-foreground",
               )}
             >
-              {editing ? "Done" : "Edit"}
+              {view.editing ? "Done" : "Edit"}
             </Button>
           )
         }
@@ -441,21 +266,24 @@ function BuyAgainSheetContent({
 
       <BuyAgainSearchBar
         searchRef={searchRef}
-        query={query}
+        query={view.query}
         trimmedQuery={trimmedQuery}
         typingHint={typingHint.value}
         listName={listName}
-        hasOtherLists={catalog.hasOtherLists}
-        includeOtherLists={includeOtherLists}
+        hasOtherLists={view.catalog.hasOtherLists}
+        includeOtherLists={view.includeOtherLists}
         onQueryChange={(value) => {
           lockHeightIfNeeded();
           // New results start at the top, where the best matches are
           if (value.trim() !== trimmedQuery && bodyRef.current) bodyRef.current.scrollTop = 0;
-          setQuery(value);
+          sheet.type(value);
           typingHint.clear();
         }}
-        onClearQuery={() => setQuery("")}
-        onSubmit={addFromSearch}
+        onClearQuery={() => sheet.type("")}
+        onSubmit={(event) => {
+          event.preventDefault();
+          sheet.enter(view.resultsFor);
+        }}
         onFocus={() => {
           lockHeightIfNeeded();
           setTouchTyping(window.matchMedia("(pointer: coarse)").matches);
@@ -463,46 +291,46 @@ function BuyAgainSheetContent({
         onBlur={() => setTouchTyping(false)}
         onSelectScope={(next) => {
           if (bodyRef.current) bodyRef.current.scrollTop = 0;
-          setIncludeOtherLists(next);
+          sheet.showOtherLists(next);
         }}
       />
 
       <div
         ref={bodyRef}
         tabIndex={-1}
-        aria-busy={loadingList || undefined}
+        aria-busy={view.loadingList || undefined}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 outline-none"
       >
         <BuyAgainCatalog
-          loadingList={loadingList}
-          catalog={catalog}
+          loadingList={view.loadingList}
+          catalog={view.catalog}
           listName={listName}
           trimmedQuery={trimmedQuery}
-          includeOtherLists={includeOtherLists}
-          runningLowCollapsed={runningLowCollapsed}
-          runningLowToAddCount={toAdd.length}
-          bulkUndo={bulkUndo}
-          bulkUndoActive={bulkUndoActive}
+          includeOtherLists={view.includeOtherLists}
+          runningLowCollapsed={view.runningLowCollapsed}
+          runningLowToAddCount={view.toAdd.length}
+          bulkUndo={view.bulkUndo}
+          bulkUndoActive={view.bulkUndoActive}
           addTypedCard={addTypedCard}
-          addTypedAtTop={enter?.kind === "add"}
-          now={now}
-          viewerId={viewer.id}
-          openByKey={openByKey}
-          statusOf={statusOf}
+          addTypedAtTop={view.enter?.kind === "add"}
+          now={sheet.now}
+          viewerId={viewerId}
+          openByKey={view.openByKey}
+          statusOf={view.status}
           hintedKey={hinted.value}
           freshKey={fresh.value}
-          enterKey={enterKey}
-          editing={editing}
-          pendingHideKeys={pendingHides}
-          collapsingHideKeys={collapsingHides}
-          typedQuantity={parsedQuery?.quantity ?? null}
-          onShowAllLists={() => setIncludeOtherLists(true)}
-          onExpandRunningLow={expandRunningLow}
-          onAddAllRunningLow={addAllRunningLow}
-          onToggleRow={(entry) => toggleRow(entry, parsedQuery?.quantity ?? null)}
-          onStepQuantity={stepRowQuantity}
-          onHideRow={scheduleHide}
-          onUndoHideRow={undoHide}
+          enterKey={view.enterKey}
+          editing={view.editing}
+          pendingHideKeys={view.hidden}
+          collapsingHideKeys={view.folding}
+          typedQuantity={view.typedQuantity}
+          onShowAllLists={() => sheet.showOtherLists(true)}
+          onExpandRunningLow={sheet.expandRunningLow}
+          onAddAllRunningLow={() => sheet.addAll(view.resultsFor)}
+          onToggleRow={sheet.tap}
+          onStepQuantity={sheet.step}
+          onHideRow={sheet.hide}
+          onUndoHideRow={sheet.undoHide}
         />
       </div>
 
@@ -512,11 +340,11 @@ function BuyAgainSheetContent({
       </p>
 
       <BuyAgainFooter
-        undoBar={undoBar}
-        lastUndoBar={lastUndoBar}
+        undoBar={view.undoBar}
+        lastUndoBar={view.lastUndoBar}
         undoBarRef={undoBarRef}
         showFooter={showFooter}
-        openCount={openCount}
+        openCount={view.openCount}
         listName={listName}
         ready={ready}
       />
