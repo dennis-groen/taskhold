@@ -8,7 +8,14 @@ import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import { couldBeToday } from "./client-today.ts";
-import { isDone, markDone, skip, type ChoreSchedule } from "./chore-schedule.ts";
+import {
+  LAST_DAY,
+  isDone,
+  isFixedDay,
+  markDone,
+  skip,
+  type ChoreSchedule,
+} from "./chore-schedule.ts";
 import * as choresRepo from "./chores.repo.ts";
 import {
   assigneeNotMember,
@@ -17,6 +24,7 @@ import {
   choreNotFound,
   dueDateRequired,
   implausibleToday,
+  notAFixedDay,
   notRepeating,
   nothingToUndo,
 } from "./chores.errors.ts";
@@ -26,6 +34,7 @@ import type {
   ChoreDetail,
   CreateChoreInput,
   Repeat,
+  RepeatInput,
   UpdateChoreInput,
 } from "./chores.schema.ts";
 
@@ -72,13 +81,17 @@ export async function createChoreIn(
   }
 
   await checkChore(householdId, input, tx);
+  checkFixedDay(input.repeat, input.dueOn);
   if ((await choresRepo.countChores(householdId, tx)) >= MAX_CHORES) {
     throw choreLimitReached();
   }
   const inserted = await choresRepo.insertChore({ id, householdId, ...toValues(input) }, tx);
   // Not inserted: a retry that raced its twin, or an id that belongs to another household
   if (!inserted && !(await choresRepo.findChore(ref, tx))) throw choreIdTaken();
-  annotate("chores", { chore_id: id, repeats: input.repeat !== null });
+  annotate("chores", {
+    chore_id: id,
+    repeat_kind: input.repeat ? (input.repeat.kind ?? "rolling") : null,
+  });
   if (inserted) scope.changed();
   return loadDetail(householdId, id, tx);
 }
@@ -86,7 +99,7 @@ export async function createChoreIn(
 export async function updateChore(
   userId: string,
   choreId: string,
-  changes: UpdateChoreInput,
+  edit: UpdateChoreInput,
 ): Promise<ChoreDetail> {
   annotate("chores", { chore_id: choreId });
   return writeChores(userId, async (scope) => {
@@ -95,18 +108,22 @@ export async function updateChore(
     // Locked, so the merged result is checked against what's actually there
     const current = await choresRepo.lockChore(ref, tx);
     if (!current) throw choreNotFound();
+    // An app from before fixed repeats shows a fixed rule as a rolling one, and sends that back
+    // with any edit (a monthly one even as weekly). It can't mean to change a rule it can't show.
+    const fromOlderApp = edit.repeat != null && edit.repeat.kind === undefined;
+    const changes =
+      fromOlderApp && current.repeatKind === "fixed" ? { ...edit, repeat: undefined } : edit;
+    annotate("chores", { kept_fixed_rule: changes !== edit });
 
     const merged = {
-      repeat:
-        changes.repeat !== undefined
-          ? changes.repeat
-          : current.repeatEvery && current.repeatUnit
-            ? { every: current.repeatEvery, unit: current.repeatUnit }
-            : null,
+      repeat: changes.repeat !== undefined ? changes.repeat : repeatOf(current),
       dueOn: changes.dueOn !== undefined ? changes.dueOn : current.dueOn,
       assigneeId: changes.assigneeId ?? null,
     };
     await checkChore(householdId, merged, tx);
+    // Setting a fixed rule anchors it on the due date. Moving only the date, as putting it off
+    // does, keeps the anchor: the chore is back on its days once it's next done.
+    if (changes.repeat !== undefined) checkFixedDay(changes.repeat, merged.dueOn);
 
     // A one-off chore is done when the newest entry in its history is a completion. Entries from
     // when it repeated would make it done the moment it stops, so it starts over without them.
@@ -117,10 +134,7 @@ export async function updateChore(
       ref,
       {
         name: changes.name,
-        ...(changes.repeat !== undefined && {
-          repeatEvery: changes.repeat?.every ?? null,
-          repeatUnit: changes.repeat?.unit ?? null,
-        }),
+        ...(changes.repeat !== undefined && repeatValues(changes.repeat, merged.dueOn)),
         dueOn: changes.dueOn,
         assigneeId: changes.assigneeId,
       },
@@ -294,7 +308,11 @@ export async function findDueChores(
 
 async function checkChore(
   householdId: string,
-  chore: { repeat: Repeat | null; dueOn: Temporal.PlainDate | null; assigneeId: string | null },
+  chore: {
+    repeat: Repeat | RepeatInput | null;
+    dueOn: Temporal.PlainDate | null;
+    assigneeId: string | null;
+  },
   executor?: Executor,
 ) {
   if (chore.repeat && !chore.dueOn) throw dueDateRequired();
@@ -304,6 +322,12 @@ async function checkChore(
   ) {
     throw assigneeNotMember();
   }
+}
+
+/** A fixed rule is set on one of its own days, which becomes its anchor */
+function checkFixedDay(repeat: RepeatInput | null, dueOn: Temporal.PlainDate | null) {
+  if (repeat?.kind !== "fixed" || !dueOn) return;
+  if (!isFixedDay({ ...repeat, anchor: dueOn }, dueOn)) throw notAFixedDay();
 }
 
 async function loadDetail(
@@ -323,8 +347,7 @@ async function loadDetail(
 function toValues(input: CreateChoreInput) {
   return {
     name: input.name,
-    repeatEvery: input.repeat?.every ?? null,
-    repeatUnit: input.repeat?.unit ?? null,
+    ...repeatValues(input.repeat, input.dueOn),
     dueOn: input.dueOn,
     assigneeId: input.assigneeId,
   };
@@ -334,14 +357,10 @@ function toChore(
   record: choresRepo.ChoreRecord,
   latest: choresRepo.CompletionRecord | null,
 ): Chore {
-  const repeat =
-    record.repeatEvery !== null && record.repeatUnit !== null
-      ? { every: record.repeatEvery, unit: record.repeatUnit }
-      : null;
   return {
     id: record.id,
     name: record.name,
-    repeat,
+    repeat: repeatOf(record),
     dueOn: record.dueOn,
     assignee: record.assignee,
     lastCompletion: latest && toCompletion(latest),
@@ -349,14 +368,53 @@ function toChore(
   };
 }
 
+type RepeatColumns = Pick<
+  choresRepo.ChoreRecord,
+  "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor"
+>;
+
+/** A chore's repeat rule, from its columns */
+function repeatOf(columns: RepeatColumns): Repeat | null {
+  const { repeatEvery: every, repeatUnit: unit, repeatDays: days, repeatAnchor: anchor } = columns;
+  if (every === null || unit === null) return null;
+  if (columns.repeatKind === "fixed" && days && anchor) {
+    const [day = LAST_DAY] = days;
+    return unit === "month"
+      ? { kind: "fixed", unit, every: 1, days: [day], anchor }
+      : { kind: "fixed", unit: "week", every, days, anchor };
+  }
+  // A month is only ever fixed (chore_repeat_kind_check)
+  return unit === "month" ? null : { kind: "rolling", every, unit };
+}
+
+/** The columns that hold a repeat rule. A fixed rule is anchored on the due date it's set with. */
+function repeatValues(repeat: RepeatInput | null, dueOn: Temporal.PlainDate | null): RepeatColumns {
+  if (repeat?.kind !== "fixed") {
+    return {
+      repeatEvery: repeat?.every ?? null,
+      repeatUnit: repeat?.unit ?? null,
+      repeatKind: "rolling",
+      repeatDays: null,
+      repeatAnchor: null,
+    };
+  }
+  return {
+    repeatEvery: repeat.every,
+    repeatUnit: repeat.unit,
+    repeatKind: "fixed",
+    repeatDays: [...repeat.days],
+    repeatAnchor: dueOn,
+  };
+}
+
 /** A chore as the schedule rules see it, from its row and the newest entry in its history */
 function scheduleOf(
-  chore: Pick<choresRepo.ChoreRecord, "repeatEvery" | "repeatUnit" | "dueOn">,
+  chore: RepeatColumns & Pick<choresRepo.ChoreRecord, "dueOn">,
   latest: Pick<choresRepo.CompletionRecord, "completedOn" | "skipped"> | null,
 ): ChoreSchedule {
-  const { repeatEvery: every, repeatUnit: unit, dueOn } = chore;
+  const { dueOn } = chore;
   return {
-    repeat: every !== null && unit !== null ? { every, unit } : null,
+    repeat: repeatOf(chore),
     dueOn,
     last: latest && { on: latest.completedOn, skipped: latest.skipped },
   };

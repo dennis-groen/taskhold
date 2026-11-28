@@ -6,12 +6,38 @@
 // It imports nothing at runtime (lint enforces it), so the web app bundles only this file.
 //
 // Due dates are Temporal.PlainDates: calendar days with no time or time zone, so adding days or
-// weeks never trips over a daylight saving change. A repeating chore's next due date counts from
-// the day it was done, not from when it was due, so a household that falls behind doesn't come
-// back to a pile of overdue chores.
+// weeks never trips over a daylight saving change. A rolling chore's next due date counts from the
+// day it was done, not from when it was due, and a fixed chore drops the days it missed, so a
+// household that falls behind doesn't come back to a pile of overdue chores.
 
-/** Every so many days or weeks */
-export type RepeatRule = { every: number; unit: "day" | "week" };
+/**
+ * How a repeating chore comes back. Rolling: every so many days or weeks after it was done. A
+ * rule saved before fixed repeats existed has no `kind`, and is rolling.
+ */
+export type RollingRule = { kind?: "rolling"; every: number; unit: "day" | "week" };
+
+/**
+ * Fixed: on set calendar days. Weekly rules fall on ISO weekdays (1 is Monday) every `every` weeks,
+ * counted from the week of `anchor`, so the rhythm never drifts. Monthly rules fall on one day of
+ * the month, 1 to 28, or -1 for the last day.
+ */
+export type FixedRule =
+  | {
+      kind: "fixed";
+      unit: "week";
+      every: number;
+      days: readonly number[];
+      anchor: Temporal.PlainDate;
+    }
+  | {
+      kind: "fixed";
+      unit: "month";
+      every: 1;
+      days: readonly [number];
+      anchor: Temporal.PlainDate;
+    };
+
+export type RepeatRule = RollingRule | FixedRule;
 
 /** What the rules need to know about a chore */
 export type ChoreSchedule = {
@@ -34,14 +60,20 @@ export type MarkDone =
   | { kind: "done"; dueOn: Temporal.PlainDate | null };
 
 /**
- * Marking the chore done `today`. Doing it again the same day changes nothing, so a double tap or
- * two people at once count once. A skip earlier the same day doesn't count: someone may do it
- * after all.
+ * Marking the chore done `today`. A rolling chore is next due one repeat after today. A fixed one is
+ * next due on its first fixed day after its due date, or after today when it's late: doing it early
+ * counts for the day it was due, and days missed while it was overdue are dropped (see
+ * docs/adr/0002-fixed-repeats-are-anchored.md). Doing it again the same day changes nothing, so a
+ * double tap or two people at once count once. A skip earlier the same day doesn't count: someone
+ * may do it after all.
  */
 export function markDone(chore: ChoreSchedule, today: Temporal.PlainDate): MarkDone {
   const { repeat, last } = chore;
   if (!repeat) return isDone(chore) ? UNCHANGED : { kind: "done", dueOn: chore.dueOn };
   if (last && !last.skipped && last.on.equals(today)) return UNCHANGED;
+  if (repeat.kind === "fixed") {
+    return { kind: "done", dueOn: nextFixedDay(repeat, later(chore.dueOn, today)) };
+  }
   return { kind: "done", dueOn: addRepeat(today, repeat) };
 }
 
@@ -55,14 +87,15 @@ export type Skip =
 
 /**
  * Skipping the chore this time: it moves one repeat on from its due date, or from today when it's
- * overdue, so skipping never leaves it overdue straight away. Skipping twice the same day changes
- * nothing.
+ * overdue, so skipping never leaves it overdue straight away. A fixed chore moves to its next fixed
+ * day after that. Skipping twice the same day changes nothing.
  */
 export function skip(chore: ChoreSchedule, today: Temporal.PlainDate): Skip {
   const { repeat, dueOn, last } = chore;
   if (!repeat || !dueOn) return { kind: "not-repeating" };
   if (last && last.skipped && last.on.equals(today)) return UNCHANGED;
-  const from = Temporal.PlainDate.compare(dueOn, today) < 0 ? today : dueOn;
+  const from = later(dueOn, today);
+  if (repeat.kind === "fixed") return { kind: "moved", dueOn: nextFixedDay(repeat, from) };
   return { kind: "moved", dueOn: addRepeat(from, repeat) };
 }
 
@@ -75,6 +108,42 @@ export function canPutOff(chore: ChoreSchedule, today: Temporal.PlainDate): bool
 
 const UNCHANGED = { kind: "unchanged" } as const;
 
-function addRepeat(date: Temporal.PlainDate, { every, unit }: RepeatRule): Temporal.PlainDate {
+/** A monthly rule's day for the last day of the month, however long the month is */
+export const LAST_DAY = -1;
+
+/** The first fixed day of the rule after `after` */
+export function nextFixedDay(rule: FixedRule, after: Temporal.PlainDate): Temporal.PlainDate {
+  let day = after.add({ days: 1 });
+  // The furthest a rule's next day can be is a year away (every 52 weeks); a rule that finds none
+  // in that time has no days at all, and saying so beats searching forever
+  for (let tries = 0; tries < MAX_GAP_DAYS; tries++) {
+    if (isFixedDay(rule, day)) return day;
+    day = day.add({ days: 1 });
+  }
+  throw new RangeError("This repeat rule falls on no day.");
+}
+
+const MAX_GAP_DAYS = 53 * 7;
+
+/** Whether the rule falls on `day` */
+export function isFixedDay(rule: FixedRule, day: Temporal.PlainDate): boolean {
+  if (rule.unit === "month") {
+    const [wanted] = rule.days;
+    return day.day === (wanted === LAST_DAY ? day.daysInMonth : wanted);
+  }
+  if (!rule.days.includes(day.dayOfWeek)) return false;
+  const weeks = mondayOf(rule.anchor).until(mondayOf(day)).days / 7;
+  return weeks % rule.every === 0;
+}
+
+function mondayOf(day: Temporal.PlainDate): Temporal.PlainDate {
+  return day.subtract({ days: day.dayOfWeek - 1 });
+}
+
+function later(a: Temporal.PlainDate | null, b: Temporal.PlainDate): Temporal.PlainDate {
+  return a && Temporal.PlainDate.compare(a, b) > 0 ? a : b;
+}
+
+function addRepeat(date: Temporal.PlainDate, { every, unit }: RollingRule): Temporal.PlainDate {
   return date.add(unit === "week" ? { weeks: every } : { days: every });
 }

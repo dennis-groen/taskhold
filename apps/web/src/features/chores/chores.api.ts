@@ -1,14 +1,24 @@
-import { api, parseResponse, pathParam, type InferResponseType } from "@/lib/api.ts";
+import {
+  api,
+  parseResponse,
+  pathParam,
+  type InferRequestType,
+  type InferResponseType,
+} from "@/lib/api.ts";
 
 const chores = api.chores;
 
 export type Chore = InferResponseType<typeof chores.$get, 200>["chores"][number];
 export type ChoreDetail = InferResponseType<(typeof chores)[":choreId"]["$get"], 200>["chore"];
+/** A repeat rule as the API answers with it: a fixed one carries its anchor */
 export type Repeat = NonNullable<Chore["repeat"]>;
+/** A repeat rule as it's sent: a fixed one is anchored on the due date it's sent with */
+export type RepeatInput = NonNullable<InferRequestType<typeof chores.$post>["json"]["repeat"]>;
+export type FixedRepeatInput = Extract<RepeatInput, { kind: "fixed" }>;
 
 export type ChoreInput = {
   name: string;
-  repeat: Repeat | null;
+  repeat: RepeatInput | null;
   dueOn: string | null;
   assigneeId: string | null;
 };

@@ -7,7 +7,7 @@ import { useChange, type UndoOffer } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Chore, ChoreInput } from "./chores.api.ts";
-import { scheduleOf } from "./chore-dates.ts";
+import { sameRepeat, scheduleOf } from "./chore-dates.ts";
 import { deleteAfterUndo, useWithoutHeld } from "./chore-delete-hold.ts";
 import { choreChanges, markedDone } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
@@ -141,8 +141,9 @@ function changedFields(chore: Chore, input: ChoreInput): Partial<ChoreInput> {
   if (input.name !== chore.name) changes.name = input.name;
   if (input.dueOn !== chore.dueOn) changes.dueOn = input.dueOn;
   if (input.assigneeId !== (chore.assignee?.id ?? null)) changes.assigneeId = input.assigneeId;
-  if (input.repeat?.every !== chore.repeat?.every || input.repeat?.unit !== chore.repeat?.unit) {
-    changes.repeat = input.repeat;
-  }
+  // A fixed rule moved to another of its days starts its rhythm there, so it's sent again to be
+  // anchored anew. Putting a chore off moves only its date, and keeps the anchor.
+  const movedFixed = input.repeat?.kind === "fixed" && changes.dueOn !== undefined;
+  if (!sameRepeat(input.repeat, chore.repeat) || movedFixed) changes.repeat = input.repeat;
   return changes;
 }

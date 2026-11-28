@@ -1,0 +1,203 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d45eb6cd-0d1a-458a-8557-b60a790210a8",
+  "prevIds": [
+    "e042fe27-0e0b-4123-b2a8-545485ca9033"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "chore_repeat_kind"
+      ],
+      "writes": [
+        "s|enum|public.chore_repeat_kind",
+        "n|enum|public.chore_repeat_kind",
+        "e|enum|public.chore_repeat_kind",
+        "n|type|public.chore_repeat_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "chore_repeat_unit"
+      ],
+      "writes": [
+        "s|enum|public.chore_repeat_unit"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chore",
+        "repeat_kind"
+      ],
+      "writes": [
+        "s|col|public.chore.repeat_kind",
+        "n|col|public.chore.repeat_kind",
+        "e|col|public.chore.repeat_kind"
+      ],
+      "reads": [
+        "n|tbl|public.chore",
+        "n|sch|public",
+        "n|enum|public.chore_repeat_kind"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chore",
+        "repeat_days"
+      ],
+      "writes": [
+        "s|col|public.chore.repeat_days",
+        "n|col|public.chore.repeat_days",
+        "e|col|public.chore.repeat_days"
+      ],
+      "reads": [
+        "n|tbl|public.chore",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chore",
+        "repeat_anchor"
+      ],
+      "writes": [
+        "s|col|public.chore.repeat_anchor",
+        "n|col|public.chore.repeat_anchor",
+        "e|col|public.chore.repeat_anchor"
+      ],
+      "reads": [
+        "n|tbl|public.chore",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "chore"
+      ],
+      "writes": [
+        "s|ck|public.chore.chore_repeat_kind_check",
+        "n|ck|public.chore.chore_repeat_kind_check",
+        "e|ck|public.chore.chore_repeat_kind_check",
+        "n|con|public.chore.chore_repeat_kind_check"
+      ],
+      "reads": [
+        "n|tbl|public.chore",
+        "n|sch|public",
+        "n|col|public.chore.repeat_kind",
+        "n|col|public.chore.repeat_every",
+        "n|col|public.chore.repeat_anchor",
+        "n|col|public.chore.repeat_days",
+        "n|col|public.chore.repeat_unit"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "chore_repeat_kind",
+        "values": [
+          "rolling",
+          "fixed"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore",
+        "name": "repeat_kind",
+        "type": "chore_repeat_kind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'rolling'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore",
+        "name": "repeat_days",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore",
+        "name": "repeat_anchor",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore",
+        "name": "chore_repeat_kind_check",
+        "value": "case when \"repeat_kind\" = 'fixed' then \"repeat_every\" is not null and \"repeat_anchor\" is not null and cardinality(\"repeat_days\") between 1 and 7 and (\"repeat_unit\"::text = 'week' or (\"repeat_unit\"::text = 'month' and \"repeat_every\" = 1 and cardinality(\"repeat_days\") = 1)) else \"repeat_days\" is null and \"repeat_anchor\" is null and \"repeat_unit\"::text is distinct from 'month' end",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"chore_repeat_unit\"]",
+      "set": {
+        "values": [
+          "day",
+          "week",
+          "month"
+        ]
+      }
+    }
+  ]
+}

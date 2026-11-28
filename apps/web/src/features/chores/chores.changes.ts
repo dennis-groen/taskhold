@@ -1,7 +1,8 @@
 // Every change to the household's chores: marking done, putting off and taking either back, and
 // adding, editing, deleting and clearing them (see lib/offline-changes.ts).
 // Everything a change needs travels in its variables, which are saved with it on the device; their
-// shape is part of what a phone may still have waiting, so change it only with care.
+// shape is part of what a phone may still have waiting, so change it only with care. (A repeat rule
+// waiting from before fixed repeats has no `kind`; `anchored` reads it as rolling, as the API does.)
 //
 // All of them are ordered, so an undo can't reach the API before what it undoes.
 import { isDone, markDone, skip } from "@taskhold/api/chore-schedule";
@@ -9,7 +10,7 @@ import { isDone, markDone, skip } from "@taskhold/api/chore-schedule";
 import { defineChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import { scheduleOf } from "./chore-dates.ts";
+import { anchored, scheduleOf } from "./chore-dates.ts";
 import {
   clearDoneChores,
   completeChore,
@@ -146,7 +147,15 @@ export const choreChanges = {
     describe: ({ name }) => `Added ${name}`,
     apply: (list, { id, name, repeat, dueOn, assignee }) => [
       ...list,
-      { id, name, repeat, dueOn, assignee, lastCompletion: null, done: false },
+      {
+        id,
+        name,
+        repeat: anchored(repeat, dueOn),
+        dueOn,
+        assignee,
+        lastCompletion: null,
+        done: false,
+      },
     ],
   }),
 
@@ -208,10 +217,12 @@ function skipped(chore: Chore, person: PersonSummary, on: string): Chore {
 
 /** The chore after an edit, by the API's own rules: a chore that stops repeating starts over */
 function edited(chore: Chore, { changes, assignee }: EditChore): Chore {
-  const { assigneeId, ...fields } = changes;
+  const { assigneeId, repeat, ...fields } = changes;
   const next: Chore = {
     ...chore,
     ...fields,
+    // A fixed rule is anchored on the due date it's set with, as the API does
+    ...(repeat !== undefined && { repeat: anchored(repeat, fields.dueOn ?? chore.dueOn) }),
     ...(assigneeId !== undefined && { assignee: assignee ?? null }),
   };
   // Its history goes when it stops repeating (the API clears it), so it's not done
