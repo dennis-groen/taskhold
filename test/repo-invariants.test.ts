@@ -218,4 +218,65 @@ describe("repository invariants", () => {
     expect(apiDays).toBeGreaterThan(0);
     expect(apiDays).toBe(webDays);
   });
+
+  it("bumps the offline cache VERSION when a change key goes away", () => {
+    const version = readText("apps/web/src/lib/offline-cache.ts").match(
+      /const VERSION = "([^"]+)";/,
+    )?.[1];
+    const keys = listFiles("apps/web/src/features")
+      .filter((file) => file.endsWith(".changes.ts"))
+      .flatMap((file) =>
+        [...readText(file).matchAll(/defineChange\(\s*"([^"]+)",\s*"([^"]+)"/g)].map(
+          ([, area, name]) => `${area}/${name}`,
+        ),
+      )
+      .toSorted();
+
+    const bumped = version !== OFFLINE_CHANGE_KEYS.version;
+
+    expect(version).toBeDefined();
+    expect(
+      {
+        added: keys.filter((key) => !OFFLINE_CHANGE_KEYS.keys.includes(key)),
+        gone: bumped ? [] : OFFLINE_CHANGE_KEYS.keys.filter((key) => !keys.includes(key)),
+      },
+      "added: list them in OFFLINE_CHANGE_KEYS. gone: changes waiting on phones under these keys " +
+        "can't replay, so bump VERSION in apps/web/src/lib/offline-cache.ts, then set " +
+        "OFFLINE_CHANGE_KEYS to the new version and keys",
+    ).toEqual({ added: [], gone: [] });
+  });
 });
+
+// Every defineChange key under the offline cache's current VERSION. A queued change is saved by
+// its key, so a key may only go away together with a VERSION bump (see CODING_STANDARDS.md).
+const OFFLINE_CHANGE_KEYS = {
+  version: "2",
+  keys: [
+    "chores/add",
+    "chores/clear-done",
+    "chores/complete",
+    "chores/due-date",
+    "chores/edit",
+    "chores/put-off",
+    "chores/remove",
+    "chores/skip",
+    "chores/undo",
+    "shopping/add",
+    "shopping/clear-checked",
+    "shopping/create-list",
+    "shopping/delete-list",
+    "shopping/edit",
+    "shopping/forget-history",
+    "shopping/remove",
+    "shopping/rename-list",
+    "shopping/restore",
+    "shopping/toggle",
+    "todos/add",
+    "todos/clear-done",
+    "todos/edit",
+    "todos/move-to-chores",
+    "todos/remove",
+    "todos/restore",
+    "todos/update",
+  ],
+};

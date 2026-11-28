@@ -20,9 +20,13 @@ export async function createHousehold(name: string): Promise<Household> {
 After changing Better Auth plugins or config, regenerate its schema with `pnpm auth:generate`. After any schema change, create and apply a migration:
 
 ```bash
-pnpm db:generate
+pnpm db:generate --name what_changed
 pnpm db:migrate
 ```
+
+Without `--name`, drizzle-kit picks a random one (`spooky_photon`).
+
+Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used in the same transaction, and pending migrations are applied in one. A check constraint or default that compares a column with the new value fails to migrate; compare it as text instead (`${table.repeatUnit}::text = 'month'`, as `chores.table.ts` does). Postgres can't drop an enum value either, so adding one is a one-way door.
 
 ## Tests
 
