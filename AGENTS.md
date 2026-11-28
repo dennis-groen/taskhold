@@ -2,7 +2,7 @@
 
 A phone-first PWA for people who share a household: shared shopping lists, chores with reminders, and private to-dos.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains the layers, data flow and lint rules in full. This file is the short map. [GLOSSARY.md](GLOSSARY.md) holds the domain's words; [apps/web/DESIGN.md](apps/web/DESIGN.md) and [apps/web/PRODUCT.md](apps/web/PRODUCT.md) cover the UI tokens, components, and product constraints.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the layers, data flow and lint rules in full. This file is the short map. [GLOSSARY.md](GLOSSARY.md) holds the domain's words; [docs/features.md](docs/features.md) the rules each feature follows (update it when you change one); [apps/web/DESIGN.md](apps/web/DESIGN.md) and [apps/web/PRODUCT.md](apps/web/PRODUCT.md) cover the UI tokens, components, and product constraints. [CODING_STANDARDS.md](CODING_STANDARDS.md) holds the review rules.
 
 ## Commands
 
@@ -16,7 +16,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
 - `pnpm knip`: dead-code and unused dependency check (also run by `pnpm check`)
-- `pnpm db:generate` then `pnpm db:migrate`: after changing a `*.table.ts`
+- `pnpm db:generate --name <what_changed>` then `pnpm db:migrate`: after changing a `*.table.ts`
 - `pnpm auth:generate`: after changing Better Auth's config; rewrites `auth.table.ts`
 
 ## Layout
@@ -56,7 +56,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - Components: PascalCase file named after the component it exports (`ChoreRow.tsx` exports `ChoreRow`)
 - In a web feature, every `.tsx` goes in `components/` and every `.ts` sits at the feature's root (lint enforces it). No other subfolders
 - Tests sit next to their source as `*.test.ts`
-- Named exports only (lint enforces it; tool configs are exempt). No `index.ts` barrels
+- No `index.ts` barrels
 - No `utils`, `helpers` or `common` files. Name a module by what it does
 - Routes never touch the database; services never touch HTTP objects; features call each other's services, never their repos or routes
 - oxlint ignores a `regex` it can't parse (look-around, a typo) without saying so. After adding a lint rule, write an import that breaks it and check that `pnpm lint` fails
@@ -72,7 +72,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 
 ## Gotchas and invariants
 
-- **Offline persistence compatibility:** Never rename a `defineChange` key or change its `vars` shape without bumping `VERSION` in `apps/web/src/lib/offline-cache.ts`, or queued offline changes on people's phones will be stranded or fail to replay
+- **Older apps:** installed apps keep running the previous build against the new API, and changes made offline wait on phones in their old shape. Design any change to what the API sends or accepts, or to a `defineChange`, for both: see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps)
 - **React Compiler is enabled** (`babel-plugin-react-compiler` in `apps/web`): skip manual `useMemo`/`useCallback` for ordinary renders; use them only when referential stability is needed at an effect or non-React boundary
 - **RPC type flow:** `apps/web` references `apps/api/tsconfig.build.json` (`tsc -b`), so after editing API routes run `pnpm typecheck` from the repo root rather than `tsc --noEmit` inside `apps/web`
 - **CI migration check:** CI runs `pnpm db:generate` and fails if `apps/api/drizzle` becomes dirty; always commit generated migrations with `*.table.ts` changes
