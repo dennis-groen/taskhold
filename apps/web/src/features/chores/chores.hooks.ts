@@ -21,6 +21,7 @@ export function useChores(): Chore[] {
  * Doing a chore: marking it done, skipping it this time, putting it off to tomorrow, and taking
  * the newest of those back. Each shows on screen straight away and offers Undo with a toast that
  * says when it's next due (chore-actions.ts decides what each does and what the toast says).
+ * `on` is today on this device, as the caller showed the chore.
  */
 export function useChoreActions(viewer: PersonSummary) {
   const complete = useChange(choreChanges.complete);
@@ -31,20 +32,20 @@ export function useChoreActions(viewer: PersonSummary) {
   const by = { id: viewer.id, name: viewer.name };
 
   return {
-    /** Marks the chore done today and returns it as it is now. `onUndo` runs if it's taken back. */
-    markDone: (chore: Chore, onUndo?: () => void) => {
-      const on = today();
+    /**
+     * Marks the chore done on `on` (today on this device) and returns it as it is now. `onUndo`
+     * runs if it's taken back.
+     */
+    markDone: (chore: Chore, on: string, onUndo?: () => void) => {
       complete.run({ choreId: chore.id, on, by }, offer(chore, "markDone", on, onUndo));
       return markedDone(chore, by, on);
     },
     /** Moves a repeating chore one repeat on, and says so in its history */
-    skip: (chore: Chore) => {
-      const on = today();
+    skip: (chore: Chore, on: string) => {
       skipChange.run({ choreId: chore.id, today: on, by }, offer(chore, "skip", on));
     },
     /** Moves the chore to tomorrow; nothing goes in its history */
-    putOff: (chore: Chore) => {
-      const on = today();
+    putOff: (chore: Chore, on: string) => {
       const moved = choreActions(chore, on).putOff;
       if (!moved) return;
       putOffChange.run({ choreId: chore.id, dueOn: moved.dueOn }, offer(chore, "putOff", on));

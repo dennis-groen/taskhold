@@ -46,7 +46,7 @@ export function ChoresPage({
   members: Member[];
 }) {
   const chores = useChores();
-  const { markDone: complete, undo } = useChoreActions(viewer);
+  const actions = useChoreActions(viewer);
   const { add, clearDone } = useManageChores(members);
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -75,8 +75,8 @@ export function ChoresPage({
     touched(chore.id);
   }
 
-  function markDone(chore: Chore) {
-    const after = complete(chore, () => hold(chore, null));
+  function tick(chore: Chore) {
+    const after = actions.markDone(chore, today, () => hold(chore, null));
     // Its old place and due date, but done, with this completion ("Done by you today")
     hold(chore, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
@@ -97,11 +97,11 @@ export function ChoresPage({
         : undefined,
     today,
     viewerId: viewer.id,
-    onComplete: () => markDone(chore),
+    onComplete: () => tick(chore),
     settling: settling.has(chore.id),
     onUndo: () => {
       hold(chore, null);
-      undo(chore.id);
+      actions.undo(chore.id);
     },
     onOpen: () => setOpenId(chore.id),
   });
@@ -211,8 +211,8 @@ export function ChoresPage({
         members={members}
         viewer={viewer}
         today={today}
-        onComplete={markDone}
-        onUndo={undo}
+        onComplete={tick}
+        onUndo={actions.undo}
         onClose={() => setOpenId(null)}
       />
     </>

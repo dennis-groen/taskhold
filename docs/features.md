@@ -48,7 +48,7 @@ What each part of the app does and the rules behind it. The [README](../README.m
 - Due dates are plain dates (`YYYY-MM-DD`), with no time or timezone. "Today" and "overdue" follow the clock on each person's device, and the device sends its date when marking a chore done. The API accepts only a date within a day of the UTC date, which covers every timezone.
 - The page groups chores into Overdue, Today, This week, Later and Anytime, with filters for All, Mine and Anyone.
 - Ticking a chore shows a toast with Undo for a few seconds. Later, the most recent completion can still be undone from the chore's sheet for a day, which puts its due date back. Older history can't be changed.
-- Marking done, skipping and putting off each say what they did in a toast with Undo. Marking a repeating chore done and skipping one both say when it's next due the same way ("Next due tomorrow, Tue 10 Nov"). Which of these a chore offers right now, what each does, the toast's words and the day-long Undo in the sheet are all decided in one place, `features/chores/chore-actions.ts`, from the API's schedule rules.
+- Skipping and putting off show a toast with Undo too. After marking a repeating chore done or skipping it, the toast says when it's next due the same way ("Next due tomorrow, Tue 10 Nov").
 - Doing a chore again on the same day changes nothing, so a double tap or two people at once count once.
 - Done one-off chores collapse into "Done"; "Clear done" removes them.
 - The app may choose a new chore's id (`POST /api/chores` takes an optional `id`), so an add that is sent twice makes one chore, and deleting a chore that is already gone answers 204 like to-dos do.

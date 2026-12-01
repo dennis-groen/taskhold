@@ -266,7 +266,7 @@ function ReadView({
                   title="Skip this time"
                   sub={`Next due ${shortDate(skipping.dueOn)}`}
                   onClick={() => {
-                    actions.skip(chore);
+                    actions.skip(chore, today);
                     onClose();
                   }}
                 />
@@ -276,7 +276,7 @@ function ReadView({
                   title="Put off"
                   sub="Due tomorrow"
                   onClick={() => {
-                    actions.putOff(chore);
+                    actions.putOff(chore, today);
                     onClose();
                   }}
                 />
