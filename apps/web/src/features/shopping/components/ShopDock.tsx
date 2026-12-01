@@ -197,7 +197,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
               chips={chipRow.chips}
               label={chipRow.label}
               onTap={tapChip}
-              toggles={!isTyping}
+              toggles={chipRow.toggles}
               className="px-1"
             />
           </div>

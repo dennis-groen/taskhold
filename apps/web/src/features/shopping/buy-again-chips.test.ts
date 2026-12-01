@@ -170,6 +170,15 @@ describe("the Buy again chips", () => {
     expect(onList(queryClient, "Milk")?.checked).toBe(false);
   });
 
+  it("leaves out what this visit put back on the list, so a tap never ticks it again", async () => {
+    const milk = item({ id: "milk", name: "Milk", checked: true, checkedBy: sam });
+    const { queryClient, row } = setup([milk]);
+    expect(row().tap("Milk")).toMatchObject({ kind: "unticked" });
+    await settled(queryClient);
+    expect(row().chips.map((chip) => chip.name)).toEqual(["Bread", "Butter"]);
+    expect(row().addable).toBe(2);
+  });
+
   it("shows no more than the limit", () => {
     const { row } = setup();
     expect(row({ limit: 2 }).chips.map((chip) => chip.name)).toEqual(["Milk", "Bread"]);

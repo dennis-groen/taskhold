@@ -66,7 +66,7 @@ In dark mode, area slabs drop about 30% chroma while brightness moves to text (`
 - `tick-label` utility: put it on the inline text of a row, with `data-done` when done, and the strike-through draws across the words.
 - Shopping categories each have a Phosphor duotone icon (`features/shopping/category-icons.ts`).
 - `ShoppingItemRow` (`features/shopping/components/ShoppingItemRow.tsx`): tapping the item name or amount opens the edit sheet; the round tick sits on the right under the thumb (or left in left-handed mode). Ticked items show "You" or the housemate's first name beside the tick plus `MemberMark`; unticked items someone else added show "Added by Sam" under the name.
-- `ShopDock`, `BuyAgainChips`, and `BuyAgainSheet` (`features/shopping/components/`): on a list, `ShopDock` provides quick add ("2 milk") with a live aisle preview card, duplicate clash card, an expandable sideways-scrolling row of toggleable `BuyAgainChips` while focused or typing, and a button to open the full `BuyAgainSheet` restock catalog.
+- `ShopDock`, `BuyAgainChips`, and `BuyAgainSheet` (`features/shopping/components/`): on a list, `ShopDock` provides quick add ("2 milk") with a live aisle preview card, duplicate clash card, an expandable sideways-scrolling row of toggleable `BuyAgainChips` while focused or typing, and a button to open the full `BuyAgainSheet` restock catalog. `BuyAgainChips` also shows on an empty list's launchpad (wrapped onto several lines, with "Add these N") and on the overview; what a chip tap does in all three is `buy-again-chips.ts`'s.
 
 ## Toasts
 

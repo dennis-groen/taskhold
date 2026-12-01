@@ -9,8 +9,7 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import { buyAgainFor } from "./buy-again.ts";
 import { parseEntry } from "./item-entry.ts";
-import { listEntry, type Outcome, type PutOptions } from "./list-entry.ts";
-import { offerUndoAll } from "./list-entry.hooks.ts";
+import { listEntry, offerUndoAll, type Outcome, type PutOptions } from "./list-entry.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
 export type BuyAgainChip = {
@@ -36,6 +35,8 @@ export type BuyAgainChipRow = {
   chips: BuyAgainChip[];
   /** Names the row for screen readers */
   label: string;
+  /** Chips say whether they're added, and a tap on an added one takes it back. Not while typing. */
+  toggles: boolean;
   /**
    * A tap on a chip: takes back what this visit added, or else puts it on the list. While typing
    * it always puts, with the typed amount.
@@ -75,10 +76,12 @@ export function buyAgainChips(
   return {
     chips,
     label: isTyping ? "Bought before" : "Buy again",
+    toggles: !isTyping,
 
     tap: (name) =>
-      (isTyping ? null : entry.takeBack(name)) ??
-      entry.put({ name, quantity: typedQuantity }, { onClash, usualQuantity: usual(name) }),
+      isTyping
+        ? entry.put({ name, quantity: typedQuantity }, { onClash, usualQuantity: usual(name) })
+        : entry.tap(name, usual(name), onClash),
 
     addable: toAdd.length,
 

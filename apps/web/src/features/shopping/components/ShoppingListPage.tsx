@@ -371,7 +371,7 @@ function EmptyListRestock({
             onTap={(name) => {
               chipRow.tap(name);
             }}
-            toggles
+            toggles={chipRow.toggles}
             wrap
             className="mt-3.5"
           />
