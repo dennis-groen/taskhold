@@ -1,43 +1,64 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 
-import { skip } from "@taskhold/api/chore-schedule";
-
-import { dueGroup, dueLabel, today } from "@/lib/dates.ts";
-import { useChange, type UndoOffer } from "@/lib/offline-changes.ts";
+import { dueGroup, today } from "@/lib/dates.ts";
+import { useChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Chore, ChoreInput } from "./chores.api.ts";
-import { sameRepeat, scheduleOf } from "./chore-dates.ts";
+import { actionToast, choreActions, type ChoreAction } from "./chore-actions.ts";
+import { sameRepeat } from "./chore-dates.ts";
 import { deleteAfterUndo, useWithoutHeld } from "./chore-delete-hold.ts";
 import { choreChanges, markedDone } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
 
-/**
- * The household's chores, plus marking them done and taking that back. Marking done shows on
- * screen straight away and is rolled back if the API rejects it (see chores.changes.ts).
- */
-export function useChores(viewer: PersonSummary) {
+/** The household's chores, waiting for them to load */
+export function useChores(): Chore[] {
   const { data: all } = useSuspenseQuery(choresQuery());
-  const chores = useWithoutHeld(all);
+  return useWithoutHeld(all);
+}
+
+/**
+ * Doing a chore: marking it done, skipping it this time, putting it off to tomorrow, and taking
+ * the newest of those back. Each shows on screen straight away and offers Undo with a toast that
+ * says when it's next due (chore-actions.ts decides what each does and what the toast says).
+ * `on` is today on this device, as the caller showed the chore.
+ */
+export function useChoreActions(viewer: PersonSummary) {
   const complete = useChange(choreChanges.complete);
+  const skipChange = useChange(choreChanges.skip);
+  const putOffChange = useChange(choreChanges.putOff);
   const undo = useChange(choreChanges.undo);
+  // Only what the list shows about a person, since a change is saved on the device
+  const by = { id: viewer.id, name: viewer.name };
 
   return {
-    chores,
     /**
-     * Marks the chore done today. Returns the chore as it is now. `undoOffer` words the Undo
-     * notice from that; nothing is offered when the chore was done already.
+     * Marks the chore done on `on` (today on this device) and returns it as it is now. `onUndo`
+     * runs if it's taken back.
      */
-    complete: (chore: Chore, undoOffer?: (after: Chore) => UndoOffer) => {
-      const on = today();
-      // Only what the list shows about a person, since a change is saved on the device
-      const by = { id: viewer.id, name: viewer.name };
-      const after = markedDone(chore, by, on);
-      complete.run({ choreId: chore.id, on, by }, undoOffer?.(after));
-      return after;
+    markDone: (chore: Chore, on: string, onUndo?: () => void) => {
+      complete.run({ choreId: chore.id, on, by }, offer(chore, "markDone", on, onUndo));
+      return markedDone(chore, by, on);
     },
+    /** Moves a repeating chore one repeat on, and says so in its history */
+    skip: (chore: Chore, on: string) => {
+      skipChange.run({ choreId: chore.id, today: on, by }, offer(chore, "skip", on));
+    },
+    /** Moves the chore to tomorrow; nothing goes in its history */
+    putOff: (chore: Chore, on: string) => {
+      const moved = choreActions(chore, on).putOff;
+      if (!moved) return;
+      putOffChange.run({ choreId: chore.id, dueOn: moved.dueOn }, offer(chore, "putOff", on));
+    },
+    /** Takes back the newest entry in the chore's history */
     undo: (choreId: string) => undo.run(choreId),
   };
+}
+
+/** The Undo toast for `action`, with `onUndo` run first when it's taken back */
+function offer(chore: Chore, action: ChoreAction, on: string, onUndo?: () => void) {
+  const toast = actionToast(chore, action, on);
+  return toast ? { ...toast, onUndo } : undefined;
 }
 
 /** The household's chores once they've loaded, for pages that don't wait for them (empty until then) */
@@ -51,35 +72,6 @@ export function useOverdueCount(): number {
   const chores = useChoreList();
   const on = today();
   return chores.filter((chore) => !chore.done && dueGroup(chore.dueOn, on) === "overdue").length;
-}
-
-/**
- * Putting a chore off: to tomorrow, which moves the date and nothing else, or skipping it this
- * time, which moves a repeating chore one interval on and says so in its history. Both offer Undo.
- */
-export function usePutOff(viewer: PersonSummary) {
-  const putOff = useChange(choreChanges.putOff);
-  const skipChange = useChange(choreChanges.skip);
-
-  return {
-    /** `on` is today on this device */
-    tomorrow: (chore: Chore, on: string) =>
-      putOff.run(
-        {
-          choreId: chore.id,
-          dueOn: Temporal.PlainDate.from(on).add({ days: 1 }).toString(),
-        },
-        { message: `${chore.name} moved to tomorrow` },
-      ),
-    skip: (chore: Chore, on: string) => {
-      const moved = skip(scheduleOf(chore), Temporal.PlainDate.from(on));
-      const detail = moved.kind === "moved" ? dueLabel(moved.dueOn.toString(), on) : undefined;
-      skipChange.run(
-        { choreId: chore.id, today: on, by: { id: viewer.id, name: viewer.name } },
-        { message: `${chore.name} skipped`, detail },
-      );
-    },
-  };
 }
 
 type Assignee = NonNullable<Chore["assignee"]>;

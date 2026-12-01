@@ -5,11 +5,12 @@
 // waiting from before fixed repeats has no `kind`; `anchored` reads it as rolling, as the API does.)
 //
 // All of them are ordered, so an undo can't reach the API before what it undoes.
-import { isDone, markDone, skip } from "@taskhold/api/chore-schedule";
+import { isDone } from "@taskhold/api/chore-schedule";
 
 import { defineChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
+import { choreActions } from "./chore-actions.ts";
 import { anchored, scheduleOf } from "./chore-dates.ts";
 import {
   clearDoneChores,
@@ -198,11 +199,11 @@ export const choreChanges = {
 
 /** The chore after `person` marks it done on `on`, by the API's own rules */
 export function markedDone(chore: Chore, person: PersonSummary, on: string): Chore {
-  const done = markDone(scheduleOf(chore), Temporal.PlainDate.from(on));
-  if (done.kind === "unchanged") return chore;
+  const done = choreActions(chore, on).markDone;
+  if (!done) return chore;
   return {
     ...chore,
-    dueOn: done.dueOn?.toString() ?? null,
+    dueOn: done.dueOn,
     done: chore.repeat === null,
     lastCompletion: shownEntry(person, on, false),
   };
@@ -210,9 +211,9 @@ export function markedDone(chore: Chore, person: PersonSummary, on: string): Cho
 
 /** The chore after `person` skips it on `on`, by the API's own rules */
 function skipped(chore: Chore, person: PersonSummary, on: string): Chore {
-  const moved = skip(scheduleOf(chore), Temporal.PlainDate.from(on));
-  if (moved.kind !== "moved") return chore;
-  return { ...chore, dueOn: moved.dueOn.toString(), lastCompletion: shownEntry(person, on, true) };
+  const moved = choreActions(chore, on).skip;
+  if (!moved) return chore;
+  return { ...chore, dueOn: moved.dueOn, lastCompletion: shownEntry(person, on, true) };
 }
 
 /** The chore after an edit, by the API's own rules: a chore that stops repeating starts over */
