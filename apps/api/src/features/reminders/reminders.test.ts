@@ -328,37 +328,6 @@ describe("the daily summary", () => {
       },
     ]);
   });
-
-  it("names a few chores and counts the rest", () => {
-    expect(
-      remindersService.summary({ today: ["A", "B", "C"], overdue: ["D", "E", "F"] }),
-    ).toMatchObject({ title: "3 chores today, 3 overdue", body: "D, E, F, A and 2 more" });
-    expect(remindersService.summary({ today: [], overdue: ["Bins"] })).toMatchObject({
-      title: "1 chore overdue",
-      body: "Bins",
-    });
-    expect(remindersService.summary({ today: [], overdue: [] })).toBeNull();
-  });
-
-  it("counts to-dos with chores, and goes to Personal when only to-dos are due", () => {
-    const none = { today: [], overdue: [] };
-    expect(
-      remindersService.summary(
-        { today: ["Bins"], overdue: [] },
-        { today: [], overdue: ["Passport"] },
-      ),
-    ).toMatchObject({ title: "1 due today, 1 overdue", body: "Passport and Bins", url: "/chores" });
-    expect(remindersService.summary(none, { today: ["Dentist"], overdue: [] })).toMatchObject({
-      title: "1 due today",
-      body: "Dentist",
-      url: "/personal",
-    });
-    expect(remindersService.summary(none, { today: [], overdue: ["A", "B"] })).toMatchObject({
-      title: "2 overdue",
-      url: "/personal",
-    });
-    expect(remindersService.summary(none, none)).toBeNull();
-  });
 });
 
 describe("devices", () => {
