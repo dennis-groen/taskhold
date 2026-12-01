@@ -9,7 +9,8 @@ import { cn } from "cn";
 
 import { categorize } from "../categories.ts";
 import { parseEntry, type Entry } from "../item-entry.ts";
-import { nextAmount, type Clash, type ClashChoice } from "../list-entry.ts";
+import { nextAmount, type Clash, type ClashChoice, type Outcome } from "../list-entry.ts";
+import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useListEntry } from "../list-entry.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
@@ -116,23 +117,14 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   const runningLowCount = useBuyAgainFor(listId, foregroundNow).runningLowToAdd().length;
   const entry = typed.trim() ? parseEntry(typed) : null;
   const isTyping = Boolean(entry?.name);
-  const suggestions = useBuyAgainFor(listId).offer(entry?.name ?? "", listEntry.addedIds);
-  const chips = suggestions.map(({ name, quantity }) => ({
-    name,
-    added: !isTyping && listEntry.status(name) === "added",
-    quantity: isTyping ? (entry?.quantity ?? quantity) : quantity,
-  }));
+  const chipRow = useBuyAgainChips(listId, viewer, { typed, onClash: "ask" });
   // Keep the dock slim while ticking items in the aisle; reveal quick chips once focused or typing
   const showChips = isTyping || focused;
   // The clash card follows housemates' changes while it's up
   const clashing = clash && list?.items.find((item) => item.id === clash.item.id);
 
   /** Something the list has already isn't added twice: the clash card asks what to do */
-  function addEntry(
-    next: Entry,
-    { focus = true, usualQuantity = null }: { focus?: boolean; usualQuantity?: string | null } = {},
-  ) {
-    const outcome = listEntry.put(next, { onClash: "ask", usualQuantity });
+  function showOutcome(outcome: Outcome, { focus }: { focus: boolean }) {
     setClash(outcome.kind === "clash" ? outcome : null);
     setTyped("");
     if (focus) inputRef.current?.focus();
@@ -140,21 +132,13 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (entry?.name) addEntry(entry);
+    if (entry?.name) showOutcome(listEntry.put(entry, { onClash: "ask" }), { focus: true });
   }
 
-  function pickChip(name: string) {
-    const usualQuantity = suggestions.find((item) => item.name === name)?.quantity ?? null;
-    addEntry(
-      { name, quantity: isTyping ? (entry?.quantity ?? null) : null },
-      // Idle chips shouldn't pop up the keyboard when the input wasn't focused; BuyAgainChips's
-      // preventDefault on mousedown already keeps it up when it was
-      { focus: isTyping, usualQuantity },
-    );
-  }
-
-  function undoChip(name: string) {
-    listEntry.takeBack(name);
+  function tapChip(name: string) {
+    // Idle chips shouldn't pop up the keyboard when the input wasn't focused; BuyAgainChips's
+    // preventDefault on mousedown already keeps it up when it was
+    showOutcome(chipRow.tap(name), { focus: isTyping });
   }
 
   function openRestock() {
@@ -177,7 +161,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
 
   if (!list) return null;
 
-  const chipsVisible = showChips && chips.length > 0;
+  const chipsVisible = showChips && chipRow.chips.length > 0;
 
   return (
     <>
@@ -210,10 +194,10 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
         >
           <div className="min-h-0 overflow-hidden" inert={!chipsVisible}>
             <BuyAgainChips
-              chips={chips}
-              label={isTyping ? "Bought before" : "Buy again"}
-              onPick={pickChip}
-              onUndo={isTyping ? undefined : undoChip}
+              chips={chipRow.chips}
+              label={chipRow.label}
+              onTap={tapChip}
+              toggles={!isTyping}
               className="px-1"
             />
           </div>

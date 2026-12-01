@@ -6,10 +6,8 @@ import {
   BasketIcon,
   CaretRightIcon,
   CheckCircleIcon,
-  CheckIcon,
   ClockCounterClockwiseIcon,
   ConfettiIcon,
-  PlusIcon,
 } from "@/components/icons.ts";
 import { CompactHeader } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
@@ -17,12 +15,13 @@ import { Button } from "@/components/ui/button";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
+import type { BuyAgainChipRow } from "../buy-again-chips.ts";
+import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import type { Category } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import type { ItemChanges } from "../shopping.changes.ts";
 import {
   namesOf,
-  useBuyAgainFor,
   useBuyAgainHistoryCount,
   usePendingToggleIds,
   useShoppingList,
@@ -34,7 +33,7 @@ import {
   sameCategories,
   type FoldState,
 } from "../shopping-items.ts";
-import { offerUndoAll, useListEntry } from "../list-entry.hooks.ts";
+import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { CategorySection } from "./CategorySection.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
@@ -44,6 +43,9 @@ import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
+
+/** How many past buys an empty list's launchpad offers */
+const LAUNCHPAD_CHIPS = 10;
 
 /**
  * One list, made for the aisle: a compact bar keeps rows on screen, each supermarket section
@@ -67,8 +69,7 @@ export function ShoppingListPage() {
   // Set by "Clear ticked", so the empty list congratulates instead of asking for a first item
   const [finished, setFinished] = useState(false);
   const [restockOpen, setRestockOpen] = useState(false);
-  const listEntry = useListEntry(listId, user);
-  const suggestions = useBuyAgainFor(listId).offer("", listEntry.addedIds);
+  const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
   const historyCount = useBuyAgainHistoryCount();
   // Keep the empty-list launchpad open while you tap several items in a row, instead of vanishing
   // after the first tap. Also re-arms if a list empties while open, and resets when switching lists.
@@ -200,20 +201,7 @@ export function ShoppingListPage() {
             <EmptyListRestock
               listName={list.name}
               hasItems={list.items.length > 0}
-              chips={suggestions.slice(0, 10).map(({ name, quantity }) => ({
-                name,
-                quantity,
-                added: listEntry.status(name) === "added",
-              }))}
-              onToggleOne={(name, quantity) => {
-                listEntry.tap(name, quantity);
-              }}
-              onAddAll={() => {
-                const all = listEntry.putAll(
-                  suggestions.slice(0, 10).filter((item) => listEntry.status(item.name) === null),
-                );
-                offerUndoAll(listEntry, all.outcomes, list.name);
-              }}
+              chipRow={chipRow}
               onBrowseAll={() => setRestockOpen(true)}
               onDismiss={() => setLaunchpadState({ listId, open: false })}
             />
@@ -312,21 +300,17 @@ export function ShoppingListPage() {
 function EmptyListRestock({
   listName,
   hasItems,
-  chips,
-  onToggleOne,
-  onAddAll,
+  chipRow,
   onBrowseAll,
   onDismiss,
 }: {
   listName: string;
   hasItems: boolean;
-  chips: readonly { name: string; quantity: string | null; added: boolean }[];
-  onToggleOne: (name: string, quantity: string | null) => void;
-  onAddAll: () => void;
+  chipRow: BuyAgainChipRow;
   onBrowseAll: () => void;
   onDismiss: () => void;
 }) {
-  const unaddedCount = chips.filter((chip) => !chip.added).length;
+  const { chips } = chipRow;
   return (
     <section
       aria-labelledby="empty-restock-heading"
@@ -381,52 +365,28 @@ function EmptyListRestock({
 
       {chips.length > 0 && (
         <>
-          <ul aria-label="Past buys to add" className="mt-3.5 flex flex-wrap gap-2">
-            {chips.map(({ name, quantity, added }) => (
-              <li key={name}>
-                <Button
-                  type="button"
-                  variant="chip"
-                  // One fixed name; "pressed" alone says it's been added
-                  aria-pressed={added}
-                  aria-label={quantity ? `Add ${quantity} ${name}` : `Add ${name}`}
-                  onClick={() => onToggleOne(name, quantity)}
-                  className="max-w-60 gap-1.5 pr-4 pl-3 aria-pressed:font-medium active:scale-[0.96] motion-reduce:active:scale-100"
-                >
-                  {added ? (
-                    <CheckIcon
-                      weight="bold"
-                      aria-hidden
-                      className="size-4 shrink-0 text-area-fg animate-[check-pop_220ms_var(--ease-out)] motion-reduce:animate-none"
-                    />
-                  ) : (
-                    <PlusIcon weight="bold" aria-hidden className="size-4 shrink-0 text-area-fg" />
-                  )}
-                  <span className="truncate">{name}</span>
-                  {quantity && (
-                    <span
-                      className={cn(
-                        "max-w-24 shrink-0 truncate text-xs font-semibold tabular-nums",
-                        added ? "text-primary-soft-foreground/80" : "text-muted-foreground",
-                      )}
-                    >
-                      · {quantity}
-                    </span>
-                  )}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <BuyAgainChips
+            chips={chips}
+            label="Past buys to add"
+            onTap={(name) => {
+              chipRow.tap(name);
+            }}
+            toggles
+            wrap
+            className="mt-3.5"
+          />
 
-          {unaddedCount >= 2 && (
+          {chipRow.addable >= 2 && (
             <Button
               type="button"
               variant="soft"
               size="lg"
-              onClick={onAddAll}
+              onClick={() => {
+                chipRow.addAll();
+              }}
               className="mt-4 w-full rounded-2xl"
             >
-              Add these {unaddedCount}
+              Add these {chipRow.addable}
             </Button>
           )}
         </>
