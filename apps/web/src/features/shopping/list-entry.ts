@@ -5,6 +5,7 @@
 // Undo. Components only show the outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
+import { inform, offerUndo } from "@/lib/feedback.ts";
 import { runChange, type Change } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
@@ -60,9 +61,9 @@ export type ListEntry = {
   takeBack: (name: string) => Outcome | null;
   /**
    * A tap on a chip or a row: takes back what this visit did to it, or else puts it on the list
-   * with its usual amount, settling a clash
+   * with its usual amount, settling a clash unless asked to ask
    */
-  tap: (name: string, usualQuantity: string | null) => Outcome;
+  tap: (name: string, usualQuantity: string | null, onClash?: PutOptions["onClash"]) => Outcome;
   /** Whether this visit added or unticked it, and it's still waiting */
   status: (name: string) => "added" | "unticked" | null;
   /** The items this visit added that are still waiting */
@@ -331,8 +332,8 @@ export function listEntry(
 
     takeBack,
 
-    tap: (name, usualQuantity) =>
-      takeBack(name) ?? put({ name, quantity: null }, { onClash: "settle", usualQuantity }),
+    tap: (name, usualQuantity, onClash = "settle") =>
+      takeBack(name) ?? put({ name, quantity: null }, { onClash, usualQuantity }),
 
     status: (name) => remembered(itemKey(name))?.kind ?? null,
 
@@ -351,6 +352,28 @@ export function listEntry(
 
     hold: () => store.hold(listId),
   };
+}
+
+/**
+ * "Added 3 to Groceries · Undo" for what was put on the list, counting only what Undo would still
+ * take back. Says so afterwards when someone had changed some of them meanwhile.
+ */
+export function offerUndoAll(
+  entry: Pick<ListEntry, "undoable" | "undo">,
+  outcomes: readonly Outcome[],
+  listName: string,
+): void {
+  const still = entry.undoable(outcomes);
+  if (still.length === 0) return;
+  offerUndo(`Added ${still.length} to ${listName}`, () => {
+    const taken = entry.undo(still);
+    if (taken < still.length) {
+      inform(
+        `Took ${taken} of ${still.length} back off ${listName}`,
+        "Someone changed the others since.",
+      );
+    }
+  });
 }
 
 /** The item an outcome changed, if it changed one */

@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import type { Housemate } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { useListEntry } from "../list-entry.hooks.ts";
+import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import type { ShoppingListSummary } from "../shopping.api.ts";
-import { useBuyAgainFor, useBuyAgainHistoryCount, useManageLists } from "../shopping.hooks.ts";
+import { useBuyAgainHistoryCount, useManageLists } from "../shopping.hooks.ts";
 import { listsQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
@@ -168,14 +168,7 @@ function BuyAgainForList({
 }) {
   const { user } = householdRoute.useRouteContext();
   const [restockOpen, setRestockOpen] = useState(false);
-  const listEntry = useListEntry(target.id, user);
-  const suggestions = useBuyAgainFor(target.id).offer("", listEntry.addedIds);
-
-  const chips = suggestions.map(({ name, quantity }) => ({
-    name,
-    quantity,
-    added: listEntry.status(name) === "added",
-  }));
+  const chipRow = useBuyAgainChips(target.id, user);
 
   return (
     <section aria-labelledby="buy-again-heading" className="mt-8">
@@ -197,15 +190,14 @@ function BuyAgainForList({
         </div>
         <ListPicker lists={lists} value={target.id} onChange={onPick} />
       </div>
-      {chips.length > 0 ? (
+      {chipRow.chips.length > 0 ? (
         <BuyAgainChips
-          chips={chips}
-          onPick={(name) => {
-            listEntry.tap(name, suggestions.find((item) => item.name === name)?.quantity ?? null);
+          chips={chipRow.chips}
+          label={chipRow.label}
+          onTap={(name) => {
+            chipRow.tap(name);
           }}
-          onUndo={(name) => {
-            listEntry.takeBack(name);
-          }}
+          toggles={chipRow.toggles}
           className="-mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
         />
       ) : (

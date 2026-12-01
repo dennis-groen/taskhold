@@ -20,8 +20,7 @@ import {
 } from "./buy-again.ts";
 import { findOnList, itemKey, parseEntry, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
-import { listEntry, type Outcome } from "./list-entry.ts";
-import { offerUndoAll } from "./list-entry.hooks.ts";
+import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";

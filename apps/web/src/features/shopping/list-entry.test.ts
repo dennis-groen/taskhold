@@ -27,7 +27,11 @@ vi.mock("./shopping.api.ts", () => ({
   fetchList: vi.fn(),
   fetchLists: vi.fn(),
 }));
-vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
+vi.mock("@/lib/feedback.ts", () => ({
+  changeFailed: vi.fn(),
+  offerUndo: vi.fn(),
+  inform: vi.fn(),
+}));
 
 const me = { id: "me", name: "Me" };
 const sam = { id: "sam", name: "Sam Field" };

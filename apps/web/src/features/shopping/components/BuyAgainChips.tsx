@@ -4,33 +4,31 @@ import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-export type BuyAgainChip = {
-  name: string;
-  /** True when tapped in this session and still waiting on the list; tapping again takes it off */
-  added?: boolean;
-  /** Quantity carried from what's being typed, or the item's usual quantity */
-  quantity?: string | null;
-};
+import type { BuyAgainChip } from "../buy-again-chips.ts";
 
 /**
- * Past buys as a row of 44px chips. Tapping one adds it; when `onUndo` is passed, a tapped chip
- * stays in place as "✓ Name" so neighbouring chips don't jump under the thumb (with fixed font
- * weight so width never shifts), and tapping again takes it back off. A tap doesn't take focus
- * from a field nearby, so the keyboard stays up. Edges only fade when more is scrolled off that side.
+ * Past buys as 44px chips, in one scrolling row or wrapped. What a tap does is the caller's (see
+ * buy-again-chips.ts). An added chip stays in place as "✓ Name" so neighbouring chips don't jump
+ * under the thumb (with fixed font weight so width never shifts); with `toggles` it also says it's
+ * pressed. A tap doesn't take focus from a field nearby, so the keyboard stays up. A row's edges
+ * only fade when more is scrolled off that side.
  */
 export function BuyAgainChips({
   chips,
-  onPick,
-  onUndo,
-  label = "Buy again",
+  onTap,
+  toggles = false,
+  wrap = false,
+  label,
   className,
 }: {
   chips: readonly BuyAgainChip[];
-  onPick: (name: string) => void;
-  /** When set, chips act as toggles: tapping an added chip takes it back off the list */
-  onUndo?: (name: string) => void;
+  onTap: (name: string) => void;
+  /** Says each chip is pressed or not: added, or not yet */
+  toggles?: boolean;
+  /** Wrap onto several lines instead of scrolling sideways */
+  wrap?: boolean;
   /** Names the row for screen readers */
-  label?: string;
+  label: string;
   className?: string;
 }) {
   // Callback ref state so observers re-attach cleanly when the chip row unmounts and remounts
@@ -81,12 +79,15 @@ export function BuyAgainChips({
       aria-label={label}
       onScroll={() => updateFade(listEl)}
       className={cn(
-        "flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "flex gap-2",
+        wrap
+          ? "flex-wrap"
+          : "overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         maskClass,
         className,
       )}
     >
-      {chips.map(({ name, added = false, quantity }) => (
+      {chips.map(({ name, added, quantity }) => (
         <li
           key={name}
           className="shrink-0 transition-[opacity,scale] duration-200 ease-(--ease-out) starting:scale-95 starting:opacity-0 motion-reduce:transition-none motion-reduce:starting:scale-100"
@@ -95,10 +96,10 @@ export function BuyAgainChips({
             type="button"
             variant="chip"
             // One fixed name; "pressed" alone says it's been added (a changing name would contradict it)
-            aria-pressed={onUndo ? added : undefined}
+            aria-pressed={toggles ? added : undefined}
             aria-label={quantity ? `Add ${quantity} ${name}` : `Add ${name}`}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => (added && onUndo ? onUndo(name) : onPick(name))}
+            onClick={() => onTap(name)}
             className="max-w-60 gap-1.5 pr-4 pl-3 aria-pressed:font-medium active:scale-[0.96] motion-reduce:active:scale-100"
           >
             {added ? (
