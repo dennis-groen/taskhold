@@ -16,16 +16,12 @@ import { daysBetween, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { canPutOff, markDone, skip } from "@taskhold/api/chore-schedule";
-
-import { repeatLabel, scheduleOf } from "../chore-dates.ts";
+import { canUndoNewest, choreActions } from "../chore-actions.ts";
+import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
-import { useManageChores, usePutOff } from "../chores.hooks.ts";
+import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
 import { ChoreForm, type Member } from "./ChoreForm.tsx";
-
-/** The newest time can be taken back for a day; after that the history stands */
-const UNDO_WITHIN = Temporal.Duration.from({ hours: 24 });
 
 /**
  * A chore, read first: when it's due, how it repeats, whose it is and when it was last done, with
@@ -175,14 +171,11 @@ function ReadView({
   onUndo: () => void;
   onClose: () => void;
 }) {
-  const putOff = usePutOff(viewer);
+  const actions = useChoreActions(viewer);
   const { data: detail, isPending } = useQuery(choreQuery(chore.id));
   const history = detail?.history ?? [];
-  const schedule = scheduleOf(chore);
-  const day = Temporal.PlainDate.from(today);
-  const marking = markDone(schedule, day);
-  const skipping = skip(schedule, day);
-  const canTomorrow = canPutOff(schedule, day);
+  const { markDone: marking, skip: skipping, putOff: puttingOff } = choreActions(chore, today);
+  const newestUndoable = canUndoNewest(history, Temporal.Now.instant());
   const due = !chore.done && chore.dueOn ? chore.dueOn : null;
   const late = due !== null && daysBetween(today, due) < 0;
   const last = chore.lastCompletion;
@@ -234,7 +227,7 @@ function ReadView({
       </dl>
 
       <div className="mt-5">
-        {marking.kind === "done" ? (
+        {marking ? (
           <Button
             size="xl"
             className="h-auto min-h-16 w-full flex-col gap-0 rounded-2xl py-2.5"
@@ -249,7 +242,7 @@ function ReadView({
             </span>
             {marking.dueOn && (
               <span className="text-[0.8125rem] font-medium opacity-80">
-                Next due {shortDate(marking.dueOn.toString())}
+                Next due {shortDate(marking.dueOn)}
               </span>
             )}
           </Button>
@@ -265,34 +258,33 @@ function ReadView({
           </div>
         )}
 
-        {(skipping.kind === "moved" || canTomorrow) && (
+        {(skipping || puttingOff) && (
           <>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {skipping.kind === "moved" && (
+              {skipping && (
                 <TwoLineButton
                   title="Skip this time"
-                  sub={`Next due ${shortDate(skipping.dueOn.toString())}`}
+                  sub={`Next due ${shortDate(skipping.dueOn)}`}
                   onClick={() => {
-                    putOff.skip(chore, today);
+                    actions.skip(chore);
                     onClose();
                   }}
                 />
               )}
-              {canTomorrow && (
+              {puttingOff && (
                 <TwoLineButton
                   title="Put off"
                   sub="Due tomorrow"
                   onClick={() => {
-                    putOff.tomorrow(chore, today);
+                    actions.putOff(chore);
                     onClose();
                   }}
                 />
               )}
             </div>
             <p className="mt-2 px-1 text-[0.8125rem] text-muted-foreground">
-              {skipping.kind === "moved" &&
-                "Skipping goes in the history, so nobody has to tick it. "}
-              {canTomorrow && "Putting off only moves the date."}
+              {skipping && "Skipping goes in the history, so nobody has to tick it. "}
+              {puttingOff && "Putting off only moves the date."}
             </p>
           </>
         )}
@@ -317,9 +309,7 @@ function ReadView({
           <ul className="mt-1">
             {history.map((completion, index) => {
               const at = Temporal.Instant.from(completion.createdAt);
-              const undoable =
-                index === 0 &&
-                Temporal.Duration.compare(Temporal.Now.instant().since(at), UNDO_WITHIN) < 0;
+              const undoable = index === 0 && newestUndoable;
               return (
                 <li
                   key={completion.id}

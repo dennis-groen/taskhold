@@ -3,19 +3,13 @@ import { useState } from "react";
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
-import {
-  dueGroup,
-  rowDueLabel,
-  shortDate,
-  today as todayOnDevice,
-  type DueGroup,
-} from "@/lib/dates.ts";
+import { dueGroup, today as todayOnDevice, type DueGroup } from "@/lib/dates.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
-import { useChores, useManageChores } from "../chores.hooks.ts";
+import { useChoreActions, useChores, useManageChores } from "../chores.hooks.ts";
 import type { Member } from "./ChoreForm.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
@@ -51,7 +45,8 @@ export function ChoresPage({
   viewer: { id: string; name: string };
   members: Member[];
 }) {
-  const { chores, complete, undo } = useChores(viewer);
+  const chores = useChores();
+  const { markDone: complete, undo } = useChoreActions(viewer);
   const { add, clearDone } = useManageChores(members);
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -81,11 +76,7 @@ export function ChoresPage({
   }
 
   function markDone(chore: Chore) {
-    const after = complete(chore, (marked) => ({
-      message: `${chore.name} is done`,
-      detail: marked.repeat && marked.dueOn ? nextDue(marked.dueOn, today) : undefined,
-      onUndo: () => hold(chore, null),
-    }));
+    const after = complete(chore, () => hold(chore, null));
     // Its old place and due date, but done, with this completion ("Done by you today")
     hold(chore, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
@@ -226,14 +217,6 @@ export function ChoresPage({
       />
     </>
   );
-}
-
-/** "Next due tomorrow, Fri 20 Nov" */
-function nextDue(dueOn: string, today: string): string {
-  const when = rowDueLabel(dueOn, today);
-  return when && when !== shortDate(dueOn)
-    ? `Next due ${when.toLowerCase()}, ${shortDate(dueOn)}`
-    : `Next due ${shortDate(dueOn)}`;
 }
 
 /** No chores yet: one tap shares a common one, due today and for anyone */
