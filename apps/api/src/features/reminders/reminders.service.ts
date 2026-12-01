@@ -11,6 +11,7 @@ import * as choresService from "../chores/chores.service.ts";
 import * as householdsService from "../households/households.service.ts";
 import * as todosService from "../todos/todos.service.ts";
 import { env } from "../../env.ts";
+import { dailyReminder } from "./reminder-summary.ts";
 import * as remindersRepo from "./reminders.repo.ts";
 import {
   noReminderDevices,
@@ -23,8 +24,6 @@ import {
 import { isPushService, type SettingsInput, type SubscribeInput } from "./reminders.schema.ts";
 
 const DEFAULT_REMIND_AT = Temporal.PlainTime.from("08:00");
-// A summary names this many chores, then says how many more there are
-const NAMES_SHOWN = 4;
 // Each device is a push request every day, and a stored endpoint; a household's phones, tablets
 // and browsers fit well within this. Subscribing another drops the one subscribed longest ago.
 const MAX_DEVICES = 10;
@@ -150,12 +149,12 @@ async function remind(
   // Claimed before sending, so two instances (or a slow run overlapping the next) don't both send
   if (!(await remindersRepo.claimDay(setting.userId, today))) return null;
 
-  const chores = await choresService.findDueChores(setting.userId, today);
+  const chores = await choresService.findChoresToRemind(setting.userId);
   const todos = await todosService.findDueTodos(setting.userId, today);
-  const message = summary(chores, todos);
-  if (!message) return null;
+  const reminder = dailyReminder(today, chores, todos);
+  if (!reminder) return null;
   const devices = await remindersRepo.findSubscriptions(setting.userId);
-  return deliver(devices, message, send);
+  return deliver(devices, { ...reminder, tag: "chore-reminder" }, send);
 }
 
 /** Tells everyone else in the household who wants to hear about shopping trips. Returns how many devices got it. */
@@ -192,40 +191,4 @@ async function deliver(
     }),
   );
   return results.filter((result) => result === "sent").length;
-}
-
-type Due = { today: string[]; overdue: string[] };
-const NOTHING_DUE: Due = { today: [], overdue: [] };
-
-/**
- * "2 chores today, 1 overdue" with their names, overdue first; null when nothing is due. When
- * to-dos are due too, everything is counted together ("3 due today, 1 overdue"), the names list
- * chores before to-dos, and tapping it opens Personal if no chore is in it.
- */
-export function summary(chores: Due, todos: Due = NOTHING_DUE): PushMessage | null {
-  const names = [...chores.overdue, ...todos.overdue, ...chores.today, ...todos.today];
-  if (names.length === 0) return null;
-
-  const withTodos = todos.today.length + todos.overdue.length > 0;
-  const choresDue = chores.today.length + chores.overdue.length > 0;
-  const today = chores.today.length + todos.today.length;
-  const overdue = chores.overdue.length + todos.overdue.length;
-
-  const parts = [];
-  if (today > 0) parts.push(withTodos ? `${today} due today` : `${count(today)} today`);
-  if (overdue > 0) {
-    parts.push(today > 0 || withTodos ? `${overdue} overdue` : `${count(overdue)} overdue`);
-  }
-  const shown = names.slice(0, NAMES_SHOWN);
-  const more = names.length - shown.length;
-  const body =
-    more > 0
-      ? `${shown.join(", ")} and ${more} more`
-      : new Intl.ListFormat("en", { type: "conjunction" }).format(shown);
-  const url = choresDue ? "/chores" : "/personal";
-  return { title: parts.join(", "), body, url, tag: "chore-reminder" };
-}
-
-function count(n: number): string {
-  return n === 1 ? "1 chore" : `${n} chores`;
 }

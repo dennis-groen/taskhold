@@ -7,7 +7,8 @@
     "./client": "./src/rpc-client.ts",
     "./chore-schedule": "./src/features/chores/chore-schedule.ts",
     "./invite-code": "./src/features/households/invite-code.ts",
-    "./live-topics": "./src/features/live/live-topics.ts"
+    "./live-topics": "./src/features/live/live-topics.ts",
+    "./reminder-summary": "./src/features/reminders/reminder-summary.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",

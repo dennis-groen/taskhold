@@ -5,6 +5,7 @@ import { announce } from "../live/live-changes.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as choresService from "../chores/chores.service.ts";
 import type { ChoreDetail } from "../chores/chores.schema.ts";
+import type { DueThing } from "../reminders/reminder-summary.ts";
 import * as todosRepo from "./todos.repo.ts";
 import { todoIdTaken, todoLimitReached, todoNotFound } from "./todos.errors.ts";
 import type { CreateTodoInput, Todo, UpdateTodoInput } from "./todos.schema.ts";
@@ -21,20 +22,11 @@ export async function getTodos(userId: string): Promise<Todo[]> {
 }
 
 /**
- * For reminders: names of the person's to-dos that aren't done and are due on or before `today`,
- * split into due today and overdue. To-dos are private to the person, so these are only ever
- * sent to their own devices.
+ * For reminders: the person's to-dos still to do that are due on or before `today`. To-dos are
+ * private to the person, so these are only ever sent to their own devices.
  */
-export async function findDueTodos(
-  userId: string,
-  today: Temporal.PlainDate,
-): Promise<{ today: string[]; overdue: string[] }> {
-  const due = { today: [] as string[], overdue: [] as string[] };
-  for (const { name, dueOn } of await todosRepo.findDueTodos(userId, today)) {
-    if (!dueOn) continue;
-    (Temporal.PlainDate.compare(dueOn, today) === 0 ? due.today : due.overdue).push(name);
-  }
-  return due;
+export function findDueTodos(userId: string, today: Temporal.PlainDate): Promise<DueThing[]> {
+  return todosRepo.findDueTodos(userId, today);
 }
 
 export async function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {

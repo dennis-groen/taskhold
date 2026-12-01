@@ -7,6 +7,7 @@ import type { Executor } from "../../db/db.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
+import { remindsAbout, type DueThing } from "../reminders/reminder-summary.ts";
 import { couldBeToday } from "./client-today.ts";
 import {
   LAST_DAY,
@@ -282,28 +283,19 @@ export async function clearDoneChores(userId: string): Promise<number> {
 }
 
 /**
- * For reminders: names of the person's chores that aren't done and are due on or before `today`,
- * split into due today and overdue. Their chores are the ones assigned to them or to nobody.
+ * For reminders: the person's chores the daily reminder is about (`remindsAbout`), with their due
+ * dates. `dailyReminder` decides which of them are due.
  */
-export async function findDueChores(
-  userId: string,
-  today: Temporal.PlainDate,
-): Promise<{ today: string[]; overdue: string[] }> {
-  const due = { today: [] as string[], overdue: [] as string[] };
+export async function findChoresToRemind(userId: string): Promise<DueThing[]> {
   const household = await householdsService.findMembership(userId);
-  if (!household) return due;
+  if (!household) return [];
 
   const records = await choresRepo.findChores(household.id);
   const latest = await choresRepo.findLatestCompletions(records.map((record) => record.id));
-  for (const record of records) {
-    const chore = toChore(record, latest.get(record.id) ?? null);
-    if (chore.done || !chore.dueOn) continue;
-    if (chore.assignee && chore.assignee.id !== userId) continue;
-    const order = Temporal.PlainDate.compare(chore.dueOn, today);
-    if (order === 0) due.today.push(chore.name);
-    else if (order < 0) due.overdue.push(chore.name);
-  }
-  return due;
+  return records
+    .map((record) => toChore(record, latest.get(record.id) ?? null))
+    .filter((chore) => remindsAbout(chore, userId))
+    .map(({ name, dueOn }) => ({ name, dueOn }));
 }
 
 async function checkChore(
