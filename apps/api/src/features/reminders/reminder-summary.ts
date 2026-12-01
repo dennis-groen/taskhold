@@ -16,10 +16,10 @@ const NAMES_SHOWN = 4;
 
 /** Whether a chore is one the person's reminder is about: not done, and theirs or nobody's */
 export function remindsAbout(
-  chore: { done: boolean; assignee: { id: string } | null },
+  chore: { done: boolean; assignee?: { id: string } | null },
   userId: string,
 ): boolean {
-  return !chore.done && (chore.assignee === null || chore.assignee.id === userId);
+  return !chore.done && (!chore.assignee || chore.assignee.id === userId);
 }
 
 /**
@@ -56,10 +56,15 @@ export function dailyReminder(
   return { title: parts.join(", "), body, url: choresDue ? "/chores" : "/personal" };
 }
 
+/** Names due today and overdue, soonest due first so both apps list them in the same order */
 function splitDue(things: readonly DueThing[], today: Temporal.PlainDate) {
   const due = { today: [] as string[], overdue: [] as string[] };
-  for (const { name, dueOn } of things) {
-    if (!dueOn) continue;
+  const dated = things.filter((thing): thing is { name: string; dueOn: Temporal.PlainDate } =>
+    Boolean(thing.dueOn),
+  );
+  for (const { name, dueOn } of dated.toSorted((a, b) =>
+    Temporal.PlainDate.compare(a.dueOn, b.dueOn),
+  )) {
     const order = Temporal.PlainDate.compare(dueOn, today);
     if (order === 0) due.today.push(name);
     else if (order < 0) due.overdue.push(name);
