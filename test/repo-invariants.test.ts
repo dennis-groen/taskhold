@@ -47,6 +47,38 @@ function restrictedImportPatterns(override: OxlintOverride): RestrictedImportPat
   }));
 }
 
+/** Each no-restricted-imports entry as one comparable string: `regex:…`, `group:…` or `path:…` */
+function restrictionKeys(override: OxlintOverride): string[] {
+  const rule = override.rules?.["no-restricted-imports"];
+  if (!Array.isArray(rule) || !isRecord(rule[1])) return [];
+  const { patterns, paths } = rule[1];
+  const keys: string[] = [];
+  for (const pattern of Array.isArray(patterns) ? patterns.filter(isRecord) : []) {
+    if (typeof pattern.regex === "string") keys.push(`regex:${pattern.regex}`);
+    if (Array.isArray(pattern.group)) keys.push(`group:${pattern.group.join(",")}`);
+  }
+  for (const entry of Array.isArray(paths) ? paths.filter(isRecord) : []) {
+    if (typeof entry.name === "string") keys.push(`path:${entry.name}`);
+  }
+  return keys;
+}
+
+function overrideFor(files: string[]): OxlintOverride {
+  const found = oxlint.overrides?.find(
+    (override) => JSON.stringify(override.files) === JSON.stringify(files),
+  );
+  if (!found) throw new Error(`no override in .oxlintrc.json for ${JSON.stringify(files)}`);
+  return found;
+}
+
+/** The broad override's restrictions the narrow one leaves out, apart from `except` */
+function missing(narrow: OxlintOverride, broad: OxlintOverride, except: string[] = []): string[] {
+  const have = new Set(restrictionKeys(narrow));
+  return restrictionKeys(broad)
+    .filter((key) => !have.has(key) && !except.includes(key))
+    .map((key) => `${JSON.stringify(narrow.files)} lacks ${key}`);
+}
+
 function listFiles(relDir: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
@@ -121,6 +153,49 @@ describe("repository invariants", () => {
     );
 
     expect(typesOnlyOverride?.files?.toSorted()).toEqual(sharedFiles);
+  });
+
+  // A later override replaces no-restricted-imports instead of adding to it, so each narrower
+  // override repeats the broader one's entries. One left out turns that rule off for those files.
+  it("repeats the broader no-restricted-imports entries in each narrower .oxlintrc.json override", () => {
+    const icons = "regex:^@phosphor-icons/";
+    const toasts = "regex:^sonner$";
+    const web = overrideFor(["apps/web/src/**"]);
+    // The modules that wrap the icon library and the toast library
+    const exceptions: Record<string, string[]> = {
+      '["apps/web/src/components/ui/**","apps/web/src/components/icons.ts"]': [icons, toasts],
+      '["apps/web/src/lib/feedback.ts"]': [toasts],
+    };
+    const webOverrides = (oxlint.overrides ?? []).filter(
+      (override) =>
+        override !== web &&
+        override.files?.every((file) => file.startsWith("apps/web/src/")) &&
+        restrictionKeys(override).length > 0 &&
+        // A catch-all already restricts every import
+        !restrictionKeys(override).includes("regex:.*"),
+    );
+
+    const gaps = [
+      ...webOverrides.flatMap((override) =>
+        missing(override, web, exceptions[JSON.stringify(override.files)]),
+      ),
+      ...missing(
+        overrideFor([
+          "apps/web/src/features/shopping/components/*.tsx",
+          "apps/web/src/features/chores/components/*.tsx",
+          "apps/web/src/features/todos/components/*.tsx",
+        ]),
+        overrideFor(["apps/web/src/features/*/components/*.tsx"]),
+      ),
+      ...missing(
+        overrideFor([
+          "apps/api/src/features/chores/chores.service.ts",
+          "apps/api/src/features/shopping/shopping.service.ts",
+        ]),
+        overrideFor(["apps/api/src/features/**/*.service.ts"]),
+      ),
+    ];
+    expect([...new Set(gaps)]).toEqual([]);
   });
 
   it("re-exports every API feature's *.table.ts from apps/api/src/db/schema.ts", () => {
@@ -204,6 +279,84 @@ describe("repository invariants", () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it("names each web component file after what it exports", () => {
+    const components = listFiles("apps/web/src").filter(
+      (file) =>
+        file.endsWith(".tsx") &&
+        !file.startsWith("apps/web/src/components/ui/") &&
+        !file.startsWith("apps/web/src/routes/") &&
+        file !== "apps/web/src/main.tsx" &&
+        !file.endsWith(".test.tsx"),
+    );
+    expect(components.length).toBeGreaterThan(0);
+
+    const unnamed = components.filter((file) => {
+      const name = path.basename(file, ".tsx");
+      const exported = [
+        ...readText(file).matchAll(/^export (?:function|const) ([A-Za-z0-9_]+)/gm),
+      ].map((match) => match[1] ?? "");
+      // Sheet.tsx may export its parts (SheetContent, SheetHeader) instead of a Sheet
+      return !exported.some((exportName) => exportName.startsWith(name));
+    });
+
+    expect(
+      unnamed,
+      "export a component named after the file (ChoreRow.tsx exports ChoreRow), or rename the file",
+    ).toEqual([]);
+  });
+
+  it("has no index barrels or utils, helpers or common modules", () => {
+    const files = [
+      ...listFiles("apps/api/src"),
+      ...listFiles("apps/web/src"),
+      ...listFiles("test"),
+      ...listFiles("e2e").filter((file) => !file.startsWith("e2e/test-results/")),
+    ];
+    const barrels = files.filter(
+      (file) =>
+        /\/index\.tsx?$/.test(file) &&
+        // TanStack file routes, and the API's entry point
+        !file.startsWith("apps/web/src/routes/") &&
+        file !== "apps/api/src/index.ts",
+    );
+    const grabBags = files.filter((file) =>
+      /(^|[.-])(utils?|helpers?|common)([.-]|$)/i.test(path.basename(file)),
+    );
+
+    expect(
+      { barrels, grabBags },
+      "import from the module itself, and name a module by what it does",
+    ).toEqual({ barrels: [], grabBags: [] });
+  });
+
+  it("starts every web feature's query keys with the feature's name, through its key factory", () => {
+    const queryFiles = listFiles("apps/web/src/features").filter((file) =>
+      file.endsWith(".queries.ts"),
+    );
+    expect(queryFiles.length).toBeGreaterThan(0);
+
+    const problems = queryFiles.flatMap((file) => {
+      const feature = file.split("/")[4] ?? "";
+      const factory = readText(file).match(/export const (\w+Keys) = \{\n([\s\S]*?)\n\};/);
+      if (!factory) return [`${file}: no exported *Keys = { … } factory`];
+      const [, name, body = ""] = factory;
+      const entries = body.split("\n").filter((line) => /^ {2}\w+:/.test(line));
+      return entries.flatMap((line) => {
+        if (line.startsWith("  all:")) {
+          return line.includes(`["${feature}"]`) ? [] : [`${file}: all must be ["${feature}"]`];
+        }
+        return line.includes(`[...${name}.all,`)
+          ? []
+          : [`${file}: key doesn't start with ...${name}.all: ${line.trim()}`];
+      });
+    });
+    const literalKeys = listFiles("apps/web/src/features")
+      .filter((file) => !file.includes(".test.") && /queryKey: \[\s*"/.test(readText(file)))
+      .map((file) => `${file}: build query keys with the feature's key factory`);
+
+    expect([...problems, ...literalKeys]).toEqual([]);
   });
 
   it("keeps the Dockerfile's Node images on the version in .node-version", () => {

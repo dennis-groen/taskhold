@@ -133,7 +133,8 @@ Both apps use the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/Ja
 - Web features don't import `useMutation` or `mutationOptions`: writes are changes (`lib/offline-changes.ts`). Feature components run changes through their feature's `*.hooks.ts` (no direct `runChange`, `startChange`, `useWaitingVars`, or runtime `*.changes.ts` or `*-commands.ts` imports). Components of the areas (shopping, chores, to-dos) import only types from their feature's `*.api.ts`.
 - Web code imports icons from `components/icons.ts`, never from `@phosphor-icons/react`, so the icon library can be swapped in one file. Only `icons.ts` and the shadcn files in `components/ui/` import the library.
 - `Date` is disallowed everywhere except generated `auth.table.ts`: use `Temporal` (and `performance.now()` for durations).
-- Source files stay under 500 non-blank, non-comment lines (tests, shadcn `components/ui/`, and `grocery-words.ts` are exempt).
+- No function goes over a complexity of 15 (`complexity`, modified variant).
 - Default exports are errors everywhere except tool configs (`*.config.ts`).
-- `test/repo-invariants.test.ts` checks that `.oxlintrc.json` regexes are valid for oxlint's Rust regex engine, every shared API export is in `.oxlintrc.json`'s types-only override, every `*.table.ts` is re-exported in `db/schema.ts`, every `*.routes.ts` is mounted in `app.ts`, every `AREA` is covered in `.oxlintrc.json`, web feature folders stay flat, and the API/web offline max-age constants stay in sync.
+- `test/repo-invariants.test.ts` keeps files that must agree in step (its test names list each pair), checks that each narrower `.oxlintrc.json` override repeats the broader one's restrictions, and enforces the naming rules: component files named after their export, no index barrels or `utils`/`helpers`/`common` modules, query keys from the feature's key factory.
+- `test/lint-rules.test.ts` runs oxlint over a probe file that breaks each rule, so a rule that stops firing fails `pnpm check`. A new rule message needs a probe there.
 - `pnpm knip` checks for unused files, exports, types and dependencies across workspaces.
