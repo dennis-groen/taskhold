@@ -8,7 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 
 import type { ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
-import { listCommands, manageListCommands, namesOf } from "./shopping-commands.ts";
+import { listCommands, manageListCommands } from "./shopping-commands.ts";
 import { listQuery, listsQuery } from "./shopping.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -182,14 +182,5 @@ describe("the lists", () => {
 
     expect(notify).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(api.deleteList).toHaveBeenCalledExactlyOnceWith("list"));
-  });
-});
-
-describe("namesOf", () => {
-  it("names up to three, then counts the rest", () => {
-    expect(namesOf(["Bananas", "Lemons"])).toBe("Bananas, Lemons");
-    expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
-      "Bananas, Lemons, Oat milk and 2 more",
-    );
   });
 });

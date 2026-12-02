@@ -19,7 +19,6 @@ import type { BuyAgainChipRow } from "../buy-again-chips.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import type { Category } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
-import { namesOf } from "../shopping-commands.ts";
 import {
   useBuyAgainHistoryCount,
   usePendingToggleIds,
@@ -28,6 +27,7 @@ import {
 import {
   byCategory,
   groupItems,
+  namesOf,
   reconcileFolds,
   sameCategories,
   type FoldState,

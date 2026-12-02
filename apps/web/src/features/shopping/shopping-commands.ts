@@ -11,6 +11,7 @@ import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
+import { namesOf } from "./shopping-items.ts";
 
 /** An item's fields as the edit sheet has them */
 export type ItemInput = { name: string; quantity: string | null };
@@ -81,12 +82,6 @@ function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
 
 function cleared(count: number): string {
   return count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
-}
-
-/** "Bananas, Lemons, Oat milk and 2 more" */
-export function namesOf(names: string[], shown = 3): string {
-  if (names.length <= shown) return names.join(", ");
-  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
 }
 
 export type ManageListCommands = {

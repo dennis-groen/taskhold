@@ -12,8 +12,11 @@ import { todosQuery } from "./todos.queries.ts";
 
 export type TodoCommands = {
   add: (input: TodoInput) => void;
-  /** Sends only `changes`, so the sheet can close at once; a failure rolls back with a notice */
-  save: (id: string, changes: Partial<TodoInput>) => void;
+  /**
+   * Sends only what's different from the to-do, and nothing when nothing is, so the sheet can close
+   * at once. A failure rolls back with a notice.
+   */
+  save: (id: string, input: TodoInput) => void;
   setDone: (id: string, done: boolean) => void;
   /** Deletes it, with Undo */
   remove: (id: string) => void;
@@ -33,7 +36,13 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
   return {
     add: (input) =>
       startChange(queryClient, todoChanges.add, { ...input, id: crypto.randomUUID() }),
-    save: (id, changes) => startChange(queryClient, todoChanges.edit, { id, ...changes }),
+    save: (id, input) => {
+      const todo = find(id);
+      if (!todo) return;
+      const changes = changedFields(todo, input);
+      if (Object.keys(changes).length === 0) return;
+      startChange(queryClient, todoChanges.edit, { id, ...changes });
+    },
     setDone: (id, done) => startChange(queryClient, todoChanges.update, { id, done }),
     remove: (id) => {
       const todo = find(id);
@@ -63,5 +72,14 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
           : `${todo.name} is shared with everyone now.`,
       );
     },
+  };
+}
+
+/** Only what's different from the to-do, so an edit from another device to the rest stays */
+function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
+  return {
+    ...(input.name !== todo.name && { name: input.name }),
+    ...(input.notes !== todo.notes && { notes: input.notes }),
+    ...(input.dueOn !== todo.dueOn && { dueOn: input.dueOn }),
   };
 }

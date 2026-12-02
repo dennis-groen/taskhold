@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { Category } from "./categories.ts";
-import { groupItems, reconcileFolds, sameCategories, type FoldState } from "./shopping-items.ts";
+import {
+  groupItems,
+  namesOf,
+  reconcileFolds,
+  sameCategories,
+  type FoldState,
+} from "./shopping-items.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 
 function item(id: string, createdAt: string, checkedAt: string | null = null): ShoppingItem {
@@ -106,5 +112,14 @@ describe("folding completed shopping categories", () => {
       false,
     );
     expect(sameCategories(new Set<Category>(["Produce"]), new Set<Category>())).toBe(false);
+  });
+});
+
+describe("namesOf", () => {
+  it("names up to three, then counts the rest", () => {
+    expect(namesOf(["Bananas", "Lemons"])).toBe("Bananas, Lemons");
+    expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
+      "Bananas, Lemons, Oat milk and 2 more",
+    );
   });
 });

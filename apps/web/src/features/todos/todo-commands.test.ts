@@ -142,6 +142,27 @@ describe("moving a to-do to chores", () => {
   });
 });
 
+describe("saving a to-do", () => {
+  it("sends only the fields that changed", async () => {
+    todoCommands(appClient()).save("call", {
+      name: "Call the dentist",
+      notes: "Ask about Friday",
+      dueOn: null,
+    });
+
+    await vi.waitFor(() =>
+      expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", { notes: "Ask about Friday" }),
+    );
+  });
+
+  it("sends nothing when nothing changed", async () => {
+    todoCommands(appClient()).save("call", { name: "Call the dentist", notes: null, dueOn: null });
+    await settled();
+
+    expect(api.updateTodo).not.toHaveBeenCalled();
+  });
+});
+
 describe("adding a to-do", () => {
   it("gives it an id of its own", async () => {
     todoCommands(appClient([])).add({ name: "Water plants", notes: null, dueOn: null });
