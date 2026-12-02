@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Category } from "./categories.ts";
 import {
+  addedByOther,
   groupItems,
   namesOf,
   reconcileFolds,
@@ -121,5 +122,18 @@ describe("namesOf", () => {
     expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
       "Bananas, Lemons, Oat milk and 2 more",
     );
+  });
+});
+
+describe("addedByOther", () => {
+  const noor = { id: "u1", name: "Noor Haddad" };
+
+  it("names the housemate who added it, by first name", () => {
+    expect(addedByOther({ addedBy: noor }, "u2")).toBe("Added by Noor");
+  });
+
+  it("says nothing when the viewer added it, or nobody is known", () => {
+    expect(addedByOther({ addedBy: noor }, "u1")).toBeNull();
+    expect(addedByOther({ addedBy: null }, "u1")).toBeNull();
   });
 });

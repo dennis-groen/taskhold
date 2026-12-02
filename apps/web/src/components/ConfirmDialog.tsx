@@ -56,14 +56,10 @@ export function ConfirmDialog({
   async function confirm() {
     setPending(true);
     setError(null);
-    try {
-      await onConfirm();
-      setOpen(false);
-    } catch (err) {
-      setError(errorMessage(err, "Something went wrong. Try again."));
-    } finally {
-      setPending(false);
-    }
+    await onConfirm()
+      .then(() => setOpen(false))
+      .catch((err: unknown) => setError(errorMessage(err, "Something went wrong. Try again.")))
+      .finally(() => setPending(false));
   }
 
   return (

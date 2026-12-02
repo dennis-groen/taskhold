@@ -2,10 +2,11 @@ import { useId } from "react";
 
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { firstName } from "@/lib/shared-with.ts";
+import { youOrFirstName } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import type { ShoppingItem } from "../shopping.api.ts";
+import { addedByOther } from "../shopping-items.ts";
 
 /**
  * One item. The round tick on the right, under the thumb, ticks it off; tapping the name or the
@@ -32,20 +33,7 @@ export function ShoppingItemRow({
 }) {
   const nameId = useId();
   const byId = useId();
-  // Who ticked it, said beside the tick; who added it only when it wasn't you
-  const tickedBy =
-    item.checked && item.checkedBy
-      ? item.checkedBy.id === viewerId
-        ? "You"
-        : firstName(item.checkedBy.name)
-      : null;
-  const addedBy =
-    !item.checked && item.addedBy && item.addedBy.id !== viewerId
-      ? `Added by ${firstName(item.addedBy.name)}`
-      : null;
-  const byline = tickedBy
-    ? `Ticked by ${tickedBy === "You" ? "you" : tickedBy}${unsynced ? ", not synced yet" : ""}`
-    : addedBy;
+  const { tickedBy, addedBy, byline } = whoDidIt(item, viewerId, unsynced);
 
   return (
     <li
@@ -111,4 +99,24 @@ export function ShoppingItemRow({
       </span>
     </li>
   );
+}
+
+/**
+ * Who ticked it, said beside the tick; who added it only when it wasn't you; and the sentence a
+ * screen reader hears for either.
+ */
+function whoDidIt(
+  item: ShoppingItem,
+  viewerId: string,
+  unsynced: boolean,
+): { tickedBy: string | null; addedBy: string | null; byline: string | null } {
+  if (item.checked) {
+    if (!item.checkedBy) return { tickedBy: null, addedBy: null, byline: null };
+    const tickedBy = youOrFirstName(item.checkedBy, viewerId);
+    const by = youOrFirstName(item.checkedBy, viewerId, { midSentence: true });
+    const byline = `Ticked by ${by}${unsynced ? ", not synced yet" : ""}`;
+    return { tickedBy, addedBy: null, byline };
+  }
+  const addedBy = addedByOther(item, viewerId);
+  return { tickedBy: null, addedBy, byline: addedBy };
 }

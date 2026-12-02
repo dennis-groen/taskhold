@@ -23,8 +23,8 @@ import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/api.ts";
 import { cn } from "cn";
 
-import { useDeviceReminders } from "../reminders.hooks.ts";
-import { sendTestReminder, updateReminderSettings } from "../reminders.api.ts";
+import { useDeviceReminders, type DeviceState } from "../reminders.hooks.ts";
+import { sendTestReminder, updateReminderSettings, type ReminderStatus } from "../reminders.api.ts";
 import { reminderKeys, reminderStatusQuery } from "../reminders.queries.ts";
 
 /** What today's reminder would say, from what's due now. The route works it out. */
@@ -91,20 +91,12 @@ function ReminderSettings({
   preview,
 }: {
   publicKey: string | null;
-  settings: {
-    remindAt: string;
-    timeZone: string;
-    dailySummary: boolean;
-    shoppingTrips: boolean;
-  } | null;
+  settings: Settings | null;
   preview: ReminderPreview | null;
 }) {
   const queryClient = useQueryClient();
   const device = useDeviceReminders(publicKey);
   const switchId = useId();
-  const timeId = useId();
-  const dailyId = useId();
-  const shoppingId = useId();
   const [pending, setPending] = useState(false);
   // Where the phone's switch is headed while that's saved, so a tap shows at once. Turning on can
   // take a second or two (the push service, then the API), and a switch that sat still read as a
@@ -118,13 +110,9 @@ function ReminderSettings({
   async function run(action: () => Promise<unknown>, fallback: string) {
     setPending(true);
     setError(null);
-    try {
-      await action();
-    } catch (err) {
-      setError(errorMessage(err, fallback));
-    } finally {
-      setPending(false);
-    }
+    await action()
+      .catch((err: unknown) => setError(errorMessage(err, fallback)))
+      .finally(() => setPending(false));
   }
 
   async function saveTime(value: string) {
@@ -198,13 +186,7 @@ function ReminderSettings({
           icon={blocked ? BellSlashIcon : BellIcon}
           tone={blocked ? "muted" : undefined}
           title="Notifications on this phone"
-          sub={
-            blocked
-              ? "Blocked in your phone's Settings"
-              : on
-                ? "On for this phone"
-                : `${time}, when chores or to-dos are due`
-          }
+          sub={deviceSub(device.state, time)}
           htmlFor={switchId}
           end={
             device.state === "loading" ? (
@@ -220,87 +202,26 @@ function ReminderSettings({
           }
         />
 
-        {blocked && (
-          <div className="mx-4 my-2 rounded-2xl bg-destructive/8 px-4 py-3 text-sm">
-            <b className="block font-[700]">Notifications are blocked for taskhold</b>
-            <p className="mt-1 text-pretty text-muted-foreground">
-              Your phone said no when we asked, so taskhold can't ask again. Allow notifications for
-              taskhold in your phone's or browser's settings, then come back here.
-            </p>
-          </div>
-        )}
+        {blocked && <BlockedNote />}
 
         {on && settings && (
-          <>
-            <SettingRow
-              icon={BellIcon}
-              title="Daily reminder"
-              sub="Your chores, Anyone's, and your to-dos"
-              htmlFor={dailyId}
-              end={
-                <Switch
-                  id={dailyId}
-                  checked={settings.dailySummary}
-                  disabled={pending}
-                  onCheckedChange={(checked) => void saveChoice({ dailySummary: checked })}
-                />
-              }
-            />
-            {settings.dailySummary && (
-              <SettingRow
-                icon={ClockIcon}
-                title="Reminder time"
-                sub="Same on all your devices"
-                htmlFor={timeId}
-                end={
-                  <input
-                    id={timeId}
-                    key={settings.remindAt}
-                    type="time"
-                    required
-                    defaultValue={settings.remindAt}
-                    disabled={pending}
-                    className="h-11 rounded-xl bg-muted px-3 text-base font-[650] tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/80"
-                    onBlur={(event) => void saveTime(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void saveTime(event.currentTarget.value);
-                    }}
-                  />
-                }
-              />
-            )}
-            <SettingRow
-              icon={BasketIcon}
-              title="When someone goes shopping"
-              sub="So you can add what you need"
-              htmlFor={shoppingId}
-              end={
-                <Switch
-                  id={shoppingId}
-                  checked={settings.shoppingTrips}
-                  disabled={pending}
-                  onCheckedChange={(checked) => void saveChoice({ shoppingTrips: checked })}
-                />
-              }
-            />
-            <SettingButton
-              icon={PaperPlaneTiltIcon}
-              title="Send a test"
-              liveSub
-              sub={testResult ?? "Arrives on every phone with notifications on"}
-              disabled={pending}
-              onClick={() =>
-                void run(async () => {
-                  const sent = await sendTestReminder();
-                  setTestResult(
-                    sent === 0
-                      ? "Nothing arrived. Turn the reminder off and on again."
-                      : `Sent to ${sent === 1 ? "1 phone" : `${sent} phones`}`,
-                  );
-                }, "Couldn't send a test. Try again.")
-              }
-            />
-          </>
+          <ReminderChoices
+            settings={settings}
+            pending={pending}
+            testResult={testResult}
+            onChoice={(changes) => void saveChoice(changes)}
+            onTime={(value) => void saveTime(value)}
+            onTest={() =>
+              void run(async () => {
+                const sent = await sendTestReminder();
+                setTestResult(
+                  sent === 0
+                    ? "Nothing arrived. Turn the reminder off and on again."
+                    : `Sent to ${sent === 1 ? "1 phone" : `${sent} phones`}`,
+                );
+              }, "Couldn't send a test. Try again.")
+            }
+          />
         )}
 
         {error && (
@@ -332,6 +253,111 @@ function ReminderSettings({
           )}
         </SheetContent>
       </Drawer>
+    </>
+  );
+}
+
+/** The line under the phone's switch */
+function deviceSub(state: DeviceState, time: string): string {
+  if (state === "blocked") return "Blocked in your phone's Settings";
+  if (state === "on") return "On for this phone";
+  return `${time}, when chores or to-dos are due`;
+}
+
+function BlockedNote() {
+  return (
+    <div className="mx-4 my-2 rounded-2xl bg-destructive/8 px-4 py-3 text-sm">
+      <b className="block font-[700]">Notifications are blocked for taskhold</b>
+      <p className="mt-1 text-pretty text-muted-foreground">
+        Your phone said no when we asked, so taskhold can't ask again. Allow notifications for
+        taskhold in your phone's or browser's settings, then come back here.
+      </p>
+    </div>
+  );
+}
+
+type Settings = NonNullable<ReminderStatus["settings"]>;
+
+/** Once this phone is on: which notifications, the time, and Send a test */
+function ReminderChoices({
+  settings,
+  pending,
+  testResult,
+  onChoice,
+  onTime,
+  onTest,
+}: {
+  settings: Settings;
+  pending: boolean;
+  testResult: string | null;
+  onChoice: (changes: { dailySummary: boolean } | { shoppingTrips: boolean }) => void;
+  onTime: (value: string) => void;
+  onTest: () => void;
+}) {
+  const timeId = useId();
+  const dailyId = useId();
+  const shoppingId = useId();
+  return (
+    <>
+      <SettingRow
+        icon={BellIcon}
+        title="Daily reminder"
+        sub="Your chores, Anyone's, and your to-dos"
+        htmlFor={dailyId}
+        end={
+          <Switch
+            id={dailyId}
+            checked={settings.dailySummary}
+            disabled={pending}
+            onCheckedChange={(checked) => onChoice({ dailySummary: checked })}
+          />
+        }
+      />
+      {settings.dailySummary && (
+        <SettingRow
+          icon={ClockIcon}
+          title="Reminder time"
+          sub="Same on all your devices"
+          htmlFor={timeId}
+          end={
+            <input
+              id={timeId}
+              key={settings.remindAt}
+              type="time"
+              required
+              defaultValue={settings.remindAt}
+              disabled={pending}
+              className="h-11 rounded-xl bg-muted px-3 text-base font-[650] tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/80"
+              onBlur={(event) => onTime(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onTime(event.currentTarget.value);
+              }}
+            />
+          }
+        />
+      )}
+      <SettingRow
+        icon={BasketIcon}
+        title="When someone goes shopping"
+        sub="So you can add what you need"
+        htmlFor={shoppingId}
+        end={
+          <Switch
+            id={shoppingId}
+            checked={settings.shoppingTrips}
+            disabled={pending}
+            onCheckedChange={(checked) => onChoice({ shoppingTrips: checked })}
+          />
+        }
+      />
+      <SettingButton
+        icon={PaperPlaneTiltIcon}
+        title="Send a test"
+        liveSub
+        sub={testResult ?? "Arrives on every phone with notifications on"}
+        disabled={pending}
+        onClick={onTest}
+      />
     </>
   );
 }

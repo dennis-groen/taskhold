@@ -27,32 +27,14 @@ export function InviteCodeCard({
   /** Plays the code in cell by cell, as right after making the household */
   reveal?: boolean;
 }) {
-  const [copied, setCopied] = useState<"link" | "code" | null>(null);
-  const [copyBlocked, setCopyBlocked] = useState(false);
   // Set after the owner replaces the code, so the new one plays in like a fresh one
   const [replaced, setReplaced] = useState(false);
-  const linkRef = useRef<HTMLParagraphElement>(null);
 
   const owner = household.members.find((member) => member.role === "owner");
   const isOwner = owner?.id === viewerId;
   const code = formatInviteCode(household.inviteCode);
   const link = inviteLink(household.inviteCode);
-
-  async function copy(what: "link" | "code") {
-    try {
-      await navigator.clipboard.writeText(what === "link" ? link : code);
-    } catch {
-      // Clipboard blocked: show the link selected, so copying it by hand is one shortcut away
-      setCopyBlocked(true);
-      requestAnimationFrame(() => {
-        if (linkRef.current) window.getSelection()?.selectAllChildren(linkRef.current);
-      });
-      return;
-    }
-    setCopyBlocked(false);
-    setCopied(what);
-    setTimeout(() => setCopied((current) => (current === what ? null : current)), 2000);
-  }
+  const { copied, copyBlocked, linkRef, copy, forget } = useCopyInvite(link, code);
 
   async function share() {
     try {
@@ -75,8 +57,7 @@ export function InviteCodeCard({
         {isOwner && (
           <NewInviteCodeButton
             onReplaced={() => {
-              setCopied(null);
-              setCopyBlocked(false);
+              forget();
               setReplaced(true);
             }}
           />
@@ -101,19 +82,19 @@ export function InviteCodeCard({
             Share link
           </Button>
         ) : (
-          <Button
-            size="xl"
+          <CopyButton
+            what="link"
+            copied={copied === "link"}
             className="bg-foreground text-background hover:bg-foreground/90"
-            onClick={() => void copy("link")}
-          >
-            {copied === "link" ? <CheckIcon /> : <LinkIcon />}
-            {copied === "link" ? "Link copied" : "Copy link"}
-          </Button>
+            onCopy={() => void copy("link")}
+          />
         )}
-        <Button size="xl" variant="secondary" onClick={() => void copy("code")}>
-          {copied === "code" ? <CheckIcon /> : <CopyIcon />}
-          {copied === "code" ? "Code copied" : "Copy code"}
-        </Button>
+        <CopyButton
+          what="code"
+          copied={copied === "code"}
+          variant="secondary"
+          onCopy={() => void copy("code")}
+        />
       </div>
       <span className="sr-only" aria-live="polite">
         {copied ? `${copied === "link" ? "Link" : "Code"} copied` : ""}
@@ -132,5 +113,63 @@ export function InviteCodeCard({
           : `Only ${owner ? firstName(owner.name) : "the owner"}, the owner, can make a new code or remove people.`}
       </p>
     </div>
+  );
+}
+
+type Copyable = "link" | "code";
+
+/**
+ * Copies the link or the code, and says so for two seconds. When the browser blocks the
+ * clipboard, shows the link selected (in the element `linkRef` points at), so copying it by hand
+ * is one shortcut away.
+ */
+function useCopyInvite(link: string, code: string) {
+  const [copied, setCopied] = useState<Copyable | null>(null);
+  const [copyBlocked, setCopyBlocked] = useState(false);
+  const linkRef = useRef<HTMLSpanElement>(null);
+
+  async function copy(what: Copyable) {
+    try {
+      await navigator.clipboard.writeText(what === "link" ? link : code);
+    } catch {
+      setCopyBlocked(true);
+      requestAnimationFrame(() => {
+        if (linkRef.current) window.getSelection()?.selectAllChildren(linkRef.current);
+      });
+      return;
+    }
+    setCopyBlocked(false);
+    setCopied(what);
+    setTimeout(() => setCopied((current) => (current === what ? null : current)), 2000);
+  }
+
+  /** For a new code: what was copied was the old one */
+  function forget() {
+    setCopied(null);
+    setCopyBlocked(false);
+  }
+
+  return { copied, copyBlocked, linkRef, copy, forget };
+}
+
+function CopyButton({
+  what,
+  copied,
+  variant,
+  className,
+  onCopy,
+}: {
+  what: Copyable;
+  copied: boolean;
+  variant?: "secondary";
+  className?: string;
+  onCopy: () => void;
+}) {
+  const Icon = what === "link" ? LinkIcon : CopyIcon;
+  return (
+    <Button size="xl" variant={variant} className={className} onClick={onCopy}>
+      {copied ? <CheckIcon /> : <Icon />}
+      {copied ? `${what === "link" ? "Link" : "Code"} copied` : `Copy ${what}`}
+    </Button>
   );
 }

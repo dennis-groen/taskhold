@@ -59,20 +59,20 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
     starting,
     start: async () => {
       setStarting(true);
-      try {
-        const started = await startTrip(listId, crypto.randomUUID());
-        setTrip(started);
-        if (started.shopper && started.shopper.id !== viewer.id) {
-          inform(
-            `${firstName(started.shopper.name)} is already out shopping`,
-            "They'll tick things off as they go.",
-          );
-        }
-      } catch (err) {
-        changeFailed(err, tripStartFailure(err));
-      } finally {
-        setStarting(false);
-      }
+      // Started inside the chain, so anything that throws on the way still ends in the notice
+      await Promise.resolve()
+        .then(() => startTrip(listId, crypto.randomUUID()))
+        .then((started) => {
+          setTrip(started);
+          if (started.shopper && started.shopper.id !== viewer.id) {
+            inform(
+              `${firstName(started.shopper.name)} is already out shopping`,
+              "They'll tick things off as they go.",
+            );
+          }
+        })
+        .catch((err: unknown) => changeFailed(err, tripStartFailure(err)))
+        .finally(() => setStarting(false));
     },
     end: async () => {
       setTrip(null);

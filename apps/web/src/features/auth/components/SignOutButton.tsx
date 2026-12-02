@@ -18,16 +18,16 @@ export function SignOutButton() {
 
   async function signOut() {
     setSigningOut(true);
-    try {
-      // The next person to sign in here shouldn't get this person's reminders
-      await forgetPushDevice();
-      await authClient.signOut();
-      // Nor their lists and to-dos, in memory or kept on the device
-      forgetOfflineCache(queryClient);
-      await navigate({ to: "/" });
-    } finally {
-      setSigningOut(false);
-    }
+    await signOutAndForget().finally(() => setSigningOut(false));
+  }
+
+  async function signOutAndForget() {
+    // The next person to sign in here shouldn't get this person's reminders
+    await forgetPushDevice();
+    await authClient.signOut();
+    // Nor their lists and to-dos, in memory or kept on the device
+    forgetOfflineCache(queryClient);
+    await navigate({ to: "/" });
   }
 
   return (

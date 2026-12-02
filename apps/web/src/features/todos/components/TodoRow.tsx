@@ -27,12 +27,8 @@ export function TodoRow({
 }) {
   const nameId = useId();
   const detailId = useId();
-  const overdue = !todo.done && todo.dueOn !== null && daysBetween(today, todo.dueOn) < 0;
-  const note = todo.notes?.split("\n").find((line) => line.trim() !== "");
-  // Today's say nothing: their group says it
-  const due = todo.dueOn !== null && !todo.done ? rowDueLabel(todo.dueOn, today) : null;
-  const showDue = due !== null;
-  const oneLine = !note && !showDue;
+  const { note, due, overdue } = todoDetail(todo, today);
+  const oneLine = !note && due === null;
 
   return (
     <li
@@ -56,22 +52,7 @@ export function TodoRow({
             {todo.name}
           </span>
         </span>
-        <span id={detailId}>
-          {note && (
-            <span className="mt-0.5 block truncate text-sm text-muted-foreground">{note}</span>
-          )}
-          {showDue && (
-            <span
-              className={cn(
-                "mt-[3px] inline-flex items-center gap-[5px] text-[0.8125rem] font-[650] tabular-nums",
-                overdue ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
-              <CalendarBlankIcon aria-hidden weight="bold" className="size-3.5" />
-              {due}
-            </span>
-          )}
-        </span>
+        <TodoDetail id={detailId} note={note} due={due} overdue={overdue} />
       </button>
       <span className={cn("grid size-11 shrink-0 place-items-center", !oneLine && "mt-1")}>
         <Checkbox
@@ -83,5 +64,50 @@ export function TodoRow({
         />
       </span>
     </li>
+  );
+}
+
+/** The first line of its notes, and when it's due unless it's done */
+function todoDetail(
+  todo: Todo,
+  today: string,
+): { note: string | undefined; due: string | null; overdue: boolean } {
+  const note = todo.notes?.split("\n").find((line) => line.trim() !== "");
+  if (todo.done || todo.dueOn === null) return { note, due: null, overdue: false };
+  // Today's say nothing: their group says it
+  return {
+    note,
+    due: rowDueLabel(todo.dueOn, today),
+    overdue: daysBetween(today, todo.dueOn) < 0,
+  };
+}
+
+/** The lines under the name: the note, then the due date (red when it's late) */
+function TodoDetail({
+  id,
+  note,
+  due,
+  overdue,
+}: {
+  id: string;
+  note: string | undefined;
+  due: string | null;
+  overdue: boolean;
+}) {
+  return (
+    <span id={id}>
+      {note && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{note}</span>}
+      {due !== null && (
+        <span
+          className={cn(
+            "mt-[3px] inline-flex items-center gap-[5px] text-[0.8125rem] font-[650] tabular-nums",
+            overdue ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          <CalendarBlankIcon aria-hidden weight="bold" className="size-3.5" />
+          {due}
+        </span>
+      )}
+    </span>
   );
 }

@@ -17,17 +17,17 @@ export function DemoBanner({ endsAt }: { endsAt: string }) {
 
   async function ask() {
     setPending(true);
-    try {
-      const { housemate, action, item } = await askHousemate();
-      notify(
-        `${housemate} ${action} ${item}`,
-        "It came through live updates, just as it would from their phone.",
-      );
-    } catch (err) {
-      changeFailed(err, "Couldn't reach your housemates. Try again in a moment.");
-    } finally {
-      setPending(false);
-    }
+    await askHousemate()
+      .then(({ housemate, action, item }) =>
+        notify(
+          `${housemate} ${action} ${item}`,
+          "It came through live updates, just as it would from their phone.",
+        ),
+      )
+      .catch((err: unknown) =>
+        changeFailed(err, "Couldn't reach your housemates. Try again in a moment."),
+      )
+      .finally(() => setPending(false));
   }
 
   return (

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { today } from "@/lib/dates.ts";
-import { firstName } from "@/lib/shared-with.ts";
+import { youOrFirstName } from "@/lib/shared-with.ts";
 
 import { fixedDueOn, weeklyAround } from "../chore-dates.ts";
 import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
@@ -76,16 +76,7 @@ export function ChoreForm({
   const [assigneeId, setAssigneeId] = useState(initial.assigneeId);
   const [error, setError] = useState<string | null>(null);
 
-  const repeat: RepeatInput | null =
-    choice === "once"
-      ? null
-      : choice === "fixed"
-        ? fixed
-        : choice === "daily"
-          ? { kind: "rolling", every: 1, unit: "day" }
-          : choice === "weekly"
-            ? { kind: "rolling", every: 1, unit: "week" }
-            : { kind: "rolling", every: Number(every), unit };
+  const repeat = repeatFor(choice, fixed, every, unit);
 
   function pickRepeat(next: RepeatChoice) {
     setChoice(next);
@@ -102,25 +93,12 @@ export function ChoreForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim()) {
-      setError("Give the chore a name.");
-      nameRef?.current?.focus();
+    const problem = whatsMissing(name, repeat, dueOn);
+    setError(problem);
+    if (problem !== null) {
+      if (!name.trim()) nameRef?.current?.focus();
       return;
     }
-    // Checked here rather than by the browser, so the message sits with the others
-    if (repeat && !dueOn) {
-      setError("Pick when it's next due.");
-      return;
-    }
-    if (
-      repeat?.kind !== "fixed" &&
-      repeat &&
-      !(Number.isInteger(repeat.every) && repeat.every >= 1)
-    ) {
-      setError(`Repeat at least every 1 ${repeat.unit}.`);
-      return;
-    }
-    setError(null);
     // Shows straight away; a failure shows as a notice (see chores.changes.ts)
     onSubmit({ name: name.trim(), repeat, dueOn: dueOn || null, assigneeId });
   }
@@ -186,44 +164,7 @@ export function ChoreForm({
         )}
       </fieldset>
 
-      {repeat?.kind === "fixed" ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold">Next due</legend>
-          <FixedDayChoices
-            rule={repeat}
-            value={dueOn || null}
-            today={today()}
-            onChange={setDueOn}
-          />
-          <p className="text-sm text-muted-foreground">
-            It stays on its days. Done early, it counts for the day it was due.
-          </p>
-        </fieldset>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={ids.due}>{repeat ? "Next due" : "Due"}</Label>
-          <div className="flex gap-2">
-            <Input
-              id={ids.due}
-              type="date"
-              value={dueOn}
-              required={repeat !== null}
-              onChange={(event) => setDueOn(event.target.value)}
-              className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
-            />
-            {!repeat && dueOn && (
-              <Button type="button" variant="ghost" size="xl" onClick={() => setDueOn("")}>
-                No date
-              </Button>
-            )}
-          </div>
-          {repeat && (
-            <p className="text-sm text-muted-foreground">
-              After it's done, it's due again {repeatAfter(repeat)} from that day.
-            </p>
-          )}
-        </div>
-      )}
+      <DueField id={ids.due} repeat={repeat} dueOn={dueOn} onChange={setDueOn} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">Assigned to</legend>
@@ -235,7 +176,7 @@ export function ChoreForm({
               onClick={() => setAssigneeId(member.id)}
             >
               <UserAvatar name={member.name} image={member.image} size="sm" />
-              {member.id === viewerId ? "You" : firstName(member.name)}
+              {youOrFirstName(member, viewerId)}
             </Chip>
           ))}
           <Chip active={assigneeId === null} onClick={() => setAssigneeId(null)}>
@@ -259,6 +200,85 @@ export function ChoreForm({
         {footer}
       </div>
     </form>
+  );
+}
+
+function repeatFor(
+  choice: RepeatChoice,
+  fixed: FixedRepeatInput,
+  every: string,
+  unit: RollingUnit,
+): RepeatInput | null {
+  if (choice === "once") return null;
+  if (choice === "fixed") return fixed;
+  if (choice === "daily") return { kind: "rolling", every: 1, unit: "day" };
+  if (choice === "weekly") return { kind: "rolling", every: 1, unit: "week" };
+  return { kind: "rolling", every: Number(every), unit };
+}
+
+/**
+ * Why the form can't be saved yet, or null. Checked here rather than by the browser, so the
+ * message sits with the others.
+ */
+function whatsMissing(name: string, repeat: RepeatInput | null, dueOn: string): string | null {
+  if (!name.trim()) return "Give the chore a name.";
+  if (repeat && !dueOn) return "Pick when it's next due.";
+  if (repeat && repeat.kind !== "fixed" && !(Number.isInteger(repeat.every) && repeat.every >= 1)) {
+    return `Repeat at least every 1 ${repeat.unit}.`;
+  }
+  return null;
+}
+
+/**
+ * When it's next due: one of its days for a chore on set days, otherwise a date (which a one-off
+ * chore can go without).
+ */
+function DueField({
+  id,
+  repeat,
+  dueOn,
+  onChange,
+}: {
+  id: string;
+  repeat: RepeatInput | null;
+  dueOn: string;
+  onChange: (dueOn: string) => void;
+}) {
+  if (repeat?.kind === "fixed") {
+    return (
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-semibold">Next due</legend>
+        <FixedDayChoices rule={repeat} value={dueOn || null} today={today()} onChange={onChange} />
+        <p className="text-sm text-muted-foreground">
+          It stays on its days. Done early, it counts for the day it was due.
+        </p>
+      </fieldset>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{repeat ? "Next due" : "Due"}</Label>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          type="date"
+          value={dueOn}
+          required={repeat !== null}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
+        />
+        {!repeat && dueOn && (
+          <Button type="button" variant="ghost" size="xl" onClick={() => onChange("")}>
+            No date
+          </Button>
+        )}
+      </div>
+      {repeat && (
+        <p className="text-sm text-muted-foreground">
+          After it's done, it's due again {repeatAfter(repeat)} from that day.
+        </p>
+      )}
+    </div>
   );
 }
 

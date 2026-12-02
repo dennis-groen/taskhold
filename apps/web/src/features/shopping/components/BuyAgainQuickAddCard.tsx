@@ -25,6 +25,7 @@ export function BuyAgainQuickAddCard({
   enterTarget: boolean;
   onAdd: () => void;
 }) {
+  const { title, sub } = quickAddWords(name, quantity, existing, listName);
   return (
     <div
       className={cn(
@@ -41,7 +42,7 @@ export function BuyAgainQuickAddCard({
           aria-hidden
           className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
         >
-          {existing && !existing.checked ? (
+          {existing?.checked === false ? (
             <CheckIcon weight="bold" className="size-4" />
           ) : (
             <PlusIcon weight="bold" className="size-4" />
@@ -49,26 +50,37 @@ export function BuyAgainQuickAddCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 block text-[1.0625rem] font-medium break-words text-foreground">
-            {existing
-              ? existing.checked
-                ? `Untick "${existing.name}"`
-                : quantity && quantity !== existing.quantity
-                  ? `Update "${existing.name}" to ${quantity}`
-                  : `"${existing.name}" is already on ${listName}`
-              : `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`}
+            {title}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {existing
-              ? existing.checked
-                ? "Ticked · tap to get again"
-                : existing.quantity
-                  ? `Waiting, ${existing.quantity}`
-                  : "Already waiting on this list"
-              : categorize(name)}
-          </span>
+          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
         </span>
         {enterTarget && <EnterKeyHint />}
       </button>
     </div>
   );
+}
+
+/** What tapping the card does, and the line under it: add, untick, change the amount, or nothing */
+function quickAddWords(
+  name: string,
+  quantity: string | null,
+  existing: ShoppingItem | undefined,
+  listName: string,
+): { title: string; sub: string } {
+  if (!existing) {
+    return {
+      title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`,
+      sub: categorize(name),
+    };
+  }
+  if (existing.checked) {
+    return { title: `Untick "${existing.name}"`, sub: "Ticked · tap to get again" };
+  }
+  return {
+    title:
+      quantity && quantity !== existing.quantity
+        ? `Update "${existing.name}" to ${quantity}`
+        : `"${existing.name}" is already on ${listName}`,
+    sub: existing.quantity ? `Waiting, ${existing.quantity}` : "Already waiting on this list",
+  };
 }

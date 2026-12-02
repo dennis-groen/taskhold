@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 
 import { ClockCounterClockwiseIcon, InfoIcon, PlusIcon } from "@/components/icons.ts";
+import { Fold } from "@/components/layout/Fold.tsx";
 import { Button } from "@/components/ui/button";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
@@ -160,8 +161,8 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   }
 
   if (!list) return null;
-
-  const chipsVisible = showChips && chipRow.chips.length > 0;
+  const chipsOpen = showChips && chipRow.chips.length > 0;
+  const showBuyAgain = !isTyping && historyCount > 0;
 
   return (
     <>
@@ -178,30 +179,23 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
               }}
             />
           </div>
-        ) : entry?.name ? (
-          <div className="mb-1.5">
-            <Preview entry={entry} />
-          </div>
-        ) : null}
+        ) : (
+          entry?.name && (
+            <div className="mb-1.5">
+              <Preview entry={entry} />
+            </div>
+          )
+        )}
 
-        <div
-          className={cn(
-            "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-(--ease-out) motion-reduce:transition-none",
-            chipsVisible
-              ? "mb-1.5 grid-rows-[1fr] opacity-100"
-              : "pointer-events-none mb-0 grid-rows-[0fr] opacity-0",
-          )}
-        >
-          <div className="min-h-0 overflow-hidden" inert={!chipsVisible}>
-            <BuyAgainChips
-              chips={chipRow.chips}
-              label={chipRow.label}
-              onTap={tapChip}
-              toggles={chipRow.toggles}
-              className="px-1"
-            />
-          </div>
-        </div>
+        <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "mb-1.5")}>
+          <BuyAgainChips
+            chips={chipRow.chips}
+            label={chipRow.label}
+            onTap={tapChip}
+            toggles={chipRow.toggles}
+            className="px-1"
+          />
+        </Fold>
 
         <DockForm
           onSubmit={submit}
@@ -220,23 +214,10 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
             maxLength={100}
             autoComplete="off"
             enterKeyHint="done"
-            className={cn(FIELD, !isTyping && historyCount > 0 && "pr-1")}
+            className={cn(FIELD, showBuyAgain && "pr-1")}
           />
-          {!isTyping && historyCount > 0 && (
-            <button
-              type="button"
-              aria-label={
-                runningLowCount > 0 ? `Buy again, ${runningLowCount} running low` : "Buy again"
-              }
-              onMouseDown={keepFocus}
-              onClick={openRestock}
-              className="flex h-10 shrink-0 items-center gap-1 rounded-[14px] px-2.5 text-sm font-[750] text-area-fg outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-area-tint/70 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.94] motion-reduce:active:scale-100"
-            >
-              <ClockCounterClockwiseIcon aria-hidden weight="bold" className="size-[19px]" />
-              {runningLowCount > 0 && (
-                <span className="text-xs leading-none tabular-nums">{runningLowCount}</span>
-              )}
-            </button>
+          {showBuyAgain && (
+            <BuyAgainButton runningLowCount={runningLowCount} onOpen={openRestock} />
           )}
         </DockForm>
       </div>
@@ -250,6 +231,30 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
         viewer={viewer}
       />
     </>
+  );
+}
+
+/** Opens Buy again, with how many things are running low */
+function BuyAgainButton({
+  runningLowCount,
+  onOpen,
+}: {
+  runningLowCount: number;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={runningLowCount > 0 ? `Buy again, ${runningLowCount} running low` : "Buy again"}
+      onMouseDown={keepFocus}
+      onClick={onOpen}
+      className="flex h-10 shrink-0 items-center gap-1 rounded-[14px] px-2.5 text-sm font-[750] text-area-fg outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-area-tint/70 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.94] motion-reduce:active:scale-100"
+    >
+      <ClockCounterClockwiseIcon aria-hidden weight="bold" className="size-[19px]" />
+      {runningLowCount > 0 && (
+        <span className="text-xs leading-none tabular-nums">{runningLowCount}</span>
+      )}
+    </button>
   );
 }
 

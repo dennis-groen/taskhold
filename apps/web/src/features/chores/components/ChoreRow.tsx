@@ -2,14 +2,14 @@ import { useId, type ReactNode } from "react";
 
 import { RepeatIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
-import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { firstName } from "@/lib/shared-with.ts";
+import { youOrFirstName } from "@/lib/shared-with.ts";
 import { daysBetween, pastDateLabel, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
 
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
+import { AssigneeMark } from "./AssigneeMark.tsx";
 
 /**
  * One chore: whose it is on the left, the ring on the right marks it done, and tapping the rest
@@ -41,45 +41,8 @@ export function ChoreRow({
 }) {
   const nameId = useId();
   const subId = useId();
-  const overdue = !chore.done && chore.dueOn !== null && daysBetween(today, chore.dueOn) < 0;
   const doneBy = chore.lastCompletion?.completedBy;
-
-  const sub: ReactNode[] = [];
-  const due = chore.dueOn && !chore.done ? rowDueLabel(chore.dueOn, today) : null;
-  if (justDone) {
-    // Ticked here a moment ago: who did it, and when it comes round again
-    sub.push(
-      <span key="done" className="truncate font-[650] text-area-fg">
-        Done by you
-        {justDone.dueOn &&
-          ` · next due ${midSentence(rowDueLabel(justDone.dueOn, today) ?? "today")}`}
-      </span>,
-    );
-  } else if (chore.done && chore.lastCompletion) {
-    sub.push(
-      <span key="done" className="truncate">
-        Done {doneBy && `by ${doneBy.id === viewerId ? "you" : firstName(doneBy.name)}`}{" "}
-        {pastDateLabel(chore.lastCompletion.completedOn, today)}
-      </span>,
-    );
-  } else if (due) {
-    sub.push(
-      <span key="due" className={cn("tabular-nums", overdue && "font-[650] text-destructive")}>
-        {due}
-      </span>,
-    );
-  }
-  // A just-done row's line is only about what just happened
-  if (!justDone && !chore.done && !chore.assignee) sub.push(<span key="anyone">Anyone</span>);
-  if (!justDone && !chore.done && !chore.repeat) sub.push(<span key="once">Once</span>);
-  if (!justDone && chore.repeat) {
-    sub.push(
-      <span key="repeat" className="inline-flex items-center gap-1">
-        <RepeatIcon aria-hidden weight="bold" className="size-[15px]" />
-        {repeatLabel(chore.repeat)}
-      </span>,
-    );
-  }
+  const sub = choreSubParts(chore, today, viewerId, justDone);
 
   return (
     <li
@@ -92,44 +55,14 @@ export function ChoreRow({
         aria-haspopup="dialog"
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
-        {chore.assignee ? (
-          <UserAvatar
-            name={chore.assignee.name}
-            image={chore.assignee.image}
-            size="sm"
-            className="data-[size=sm]:size-7"
-          />
-        ) : (
-          <span
-            aria-hidden
-            className="size-7 shrink-0 rounded-full border-[1.5px] border-dashed border-line-strong"
-          />
-        )}
+        <AssigneeMark person={chore.assignee} />
         <span className="min-w-0 flex-1">
           <span id={nameId} className="block truncate text-[1.0625rem] font-semibold">
             <span className="tick-label" data-done={chore.done || undefined}>
               {chore.name}
             </span>
           </span>
-          {sub.length > 0 && (
-            <span
-              id={subId}
-              className="mt-[3px] flex items-center gap-1.5 overflow-hidden text-sm whitespace-nowrap text-muted-foreground"
-            >
-              {sub.flatMap((part, index) =>
-                index === 0
-                  ? [part]
-                  : [
-                      <span
-                        key={`sep-${index}`}
-                        aria-hidden
-                        className="size-[3px] shrink-0 rounded-full bg-current opacity-60"
-                      />,
-                      part,
-                    ],
-              )}
-            </span>
-          )}
+          {sub.length > 0 && <SubLine id={subId} parts={sub} />}
         </span>
         {chore.assignee && <span className="sr-only">Assigned to {chore.assignee.name}</span>}
       </button>
@@ -145,6 +78,91 @@ export function ChoreRow({
         {chore.done && doneBy && <MemberMark name={doneBy.name} className="bottom-px left-px" />}
       </span>
     </li>
+  );
+}
+
+/**
+ * The second line's parts. When it's due (red when late), or for a done chore who did it, then
+ * whether it's for anyone, once, or how it repeats. A just-done row's line is only about what just
+ * happened.
+ */
+function choreSubParts(
+  chore: Chore,
+  today: string,
+  viewerId: string,
+  justDone: { dueOn: string | null } | undefined,
+): ReactNode[] {
+  if (justDone) {
+    // Ticked here a moment ago: who did it, and when it comes round again
+    return [
+      <span key="done" className="truncate font-[650] text-area-fg">
+        Done by you
+        {justDone.dueOn &&
+          ` · next due ${midSentence(rowDueLabel(justDone.dueOn, today) ?? "today")}`}
+      </span>,
+    ];
+  }
+  if (chore.done) {
+    return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
+  }
+  const sub: ReactNode[] = [...duePart(chore, today)];
+  if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
+  if (!chore.repeat) sub.push(<span key="once">Once</span>);
+  return [...sub, ...repeatPart(chore)];
+}
+
+function donePart(chore: Chore, today: string, viewerId: string): ReactNode[] {
+  if (!chore.lastCompletion) return [];
+  const doneBy = chore.lastCompletion.completedBy;
+  return [
+    <span key="done" className="truncate">
+      Done {doneBy && `by ${youOrFirstName(doneBy, viewerId, { midSentence: true })}`}{" "}
+      {pastDateLabel(chore.lastCompletion.completedOn, today)}
+    </span>,
+  ];
+}
+
+function duePart(chore: Chore, today: string): ReactNode[] {
+  const due = chore.dueOn ? rowDueLabel(chore.dueOn, today) : null;
+  if (!chore.dueOn || !due) return [];
+  const overdue = daysBetween(today, chore.dueOn) < 0;
+  return [
+    <span key="due" className={cn("tabular-nums", overdue && "font-[650] text-destructive")}>
+      {due}
+    </span>,
+  ];
+}
+
+function repeatPart(chore: Chore): ReactNode[] {
+  if (!chore.repeat) return [];
+  return [
+    <span key="repeat" className="inline-flex items-center gap-1">
+      <RepeatIcon aria-hidden weight="bold" className="size-[15px]" />
+      {repeatLabel(chore.repeat)}
+    </span>,
+  ];
+}
+
+/** The parts of the second line, with a small dot between each */
+function SubLine({ id, parts }: { id: string; parts: ReactNode[] }) {
+  return (
+    <span
+      id={id}
+      className="mt-[3px] flex items-center gap-1.5 overflow-hidden text-sm whitespace-nowrap text-muted-foreground"
+    >
+      {parts.flatMap((part, index) =>
+        index === 0
+          ? [part]
+          : [
+              <span
+                key={`sep-${index}`}
+                aria-hidden
+                className="size-[3px] shrink-0 rounded-full bg-current opacity-60"
+              />,
+              part,
+            ],
+      )}
+    </span>
   );
 }
 
