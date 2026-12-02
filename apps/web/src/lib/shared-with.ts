@@ -5,6 +5,14 @@ export function firstName(name: string): string {
 /** Minimal person identity carried in rows and offline changes */
 export type PersonSummary = { id: string; name: string };
 
+/**
+ * Only the id and name of `person` (a viewer may carry more), since a change is saved on the device
+ * with its variables
+ */
+export function summaryOf({ id, name }: PersonSummary): PersonSummary {
+  return { id, name };
+}
+
 /** A housemate as the "Shared with" line shows them */
 export type Housemate = PersonSummary & { image: string | null };
 

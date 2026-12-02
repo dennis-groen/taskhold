@@ -1,0 +1,122 @@
+// What each thing a person does to a shopping list, or to the household's lists, sends, and what
+// the toast after it says. Each reads the list on the device, does nothing when there's nothing to
+// act on, sends only what changed, and runs the change (shopping.changes.ts). Putting things on a
+// list is list-entry.ts's. The hooks only hand this the QueryClient; components show the outcome.
+import type { QueryClient } from "@tanstack/react-query";
+
+import { notify } from "@/lib/feedback.ts";
+import { startChange } from "@/lib/offline-changes.ts";
+import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
+
+import type { ShoppingItem } from "./shopping.api.ts";
+import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
+import { listQuery } from "./shopping.queries.ts";
+
+/** An item's fields as the edit sheet has them */
+export type ItemInput = { name: string; quantity: string | null };
+
+export type ListCommands = {
+  /** Ticks or unticks it, as the viewer */
+  toggle: (itemId: string, checked: boolean) => void;
+  /** Sends only the fields that differ from `item`, and nothing when none do */
+  edit: (item: ShoppingItem, input: ItemInput) => void;
+  /** Removes it, with Undo */
+  remove: (itemId: string) => void;
+  /** Takes the ticked items off the list, with Undo */
+  clearChecked: () => void;
+};
+
+/** Changing what's on the list `listId`, as `viewer` */
+export function listCommands(
+  queryClient: QueryClient,
+  listId: string,
+  viewer: PersonSummary,
+): ListCommands {
+  const items = (): ShoppingItem[] =>
+    queryClient.getQueryData(listQuery(listId).queryKey)?.items ?? [];
+
+  return {
+    toggle: (itemId, checked) =>
+      startChange(queryClient, shoppingChanges.toggle, {
+        listId,
+        itemId,
+        checked,
+        by: summaryOf(viewer),
+      }),
+    edit: (item, input) => {
+      const changes = changedFields(item, input);
+      if (Object.keys(changes).length === 0) return;
+      startChange(queryClient, shoppingChanges.edit, { listId, itemId: item.id, changes });
+    },
+    remove: (itemId) => {
+      const item = items().find((candidate) => candidate.id === itemId);
+      if (!item) return;
+      startChange(
+        queryClient,
+        shoppingChanges.remove,
+        { listId, itemId },
+        { message: `${item.name} removed` },
+      );
+    },
+    clearChecked: () => {
+      const ticked = items().filter((item) => item.checked);
+      if (ticked.length === 0) return;
+      startChange(
+        queryClient,
+        shoppingChanges.clearChecked,
+        { listId },
+        { message: cleared(ticked.length), detail: namesOf(ticked.map((item) => item.name)) },
+      );
+    },
+  };
+}
+
+/** Only what's different from the item, so an edit doesn't undo a housemate's change to the rest */
+function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
+  return {
+    ...(input.name !== item.name && { name: input.name }),
+    ...(input.quantity !== item.quantity && { quantity: input.quantity }),
+  };
+}
+
+function cleared(count: number): string {
+  return count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
+}
+
+/** "Bananas, Lemons, Oat milk and 2 more" */
+export function namesOf(names: string[], shown = 3): string {
+  if (names.length <= shown) return names.join(", ");
+  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+}
+
+export type ManageListCommands = {
+  /** Returns the new list's id, so it can be opened straight away */
+  create: (name: string) => string;
+  rename: (listId: string, name: string) => void;
+  /**
+   * Deletes the list for everyone. Call it once the list's page has been left, so the page doesn't
+   * look for a list that's gone; `leftItsPage` says so, and they're told it went, since they no
+   * longer see it go.
+   */
+  remove: (list: { id: string; name: string }, options: { leftItsPage: boolean }) => void;
+};
+
+/**
+ * Making, renaming and deleting lists. They show straight away, wait for a connection and survive
+ * a restart; a failure rolls back with a notice.
+ */
+export function manageListCommands(queryClient: QueryClient): ManageListCommands {
+  return {
+    create: (name) => {
+      const id = crypto.randomUUID();
+      startChange(queryClient, shoppingChanges.createList, { id, name });
+      return id;
+    },
+    rename: (listId, name) =>
+      startChange(queryClient, shoppingChanges.renameList, { listId, name }),
+    remove: (list, { leftItsPage }) => {
+      startChange(queryClient, shoppingChanges.deleteList, { listId: list.id });
+      if (leftItsPage) notify(`${list.name} deleted`);
+    },
+  };
+}

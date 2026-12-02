@@ -127,7 +127,7 @@ type ChangeSpec<Vars, Data, Response, UndoVars> = {
   describe?: (vars: Vars, data: Data | undefined) => string;
 };
 
-/** A change as declared with defineChange. Run it with useChange; register it with registerChanges. */
+/** A change as declared with defineChange. Run it with runChange or startChange; register it with registerChanges. */
 export type Change<Vars> = {
   readonly key: readonly [Area, "change", string];
   readonly ordered: boolean;
@@ -352,22 +352,16 @@ export function runChange<Vars>(
 }
 
 /**
- * runChange for components. `run` returns at once; `runAsync` resolves once the API has the change
- * and rejects when it fails, for what has to follow the API (refetching another area). Without a
- * connection it waits until there is one, so don't keep a form open on it.
+ * runChange when nothing has to follow the API: returns at once, and a failure rolls back and says
+ * so by itself. Without a connection it waits until there is one, so don't keep a form open on it.
  */
-export function useChange<Vars>(change: Change<Vars>): {
-  run: (vars: Vars, undo?: UndoOffer) => void;
-  runAsync: (vars: Vars) => Promise<unknown>;
-} {
-  const queryClient = useQueryClient();
-  return {
-    run: (vars, offer) => {
-      // Failures roll back and say so themselves
-      runChange(queryClient, change, vars, offer).catch(() => {});
-    },
-    runAsync: (vars) => runChange(queryClient, change, vars),
-  };
+export function startChange<Vars>(
+  queryClient: QueryClient,
+  change: Change<Vars>,
+  vars: Vars,
+  offer?: UndoOffer,
+): void {
+  runChange(queryClient, change, vars, offer).catch(() => {});
 }
 
 /**

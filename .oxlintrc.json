@@ -463,8 +463,8 @@
               },
               {
                 "name": "@/lib/offline-changes.ts",
-                "importNames": ["useChange", "useWaitingVars"],
-                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling useChange or useWaitingVars in a component."
+                "importNames": ["runChange", "startChange", "useWaitingVars"],
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               }
             ],
             "patterns": [
@@ -519,8 +519,8 @@
               },
               {
                 "name": "@/lib/offline-changes.ts",
-                "importNames": ["useChange", "useWaitingVars"],
-                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling useChange or useWaitingVars in a component."
+                "importNames": ["runChange", "startChange", "useWaitingVars"],
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               }
             ],
             "patterns": [

@@ -14,7 +14,7 @@ import { firstName } from "@/lib/shared-with.ts";
 
 import { categorize } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
-import type { ItemChanges } from "../shopping.changes.ts";
+import type { ItemInput } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 
 /**
@@ -35,8 +35,8 @@ export function EditItemSheet({
   /** Shown above the item, with its section: "Groceries · Dairy & Eggs" */
   listName: string;
   viewerId: string;
-  /** Gets only the fields that changed, and isn't called when nothing did */
-  onSave: (changes: ItemChanges) => void;
+  /** Gets the item's fields as typed in; what changed is worked out from them */
+  onSave: (input: ItemInput) => void;
   onRemove: () => void;
   onClose: () => void;
 }) {
@@ -62,8 +62,8 @@ export function EditItemSheet({
             viewerId={viewerId}
             nameRef={nameRef}
             formRef={formRef}
-            onSave={(changes) => {
-              onSave(changes);
+            onSave={(input) => {
+              onSave(input);
               onClose();
             }}
             onRemove={() => {
@@ -91,7 +91,7 @@ function EditItemForm({
   viewerId: string;
   nameRef: RefObject<HTMLInputElement | null>;
   formRef: RefObject<HTMLFormElement | null>;
-  onSave: (changes: ItemChanges) => void;
+  onSave: (input: ItemInput) => void;
   onRemove: () => void;
 }) {
   const ids = { name: useId(), quantity: useId(), error: useId() };
@@ -110,10 +110,7 @@ function EditItemForm({
       return;
     }
     const trimmedQuantity = quantity.trim() || null;
-    onSave({
-      ...(trimmedName !== item.name && { name: trimmedName }),
-      ...(trimmedQuantity !== item.quantity && { quantity: trimmedQuantity }),
-    });
+    onSave({ name: trimmedName, quantity: trimmedQuantity });
   }
 
   return (
