@@ -20,6 +20,16 @@ A change made offline is saved with its `vars` and sent later, possibly by an ol
 - **Additive:** a new `vars` field is optional, and both the web app's replay and the API read a missing one as the old behaviour. No bump. A test replays a change without the field (see "shows a repeat waiting from an older app, sent without a kind, as rolling" in `chores.changes.test.ts`).
 - **Breaking:** a field is renamed, removed or changes meaning, or a change's key goes away. Bump `VERSION`. The repo invariants catch a key that goes away; the `vars` shape is for you to check.
 
+## Abuse and access
+
+The repo is public and anyone can open a demo, so read every new route and job as someone trying to misuse it. Each rule below was a bug that shipped; each has a test to copy.
+
+- **Every create has a ceiling.** Reads return whole collections, so one account that can add without limit slows the shared database for everyone. Count before inserting, answer 409 with a message for people, and keep a retry of an add that already got in working at the limit (`MAX_TODOS` in `todos.service.ts`; "still accepts a retry of an add that got in when the household is at its limit" in `chores.test.ts`). The same goes for anything a person can hold open: streams, demos, pushes.
+- **An id or key the client sends proves ownership before it overwrites.** An upsert on a client-chosen id, or on a value like a push endpoint, must not hand an existing row to whoever sends it ("can't take over another household's chore by reusing its id" in `chores.test.ts`; "stay with their owner when someone else submits the endpoint without its secret" in `reminders.test.ts`).
+- **A secret shared with a group is replaced when the group shrinks.** Everyone in a household sees the invite code, so leaving, being removed and deleting an account all replace it ("replaces the invite code when someone leaves, so they can't rejoin with it" in `households.test.ts`).
+- **Whatever is set up before an `await` is released when that `await` throws.** A listener, slot or timer registered first and returned last leaks on every failed start, and browsers reconnect every few seconds ("stops listening and frees the slot when the first membership lookup fails" in `live.service.test.ts`).
+- **A job over many people finishes when one of them fails.** Catch and log per person, then carry on, and send a person's devices in parallel so one slow push service can't stall the run ("carries on with the next person when sending to one fails" in `reminders.test.ts`).
+
 ## Docs follow the rules
 
 A diff that changes what a feature does updates the rule where it's written down: [docs/features.md](docs/features.md) for the behaviour, [GLOSSARY.md](GLOSSARY.md) for a word that changed meaning, and an ADR in `docs/adr/` for a decision someone would otherwise reverse.
