@@ -206,6 +206,18 @@ describe("repository invariants", () => {
     expect(violations).toEqual([]);
   });
 
+  it("keeps the Dockerfile's Node images on the version in .node-version", () => {
+    const nodeVersion = readText(".node-version").trim();
+    const images = [
+      ...readText("Dockerfile").matchAll(/^FROM node:(\S+?)-alpine@sha256:[0-9a-f]{64}/gm),
+    ];
+    // The build stage and the runtime stage
+    expect(images).toHaveLength(2);
+    for (const [line, version] of images) {
+      expect(version, `Dockerfile "${line}" doesn't match .node-version`).toBe(nodeVersion);
+    }
+  });
+
   it("keeps offline change max age in sync between API client-today.ts and web offline-cache.ts", () => {
     const apiSource = readText("apps/api/src/features/chores/client-today.ts");
     const webSource = readText("apps/web/src/lib/offline-cache.ts");
