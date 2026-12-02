@@ -1,7 +1,7 @@
 import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { changeFailed, inform } from "@/lib/feedback.ts";
-import { useChange, useWaitingVars } from "@/lib/offline-changes.ts";
+import { useWaitingVars } from "@/lib/offline-changes.ts";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 
 import {
@@ -12,42 +12,22 @@ import {
   type ShoppingTrip,
 } from "./shopping.api.ts";
 import { tripStartFailure } from "./shopping-trip.ts";
-import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
+import { shoppingChanges } from "./shopping.changes.ts";
+import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
 import { historyQuery, isListGone, listQuery } from "./shopping.queries.ts";
 
 /**
- * A list plus the changes people make to it. Every change shows on screen straight away and is
- * rolled back if the API rejects it (see shopping.changes.ts).
+ * A list plus the changes people make to it (shopping-commands.ts decides what each sends and
+ * says). Every change shows on screen straight away and is rolled back if the API rejects it.
  */
 export function useShoppingList(listId: string, viewer: PersonSummary) {
   const { data: list, error: refetchError } = useSuspenseQuery(listQuery(listId));
-  const toggle = useChange(shoppingChanges.toggle);
-  const edit = useChange(shoppingChanges.edit);
-  const remove = useChange(shoppingChanges.remove);
-  const clearChecked = useChange(shoppingChanges.clearChecked);
-
   return {
     list,
     /** Someone deleted the list while it was open */
     gone: isListGone(refetchError),
-    toggle: (itemId: string, checked: boolean) =>
-      toggle.run({ listId, itemId, checked, by: person(viewer) }),
-    /** Changes the name and quantity; leave a field out to keep it */
-    edit: (itemId: string, changes: ItemChanges) => edit.run({ listId, itemId, changes }),
-    remove: (itemId: string) => {
-      const item = list.items.find((candidate) => candidate.id === itemId);
-      if (!item) return;
-      remove.run({ listId, itemId }, { message: `${item.name} removed` });
-    },
-    clearChecked: () => {
-      const ticked = list.items.filter((item) => item.checked);
-      if (ticked.length === 0) return;
-      clearChecked.run(
-        { listId },
-        { message: cleared(ticked.length), detail: namesOf(ticked.map((item) => item.name)) },
-      );
-    },
+    ...listCommands(useQueryClient(), listId, viewer),
   };
 }
 
@@ -106,30 +86,9 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
   };
 }
 
-/**
- * Making, renaming and deleting lists. They show straight away, wait for a connection and survive
- * a restart (see shopping.changes.ts); a failure rolls back with a notice.
- */
-export function useManageLists() {
-  const createList = useChange(shoppingChanges.createList);
-  const renameList = useChange(shoppingChanges.renameList);
-  const deleteList = useChange(shoppingChanges.deleteList);
-
-  return {
-    /** Returns the new list's id, so it can be opened straight away */
-    create: (name: string) => {
-      const id = crypto.randomUUID();
-      createList.run({ id, name });
-      return id;
-    },
-    rename: (listId: string, name: string) => {
-      renameList.run({ listId, name });
-    },
-    /** Call once the list's page has been left, so it doesn't look for a list that's gone */
-    remove: (listId: string) => {
-      deleteList.run({ listId });
-    },
-  };
+/** Making, renaming and deleting lists (shopping-commands.ts) */
+export function useManageLists(): ManageListCommands {
+  return manageListCommands(useQueryClient());
 }
 
 /** Item ids whose ticks are saved on this device and still waiting to reach the server */
@@ -172,19 +131,4 @@ export function useNowSinceForeground(): Temporal.Instant {
 export function useBuyAgainHistoryCount(): number {
   const history = useQuery(historyQuery()).data ?? NO_HISTORY;
   return history.length;
-}
-
-/** Only what the list shows about a person, since a change is saved on the device with its variables */
-function person({ id, name }: PersonSummary): PersonSummary {
-  return { id, name };
-}
-
-function cleared(count: number): string {
-  return count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
-}
-
-/** "Bananas, Lemons, Oat milk and 2 more" */
-export function namesOf(names: string[], shown = 3): string {
-  if (names.length <= shown) return names.join(", ");
-  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
 }

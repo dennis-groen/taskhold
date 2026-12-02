@@ -82,3 +82,9 @@ export function sameCategories(a: ReadonlySet<Category>, b: ReadonlySet<Category
   }
   return true;
 }
+
+/** "Bananas, Lemons, Oat milk and 2 more" */
+export function namesOf(names: string[], shown = 3): string {
+  if (names.length <= shown) return names.join(", ");
+  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+}

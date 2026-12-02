@@ -7,7 +7,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { inform, offerUndo } from "@/lib/feedback.ts";
 import { runChange, type Change } from "@/lib/offline-changes.ts";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
 import { findOnList, itemKey, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
@@ -96,7 +96,7 @@ export function listEntry(
   viewer: PersonSummary,
 ): ListEntry {
   const store = storeFor(queryClient);
-  const by = person(viewer);
+  const by = summaryOf(viewer);
 
   function items(): readonly ShoppingItem[] | undefined {
     return queryClient.getQueryData(listQuery(listId).queryKey)?.items;
@@ -262,7 +262,7 @@ export function listEntry(
       listId,
       itemId: item.id,
       checked: true,
-      by: person(checkedBy ?? by),
+      by: summaryOf(checkedBy ?? by),
     });
   }
 
@@ -464,9 +464,4 @@ function storeFor(queryClient: QueryClient): Store {
   };
   stores.set(queryClient, store);
   return store;
-}
-
-/** Only what the list shows about a person, since a change is saved on the device with its variables */
-function person({ id, name }: PersonSummary): PersonSummary {
-  return { id, name };
 }

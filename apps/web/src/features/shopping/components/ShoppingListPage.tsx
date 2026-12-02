@@ -19,9 +19,7 @@ import type { BuyAgainChipRow } from "../buy-again-chips.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import type { Category } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
-import type { ItemChanges } from "../shopping.changes.ts";
 import {
-  namesOf,
   useBuyAgainHistoryCount,
   usePendingToggleIds,
   useShoppingList,
@@ -29,6 +27,7 @@ import {
 import {
   byCategory,
   groupItems,
+  namesOf,
   reconcileFolds,
   sameCategories,
   type FoldState,
@@ -154,11 +153,6 @@ export function ShoppingListPage() {
     onEdit: () => setEditingId(item.id),
   });
 
-  function saveEdit(item: ShoppingItem, changes: ItemChanges) {
-    if (changes.name === undefined && changes.quantity === undefined) return;
-    edit(item.id, changes);
-  }
-
   return (
     <>
       <CompactHeader
@@ -277,7 +271,7 @@ export function ShoppingListPage() {
         item={editing}
         listName={list.name}
         viewerId={user.id}
-        onSave={(changes) => editing && saveEdit(editing, changes)}
+        onSave={(input) => editing && edit(editing, input)}
         onRemove={() => editing && remove(editing.id)}
         onClose={() => setEditingId(null)}
       />

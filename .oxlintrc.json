@@ -463,8 +463,8 @@
               },
               {
                 "name": "@/lib/offline-changes.ts",
-                "importNames": ["useChange", "useWaitingVars"],
-                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling useChange or useWaitingVars in a component."
+                "importNames": ["runChange", "startChange", "useWaitingVars"],
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               }
             ],
             "patterns": [
@@ -492,6 +492,11 @@
                 "regex": "^\\.\\./[a-z-]+\\.changes(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
+              },
+              {
+                "regex": "^\\.\\./[a-z-]+-commands(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
               }
             ]
           }
@@ -519,8 +524,8 @@
               },
               {
                 "name": "@/lib/offline-changes.ts",
-                "importNames": ["useChange", "useWaitingVars"],
-                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling useChange or useWaitingVars in a component."
+                "importNames": ["runChange", "startChange", "useWaitingVars"],
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               }
             ],
             "patterns": [
@@ -548,6 +553,11 @@
                 "regex": "^\\.\\./[a-z-]+\\.changes(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
+              },
+              {
+                "regex": "^\\.\\./[a-z-]+-commands(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
               },
               {
                 "regex": "^\\.\\./[a-z-]+\\.api(\\.ts)?$",
