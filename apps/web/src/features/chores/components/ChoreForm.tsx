@@ -40,6 +40,23 @@ const NEW_CHORE: ChoreInput = {
   assigneeId: null,
 };
 
+/** What the repeat fields start at, with sensible values for the kinds `initial` isn't */
+function startingValues(initial: ChoreInput): {
+  every: string;
+  unit: RollingUnit;
+  dueOn: string;
+  fixed: FixedRepeatInput;
+} {
+  const rolling = initial.repeat?.kind === "fixed" ? null : initial.repeat;
+  const dueOn = initial.dueOn ?? (initial.repeat ? today() : "");
+  return {
+    every: String(rolling?.every ?? 2),
+    unit: rolling?.unit ?? "week",
+    dueOn,
+    fixed: initial.repeat?.kind === "fixed" ? initial.repeat : weeklyAround(dueOn || today()),
+  };
+}
+
 /**
  * Name, how often, when it's next due and who it's for. Used to add a chore and to change one.
  * `onSubmit` throws when saving fails; the form shows the API's message and keeps what was typed.
@@ -66,13 +83,11 @@ export function ChoreForm({
   const ids = { name: useId(), due: useId(), every: useId() };
   const [name, setName] = useState(initial.name);
   const [choice, setChoice] = useState(choiceFor(initial.repeat));
-  const rolling = initial.repeat?.kind === "fixed" ? null : initial.repeat;
-  const [every, setEvery] = useState(String(rolling?.every ?? 2));
-  const [unit, setUnit] = useState<RollingUnit>(rolling?.unit ?? "week");
-  const [dueOn, setDueOn] = useState(initial.dueOn ?? (initial.repeat ? today() : ""));
-  const [fixed, setFixed] = useState<FixedRepeatInput>(
-    initial.repeat?.kind === "fixed" ? initial.repeat : weeklyAround(dueOn || today()),
-  );
+  const [start] = useState(() => startingValues(initial));
+  const [every, setEvery] = useState(start.every);
+  const [unit, setUnit] = useState(start.unit);
+  const [dueOn, setDueOn] = useState(start.dueOn);
+  const [fixed, setFixed] = useState(start.fixed);
   const [assigneeId, setAssigneeId] = useState(initial.assigneeId);
   const [error, setError] = useState<string | null>(null);
 

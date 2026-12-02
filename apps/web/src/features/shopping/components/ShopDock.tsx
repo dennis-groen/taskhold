@@ -121,8 +121,6 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   const chipRow = useBuyAgainChips(listId, viewer, { typed, onClash: "ask" });
   // Keep the dock slim while ticking items in the aisle; reveal quick chips once focused or typing
   const showChips = isTyping || focused;
-  // The clash card follows housemates' changes while it's up
-  const clashing = clash && list?.items.find((item) => item.id === clash.item.id);
 
   /** Something the list has already isn't added twice: the clash card asks what to do */
   function showOutcome(outcome: Outcome, { focus }: { focus: boolean }) {
@@ -167,25 +165,16 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   return (
     <>
       <div onFocus={handleFocus} onBlur={handleBlur} className="flex flex-col">
-        {clash && clashing ? (
-          <div className="mb-1.5">
-            <ClashCard
-              item={clashing}
-              nextAmount={nextAmount(clashing, clash.entry)}
-              viewerId={viewer.id}
-              onSettle={(choice) => {
-                listEntry.settle(clash, choice);
-                setClash(null);
-              }}
-            />
-          </div>
-        ) : (
-          entry?.name && (
-            <div className="mb-1.5">
-              <Preview entry={entry} />
-            </div>
-          )
-        )}
+        <TypedCard
+          clash={clash}
+          items={list.items}
+          entry={entry}
+          viewerId={viewer.id}
+          onSettle={(settled, choice) => {
+            listEntry.settle(settled, choice);
+            setClash(null);
+          }}
+        />
 
         <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "mb-1.5")}>
           <BuyAgainChips
@@ -231,6 +220,42 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
         viewer={viewer}
       />
     </>
+  );
+}
+
+/** Above the field: the clash card while it's up, else how what's typed will be read */
+function TypedCard({
+  clash,
+  items,
+  entry,
+  viewerId,
+  onSettle,
+}: {
+  clash: Clash | null;
+  items: readonly ShoppingItem[];
+  entry: Entry | null;
+  viewerId: string;
+  onSettle: (clash: Clash, choice: ClashChoice) => void;
+}) {
+  // The clash card follows housemates' changes while it's up
+  const clashing = clash && items.find((item) => item.id === clash.item.id);
+  if (clash && clashing) {
+    return (
+      <div className="mb-1.5">
+        <ClashCard
+          item={clashing}
+          nextAmount={nextAmount(clashing, clash.entry)}
+          viewerId={viewerId}
+          onSettle={(choice) => onSettle(clash, choice)}
+        />
+      </div>
+    );
+  }
+  if (!entry?.name) return null;
+  return (
+    <div className="mb-1.5">
+      <Preview entry={entry} />
+    </div>
   );
 }
 

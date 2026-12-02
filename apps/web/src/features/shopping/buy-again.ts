@@ -274,6 +274,12 @@ function howLate({ trips, firstBoughtAt, lastBoughtAt }: BoughtItem, now: Tempor
   return last.until(now).total("hours") / gap;
 }
 
+/** Late enough to buy again, or a little late and often bought with what's on the list */
+function lateOrPaired(lateness: number | null, pairMatches: number): boolean {
+  if (lateness !== null && urgency(lateness) >= RUNNING_LOW) return true;
+  return pairMatches > 0 && (lateness === null || lateness >= PAIRED_RUNNING_LOW);
+}
+
 /**
  * Rises with lateness up to a plateau once it's running low, then decays once an item is far past its
  * usual cycle so abandoned or seasonal buys fade out instead of staying pinned at the front.
@@ -383,10 +389,7 @@ export function browseBuyAgain(
         : item.pairedWith.filter((other) => basket.has(itemKey(other))).length;
     const isRunningLow = stickyRank
       ? stickyRank.has(key) && !otherList
-      : !isChecked &&
-        !otherList &&
-        ((lateness !== null && urgency(lateness) >= RUNNING_LOW) ||
-          (pairMatches > 0 && (lateness === null || lateness >= PAIRED_RUNNING_LOW)));
+      : !isChecked && !otherList && lateOrPaired(lateness, pairMatches);
     const onThisList = Boolean(listId && item.listIds.includes(listId));
     const fit = searching ? catalogMatch(fold(item.name), foldedQuery) : null;
     const rankScore =
@@ -552,33 +555,31 @@ export function lastBoughtCue(
   const lastZoned = Temporal.Instant.from(lastBoughtAt).toZonedDateTimeISO(timeZone);
   const today = now.toZonedDateTimeISO(timeZone).toPlainDate();
   const days = Math.max(0, lastZoned.toPlainDate().until(today).days);
-  const age =
-    days === 0
-      ? "Bought today"
-      : days === 1
-        ? "Bought yesterday"
-        : days < 14
-          ? `Bought ${days} days ago`
-          : days < 45
-            ? `Bought ${Math.round(days / 7)} weeks ago`
-            : days > 330
-              ? `Last bought in ${lastZoned.toLocaleString("en", { month: "long", year: "numeric" })}`
-              : `Last bought in ${lastZoned.toLocaleString("en", { month: "long" })}`;
-
-  const cycle =
-    usualDays === null || usualDays <= 1
-      ? null
-      : usualDays >= 6 && usualDays <= 8
-        ? "weekly"
-        : usualDays >= 12 && usualDays <= 16
-          ? "every 2 weeks"
-          : usualDays >= 19 && usualDays <= 23
-            ? "every 3 weeks"
-            : usualDays >= 26 && usualDays <= 34
-              ? "monthly"
-              : `every ${usualDays} days`;
-
+  const age = boughtAgo(days, lastZoned);
+  const cycle = usualDays === null ? null : cycleName(usualDays);
   return cycle ? `${age} · ${cycle}` : age;
+}
+
+/** "Bought 5 days ago", from whole calendar days since `last` */
+function boughtAgo(days: number, last: Temporal.ZonedDateTime): string {
+  if (days === 0) return "Bought today";
+  if (days === 1) return "Bought yesterday";
+  if (days < 14) return `Bought ${days} days ago`;
+  if (days < 45) return `Bought ${Math.round(days / 7)} weeks ago`;
+  if (days > 330) {
+    return `Last bought in ${last.toLocaleString("en", { month: "long", year: "numeric" })}`;
+  }
+  return `Last bought in ${last.toLocaleString("en", { month: "long" })}`;
+}
+
+/** "weekly", "every 10 days", or null for something bought daily or more */
+function cycleName(usualDays: number): string | null {
+  if (usualDays <= 1) return null;
+  if (usualDays >= 6 && usualDays <= 8) return "weekly";
+  if (usualDays >= 12 && usualDays <= 16) return "every 2 weeks";
+  if (usualDays >= 19 && usualDays <= 23) return "every 3 weeks";
+  if (usualDays >= 26 && usualDays <= 34) return "monthly";
+  return `every ${usualDays} days`;
 }
 
 /** Below this many letters, a filter only matches the start of a name or word ("i" isn't in everything) */
