@@ -207,7 +207,7 @@ export function openBuyAgainSheet(
    * Which rows are running low, frozen once the list and history have loaded, so tapping never
    * moves a row (or the rows paired with it) between "Running low" and the aisles
    */
-  let runningLowOrder: { keys: string[]; allOnList: boolean } | null = null;
+  let runningLowOrder: RunningLowOrder | null = null;
   /** What this opening put on the list, for one Undo when it closes */
   let putOnList: Outcome[] = [];
   /** An undone "Add all" whose items are back, so the button is "Add all N" again for good */
@@ -248,64 +248,20 @@ export function openBuyAgainSheet(
     const current = list();
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
     const buyAgain = buyAgainFor(history, current, listId, now);
-
     if (runningLowOrder === null && buyAgain.loaded) {
-      const initial = buyAgain.browse();
-      // What's still to add leads; rows already on the list go last (and stay put after that)
-      runningLowOrder = {
-        keys: [
-          ...initial.runningLow.filter((item) => !item.onList),
-          ...initial.runningLow.filter((item) => item.onList),
-        ].map((item) => itemKey(item.name)),
-        allOnList: initial.runningLow.length > 0 && initial.runningLow.every((item) => item.onList),
-      };
+      runningLowOrder = runningLowOrderOf(buyAgain.browse());
     }
 
     const trimmedQuery = state.query.trim();
     const typed = typedEntry();
-    const parsedResults = resultsFor.trim() ? parseEntry(resultsFor) : null;
     const catalog = buyAgain.browse({
-      query: parsedResults?.name ?? "",
+      query: resultsFor.trim() ? parseEntry(resultsFor).name : "",
       includeOtherLists: state.includeOtherLists,
       stickyRunningLowOrder: runningLowOrder?.keys,
     });
-
-    const openByKey = new Map<string, ShoppingItem>();
-    for (const item of current?.items ?? []) {
-      if (item.checked) continue;
-      const key = itemKey(item.name);
-      if (!openByKey.has(key)) openByKey.set(key, item);
-    }
-    // Items, not names, so it matches the count on the list page
-    const openCount = current?.items.filter((item) => !item.checked).length ?? 0;
+    const { openByKey, openCount } = waitingOn(current);
     const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in state.hidden));
-
-    const target =
-      trimmedQuery && typed?.name && !state.editing && current
-        ? filterEnterTarget(
-            catalog.sections.flatMap((section) => section.items),
-            typed.name,
-          )
-        : null;
-    const typedOnList =
-      target && typed?.name && current ? findOnList(current.items, typed.name) : undefined;
-    // Already waiting with the amount typed (or none typed), so Enter would only say so
-    const waitingAsTyped = (item: ShoppingItem | undefined) =>
-      item !== undefined && !item.checked && (!typed?.quantity || typed.quantity === item.quantity);
-    // Only mark what Enter would change: a highlight would promise an action that doesn't happen
-    const enterKey =
-      target?.kind === "item" && !waitingAsTyped(openByKey.get(itemKey(target.item.name)))
-        ? itemKey(target.item.name)
-        : null;
-    // Offer adding exactly what was typed whenever no past buy has that name
-    const showAddTyped =
-      target !== null &&
-      typed?.name !== undefined &&
-      !(target.kind === "item" && itemKey(target.item.name) === itemKey(typed.name));
-
-    // Once undone items are back, "Add all N" stands on its own again
-    if (state.bulkUndo?.undone && toAdd.length >= 2) settledBulkUndo = state.bulkUndo;
-    const bulkUndo = state.bulkUndo === settledBulkUndo ? null : state.bulkUndo;
+    const bulkUndo = shownBulkUndo(toAdd);
 
     return {
       listName: name(),
@@ -321,25 +277,8 @@ export function openBuyAgainSheet(
       openByKey,
       openCount,
       toAdd,
-      // When everything running low was already waiting as the sheet opened, the card has nothing
-      // to act on: fold it to one line so the past buys you can still add lead the sheet
-      runningLowCollapsed:
-        (runningLowOrder?.allOnList ?? false) &&
-        toAdd.length === 0 &&
-        !state.runningLowExpanded &&
-        !state.editing &&
-        !trimmedQuery,
-      enter: target,
-      enterKey,
-      addTyped:
-        showAddTyped && typed?.name
-          ? {
-              name: typed.name,
-              quantity: typed.quantity,
-              existing: typedOnList,
-              enterTarget: target?.kind === "add" && !waitingAsTyped(typedOnList),
-            }
-          : null,
+      runningLowCollapsed: runningLowCollapsed(toAdd, trimmedQuery),
+      ...enterChoices(catalog, current, state.editing ? null : typed, openByKey),
       status: entry.status,
       hidden: state.hidden,
       folding: state.folding,
@@ -348,6 +287,21 @@ export function openBuyAgainSheet(
       undoBar: state.undoBar,
       lastUndoBar: state.lastUndoBar,
     };
+  }
+
+  /**
+   * When everything running low was already waiting as the sheet opened, the card has nothing to
+   * act on: fold it to one line so the past buys you can still add lead the sheet
+   */
+  function runningLowCollapsed(toAdd: readonly BuyAgainCatalogItem[], trimmedQuery: string) {
+    if (!runningLowOrder?.allOnList || toAdd.length > 0) return false;
+    return !state.runningLowExpanded && !state.editing && !trimmedQuery;
+  }
+
+  /** Once undone items are back, "Add all N" stands on its own again */
+  function shownBulkUndo(toAdd: readonly BuyAgainCatalogItem[]): BulkUndo | null {
+    if (state.bulkUndo?.undone && toAdd.length >= 2) settledBulkUndo = state.bulkUndo;
+    return state.bulkUndo === settledBulkUndo ? null : state.bulkUndo;
   }
 
   // --- Putting things on the list ---------------------------------------------------------------
@@ -554,6 +508,69 @@ export function openBuyAgainSheet(
       offerUndoAll(entry, putOnList, name());
       putOnList = [];
     },
+  };
+}
+
+type RunningLowOrder = { keys: string[]; allOnList: boolean };
+
+/** What's still to add leads; rows already on the list go last (and stay put after that) */
+function runningLowOrderOf({ runningLow }: BuyAgainCatalog): RunningLowOrder {
+  return {
+    keys: [
+      ...runningLow.filter((item) => !item.onList),
+      ...runningLow.filter((item) => item.onList),
+    ].map((item) => itemKey(item.name)),
+    allOnList: runningLow.length > 0 && runningLow.every((item) => item.onList),
+  };
+}
+
+/** The list's waiting items by item key, and how many items wait (as the list page counts them) */
+function waitingOn(list: ShoppingList | undefined) {
+  const openByKey = new Map<string, ShoppingItem>();
+  let openCount = 0;
+  for (const item of list?.items ?? []) {
+    if (item.checked) continue;
+    openCount++;
+    const key = itemKey(item.name);
+    if (!openByKey.has(key)) openByKey.set(key, item);
+  }
+  return { openByKey, openCount };
+}
+
+/**
+ * What Enter acts on for what's typed (null while editing), the row it would change, and the card
+ * that adds exactly what was typed
+ */
+function enterChoices(
+  catalog: BuyAgainCatalog,
+  current: ShoppingList | undefined,
+  typed: Entry | null,
+  openByKey: ReadonlyMap<string, ShoppingItem>,
+): Pick<SheetView, "enter" | "enterKey" | "addTyped"> {
+  if (!current || !typed?.name) return { enter: null, enterKey: null, addTyped: null };
+  const target = filterEnterTarget(
+    catalog.sections.flatMap((section) => section.items),
+    typed.name,
+  );
+  const typedOnList = findOnList(current.items, typed.name);
+  // Already waiting with the amount typed (or none typed), so Enter would only say so
+  const waitingAsTyped = (item: ShoppingItem | undefined) =>
+    item !== undefined && !item.checked && (!typed.quantity || typed.quantity === item.quantity);
+  const targetKey = target.kind === "item" ? itemKey(target.item.name) : null;
+  return {
+    enter: target,
+    // Only mark what Enter would change: a highlight would promise an action that doesn't happen
+    enterKey: targetKey !== null && !waitingAsTyped(openByKey.get(targetKey)) ? targetKey : null,
+    // Offer adding exactly what was typed whenever no past buy has that name
+    addTyped:
+      targetKey === itemKey(typed.name)
+        ? null
+        : {
+            name: typed.name,
+            quantity: typed.quantity,
+            existing: typedOnList,
+            enterTarget: target.kind === "add" && !waitingAsTyped(typedOnList),
+          },
   };
 }
 

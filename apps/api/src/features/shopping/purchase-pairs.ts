@@ -32,39 +32,10 @@ export function buildPurchasePairs(
   tripDays: readonly PurchaseTripDay[],
   displayNames: ReadonlyMap<string, string>,
 ): Map<string, string[]> {
-  const byDay = new Map<string, string[]>();
-  const tripsByItem = new Map<string, number>();
-
-  for (const { item, day } of tripDays) {
-    if (!displayNames.has(item)) continue;
-    let items = byDay.get(day);
-    if (!items) {
-      items = [];
-      byDay.set(day, items);
-    }
-    if (!items.includes(item)) {
-      items.push(item);
-      tripsByItem.set(item, (tripsByItem.get(item) ?? 0) + 1);
-    }
-  }
-
+  const { byDay, tripsByItem } = groupByDay(tripDays, displayNames);
   const totalTrips = byDay.size;
   if (totalTrips < MIN_TOTAL_TRIPS) return new Map();
-
-  const bothCounts = new Map<string, number>();
-  for (const items of byDay.values()) {
-    items.sort();
-    for (let i = 0; i < items.length; i++) {
-      const a = items[i];
-      if (!a) continue;
-      for (let j = i + 1; j < items.length; j++) {
-        const b = items[j];
-        if (!b) continue;
-        const pairKey = `${a}\0${b}`;
-        bothCounts.set(pairKey, (bothCounts.get(pairKey) ?? 0) + 1);
-      }
-    }
-  }
+  const bothCounts = countSharedDays(byDay.values());
 
   // For each target item, collect triggers that strongly predict it
   const triggersByTarget = new Map<string, { name: string; strength: number }[]>();
@@ -107,4 +78,45 @@ export function buildPurchasePairs(
     );
   }
   return result;
+}
+
+/** The distinct items bought each day, and on how many days each item was bought */
+function groupByDay(
+  tripDays: readonly PurchaseTripDay[],
+  displayNames: ReadonlyMap<string, string>,
+) {
+  const byDay = new Map<string, string[]>();
+  const tripsByItem = new Map<string, number>();
+  for (const { item, day } of tripDays) {
+    if (!displayNames.has(item)) continue;
+    let items = byDay.get(day);
+    if (!items) {
+      items = [];
+      byDay.set(day, items);
+    }
+    if (!items.includes(item)) {
+      items.push(item);
+      tripsByItem.set(item, (tripsByItem.get(item) ?? 0) + 1);
+    }
+  }
+  return { byDay, tripsByItem };
+}
+
+/** For each pair of items ("a\0b", sorted), how many days both were bought. Sorts each day's items */
+function countSharedDays(days: Iterable<string[]>): Map<string, number> {
+  const bothCounts = new Map<string, number>();
+  for (const items of days) {
+    items.sort();
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i];
+      if (!a) continue;
+      for (let j = i + 1; j < items.length; j++) {
+        const b = items[j];
+        if (!b) continue;
+        const pairKey = `${a}\0${b}`;
+        bothCounts.set(pairKey, (bothCounts.get(pairKey) ?? 0) + 1);
+      }
+    }
+  }
+  return bothCounts;
 }

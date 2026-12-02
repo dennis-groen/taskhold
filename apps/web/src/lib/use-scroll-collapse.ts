@@ -65,10 +65,18 @@ export function trackScroll(prev: ScrollTrack, frame: ScrollFrame): ScrollTrack 
   const down = delta > 0;
   const anchor = down === prev.down ? prev.anchor : prev.last;
   if (collapsed === prev.collapsed) {
-    if (down && y - anchor > THRESHOLD && max >= MIN_SCROLL && y < max - EDGE) collapsed = true;
-    else if (!down && anchor - y > THRESHOLD) collapsed = false;
+    collapsed = foldAfterScroll(collapsed, { y, max, anchor, down });
   }
   return { ...moved, collapsed, anchor, down };
+}
+
+/** Folds once far enough down (short of the bottom), unfolds once far enough up */
+function foldAfterScroll(
+  collapsed: boolean,
+  { y, max, anchor, down }: { y: number; max: number; anchor: number; down: boolean },
+): boolean {
+  if (down) return collapsed || (y - anchor > THRESHOLD && max >= MIN_SCROLL && y < max - EDGE);
+  return collapsed && anchor - y <= THRESHOLD;
 }
 
 function overflowHidden(element: HTMLElement): boolean {

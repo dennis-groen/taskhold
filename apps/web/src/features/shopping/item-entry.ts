@@ -64,6 +64,22 @@ const MEASURE_ONLY = new RegExp(String.raw`^(?:${MEASURES})\.?$`, "iu");
 
 export type Entry = { name: string; quantity: string | null };
 
+/** Ways a quantity can sit in a name, tried in order: each gives the name and the quantity */
+const SPLITS: ((name: string) => [rawName: string, rawQuantity: string] | null)[] = [
+  (name) => {
+    const match = LEADING.exec(name);
+    return match?.[1] && match[2] ? [match[2], match[1]] : null;
+  },
+  (name) => {
+    const match = TRAILING_COUNT.exec(name);
+    return match?.[1] ? [match[1], match[2] ?? match[3] ?? ""] : null;
+  },
+  (name) => {
+    const match = TRAILING_AMOUNT.exec(name);
+    return match?.[1] && match[2] ? [match[1], match[2]] : null;
+  },
+];
+
 /**
  * The item's name and quantity from what was typed. A quantity typed into its own field wins and
  * the name is left as it is; otherwise a quantity at the start or end of the name moves out of it.
@@ -74,19 +90,9 @@ export function parseEntry(typedName: string, typedQuantity: string | null = nul
   const quantity = typedQuantity?.trim() || null;
   if (quantity) return { name, quantity };
 
-  const leading = LEADING.exec(name);
-  if (leading?.[1] && leading[2]) {
-    const found = entry(leading[2], leading[1]);
-    if (found) return found;
-  }
-  const count = TRAILING_COUNT.exec(name);
-  if (count?.[1]) {
-    const found = entry(count[1], count[2] ?? count[3] ?? "");
-    if (found) return found;
-  }
-  const amount = TRAILING_AMOUNT.exec(name);
-  if (amount?.[1] && amount[2]) {
-    const found = entry(amount[1], amount[2]);
+  for (const split of SPLITS) {
+    const parts = split(name);
+    const found = parts && entry(...parts);
     if (found) return found;
   }
   return { name, quantity: null };
