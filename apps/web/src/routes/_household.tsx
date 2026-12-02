@@ -6,7 +6,7 @@ import {
   useMatchRoute,
   useRouter,
 } from "@tanstack/react-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { JotButton } from "@/components/JotButton.tsx";
 import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
@@ -28,6 +28,7 @@ import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { useLiveUpdates, type LiveMessage } from "@/lib/live-updates.ts";
+import type { PersonSummary } from "@/lib/shared-with.ts";
 import { keepForOffline, keptForOffline } from "@/lib/offline-cache.ts";
 import type { ShellArea } from "@/lib/theme.ts";
 import { refetchArea, refetchEverything } from "@/lib/offline-changes.ts";
@@ -66,40 +67,20 @@ function HouseholdLayout() {
   const household = Route.useLoaderData();
   const overdue = useOverdueCount();
   const rail = useRailInfo(household.name, user, overdue);
-  // The area colours the app, and the dock's add field adds whatever the page is about: a chore on
-  // Chores, a to-do on To-dos, a shopping item everywhere else
   const matchRoute = useMatchRoute();
-  const area: ShellArea = matchRoute({ to: "/chores", fuzzy: true })
-    ? "chores"
-    : matchRoute({ to: "/personal", fuzzy: true })
-      ? "todos"
-      : matchRoute({ to: "/household", fuzzy: true }) || matchRoute({ to: "/invite", fuzzy: true })
-        ? "home"
-        : "shop";
+  const area = useShellArea();
   const [adding, setAdding] = useState<AddKind | null>(null);
   // Typed into the add sheet; kept when switching between Chore and To-do
   const [name, setName] = useState("");
-  const nameRef = useRef<HTMLInputElement>(null);
   const startAdding = (kind: AddKind) => {
     setName("");
     setAdding(kind);
   };
-  // The sheet keeps showing what it showed while it slides away
-  const [shownKind, setShownKind] = useState<AddKind>("chore");
-  if (adding !== null && adding !== shownKind) setShownKind(adding);
 
-  const addButton =
-    area === "chores" ? (
-      <JotButton label="Add a chore" onClick={() => startAdding("chore")} />
-    ) : area === "todos" ? (
-      <JotButton label="Jot a to-do" onClick={() => startAdding("todo")} />
-    ) : area === "shop" ? (
-      <ShopDock viewer={user} />
-    ) : null;
   return (
     <HouseholdShell
       area={area}
-      addButton={addButton}
+      addButton={dockAdd(area, user, startAdding)}
       // An open list is scrolled through in the aisle; there the tick matters more than the field
       foldAddOnScroll={Boolean(matchRoute({ to: "/lists/$listId" }))}
       badges={{ chores: overdue }}
@@ -107,43 +88,104 @@ function HouseholdLayout() {
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
     >
       <Outlet />
-      <Drawer open={adding !== null} onOpenChange={(open) => !open && setAdding(null)}>
-        <SheetContent initialFocus={nameRef}>
-          <DrawerTitle className="sr-only">
-            {shownKind === "chore" ? "New chore" : "New to-do"}
-          </DrawerTitle>
-          <DrawerDescription className="sr-only">
-            {shownKind === "chore" ? "Everyone in the household sees it." : "Only you can see it."}
-          </DrawerDescription>
-          <AddSheetTop
-            kind={shownKind}
-            onKind={(kind) => {
-              setAdding(kind);
-              nameRef.current?.focus();
-            }}
-          />
-          {/* Fresh choices each time it opens; the typed name carries across the switch */}
-          {adding !== null &&
-            (shownKind === "chore" ? (
-              <NewChoreForm
-                members={household.members}
-                viewerId={user.id}
-                name={name}
-                onNameChange={setName}
-                nameRef={nameRef}
-                onAdded={() => setAdding(null)}
-              />
-            ) : (
-              <NewTodoForm
-                name={name}
-                onNameChange={setName}
-                nameRef={nameRef}
-                onAdded={() => setAdding(null)}
-              />
-            ))}
-        </SheetContent>
-      </Drawer>
+      <AddThingSheet
+        adding={adding}
+        onAdding={setAdding}
+        name={name}
+        onNameChange={setName}
+        members={household.members}
+        viewerId={user.id}
+      />
     </HouseholdShell>
+  );
+}
+
+/**
+ * The area colours the app, and the dock's add field adds whatever the page is about: a chore on
+ * Chores, a to-do on To-dos, a shopping item everywhere else
+ */
+function useShellArea(): ShellArea {
+  const matchRoute = useMatchRoute();
+  if (matchRoute({ to: "/chores", fuzzy: true })) return "chores";
+  if (matchRoute({ to: "/personal", fuzzy: true })) return "todos";
+  if (matchRoute({ to: "/household", fuzzy: true }) || matchRoute({ to: "/invite", fuzzy: true })) {
+    return "home";
+  }
+  return "shop";
+}
+
+/**
+ * The dock's add control for the area: a button that opens the add sheet, or the shopping field.
+ * Null on Home, which has none: the shell leaves out the dock when it gets nothing.
+ */
+function dockAdd(
+  area: ShellArea,
+  viewer: PersonSummary,
+  onAdd: (kind: AddKind) => void,
+): ReactNode {
+  if (area === "chores") return <JotButton label="Add a chore" onClick={() => onAdd("chore")} />;
+  if (area === "todos") return <JotButton label="Jot a to-do" onClick={() => onAdd("todo")} />;
+  if (area === "shop") return <ShopDock viewer={viewer} />;
+  return null;
+}
+
+/** The sheet for a new chore or to-do, with a switch between the two that keeps the typed name */
+function AddThingSheet({
+  adding,
+  onAdding,
+  name,
+  onNameChange,
+  members,
+  viewerId,
+}: {
+  adding: AddKind | null;
+  onAdding: (kind: AddKind | null) => void;
+  name: string;
+  onNameChange: (name: string) => void;
+  members: ComponentProps<typeof NewChoreForm>["members"];
+  viewerId: string;
+}) {
+  const nameRef = useRef<HTMLInputElement>(null);
+  // The sheet keeps showing what it showed while it slides away
+  const [shownKind, setShownKind] = useState<AddKind>("chore");
+  if (adding !== null && adding !== shownKind) setShownKind(adding);
+  const chore = shownKind === "chore";
+
+  return (
+    <Drawer open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
+      <SheetContent initialFocus={nameRef}>
+        <DrawerTitle className="sr-only">{chore ? "New chore" : "New to-do"}</DrawerTitle>
+        <DrawerDescription className="sr-only">
+          {chore ? "Everyone in the household sees it." : "Only you can see it."}
+        </DrawerDescription>
+        <AddSheetTop
+          kind={shownKind}
+          onKind={(kind) => {
+            onAdding(kind);
+            nameRef.current?.focus();
+          }}
+        />
+        {/* Fresh choices each time it opens; the typed name carries across the switch */}
+        {adding !== null &&
+          (chore ? (
+            <NewChoreForm
+              members={members}
+              viewerId={viewerId}
+              name={name}
+              onNameChange={onNameChange}
+              nameRef={nameRef}
+              onAdded={() => onAdding(null)}
+            />
+          ) : (
+            <NewTodoForm
+              name={name}
+              onNameChange={onNameChange}
+              nameRef={nameRef}
+              onAdded={() => onAdding(null)}
+            />
+          ))}
+      </SheetContent>
+    </Drawer>
   );
 }
 

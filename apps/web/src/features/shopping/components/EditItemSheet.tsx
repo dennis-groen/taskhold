@@ -10,7 +10,7 @@ import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pastDateLabel, today } from "@/lib/dates.ts";
-import { firstName } from "@/lib/shared-with.ts";
+import { youOrFirstName } from "@/lib/shared-with.ts";
 
 import { categorize } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
@@ -202,8 +202,7 @@ function EditItemForm({
         {item.addedBy && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserAvatar name={item.addedBy.name} image={null} size="sm" />
-            {item.addedBy.id === viewerId ? "You" : firstName(item.addedBy.name)} added it{" "}
-            {addedWhen(item.createdAt)}
+            {youOrFirstName(item.addedBy, viewerId)} added it {addedWhen(item.createdAt)}
           </p>
         )}
 

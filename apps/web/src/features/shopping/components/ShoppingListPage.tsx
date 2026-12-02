@@ -11,9 +11,9 @@ import {
 } from "@/components/icons.ts";
 import { CompactHeader } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
+import { Fold } from "@/components/layout/Fold.tsx";
 import { Button } from "@/components/ui/button";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
-import { cn } from "cn";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
@@ -70,19 +70,8 @@ export function ShoppingListPage() {
   const [restockOpen, setRestockOpen] = useState(false);
   const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
   const historyCount = useBuyAgainHistoryCount();
-  // Keep the empty-list launchpad open while you tap several items in a row, instead of vanishing
-  // after the first tap. Also re-arms if a list empties while open, and resets when switching lists.
-  const [launchpadState, setLaunchpadState] = useState(() => ({
-    listId,
-    open: list.items.length === 0,
-  }));
-  if (launchpadState.listId !== listId) {
-    setLaunchpadState({ listId, open: list.items.length === 0 });
-  } else if (list.items.length === 0 && !finished && !launchpadState.open) {
-    setLaunchpadState({ listId, open: true });
-  }
-  const showLaunchpad =
-    !finished && historyCount > 0 && (list.items.length === 0 || launchpadState.open);
+  const launchpad = useLaunchpad(listId, list.items.length, finished);
+  const showLaunchpad = !finished && historyCount > 0 && launchpad.open;
 
   const sections = (byCategory(list.items) ?? [{ category: null, items: list.items }]).map(
     ({ category, items }) => {
@@ -94,53 +83,13 @@ export function ShoppingListPage() {
       };
     },
   );
-  const allDone = new Set<Category>(
-    sections.flatMap(({ category, items }) =>
-      category !== null && items.length > 0 && items.every((item) => item.checked)
-        ? [category]
-        : [],
-    ),
-  );
-  const quiet = settling.size === 0;
-  // Seeded from `allDone` so a list opened with finished aisles starts folded with no flash.
-  const [foldTracking, setFoldTracking] = useState<{ listId: string; state: FoldState }>(() => ({
-    listId,
-    state: { folded: allDone, peeked: new Set() },
-  }));
-  const currentFolds: FoldState =
-    foldTracking.listId === listId
-      ? foldTracking.state
-      : { folded: allDone, peeked: new Set<Category>() };
-  const nextFolds = reconcileFolds(currentFolds, allDone, quiet);
-  if (
-    foldTracking.listId !== listId ||
-    !sameCategories(currentFolds.folded, nextFolds.folded) ||
-    !sameCategories(currentFolds.peeked, nextFolds.peeked)
-  ) {
-    setFoldTracking({ listId, state: nextFolds });
-  }
+  const folds = useCategoryFolds(listId, sections, settling.size === 0);
 
   if (gone) return <ListNotFound />;
 
   const editing = list.items.find((item) => item.id === editingId) ?? null;
   const ticked = list.items.filter((item) => item.checked);
   const left = list.items.length - ticked.length;
-
-  function toggleFold(category: Category) {
-    setFoldTracking((prev) => {
-      const base = prev.listId === listId ? prev.state : nextFolds;
-      const folded = new Set(base.folded);
-      const peeked = new Set(base.peeked);
-      if (folded.has(category)) {
-        folded.delete(category);
-        peeked.add(category);
-      } else {
-        peeked.delete(category);
-        if (allDone.has(category)) folded.add(category);
-      }
-      return { listId, state: { folded, peeked } };
-    });
-  }
 
   const rowProps = (item: ShoppingItem) => ({
     item,
@@ -182,26 +131,17 @@ export function ShoppingListPage() {
 
       <ShoppingTripBar listId={list.id} viewer={user} items={list.items} />
 
-      <div
-        className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-240 ease-(--ease-in-out) motion-reduce:transition-none",
-          showLaunchpad
-            ? "grid-rows-[1fr] opacity-100"
-            : "pointer-events-none grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden" inert={!showLaunchpad}>
-          <div className="pt-3 lg:pt-4">
-            <EmptyListRestock
-              listName={list.name}
-              hasItems={list.items.length > 0}
-              chipRow={chipRow}
-              onBrowseAll={() => setRestockOpen(true)}
-              onDismiss={() => setLaunchpadState({ listId, open: false })}
-            />
-          </div>
+      <Fold open={showLaunchpad} speed="slow">
+        <div className="pt-3 lg:pt-4">
+          <EmptyListRestock
+            listName={list.name}
+            hasItems={list.items.length > 0}
+            chipRow={chipRow}
+            onBrowseAll={() => setRestockOpen(true)}
+            onDismiss={launchpad.dismiss}
+          />
         </div>
-      </div>
+      </Fold>
 
       {list.items.length > 0 ? (
         <div
@@ -209,19 +149,15 @@ export function ShoppingListPage() {
           className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
         >
           {sections.map(({ category, items, left: sectionLeft }) => {
-            const folded = category !== null && nextFolds.folded.has(category);
-            const canFold =
-              category !== null &&
-              (folded || (allDone.has(category) && nextFolds.peeked.has(category)));
             return (
               <CategorySection
                 key={category ?? "all"}
                 category={category}
                 left={sectionLeft}
                 total={items.length}
-                folded={folded}
-                canFold={canFold}
-                onToggleFold={() => category && toggleFold(category)}
+                folded={folds.isFolded(category)}
+                canFold={folds.canFold(category)}
+                onToggleFold={() => category && folds.toggle(category)}
               >
                 {items.map((item) => (
                   <ShoppingItemRow
@@ -240,31 +176,16 @@ export function ShoppingListPage() {
         </EmptyState>
       ) : null}
 
-      {left === 0 && ticked.length > 0 && (
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
-          <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
-          Everything's in the basket
-        </p>
-      )}
-
       {ticked.length > 0 && (
-        <div className="mt-6">
-          <Button
-            size="xl"
-            variant="secondary"
-            className="w-full"
-            onClick={() => {
-              clearChecked();
-              setFinished(left === 0);
-            }}
-          >
-            Clear {ticked.length} ticked
-          </Button>
-          <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
-            Takes {namesOf(ticked.map((item) => item.name))} off {list.name} for everyone. Buy again
-            still remembers them.
-          </p>
-        </div>
+        <ClearTicked
+          ticked={ticked}
+          allTicked={left === 0}
+          listName={list.name}
+          onClear={() => {
+            clearChecked();
+            setFinished(left === 0);
+          }}
+        />
       )}
 
       <EditItemSheet
@@ -283,6 +204,115 @@ export function ShoppingListPage() {
         listName={list.name}
         viewer={user}
       />
+    </>
+  );
+}
+
+/**
+ * Whether the empty-list launchpad is open. It stays open while you tap several items in a row,
+ * instead of vanishing after the first tap. It opens again if the list empties while it's shown
+ * (not after "Clear ticked", which congratulates instead), and starts afresh on another list.
+ */
+function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
+  const [state, setState] = useState(() => ({ listId, open: itemCount === 0 }));
+  if (state.listId !== listId) {
+    setState({ listId, open: itemCount === 0 });
+  } else if (itemCount === 0 && !finished && !state.open) {
+    setState({ listId, open: true });
+  }
+  return {
+    open: itemCount === 0 || state.open,
+    dismiss: () => setState({ listId, open: false }),
+  };
+}
+
+/**
+ * Which aisle cards are folded. A card whose items are all ticked folds once the list is quiet (no
+ * tick still settling); tapping its header opens it for a peek, and again folds it.
+ */
+function useCategoryFolds(
+  listId: string,
+  sections: { category: Category | null; items: ShoppingItem[] }[],
+  quiet: boolean,
+) {
+  const allDone = new Set<Category>(
+    sections.flatMap(({ category, items }) =>
+      category !== null && items.length > 0 && items.every((item) => item.checked)
+        ? [category]
+        : [],
+    ),
+  );
+  // Seeded from `allDone` so a list opened with finished aisles starts folded with no flash.
+  const [tracking, setTracking] = useState<{ listId: string; state: FoldState }>(() => ({
+    listId,
+    state: { folded: allDone, peeked: new Set() },
+  }));
+  const current: FoldState =
+    tracking.listId === listId ? tracking.state : { folded: allDone, peeked: new Set<Category>() };
+  const next = reconcileFolds(current, allDone, quiet);
+  if (
+    tracking.listId !== listId ||
+    !sameCategories(current.folded, next.folded) ||
+    !sameCategories(current.peeked, next.peeked)
+  ) {
+    setTracking({ listId, state: next });
+  }
+
+  function toggle(category: Category) {
+    setTracking((prev) => {
+      const base = prev.listId === listId ? prev.state : next;
+      const folded = new Set(base.folded);
+      const peeked = new Set(base.peeked);
+      if (folded.has(category)) {
+        folded.delete(category);
+        peeked.add(category);
+      } else {
+        peeked.delete(category);
+        if (allDone.has(category)) folded.add(category);
+      }
+      return { listId, state: { folded, peeked } };
+    });
+  }
+
+  const isFolded = (category: Category | null) => category !== null && next.folded.has(category);
+  return {
+    isFolded,
+    canFold: (category: Category | null) =>
+      category !== null &&
+      (isFolded(category) || (allDone.has(category) && next.peeked.has(category))),
+    toggle,
+  };
+}
+
+/** "Everything's in the basket" once all are ticked, and the button that clears the ticked ones */
+function ClearTicked({
+  ticked,
+  allTicked,
+  listName,
+  onClear,
+}: {
+  ticked: ShoppingItem[];
+  allTicked: boolean;
+  listName: string;
+  onClear: () => void;
+}) {
+  return (
+    <>
+      {allTicked && (
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
+          <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
+          Everything's in the basket
+        </p>
+      )}
+      <div className="mt-6">
+        <Button size="xl" variant="secondary" className="w-full" onClick={onClear}>
+          Clear {ticked.length} ticked
+        </Button>
+        <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
+          Takes {namesOf(ticked.map((item) => item.name))} off {listName} for everyone. Buy again
+          still remembers them.
+        </p>
+      </div>
     </>
   );
 }

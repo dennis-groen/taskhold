@@ -2,6 +2,19 @@ export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
+/**
+ * How the app names someone: "You" for the viewer, otherwise their first name. Mid-sentence it's
+ * "you" ("Done by you").
+ */
+export function youOrFirstName(
+  person: PersonSummary,
+  viewerId: string,
+  { midSentence = false }: { midSentence?: boolean } = {},
+): string {
+  if (person.id !== viewerId) return firstName(person.name);
+  return midSentence ? "you" : "You";
+}
+
 /** Minimal person identity carried in rows and offline changes */
 export type PersonSummary = { id: string; name: string };
 
