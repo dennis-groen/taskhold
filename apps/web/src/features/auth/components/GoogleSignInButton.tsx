@@ -20,9 +20,13 @@ export function GoogleSignInButton({
   async function signIn() {
     setPending(true);
     setError(null);
-    const result = await authClient.signIn.social({ provider: "google", callbackURL });
+    // Failures usually come back as `error`, but a dropped connection can throw instead
+    const failed = await authClient.signIn
+      .social({ provider: "google", callbackURL })
+      .then((result) => Boolean(result.error))
+      .catch(() => true);
     // On success the browser is already on its way to Google, so only failures land here
-    if (result.error) {
+    if (failed) {
       setError("Couldn't reach Google. Check your connection and try again.");
       setPending(false);
     }

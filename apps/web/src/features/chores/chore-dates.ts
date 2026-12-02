@@ -62,11 +62,13 @@ export function weekdayName(day: number): string {
   return WEEKDAYS[day - 1] ?? "";
 }
 
+const LIST_FORMAT = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
 function fixedLabel(repeat: FixedRepeatInput): string {
   if (repeat.unit === "month") return `Monthly on the ${monthDayName(repeat.days[0])}`;
   const { every, days } = repeat;
   if (every === 1 && days.length === 7) return "Every day";
-  const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(days.map(weekdayName));
+  const names = LIST_FORMAT.format(days.map(weekdayName));
   if (every === 1) return `Every ${names}`;
   if (every === 2) return `Every other ${names}`;
   return `Every ${every} weeks on ${names}`;

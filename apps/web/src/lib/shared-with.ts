@@ -23,11 +23,13 @@ export function otherHousemates(people: Housemate[], viewerId: string): Housemat
     .map(({ id, name, image }) => ({ id, name, image }));
 }
 
+const LIST_FORMAT = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
 /** "Noor", "Noor and Alex", "Noor, Alex and Jules", "Noor, Alex and 3 others" */
 export function namesList(names: string[]): string {
   // Past three names the line stops being readable at a glance
   if (names.length > 3) return `${names.slice(0, 2).join(", ")} and ${names.length - 2} others`;
-  return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
+  return LIST_FORMAT.format(names);
 }
 
 /** "Shared with Sam" / "Shared with Sam and Bo" / "Just you so far", for headings of shared things */

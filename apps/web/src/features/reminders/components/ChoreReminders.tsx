@@ -122,9 +122,9 @@ function ReminderSettings({
       await action();
     } catch (err) {
       setError(errorMessage(err, fallback));
-    } finally {
-      setPending(false);
     }
+    // Not in a finally: the React Compiler skips a component that has one
+    setPending(false);
   }
 
   async function saveTime(value: string) {

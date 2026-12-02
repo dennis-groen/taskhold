@@ -25,9 +25,9 @@ export function DemoBanner({ endsAt }: { endsAt: string }) {
       );
     } catch (err) {
       changeFailed(err, "Couldn't reach your housemates. Try again in a moment.");
-    } finally {
-      setPending(false);
     }
+    // Not in a finally: the React Compiler skips a component that has one
+    setPending(false);
   }
 
   return (

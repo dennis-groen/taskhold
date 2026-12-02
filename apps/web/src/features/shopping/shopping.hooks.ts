@@ -70,9 +70,9 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
         }
       } catch (err) {
         changeFailed(err, tripStartFailure(err));
-      } finally {
-        setStarting(false);
       }
+      // Not in a finally: the React Compiler skips a hook that has one
+      setStarting(false);
     },
     end: async () => {
       setTrip(null);

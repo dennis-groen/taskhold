@@ -65,12 +65,12 @@ export function ChoreForm({
 }) {
   const ids = { name: useId(), due: useId(), every: useId() };
   const [name, setName] = useState(initial.name);
-  const [choice, setChoice] = useState(choiceFor(initial.repeat));
+  const [choice, setChoice] = useState(() => choiceFor(initial.repeat));
   const rolling = initial.repeat?.kind === "fixed" ? null : initial.repeat;
   const [every, setEvery] = useState(String(rolling?.every ?? 2));
   const [unit, setUnit] = useState<RollingUnit>(rolling?.unit ?? "week");
   const [dueOn, setDueOn] = useState(initial.dueOn ?? (initial.repeat ? today() : ""));
-  const [fixed, setFixed] = useState<FixedRepeatInput>(
+  const [fixed, setFixed] = useState<FixedRepeatInput>(() =>
     initial.repeat?.kind === "fixed" ? initial.repeat : weeklyAround(dueOn || today()),
   );
   const [assigneeId, setAssigneeId] = useState(initial.assigneeId);

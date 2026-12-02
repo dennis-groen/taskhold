@@ -61,9 +61,9 @@ export function ConfirmDialog({
       setOpen(false);
     } catch (err) {
       setError(errorMessage(err, "Something went wrong. Try again."));
-    } finally {
-      setPending(false);
     }
+    // Not in a finally: the React Compiler skips a component that has one
+    setPending(false);
   }
 
   return (

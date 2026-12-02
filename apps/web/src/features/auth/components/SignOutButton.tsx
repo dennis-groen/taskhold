@@ -25,9 +25,12 @@ export function SignOutButton() {
       // Nor their lists and to-dos, in memory or kept on the device
       forgetOfflineCache(queryClient);
       await navigate({ to: "/" });
-    } finally {
+    } catch (err) {
       setSigningOut(false);
+      throw err;
     }
+    // Not in a finally: the React Compiler skips a component that has one
+    setSigningOut(false);
   }
 
   return (
