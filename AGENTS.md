@@ -16,6 +16,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
 - `pnpm knip`: dead-code and unused dependency check (also run by `pnpm check`)
+- `pnpm react-doctor`: React Doctor's scan of the web app (not `pnpm doctor`, which is pnpm's own command). Advisory: several of its findings are known false positives
 - `pnpm db:generate --name <what_changed>` then `pnpm db:migrate`: after changing a `*.table.ts`
 - `pnpm auth:generate`: after changing Better Auth's config; rewrites `auth.table.ts`
 
