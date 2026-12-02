@@ -2,11 +2,14 @@
 # one origin. Migrations run on start. Build with: docker build -t taskhold .
 
 # The exact version in .node-version, pinned by digest so a moved tag can't change what ships.
-# Dependabot proposes the next one (.github/dependabot.yml).
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
-# Node 26 no longer ships Corepack; install the pnpm version package.json pins
-RUN npm install --global pnpm@12.3.4
+# Both FROM lines must match .node-version (test/repo-invariants.test.ts checks it). Dependabot
+# proposes the next image (.github/dependabot.yml); bump .node-version in the same PR.
+FROM node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS base
 WORKDIR /repo
+# Node 26 no longer ships Corepack; install the pnpm version package.json's packageManager pins
+# ("pnpm@x.y.z"), read from the file so it is only written down once
+COPY package.json ./
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 
 FROM base AS build
 # Dependencies first, so editing source doesn't redo the install
@@ -19,7 +22,7 @@ RUN pnpm build
 # The API with only its production dependencies, ready to copy into the final image
 RUN pnpm --filter @taskhold/api deploy --prod --legacy /deploy
 
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
 ENV NODE_ENV=production \
     PORT=3000 \
     WEB_ROOT=/app/web
