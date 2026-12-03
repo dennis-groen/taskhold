@@ -61,7 +61,7 @@ In dark mode, area slabs drop about 30% chroma while brightness moves to text (`
 - `SharedWithLine` (`components/SharedWithLine.tsx`): overlapping `UserAvatar` faces in the housemates' tones (standalone on a slab with screen-reader text; paired with "Shared with Sam" elsewhere).
 - `MemberMark` (`components/MemberMark.tsx`): a small dot in the housemate's `--member-*` tone tucked at the lower left of a tick, with a clock ring while unsynced.
 - `LeftHandedRow` (`components/LeftHandedRow.tsx`): per-device toggle (`lib/tick-side.ts`) that sets `data-ticks="left"` so the `ticks-left:` variant moves row tick circles to the left thumb.
-- `Wordmark` (`components/Wordmark.tsx`): the three-colour stacked house mark (`LogoMark`) plus lowercase "taskhold".
+- `Wordmark` (`components/Wordmark.tsx`): the three-colour stacked house mark (`LogoMark`) plus lowercase "taskhold". The favicon, PWA icons and push badge are drawn from `LogoMark` by `pnpm icons`.
 - `PageSkeleton` (`components/PageSkeleton.tsx`): the router's pending component.
 - `tick-label` utility: put it on the inline text of a row, with `data-done` when done, and the strike-through draws across the words.
 - Shopping categories each have a Phosphor duotone icon (`features/shopping/category-icons.ts`).

@@ -23,6 +23,7 @@
     "test:ci": "pnpm test:invariants && pnpm --recursive run test:ci",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "screenshots": "node e2e/screenshots.ts",
+    "icons": "node e2e/icons.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "knip": "knip",
