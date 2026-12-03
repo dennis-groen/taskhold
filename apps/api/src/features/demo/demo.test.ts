@@ -89,14 +89,19 @@ describe("starting the demo", () => {
       "wifi",
     ]);
 
-    // A month of lunches: this week partly planned, some with a cook, and weeks of them before
+    // Six weeks of lunches: this week partly planned, some with a cook, and weeks of them before
     const { meals, plannedMeals } = await json(await api.meals.$get(), 200);
-    expect(meals.length).toBe(7);
+    expect(meals.length).toBe(10);
     const monday = utcToday().subtract({ days: utcToday().dayOfWeek - 1 });
     const thisWeek = plannedMeals.filter((planned) => planned.day >= monday.toString());
     expect(thisWeek.length).toBe(4);
     expect(thisWeek.some((planned) => planned.cook?.name === "Noor")).toBe(true);
-    expect(plannedMeals.length).toBe(18);
+    expect(plannedMeals.length).toBe(23);
+    // Cooked more than two weeks before this week, and not since: what Cook again offers any day
+    const restFrom = monday.subtract({ days: 14 }).toString();
+    const lastCooked = new Map<string, string>();
+    for (const { mealId, day } of plannedMeals) lastCooked.set(mealId, day);
+    expect([...lastCooked.values()].filter((day) => day < restFrom)).toHaveLength(6);
   });
 
   it("tells signed-out visitors the demo is there", async () => {

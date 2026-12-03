@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "fabed243-d834-4b0e-8254-eebdf0b5212d",
+  "id": "49fd59ea-b671-4ba4-ac38-009e4d6f7297",
   "prevIds": [
     "9232b893-0109-4123-8101-c07e724c57f2"
   ],
@@ -434,6 +434,22 @@
         "table": "planned_meal",
         "name": "cook_id",
         "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "cook_set_at",
+        "type": "timestamp",
         "typeSchema": null,
         "notNull": false,
         "dimensions": 0,

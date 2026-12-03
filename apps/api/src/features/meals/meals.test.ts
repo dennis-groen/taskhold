@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { db } from "../../db/db.ts";
-import { meal as mealTable } from "./meals.table.ts";
+import { meal as mealTable, plannedMeal as plannedMealTable } from "./meals.table.ts";
 
 import {
   errorCode,
@@ -153,6 +153,91 @@ describe("putting a day back", () => {
   });
 });
 
+describe("Undo putting a day back", () => {
+  it("puts a cleared day back while it's still empty", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const { meal, plannedMeal } = await planned(owner);
+    await owner.api.meals.planned[":plannedMealId"].$delete({
+      param: { plannedMealId: plannedMeal.id },
+    });
+
+    const back = await owner.api.meals.planned.$post({
+      json: {
+        id: plannedMeal.id,
+        day: today.toString(),
+        meal: { id: meal.id, name: meal.name },
+        replaces: null,
+      },
+    });
+    expect((await json(back, 201)).plannedMeal.id).toBe(plannedMeal.id);
+  });
+
+  it("leaves a day a housemate planned meanwhile as it is", async () => {
+    const [owner, member] = [await signUp(), await signUp()];
+    await householdWith(owner, member);
+    const { meal, plannedMeal } = await planned(owner, { name: "Lasagne" });
+    await owner.api.meals.planned[":plannedMealId"].$delete({
+      param: { plannedMealId: plannedMeal.id },
+    });
+    const curry = await planned(member, { name: "Curry" });
+
+    const back = await owner.api.meals.planned.$post({
+      json: {
+        id: plannedMeal.id,
+        day: today.toString(),
+        meal: { id: meal.id, name: meal.name },
+        replaces: null,
+      },
+    });
+    expect(back.status).toBe(409);
+    expect(await back.json()).toMatchObject({
+      error: {
+        code: "DAY_TAKEN",
+        message: "Curry is planned for that day now, so it was left as it is.",
+      },
+    });
+    expect((await mealsOf(owner)).plannedMeals.map((p) => p.id)).toEqual([curry.plannedMeal.id]);
+  });
+
+  it("swaps back only the planned meal it replaced", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const lasagne = await planned(owner, { name: "Lasagne" });
+    const curry = await planned(owner, { name: "Curry" });
+
+    const back = await owner.api.meals.planned.$post({
+      json: {
+        id: lasagne.plannedMeal.id,
+        day: today.toString(),
+        meal: { id: lasagne.meal.id, name: "Lasagne" },
+        replaces: curry.plannedMeal.id,
+      },
+    });
+    await json(back, 201);
+    expect((await mealsOf(owner)).plannedMeals.map((p) => p.mealId)).toEqual([lasagne.meal.id]);
+  });
+});
+
+describe("how long lunches are kept", () => {
+  it("deletes planned meals older than a year once someone plans a lunch", async () => {
+    const owner = await signUp();
+    const household = await householdWith(owner);
+    const { meal } = await planned(owner, { day: today.add({ days: 1 }) });
+    const old = randomUUID();
+    await db.insert(plannedMealTable).values({
+      id: old,
+      householdId: household.id,
+      mealId: meal.id,
+      day: today.subtract({ days: 400 }),
+    });
+
+    await planned(owner, { name: "Curry" });
+    const left = await db.select({ id: plannedMealTable.id }).from(plannedMealTable);
+    expect(left.map((row) => row.id)).not.toContain(old);
+  });
+});
+
 describe("how many meals a household keeps", () => {
   it("refuses a new meal at 500, but still plans one it has and answers a retry", async () => {
     const owner = await signUp();
@@ -187,6 +272,30 @@ describe("cooks", () => {
 
     await json(await member.api.households.current.leave.$post(), 200);
     expect((await mealsOf(owner)).plannedMeals[0]?.cook).toBeNull();
+  });
+
+  it("doesn't make someone who left the cook again when they rejoin", async () => {
+    const [owner, member] = [await signUp(), await signUp("Sam")];
+    await householdWith(owner, member);
+    await planned(owner, { cookId: member.id });
+    await json(await member.api.households.current.leave.$post(), 200);
+
+    const { household } = await json(await owner.api.households.current.$get(), 200);
+    await json(
+      await member.api.households.invites[":code"].accept.$post({
+        param: { code: household.inviteCode },
+      }),
+      200,
+    );
+    expect((await mealsOf(owner)).plannedMeals[0]?.cook).toBeNull();
+
+    // Naming them again makes them the cook
+    const { plannedMeal } = await planned(owner, {
+      name: "Curry",
+      day: today.add({ days: 1 }),
+      cookId: member.id,
+    });
+    expect(plannedMeal.cook?.id).toBe(member.id);
   });
 
   it("refuses a cook from outside the household", async () => {

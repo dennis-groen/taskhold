@@ -16,6 +16,7 @@ CREATE TABLE "planned_meal" (
 	"meal_id" text NOT NULL,
 	"day" date NOT NULL,
 	"cook_id" text,
+	"cook_set_at" timestamp,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );

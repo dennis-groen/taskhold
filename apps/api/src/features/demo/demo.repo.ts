@@ -4,6 +4,7 @@
 // does inside the demo still goes through the other features' services.
 import { and, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 
+import { now } from "../../db/columns.ts";
 import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { chore, choreCompletion } from "../chores/chores.table.ts";
@@ -80,9 +81,15 @@ export async function insertSeed(
   );
 
   await tx.insert(meal).values(seed.meals.map((entry) => ({ ...entry, householdId })));
-  await tx
-    .insert(plannedMeal)
-    .values(seed.plannedMeals.map((entry) => ({ ...entry, id: crypto.randomUUID(), householdId })));
+  await tx.insert(plannedMeal).values(
+    seed.plannedMeals.map((entry) => ({
+      ...entry,
+      id: crypto.randomUUID(),
+      householdId,
+      // As everyone joined, in this transaction, so the cooks show
+      cookSetAt: entry.cookId ? now : null,
+    })),
+  );
 }
 
 /** How many demo households exist right now */

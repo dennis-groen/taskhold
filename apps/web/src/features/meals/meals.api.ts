@@ -16,6 +16,11 @@ export type PlanInput = {
   /** The household's meal with this name, or a new one with this id */
   meal: { id: string; name: string };
   cookId: string | null;
+  /**
+   * Only for an Undo putting a day back: the planned meal it may replace, or null for an empty day
+   * only. The API refuses when the day has something else (DAY_TAKEN).
+   */
+  replaces?: string | null;
 };
 
 export async function fetchMeals(): Promise<MealsData> {

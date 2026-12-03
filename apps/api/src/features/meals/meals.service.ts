@@ -11,6 +11,7 @@ import * as mealsRepo from "./meals.repo.ts";
 import {
   cookNotMember,
   dayOutOfRange,
+  dayTaken,
   mealIdTaken,
   mealLimitReached,
   mealNameTaken,
@@ -70,9 +71,24 @@ export function planMeal(
     const mealId = await mealFor(householdId, input.meal, tx);
 
     const before = await mealsRepo.findPlannedOn(householdId, input.day, tx);
+    if (before && input.replaces !== undefined && before.id !== input.replaces) {
+      throw dayTaken((await getMeal(householdId, before.mealId, tx)).name);
+    }
     if (before) await mealsRepo.deletePlannedMeal({ householdId, plannedMealId: before.id }, tx);
     const inserted = await mealsRepo.insertPlannedMeal(
-      { id: input.id, householdId, mealId, day: input.day, cookId },
+      {
+        id: input.id,
+        householdId,
+        mealId,
+        day: input.day,
+        cookId,
+      },
+      tx,
+    );
+    // Lunches are kept for a year; a plan clears out what's older
+    await mealsRepo.deletePlannedMealsBefore(
+      householdId,
+      utcToday().subtract({ days: DAYS_KEPT }),
       tx,
     );
     if (!inserted) throw plannedMealIdTaken();

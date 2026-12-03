@@ -8,12 +8,10 @@ import { mealKey } from "@taskhold/api/meal-name";
 
 import { startChange } from "@/lib/offline-changes.ts";
 
+import { ingredientLines, type MealInput } from "./meal-input.ts";
 import type { Cook, MealChanges, MealsData } from "./meals.api.ts";
 import { mealChanges } from "./meals.changes.ts";
 import { mealsQuery } from "./meals.queries.ts";
-
-/** A meal's fields as its sheet has them: ingredients one per line */
-export type MealInput = { name: string; ingredients: string; note: string };
 
 export type MealCommands = {
   /**
@@ -116,14 +114,6 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
 /** "Tuesday" */
 export function weekday(day: string): string {
   return Temporal.PlainDate.from(day).toLocaleString("en", { weekday: "long" });
-}
-
-/** One ingredient per line, blank lines left out */
-export function ingredientLines(text: string): string[] {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
 }
 
 /** Only what's different from the meal, so an edit from another device to the rest stays */

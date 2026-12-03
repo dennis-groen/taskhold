@@ -101,6 +101,7 @@ export function MealsPage({
       <MealSheet
         planned={open}
         meal={open ? mealOf(open.mealId) : undefined}
+        meals={meals}
         weekDays={open ? weekDays(weekOf(open.day)) : []}
         today={today}
         members={members}

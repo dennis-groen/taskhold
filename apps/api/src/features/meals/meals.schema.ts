@@ -38,15 +38,18 @@ export const mealParam = z.object({ mealId: z.string().min(1).max(64) });
 export const plannedMealParam = z.object({ plannedMealId: z.string().min(1).max(64) });
 
 /**
- * Plans a day's lunch. The meal is matched by name: an existing meal with that name is planned
- * (and `meal.id` ignored), otherwise a new meal is made with `meal.id`. A day that already has a
- * planned meal gets this one instead.
+ * Plans a day's lunch. The meal is the household's meal `meal.id` if it has one, else its meal
+ * with that name, else a new meal made with `meal.id`. A day that already has a planned meal gets
+ * this one instead, unless `replaces` is sent: then only the planned meal with that id, or with
+ * `replaces: null` only an empty day (an Undo putting a day back, which mustn't overwrite a
+ * housemate's plan made meanwhile).
  */
 export const planMealBody = z.object({
   id: z.uuid(),
   day: plainDateInputSchema,
   meal: z.object({ id: z.uuid(), name: mealName }),
   cookId: cookId.optional(),
+  replaces: z.uuid().nullable().optional(),
 });
 
 export const updatePlannedMealBody = z

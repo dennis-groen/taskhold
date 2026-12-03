@@ -27,3 +27,10 @@ export const cookNotMember = () =>
 
 export const plannedMealIdTaken = () =>
   new AppError("conflict", "PLANNED_MEAL_ID_TAKEN", "Another planned meal already uses this id.");
+
+export const dayTaken = (name: string) =>
+  new AppError(
+    "conflict",
+    "DAY_TAKEN",
+    `${name} is planned for that day now, so it was left as it is.`,
+  );

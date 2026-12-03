@@ -1,5 +1,5 @@
 // What a demo household starts with: four lists, two months of shopping trips, chores that have
-// been kept up (mostly), private to-dos, House info, and a month of lunches. Everything is dated from `today`, so the demo never
+// been kept up (mostly), private to-dos, House info, and six weeks of lunches. Everything is dated from `today`, so the demo never
 // looks stale. Plain records only; demo.repo.ts inserts them.
 import type { RepeatRule } from "../chores/chore-schedule.ts";
 import type { EntryContent } from "../house-info/house-info.schema.ts";
@@ -385,19 +385,41 @@ const MEALS: { key: string; name: string; ingredients: string[]; note: string | 
     note: null,
   },
   { key: "risotto", name: "Mushroom risotto", ingredients: [], note: null },
+  {
+    key: "chilli",
+    name: "Chilli con carne",
+    ingredients: ["500 g minced beef", "Kidney beans", "Tinned tomatoes", "Rice"],
+    note: null,
+  },
+  {
+    key: "fishpie",
+    name: "Fish pie",
+    ingredients: ["Fish pie mix", "Potatoes", "Frozen peas", "Milk"],
+    note: null,
+  },
+  {
+    key: "wraps",
+    name: "Halloumi wraps",
+    ingredients: ["Halloumi", "Wraps", "Hummus", "Rocket"],
+    note: null,
+  },
 ];
 
 /**
- * A month of lunches: four past weeks, so Cook again has something to offer (what was cooked in
- * the last two weeks rests), and this week partly planned, some with a cook and ingredients to
- * send to a list
+ * Five weeks of lunches before this one, so Cook again offers six meals whatever the day (what was
+ * cooked in the last two weeks or is planned this week rests), and this week partly planned, some
+ * with a cook, all with ingredients to send to a list
  */
 function demoMeals(
   { you, noor, sam }: DemoPeople,
   today: Temporal.PlainDate,
 ): Pick<DemoSeed, "meals" | "plannedMeals"> {
   const ids = new Map(MEALS.map((meal) => [meal.key, crypto.randomUUID()]));
-  const id = (key: string) => ids.get(key) ?? "";
+  const id = (key: string) => {
+    const found = ids.get(key);
+    if (!found) throw new Error(`No demo meal "${key}"`);
+    return found;
+  };
   const monday = today.subtract({ days: today.dayOfWeek - 1 });
   // Days counted from this week's Monday: negative is earlier
   const on = (day: number, key: string, cookId: string | null = null) => ({
@@ -408,20 +430,28 @@ function demoMeals(
   return {
     meals: MEALS.map(({ key, ...meal }) => ({ id: id(key), nameKey: mealKey(meal.name), ...meal })),
     plannedMeals: [
-      on(-28, "lasagne", noor),
+      // More than two weeks before this week's Monday: offered by Cook again on any day
+      on(-35, "lasagne", noor),
+      on(-34, "chilli", sam),
+      on(-32, "fishpie", you),
+      on(-31, "tacos", sam),
+      on(-28, "shakshuka", you),
       on(-27, "soup", noor),
-      on(-25, "tacos", sam),
-      on(-24, "shakshuka", you),
-      on(-21, "risotto", sam),
-      on(-20, "lasagne", noor),
-      on(-18, "soup"),
-      on(-17, "curry", you),
-      on(-14, "tacos", sam),
+      on(-25, "wraps", you),
+      on(-24, "risotto", sam),
+      on(-21, "tacos", sam),
+      on(-20, "chilli"),
+      on(-18, "shakshuka", you),
+      on(-17, "fishpie", noor),
+      on(-15, "wraps"),
+      // The last two weeks: only meals planned again this week, which rest anyway
       on(-13, "pesto", you),
       on(-11, "curry", noor),
-      on(-7, "shakshuka", you),
-      on(-6, "pesto"),
-      on(-4, "tacos", sam),
+      on(-10, "lasagne"),
+      on(-7, "pesto"),
+      on(-6, "soup", noor),
+      on(-4, "curry", sam),
+      // This week
       on(0, "pesto", you),
       on(1, "curry", noor),
       on(3, "lasagne", sam),

@@ -53,8 +53,11 @@ export const plannedMeal = pgTable(
       .notNull()
       .references(() => meal.id, { onDelete: "cascade" }),
     day: plainDate("day").notNull(),
-    // Who makes it, if anyone is named. Only meaningful while they're a member.
+    // Who makes it, if anyone is named. Only while they're a member who joined before cookSetAt:
+    // someone who leaves isn't the cook any more, even if they join again later.
     cookId: text("cook_id").references(() => user.id, { onDelete: "set null" }),
+    // When the cook was named, set along with cookId
+    cookSetAt: instant("cook_set_at"),
     createdAt: instant("created_at").default(now).notNull(),
     updatedAt: instant("updated_at")
       .default(now)

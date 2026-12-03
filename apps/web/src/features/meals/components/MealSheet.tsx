@@ -1,5 +1,7 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
+import { FieldError } from "@/components/FieldError.tsx";
 import { ForkKnifeIcon, PencilSimpleIcon, ShareNetworkIcon } from "@/components/icons.ts";
 import {
   SHEET_BODY,
@@ -13,11 +15,14 @@ import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { firstName } from "@/lib/shared-with.ts";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { lastListFirst, rememberList } from "../last-list.ts";
 import type { MealCommands } from "../meal-commands.ts";
+import { mealInputProblem, type MealField, type MealInput } from "../meal-input.ts";
 import type { Cook, Meal, PlannedMeal } from "../meals.api.ts";
 
 type ShoppingList = { id: string; name: string };
@@ -37,16 +42,10 @@ export function MealSheet({
   planned,
   meal,
   ...rest
-}: {
+}: Omit<SheetProps, "planned" | "meal"> & {
   /** The planned meal to show; null keeps the sheet closed */
   planned: PlannedMeal | null;
   meal: Meal | undefined;
-  weekDays: string[];
-  today: string;
-  members: Cook[];
-  sendToList: SendToList;
-  commands: Omit<MealCommands, "plan">;
-  onClose: () => void;
 }) {
   return (
     <Drawer
@@ -63,26 +62,33 @@ export function MealSheet({
   );
 }
 
-function SheetBody({
-  planned,
-  meal,
-  weekDays,
-  today,
-  members,
-  sendToList,
-  commands,
-  onClose,
-}: {
+type SheetProps = {
   planned: PlannedMeal;
   meal: Meal;
+  /** Every meal, so the form catches a name another one has */
+  meals: readonly Meal[];
+  /** The days of the planned meal's week, to move it to */
   weekDays: string[];
   today: string;
   members: Cook[];
   sendToList: SendToList;
   commands: Omit<MealCommands, "plan">;
   onClose: () => void;
-}) {
+};
+
+function SheetBody({
+  planned,
+  meal,
+  meals,
+  weekDays,
+  today,
+  members,
+  sendToList,
+  commands,
+  onClose,
+}: SheetProps) {
   const [editing, setEditing] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [choosingList, setChoosingList] = useState(false);
   const day = Temporal.PlainDate.from(planned.day);
   const dayName = day.toLocaleString("en", { weekday: "long" });
@@ -102,7 +108,12 @@ function SheetBody({
             <button
               type="button"
               aria-label={`Change ${meal.name}`}
-              onClick={() => setEditing(true)}
+              onClick={(event) => {
+                // The pencil goes away, so focus moves into the form that takes its place
+                const openedBy = openedByOf(event);
+                flushSync(() => setEditing(true));
+                formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
+              }}
               className={SHEET_ICON_BUTTON}
             >
               <PencilSimpleIcon weight="bold" className="size-5" />
@@ -122,6 +133,8 @@ function SheetBody({
             </DrawerDescription>
             <MealForm
               meal={meal}
+              meals={meals}
+              formRef={formRef}
               onSubmit={(input) => {
                 commands.edit(meal.id, input);
                 setEditing(false);
@@ -300,58 +313,93 @@ function Note({ text }: { text: string }) {
 
 function MealForm({
   meal,
+  meals,
+  formRef,
   onSubmit,
 }: {
   meal: Meal;
-  onSubmit: (input: { name: string; ingredients: string; note: string }) => void;
+  /** Every meal, so a name another one has is caught here */
+  meals: readonly Meal[];
+  formRef: RefObject<HTMLFormElement | null>;
+  onSubmit: (input: MealInput) => void;
 }) {
   const ids = { name: useId(), ingredients: useId(), note: useId() };
   const [name, setName] = useState(meal.name);
   const [ingredients, setIngredients] = useState(meal.ingredients.join("\n"));
   const [note, setNote] = useState(meal.note ?? "");
+  const errors = useFieldErrors<MealField>();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const input = { name, ingredients, note };
+    const problem = mealInputProblem(input, { mealId: meal.id, meals });
+    if (problem) {
+      errors.show(problem, event.currentTarget.querySelector(`[name="${problem.field}"]`));
+      return;
+    }
+    // Shows straight away; a failure shows as a notice (see meals.changes.ts)
+    onSubmit(input);
+  }
 
   return (
     <form
+      ref={formRef}
+      tabIndex={-1}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit({ name, ingredients, note });
-      }}
-      className="flex flex-col gap-6"
+      onSubmit={submit}
+      className="flex flex-col gap-6 outline-none"
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.name}>Meal</Label>
         <Input
           id={ids.name}
+          name="name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            errors.clear();
+          }}
           maxLength={60}
           autoComplete="off"
+          {...errors.describe("name")}
           className="h-12 rounded-xl px-4 text-base md:text-base"
         />
+        <FieldError error={errors.messageFor("name")} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.ingredients}>Ingredients, one per line</Label>
         <Textarea
           id={ids.ingredients}
+          name="ingredients"
           placeholder={"2 onions\n500 g minced beef\nLasagne sheets"}
           value={ingredients}
-          onChange={(event) => setIngredients(event.target.value)}
+          onChange={(event) => {
+            setIngredients(event.target.value);
+            errors.clear();
+          }}
           rows={6}
+          {...errors.describe("ingredients")}
           className="rounded-xl px-4 py-3 text-base md:text-base"
         />
+        <FieldError error={errors.messageFor("ingredients")} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.note}>Note or link</Label>
         <Textarea
           id={ids.note}
+          name="note"
           placeholder="Grandma's recipe, or a link to one"
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => {
+            setNote(event.target.value);
+            errors.clear();
+          }}
           maxLength={500}
           rows={2}
+          {...errors.describe("note")}
           className="rounded-xl px-4 py-3 text-base md:text-base"
         />
+        <FieldError error={errors.messageFor("note")} />
       </div>
       <p className="-mt-3 text-[0.8125rem] text-muted-foreground">
         Changes show on every day {meal.name} is planned.

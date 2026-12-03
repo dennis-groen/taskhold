@@ -51,6 +51,11 @@ function withPlan(data: MealsData, { id, day, meal, cook }: PlanDay): MealsData 
   return { meals, plannedMeals };
 }
 
+/** Whether `day` has a planned meal other than the ones with these ids */
+function dayHasOther(data: MealsData, day: string, ids: readonly (string | null)[]): boolean {
+  return data.plannedMeals.some((planned) => planned.day === day && !ids.includes(planned.id));
+}
+
 /** The planned meal `planned` as a plan, so it can be put back */
 export function asPlan(planned: PlannedMeal, data: MealsData | undefined): PlanDay {
   return {
@@ -69,13 +74,16 @@ const restoreDay = defineChange("meals", "restore-day", {
   idempotent: true,
   ordered: true,
   send: async ({ clearId, was }: RestoreDay) => {
-    if (was) await send(was);
+    if (was) await send({ ...was, replaces: clearId });
     else if (clearId) await deletePlannedMeal(clearId);
   },
   target: theMeals,
   apply: (data, { day, clearId, was }) =>
     was
-      ? withPlan(data, was)
+      ? // A housemate's plan made meanwhile stays; the API says so (DAY_TAKEN)
+        dayHasOther(data, day, [clearId, was.id])
+        ? data
+        : withPlan(data, was)
       : {
           ...data,
           plannedMeals: data.plannedMeals.filter(

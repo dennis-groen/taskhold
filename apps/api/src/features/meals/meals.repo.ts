@@ -1,7 +1,8 @@
 // Data access for meals and planned meals: the only place that queries their tables. Every query is
 // scoped to the household, so another household's id reads as missing.
-import { and, asc, count, eq, gte } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, lte } from "drizzle-orm";
 
+import { now } from "../../db/columns.ts";
 import { db, type Executor } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
@@ -114,12 +115,14 @@ function selectPlannedMeals(executor: Executor) {
         cookImage: user.image,
       })
       .from(plannedMeal)
-      // Only while they're still in this household: someone who left isn't anyone's cook
+      // Only while they're still in this household, since before they were named: someone who
+      // left isn't anyone's cook, and joining again doesn't make them one
       .leftJoin(
         householdMember,
         and(
           eq(householdMember.userId, plannedMeal.cookId),
           eq(householdMember.householdId, plannedMeal.householdId),
+          lte(householdMember.joinedAt, plannedMeal.cookSetAt),
         ),
       )
       .leftJoin(user, eq(user.id, householdMember.userId))
@@ -160,6 +163,23 @@ export async function findPlannedMeal(
   return rows[0] ? toPlannedMealRecord(rows[0]) : null;
 }
 
+/** A planned meal as it's stored, for moving it */
+export type StoredPlannedMeal = {
+  id: string;
+  mealId: string;
+  day: Temporal.PlainDate;
+  cookId: string | null;
+  cookSetAt: Temporal.Instant | null;
+};
+
+const storedFields = {
+  id: plannedMeal.id,
+  mealId: plannedMeal.mealId,
+  day: plannedMeal.day,
+  cookId: plannedMeal.cookId,
+  cookSetAt: plannedMeal.cookSetAt,
+};
+
 /** Whatever the household has planned on `day`, by id, cook as stored */
 export async function findPlannedOn(
   householdId: string,
@@ -174,21 +194,6 @@ export async function findPlannedOn(
   return rows[0] ?? null;
 }
 
-/** A planned meal as it's stored, for moving it */
-export type StoredPlannedMeal = {
-  id: string;
-  mealId: string;
-  day: Temporal.PlainDate;
-  cookId: string | null;
-};
-
-const storedFields = {
-  id: plannedMeal.id,
-  mealId: plannedMeal.mealId,
-  day: plannedMeal.day,
-  cookId: plannedMeal.cookId,
-};
-
 export async function findStoredPlannedMeal(
   ref: PlannedMealRef,
   executor: Executor = db,
@@ -201,19 +206,32 @@ export async function findStoredPlannedMeal(
   return rows[0] ?? null;
 }
 
-/** Returns false when the id is already taken, by this household or another */
+/**
+ * Returns false when the id is already taken, by this household or another. A cook is named as of
+ * now, by the database's clock, which `joinedAt` is on too; pass `cookSetAt` to keep an earlier one.
+ */
 export async function insertPlannedMeal(
-  values: StoredPlannedMeal & { householdId: string },
+  {
+    cookSetAt,
+    ...values
+  }: Omit<StoredPlannedMeal, "cookSetAt"> & {
+    householdId: string;
+    cookSetAt?: Temporal.Instant | null;
+  },
   executor: Executor = db,
 ): Promise<boolean> {
   const rows = await executor
     .insert(plannedMeal)
-    .values(values)
+    .values({
+      ...values,
+      cookSetAt: cookSetAt !== undefined ? cookSetAt : values.cookId ? now : null,
+    })
     .onConflictDoNothing({ target: plannedMeal.id })
     .returning({ id: plannedMeal.id });
   return rows.length > 0;
 }
 
+/** Naming a cook names them as of now, by the database's clock (see insertPlannedMeal) */
 export async function updatePlannedMeal(
   ref: PlannedMealRef,
   changes: Partial<Pick<typeof plannedMeal.$inferInsert, "day" | "cookId">>,
@@ -221,7 +239,10 @@ export async function updatePlannedMeal(
 ): Promise<boolean> {
   const rows = await executor
     .update(plannedMeal)
-    .set(changes)
+    .set({
+      ...changes,
+      ...(changes.cookId !== undefined && { cookSetAt: changes.cookId ? now : null }),
+    })
     .where(ownedPlannedMeal(ref))
     .returning({ id: plannedMeal.id });
   return rows.length > 0;
@@ -237,4 +258,17 @@ export async function deletePlannedMeal(
     .where(ownedPlannedMeal(ref))
     .returning(storedFields);
   return rows[0] ?? null;
+}
+
+/** Deletes the household's planned meals before `day`. Returns how many went. */
+export async function deletePlannedMealsBefore(
+  householdId: string,
+  day: Temporal.PlainDate,
+  executor: Executor = db,
+): Promise<number> {
+  const rows = await executor
+    .delete(plannedMeal)
+    .where(and(eq(plannedMeal.householdId, householdId), lt(plannedMeal.day, day)))
+    .returning({ id: plannedMeal.id });
+  return rows.length;
 }

@@ -124,7 +124,7 @@ A meal put on a day's lunch in the week, optionally with a cook. Each day has at
 _Avoid_: slot, entry, plan
 
 **Cook**:
-The member who makes a planned meal, if anyone is named. When they leave or are removed, their planned meals have no cook.
+The member who makes a planned meal, if anyone is named. When they leave or are removed, their planned meals have no cook, even if they join again.
 _Avoid_: chef, assignee
 
 **Send to list**:

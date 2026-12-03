@@ -90,14 +90,18 @@ describe("planning a day", () => {
       expect.any(Function),
       { detail: "Tuesday" },
     );
+    const tacosPlanId = mealsIn(queryClient)?.plannedMeals.find((p) => p.day === tuesday)?.id;
     vi.mocked(offerUndo).mock.calls[0]?.[1]();
     await settled();
+    // It may only take back the Tacos plan it replaced, not one a housemate made meanwhile
     expect(api.planMeal).toHaveBeenLastCalledWith({
       id: "p-lasagne",
       day: tuesday,
       meal: { id: "lasagne", name: "Lasagne" },
       cookId: "sam",
+      replaces: expect.any(String),
     });
+    expect(api.planMeal.mock.lastCall?.[0]).toMatchObject({ replaces: tacosPlanId });
     expect(mealsIn(queryClient)?.plannedMeals).toEqual(data.plannedMeals);
   });
 });
@@ -131,6 +135,24 @@ describe("moving and clearing", () => {
     vi.mocked(offerUndo).mock.lastCall?.[1]();
     await settled();
     expect(mealsIn(queryClient)?.plannedMeals).toEqual(data.plannedMeals);
+    expect(api.planMeal).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "p-lasagne", replaces: null }),
+    );
+  });
+
+  it("leaves a day a housemate planned before Undo, and the API's refusal says so", async () => {
+    const queryClient = appClient();
+    mealCommands(queryClient).clear("p-lasagne");
+    await settled();
+    const housemates = { id: "p-curry", mealId: "curry", day: tuesday, cook: null };
+    queryClient.setQueryData(
+      mealsQuery().queryKey,
+      (current) => current && { ...current, plannedMeals: [housemates] },
+    );
+
+    vi.mocked(offerUndo).mock.lastCall?.[1]();
+    await settled();
+    expect(mealsIn(queryClient)?.plannedMeals).toEqual([housemates]);
   });
 });
 
