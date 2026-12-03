@@ -94,6 +94,12 @@ Phosphor only, imported from `components/icons.ts` (lint blocks direct imports o
 - A shopping item that was just added lights up once (`row-fresh`), and `ShopDock` previews which aisle it will land in while typing.
 - Everything respects `prefers-reduced-motion`: fades stay so state changes remain visible, but nothing slides, scales or spins, and sheets fade instead of sliding (unlayered rules at the end of `globals.css`).
 
+## Forms
+
+- **A problem with a field** goes under that field, through `useFieldErrors` (`lib/use-field-errors.ts`) and `<FieldError>`: focus moves to the field, the message is read out as it appears, and the field points at it from then on. One problem at a time; typing again clears it, and Save checks afresh. Each input that can be wrong carries a `name`, so focus can find it.
+- **A failed action** that isn't about one field (sign-in, a dialog's confirm) is a `role="alert"` line next to the form or dialog, never a toast.
+- **Focus when a form opens**, in a sheet or in place of a pencil, comes from `formFocusTarget` (`lib/form-focus.ts`): a form for typing (adding, renaming) opens on its first field; a form for changing something opens on the form itself on a phone, so the keyboard doesn't cover what you came to change with a tap, and on its first field with a keyboard or mouse. The form gets `tabIndex={-1}`.
+
 ## Touch and mobile
 
 - Hover styles are mouse-only (Tailwind v4's `hover:` checks `(hover: hover)`), so tappable controls also have `active:` feedback and buttons scale slightly on press.

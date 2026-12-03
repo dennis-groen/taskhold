@@ -1,11 +1,13 @@
 import { useId, useState, type FormEvent, type RefObject } from "react";
 
+import { FieldError } from "@/components/FieldError.tsx";
 import { CalendarBlankIcon, LockIcon, NoteIcon } from "@/components/icons.ts";
 import { BigTitleInput, Choices, Tile } from "@/components/layout/AddSheet.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { rowDueLabel, today as todayOnDevice } from "@/lib/dates.ts";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { useTodos } from "../todos.hooks.ts";
@@ -28,20 +30,19 @@ export function NewTodoForm({
   nameRef: RefObject<HTMLInputElement | null>;
   onAdded: () => void;
 }) {
-  const ids = { due: useId(), notes: useId(), error: useId() };
+  const ids = { due: useId(), notes: useId() };
+  const errors = useFieldErrors<"name">();
   const { add } = useTodos();
   const today = todayOnDevice();
   const tomorrow = Temporal.PlainDate.from(today).add({ days: 1 }).toString();
   const [dueOn, setDueOn] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [open, setOpen] = useState<Open>(null);
-  const [error, setError] = useState<string | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      setError("Write what you need to do.");
-      nameRef.current?.focus();
+      errors.show({ field: "name", message: "Write what you need to do." }, nameRef.current);
       return;
     }
     // Shows in the list straight away; a failure shows as a notice
@@ -58,17 +59,12 @@ export function NewTodoForm({
         value={name}
         onChange={(event) => {
           onNameChange(event.target.value);
-          setError(null);
+          errors.clear();
         }}
         maxLength={100}
-        aria-invalid={error !== null || undefined}
-        aria-describedby={error ? ids.error : undefined}
+        {...errors.describe("name")}
       />
-      {error && (
-        <p id={ids.error} role="alert" className="mt-1 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FieldError error={errors.messageFor("name")} className="mt-1" />
 
       <div className="mt-4 flex gap-2">
         <Tile

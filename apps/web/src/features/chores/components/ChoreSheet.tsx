@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import {
   SHEET_BODY,
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
 import { daysBetween, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
@@ -86,6 +88,7 @@ function SheetBody({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const { save, remove } = useManageChores(members);
 
   return (
@@ -97,7 +100,12 @@ function SheetBody({
             <button
               type="button"
               aria-label={`Change ${chore.name}`}
-              onClick={() => setEditing(true)}
+              onClick={(event) => {
+                // The pencil goes away, so focus moves into the form that takes its place
+                const openedBy = openedByOf(event);
+                flushSync(() => setEditing(true));
+                formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
+              }}
               className={SHEET_ICON_BUTTON}
             >
               <PencilSimpleIcon weight="bold" className="size-5" />
@@ -124,6 +132,7 @@ function SheetBody({
             members={members}
             viewerId={viewer.id}
             submitLabel="Save changes"
+            formRef={formRef}
             onSubmit={(input) => {
               save(chore, input);
               setEditing(false);
