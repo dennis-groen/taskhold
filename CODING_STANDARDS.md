@@ -31,6 +31,10 @@ The repo is public and anyone can open a demo, so read every new route and job a
 - **Whatever is set up before an `await` is released when that `await` throws.** A listener, slot or timer registered first and returned last leaks on every failed start, and browsers reconnect every few seconds ("stops listening and frees the slot when the first membership lookup fails" in `live.service.test.ts`).
 - **A job over many people finishes when one of them fails.** Catch and log per person, then carry on, and send a person's devices in parallel so one slow push service can't stall the run ("carries on with the next person when sending to one fails" in `reminders.test.ts`).
 
+## Decisions live in plain modules
+
+When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it.
+
 ## Docs follow the rules
 
 A diff that changes what a feature does updates the rule where it's written down: [docs/features.md](docs/features.md) for the behaviour, [GLOSSARY.md](GLOSSARY.md) for a word that changed meaning, and an ADR in `docs/adr/` for a decision someone would otherwise reverse.
