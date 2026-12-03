@@ -1,0 +1,266 @@
+# Adding the agent:implement label to an issue has Claude build it with the implement-issue
+# project skill (.claude/skills/implement-issue) and open a pull request that closes the issue.
+# The architecture review (architecture-review.yml) files issues meant for this; any issue written
+# by someone with write access works. Modelled on mattpocock/course-video-manager's agent workflows.
+#
+# Claude never holds a token that can write: `implement` runs it read-only and hands the change
+# over as a patch; `pull-request` commits it and opens the PR. If Claude can't build the issue, or
+# fails, the label is swapped for agent:blocked with a comment saying why.
+#
+# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (`claude setup-token`). Optional: AGENT_PR_TOKEN, a
+# fine-grained token with Contents and Pull requests write. PRs opened with the default
+# GITHUB_TOKEN don't trigger CI, so without it the checks in `implement` are the only ones they get.
+name: Agent implement
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+env:
+  ISSUE_NUMBER: ${{ github.event.issue.number }}
+
+jobs:
+  # The repo is public: anyone can open an issue, but only one written by someone with write
+  # access (or by the architecture review) is built. Adding a label already needs triage access.
+  refuse:
+    name: Refuse an issue from outside
+    if: >-
+      github.event.label.name == 'agent:implement' &&
+      github.repository == 'dennis-groen/taskhold' &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
+      github.event.issue.user.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label agent:implement || true
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body \
+            "Not built: \`agent:implement\` only builds issues written by someone with write access. Copy the plan into a new issue to have it built."
+
+  implement:
+    name: Build the issue
+    if: >-
+      github.event.label.name == 'agent:implement' &&
+      github.repository == 'dennis-groen/taskhold' &&
+      (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+       github.event.issue.user.login == 'github-actions[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: agent-implement-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: taskhold
+          POSTGRES_PASSWORD: taskhold
+          POSTGRES_DB: taskhold
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskhold -d taskhold"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://taskhold:taskhold@localhost:5432/taskhold_test
+      # drizzle-kit generate doesn't connect; it only needs DATABASE_URL to be set
+      DATABASE_URL: postgres://unused@localhost/unused
+    outputs:
+      result: ${{ steps.claude.outputs.structured_output }}
+      changed: ${{ steps.patch.outputs.changed }}
+      checks_passed: ${{ steps.checks.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Only comments by people with write access go in, so strangers can't steer the agent
+      - name: Read the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ISSUE_FILE="$RUNNER_TEMP/issue.json"
+          echo "ISSUE_FILE=$ISSUE_FILE" >> "$GITHUB_ENV"
+          gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json number,title,body,comments \
+            --jq '{number, title, body,
+                  comments: [.comments[]
+                    | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
+                    | {author: .author.login, body}]}' \
+            > "$ISSUE_FILE"
+
+      - name: Run Claude
+        id: claude
+        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1.0.293
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Read-only: Claude edits the working tree; the pull-request job commits and opens the PR
+          github_token: ${{ github.token }}
+          # For the tdd skill the project skill builds on
+          plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
+          plugins: mattpocock-skills@claude-plugins-official
+          prompt: /implement-issue
+          claude_args: |
+            --model opus
+            --max-turns 300
+            --json-schema '{"type":"object","properties":{"status":{"enum":["implemented","blocked"]},"reason":{"type":"string"},"title":{"type":"string","maxLength":100},"body":{"type":"string"}},"required":["status"]}'
+            --allowedTools "Read,Write,Edit,MultiEdit,Glob,Grep,LS,Skill,Task,Agent,TodoWrite,Bash(git log:*),Bash(git diff:*),Bash(git status:*),Bash(git show:*),Bash(git ls-files:*),Bash(git blame:*),Bash(git checkout -- .),Bash(git clean -fd),Bash(pnpm check),Bash(pnpm test:*),Bash(pnpm test),Bash(pnpm typecheck),Bash(pnpm lint:*),Bash(pnpm lint),Bash(pnpm format:*),Bash(pnpm format),Bash(pnpm knip),Bash(pnpm build),Bash(pnpm db:generate:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(find:*),Bash(grep:*),Bash(jq:*),Bash(mkdir:*),Bash(mv:*),Bash(rm:*)"
+
+      - name: Save PR text and patch
+        id: patch
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          handoff="$RUNNER_TEMP/handoff"
+          mkdir -p "$handoff"
+          printf '%s' "$RESULT" > "$handoff/result.json"
+          if [ "$(jq -r '.status // empty' "$handoff/result.json" 2>/dev/null || true)" != "implemented" ]; then
+            echo "::notice::Claude didn't build the issue."
+            exit 0
+          fi
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::error::Claude reported the issue built but changed nothing."
+            exit 1
+          fi
+          # The PR token can't push workflow changes, and they shouldn't arrive unannounced anyway.
+          # grep without -q reads all input, so pipefail can't see a SIGPIPE from git as "no match".
+          if git diff --cached --name-only | grep '^\.github/' > /dev/null; then
+            echo "::error::Claude changed files under .github/; not opening a PR."
+            git diff --cached --name-only
+            exit 1
+          fi
+          git diff --cached --binary > "$handoff/change.patch"
+          title=$(jq -r '.title // empty' "$handoff/result.json" | head -n 1)
+          echo "${title:-refactor: build #$ISSUE_NUMBER}" > "$handoff/title.txt"
+          jq -r '.body // empty' "$handoff/result.json" > "$handoff/body.md"
+          git diff --cached --stat
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # The skill makes these pass; check it did. A failure opens the PR as a draft.
+      - name: Check and test the change
+        id: checks
+        if: steps.patch.outputs.changed == 'true'
+        run: |
+          if pnpm check && pnpm test:ci; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::pnpm check or pnpm test:ci failed; the PR opens as a draft."
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.patch.outputs.changed == 'true'
+        with:
+          name: agent-change
+          path: ${{ runner.temp }}/handoff
+          retention-days: 7
+
+  pull-request:
+    name: Open the pull request
+    needs: implement
+    if: needs.implement.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.AGENT_PR_TOKEN || github.token }}
+      CHECKS_PASSED: ${{ needs.implement.outputs.checks_passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-change
+          path: ${{ runner.temp }}/handoff
+      - name: Commit, push and open the PR
+        run: |
+          set -euo pipefail
+          handoff="$RUNNER_TEMP/handoff"
+          title=$(head -n 1 "$handoff/title.txt")
+          branch="claude/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git apply --index "$handoff/change.patch"
+          git commit --quiet --file - <<EOF
+          $title
+
+          Closes #$ISSUE_NUMBER
+
+          Co-Authored-By: Claude <noreply@anthropic.com>
+          EOF
+          gh auth setup-git
+          git push --quiet origin "$branch"
+
+          draft=()
+          if [ "$CHECKS_PASSED" != "true" ]; then
+            draft=(--draft)
+            printf '\n\n> [!WARNING]\n> `pnpm check` or `pnpm test:ci` failed in the [workflow run](%s). Opened as a draft.\n' \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$handoff/body.md"
+          fi
+          printf '\n\nCloses #%s\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n' \
+            "$ISSUE_NUMBER" >> "$handoff/body.md"
+          url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" \
+            --body-file "$handoff/body.md" "${draft[@]}" | tail -n 1)
+          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label agent:implement || true
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "Built in $url."
+          echo "**Opened:** $url" >> "$GITHUB_STEP_SUMMARY"
+
+  blocked:
+    name: Mark the issue blocked
+    needs: [implement, pull-request]
+    if: >-
+      always() && needs.implement.result != 'skipped' &&
+      (needs.implement.result != 'success' || needs.implement.outputs.changed != 'true' ||
+       needs.pull-request.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RESULT: ${{ needs.implement.outputs.result }}
+    steps:
+      - run: |
+          set -euo pipefail
+          reason=$(printf '%s' "$RESULT" | jq -r '.reason // empty' 2>/dev/null || true)
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh label create agent:blocked --repo "$GITHUB_REPOSITORY" --color d93f0b \
+            --description "The agent couldn't build this issue" > /dev/null 2>&1 || true
+          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --remove-label agent:implement --add-label agent:blocked
+          {
+            echo "Not built: see the [workflow run]($run_url)."
+            if [ -n "$reason" ]; then echo; echo "$reason"; fi
+            echo
+            echo "Fix the issue, then remove \`agent:blocked\` and add \`agent:implement\` again."
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
