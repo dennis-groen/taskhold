@@ -1,6 +1,6 @@
 # taskhold
 
-A phone-first PWA for people who share a household: shared shopping lists, chores with reminders, and private to-dos.
+A phone-first PWA for people who share a household: shared shopping lists, chores with reminders, meals, and private to-dos.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the layers, data flow and lint rules in full. This file is the short map. [GLOSSARY.md](GLOSSARY.md) holds the domain's words; [docs/features.md](docs/features.md) the rules each feature follows (update it when you change one); [apps/web/DESIGN.md](apps/web/DESIGN.md) and [apps/web/PRODUCT.md](apps/web/PRODUCT.md) cover the UI tokens, components, and product constraints. [CODING_STANDARDS.md](CODING_STANDARDS.md) holds the review rules.
 
@@ -43,6 +43,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - households: create, join with an invite code, members, leave
 - shopping: shared lists and items with categories, quick add (reads "2 milk" as milk, 2, and catches items already on the list), editing items, offline ticks, "buy again" suggestions
 - chores: shared chores with repeat rules, marking done, skipping a time or putting it off to tomorrow, history
+- meals: the household's lunch for each day of the week, with a cook, ingredients and a note or link; Send to list puts ingredients on a shopping list (composed in `routes/_household/meals/`), and "Cook again" offers meals cooked before
 - todos: private to-dos, can be moved to chores
 - house-info: House info, the household's practical facts (Wi-Fi with a QR code, codes, contacts, notes), on `/household/info`. Lines can be shown as dots until their eye is tapped, and after someone leaves it lists the hidden entries they knew
 - reminders: push reminders for chores (API scheduler and device settings)
@@ -56,7 +57,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - API files: `<feature>.<role>.ts`. Roles: `routes`, `service`, `repo`, `table`, `schema` (zod contract: request input and response shapes), `errors`, `middleware`, `scheduler`, `test`
 - Web files: `<feature>.<role>.ts`. Roles: `api` (RPC calls), `queries` (query keys and queryOptions), `changes` (writes, declared with `defineChange` from `lib/offline-changes.ts`), `hooks`, `test`
 - Domain logic that isn't a role gets a descriptive name: `invite-code.ts`, `chore-schedule.ts`
-- Each web area has a `<singular>-commands.ts` (`shopping-commands.ts`, `chore-commands.ts`, `todo-commands.ts`): plain functions taking the `QueryClient` that decide what each thing a person does sends and what its toast says, and run the changes. Hooks only hand it the client; components never import it at runtime (lint enforces it)
+- Each web area has a `<singular>-commands.ts` (`shopping-commands.ts`, `chore-commands.ts`, `meal-commands.ts`, `todo-commands.ts`): plain functions taking the `QueryClient` that decide what each thing a person does sends and what its toast says, and run the changes. Hooks only hand it the client; components never import it at runtime (lint enforces it)
 - A rule both apps need lives once in the API and the web app imports it through an export in `apps/api/package.json` (`chore-schedule.ts` as `@taskhold/api/chore-schedule`). Such a file imports types only
 - A file name is used once per app for one thing: don't reuse a name from the other app for something unrelated
 - Tests sit next to their source as `*.test.ts`

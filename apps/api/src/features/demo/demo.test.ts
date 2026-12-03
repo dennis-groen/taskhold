@@ -9,6 +9,7 @@ import {
   householdWith,
   json,
   signUp,
+  utcToday,
 } from "../../../test/harness.ts";
 import { eq } from "drizzle-orm";
 
@@ -87,6 +88,15 @@ describe("starting the demo", () => {
       "note",
       "wifi",
     ]);
+
+    // A month of lunches: this week partly planned, some with a cook, and weeks of them before
+    const { meals, plannedMeals } = await json(await api.meals.$get(), 200);
+    expect(meals.length).toBe(7);
+    const monday = utcToday().subtract({ days: utcToday().dayOfWeek - 1 });
+    const thisWeek = plannedMeals.filter((planned) => planned.day >= monday.toString());
+    expect(thisWeek.length).toBe(4);
+    expect(thisWeek.some((planned) => planned.cook?.name === "Noor")).toBe(true);
+    expect(plannedMeals.length).toBe(18);
   });
 
   it("tells signed-out visitors the demo is there", async () => {

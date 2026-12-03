@@ -9,6 +9,7 @@
     "./entry-lines": "./src/features/house-info/entry-lines.ts",
     "./invite-code": "./src/features/households/invite-code.ts",
     "./live-topics": "./src/features/live/live-topics.ts",
+    "./meal-name": "./src/features/meals/meal-name.ts",
     "./reminder-summary": "./src/features/reminders/reminder-summary.ts"
   },
   "scripts": {

@@ -81,7 +81,7 @@ export type HouseholdScope = {
  * called `changed()`, everyone in the household hears about `topic` when it commits; never when it
  * rolls back. Read results back on `scope.tx` too, so they see the write.
  */
-export function householdWrites(topic: "chores" | "shopping" | "house-info") {
+export function householdWrites(topic: "chores" | "shopping" | "house-info" | "meals") {
   return async function write<T>(
     userId: string,
     work: (scope: HouseholdScope) => Promise<T>,

@@ -1,8 +1,9 @@
 // What a demo household starts with: four lists, two months of shopping trips, chores that have
-// been kept up (mostly), private to-dos, and House info. Everything is dated from `today`, so the demo never
+// been kept up (mostly), private to-dos, House info, and a month of lunches. Everything is dated from `today`, so the demo never
 // looks stale. Plain records only; demo.repo.ts inserts them.
 import type { RepeatRule } from "../chores/chore-schedule.ts";
 import type { EntryContent } from "../house-info/house-info.schema.ts";
+import { mealKey } from "../meals/meal-name.ts";
 
 /** The visitor and the two made-up housemates the demo household is shared with */
 export type DemoPeople = { you: string; noor: string; sam: string };
@@ -40,6 +41,14 @@ export type DemoSeed = {
     doneAt: Temporal.Instant | null;
   }[];
   houseInfo: (EntryContent & { updatedBy: string })[];
+  meals: {
+    id: string;
+    name: string;
+    nameKey: string;
+    ingredients: string[];
+    note: string | null;
+  }[];
+  plannedMeals: { mealId: string; day: Temporal.PlainDate; cookId: string | null }[];
 };
 
 type ListKey = "groceries" | "bbq" | "hardware" | "drugstore";
@@ -81,6 +90,14 @@ export function buildDemoSeed(
   now: Temporal.Instant,
   today: Temporal.PlainDate,
 ): DemoSeed {
+  return { ...buildRest(people, now, today), ...demoMeals(people, today) };
+}
+
+function buildRest(
+  people: DemoPeople,
+  now: Temporal.Instant,
+  today: Temporal.PlainDate,
+): Omit<DemoSeed, "meals" | "plannedMeals"> {
   const listIds: Record<ListKey, string> = {
     groceries: crypto.randomUUID(),
     bbq: crypto.randomUUID(),
@@ -332,4 +349,83 @@ function purchaseHistory(
     day -= TRIP_EVERY_DAYS[trip % TRIP_EVERY_DAYS.length] ?? 4;
   }
   return purchases;
+}
+
+/** What the household has for lunch, made up */
+const MEALS: { key: string; name: string; ingredients: string[]; note: string | null }[] = [
+  {
+    key: "lasagne",
+    name: "Lasagne",
+    ingredients: ["Lasagne sheets", "500 g minced beef", "2 onions", "Passata", "Mozzarella"],
+    note: null,
+  },
+  {
+    key: "curry",
+    name: "Green curry",
+    ingredients: ["Green curry paste", "Coconut milk", "Chicken thighs", "Jasmine rice", "Lime"],
+    note: null,
+  },
+  {
+    key: "soup",
+    name: "Pumpkin soup",
+    ingredients: ["Pumpkin", "Onion", "Ginger", "Stock cubes", "Crusty bread"],
+    note: "Noor's recipe: roast the pumpkin first",
+  },
+  {
+    key: "tacos",
+    name: "Tacos",
+    ingredients: ["Tortillas", "Black beans", "2 avocados", "Lime", "Coriander"],
+    note: null,
+  },
+  { key: "pesto", name: "Pasta pesto", ingredients: ["Pasta", "Pesto", "Parmesan"], note: null },
+  {
+    key: "shakshuka",
+    name: "Shakshuka",
+    ingredients: ["6 eggs", "Tinned tomatoes", "Feta", "Peppers"],
+    note: null,
+  },
+  { key: "risotto", name: "Mushroom risotto", ingredients: [], note: null },
+];
+
+/**
+ * A month of lunches: four past weeks, so Cook again has something to offer (what was cooked in
+ * the last two weeks rests), and this week partly planned, some with a cook and ingredients to
+ * send to a list
+ */
+function demoMeals(
+  { you, noor, sam }: DemoPeople,
+  today: Temporal.PlainDate,
+): Pick<DemoSeed, "meals" | "plannedMeals"> {
+  const ids = new Map(MEALS.map((meal) => [meal.key, crypto.randomUUID()]));
+  const id = (key: string) => ids.get(key) ?? "";
+  const monday = today.subtract({ days: today.dayOfWeek - 1 });
+  // Days counted from this week's Monday: negative is earlier
+  const on = (day: number, key: string, cookId: string | null = null) => ({
+    mealId: id(key),
+    day: monday.add({ days: day }),
+    cookId,
+  });
+  return {
+    meals: MEALS.map(({ key, ...meal }) => ({ id: id(key), nameKey: mealKey(meal.name), ...meal })),
+    plannedMeals: [
+      on(-28, "lasagne", noor),
+      on(-27, "soup", noor),
+      on(-25, "tacos", sam),
+      on(-24, "shakshuka", you),
+      on(-21, "risotto", sam),
+      on(-20, "lasagne", noor),
+      on(-18, "soup"),
+      on(-17, "curry", you),
+      on(-14, "tacos", sam),
+      on(-13, "pesto", you),
+      on(-11, "curry", noor),
+      on(-7, "shakshuka", you),
+      on(-6, "pesto"),
+      on(-4, "tacos", sam),
+      on(0, "pesto", you),
+      on(1, "curry", noor),
+      on(3, "lasagne", sam),
+      on(5, "soup"),
+    ],
+  };
 }

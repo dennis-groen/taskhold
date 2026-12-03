@@ -16,6 +16,7 @@ import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
 import { historyQuery, isListGone, listQuery } from "./shopping.queries.ts";
+import { sendLines, type SendLines } from "./send-lines.ts";
 
 /**
  * A list plus the changes people make to it (shopping-commands.ts decides what each sends and
@@ -131,4 +132,17 @@ export function useNowSinceForeground(): Temporal.Instant {
 export function useBuyAgainHistoryCount(): number {
   const history = useQuery(historyQuery()).data ?? NO_HISTORY;
   return history.length;
+}
+
+/**
+ * Putting a few lines on a list at once, as `viewer` (send-lines.ts): what's waiting stays, what's
+ * ticked is unticked, and one Undo takes it all back. Says so when the list can't be opened.
+ */
+export function useSendLines(viewer: PersonSummary) {
+  const queryClient = useQueryClient();
+  return (send: Omit<SendLines, "viewer">) => {
+    sendLines(queryClient, { ...send, viewer }).catch((err: unknown) =>
+      changeFailed(err, "Couldn't open that list. Check your connection and try again."),
+    );
+  };
 }

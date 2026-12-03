@@ -22,6 +22,7 @@ const WEB = path.join(ROOT, "apps/web");
 const DEFAULT_PATHS = [
   "/lists",
   "/chores",
+  "/meals",
   "/personal",
   "/household",
   "/household/info",

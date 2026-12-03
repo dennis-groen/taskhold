@@ -1,0 +1,139 @@
+// Putting a meal's ingredients on a list (Send to list on the meals page): each line read as quick
+// add reads it, anything already waiting left as it is, ticked things unticked, one Undo for all.
+import { QueryClient } from "@tanstack/react-query";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { inform, offerUndo } from "@/lib/feedback.ts";
+import { registerChanges } from "@/lib/offline-changes.ts";
+
+import { sendLines } from "./send-lines.ts";
+import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
+import { shoppingChanges } from "./shopping.changes.ts";
+import { listQuery } from "./shopping.queries.ts";
+
+const api = vi.hoisted(() => ({
+  addItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  updateItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  deleteItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  fetchList: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock("./shopping.api.ts", () => ({
+  ...api,
+  createList: vi.fn(),
+  renameList: vi.fn(),
+  deleteList: vi.fn(),
+  forgetHistory: vi.fn(),
+  clearCheckedItems: vi.fn(),
+  fetchHistory: vi.fn(),
+  fetchLists: vi.fn(),
+}));
+vi.mock("@/lib/feedback.ts", () => ({
+  changeFailed: vi.fn(),
+  offerUndo: vi.fn(),
+  inform: vi.fn(),
+}));
+
+const me = { id: "me", name: "Me" };
+
+function item(fields: Partial<ShoppingItem> & Pick<ShoppingItem, "id" | "name">): ShoppingItem {
+  return {
+    quantity: null,
+    checked: false,
+    addedBy: me,
+    checkedBy: null,
+    checkedAt: null,
+    createdAt: "2026-11-01T12:00:00Z",
+    ...fields,
+  };
+}
+
+function setup(items: ShoppingItem[]) {
+  const queryClient = new QueryClient();
+  registerChanges(queryClient, shoppingChanges);
+  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null };
+  queryClient.setQueryData(listQuery("list").queryKey, list);
+  return queryClient;
+}
+
+const itemsOn = (queryClient: QueryClient) =>
+  queryClient.getQueryData(listQuery("list").queryKey)?.items ?? [];
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  for (const send of Object.values(api)) send.mockResolvedValue({});
+});
+
+describe("sending a meal's ingredients to a list", () => {
+  it("adds what's missing with its amount, skips what's waiting and unticks what's ticked", async () => {
+    const queryClient = setup([
+      item({ id: "onion", name: "Onion", quantity: "1" }),
+      item({ id: "feta", name: "Feta", checked: true, checkedBy: me }),
+    ]);
+    await sendLines(queryClient, {
+      listId: "list",
+      listName: "Groceries",
+      viewer: me,
+      lines: ["2 onions", "feta", "500 g minced beef", "Basil", "basil"],
+    });
+    await settled();
+
+    const items = itemsOn(queryClient);
+    expect(items.find((i) => i.id === "onion")).toMatchObject({ quantity: "1", checked: false });
+    expect(items.find((i) => i.id === "feta")?.checked).toBe(false);
+    expect(items.filter((i) => i.name === "minced beef")).toMatchObject([{ quantity: "500 g" }]);
+    expect(items.filter((i) => i.name.toLowerCase() === "basil")).toHaveLength(1);
+    expect(offerUndo).toHaveBeenCalledExactlyOnceWith(
+      "Added 3 to Groceries",
+      expect.any(Function),
+      {
+        detail: "1 already there",
+      },
+    );
+  });
+
+  it("takes every one of them back with Undo", async () => {
+    const queryClient = setup([item({ id: "feta", name: "Feta", checked: true, checkedBy: me })]);
+    await sendLines(queryClient, {
+      listId: "list",
+      listName: "Groceries",
+      viewer: me,
+      lines: ["feta", "Basil"],
+    });
+    await settled();
+    vi.mocked(offerUndo).mock.calls[0]?.[1]();
+    await settled();
+
+    expect(itemsOn(queryClient)).toMatchObject([{ id: "feta", checked: true }]);
+  });
+
+  it("says so when everything is waiting already", async () => {
+    const queryClient = setup([item({ id: "basil", name: "Basil" })]);
+    await sendLines(queryClient, {
+      listId: "list",
+      listName: "Groceries",
+      viewer: me,
+      lines: ["basil"],
+    });
+
+    expect(inform).toHaveBeenCalledExactlyOnceWith("Everything's on Groceries already");
+    expect(api.addItem).not.toHaveBeenCalled();
+  });
+
+  it("fetches a list that isn't on the device first", async () => {
+    const queryClient = new QueryClient();
+    registerChanges(queryClient, shoppingChanges);
+    api.fetchList.mockResolvedValue({ id: "other", name: "Market", items: [], trip: null });
+    await sendLines(queryClient, {
+      listId: "other",
+      listName: "Market",
+      viewer: me,
+      lines: ["Leeks"],
+    });
+
+    expect(api.fetchList).toHaveBeenCalledWith("other");
+    expect(offerUndo).toHaveBeenCalledWith("Added 1 to Market", expect.any(Function), {
+      detail: undefined,
+    });
+  });
+});

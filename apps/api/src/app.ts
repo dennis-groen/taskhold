@@ -11,6 +11,7 @@ import { householdRoutes } from "./features/households/households.routes.ts";
 import { liveRoutes } from "./features/live/live.routes.ts";
 import { reminderRoutes } from "./features/reminders/reminders.routes.ts";
 import { shoppingRoutes } from "./features/shopping/shopping.routes.ts";
+import { mealRoutes } from "./features/meals/meals.routes.ts";
 import { todoRoutes } from "./features/todos/todos.routes.ts";
 import { viewerRoutes } from "./features/viewer/viewer.routes.ts";
 import { errorHandler } from "./lib/error-handler.ts";
@@ -64,6 +65,7 @@ export const app = new Hono()
   .route("/chores", choreRoutes)
   .route("/todos", todoRoutes)
   .route("/house-info", houseInfoRoutes)
+  .route("/meals", mealRoutes)
   .route("/live", liveRoutes)
   .route("/reminders", reminderRoutes)
   .route("/demo", demoRoutes);

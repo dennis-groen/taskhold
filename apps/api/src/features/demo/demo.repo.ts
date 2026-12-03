@@ -16,6 +16,7 @@ import {
   shoppingPurchase,
   shoppingTrip,
 } from "../shopping/shopping.table.ts";
+import { meal, plannedMeal } from "../meals/meals.table.ts";
 import { todo } from "../todos/todos.table.ts";
 import type { DemoSeed } from "./demo-seed.ts";
 
@@ -32,7 +33,7 @@ export async function insertHousemates(names: string[], tx: Transaction): Promis
   return rows.map((row) => row.id);
 }
 
-/** Fills a new demo household with its lists, history, chores and the visitor's to-dos */
+/** Fills a new demo household with its lists, history, chores, the visitor's to-dos and lunches */
 export async function insertSeed(
   target: { householdId: string; visitorId: string },
   seed: DemoSeed,
@@ -77,6 +78,11 @@ export async function insertSeed(
       };
     }),
   );
+
+  await tx.insert(meal).values(seed.meals.map((entry) => ({ ...entry, householdId })));
+  await tx
+    .insert(plannedMeal)
+    .values(seed.plannedMeals.map((entry) => ({ ...entry, id: crypto.randomUUID(), householdId })));
 }
 
 /** How many demo households exist right now */

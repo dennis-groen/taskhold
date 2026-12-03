@@ -5,7 +5,7 @@ A phone-first app for people who share a household: shared shopping lists, chore
 ## Language
 
 **Area**:
-A part of the app whose data is fetched, refreshed and kept on the device as a whole: shopping, chores, to-dos or House info.
+A part of the app whose data is fetched, refreshed and kept on the device as a whole: shopping, chores, to-dos, House info or meals.
 _Avoid_: topic, section, module
 
 **Change**:
@@ -112,3 +112,37 @@ _Avoid_: item (that's shopping's word), card, secret, note (that's one kind)
 **Sensitive**:
 A line in an entry that shows as dots until its eye is tapped, and hides again when the app goes to the background, so it isn't read over a shoulder. It hides the line from view, not from other members, and is stored like any other line (every entry is encrypted alike).
 _Avoid_: secret, private, locked
+
+### Meals
+
+**Meal**:
+A dish the household eats: its name, and optionally its ingredients and a note or link. A household has one meal per name, case and accents aside. It's kept once and planned as often as the household likes, so changing its ingredients changes them for every day it's planned.
+_Avoid_: recipe, dish
+
+**Planned meal**:
+A meal put on a day's lunch in the week, optionally with a cook. Each day has at most one. Once its day has passed it counts as cooked; nobody ticks it off.
+_Avoid_: slot, entry, plan
+
+**Cook**:
+The member who makes a planned meal, if anyone is named. When they leave or are removed, their planned meals have no cook.
+_Avoid_: chef, assignee
+
+**Send to list**:
+Putting one planned meal's ingredients on a shopping list, read the way quick add reads them. An ingredient already waiting on the list is skipped and its amount left as it is; one that's ticked is unticked.
+_Avoid_: export, sync
+
+**Cook again**:
+Meals the household has cooked in the last year, offered for planning on a day. Meals cooked lately or already planned this week rest for a while.
+_Avoid_: favourites, history, suggestions
+
+**Forget**:
+Taking a meal out of Cook again. The meal and the days it was planned stay; planning it again brings it back.
+_Avoid_: delete, remove, archive
+
+**Week**:
+Monday to Sunday, the span the meals area shows at once.
+_Avoid_: strip, sprint
+
+**Ingredient**:
+One line of a meal's ingredients, written the way it would go on a shopping list ("2 onions", "feta").
+_Avoid_: component
