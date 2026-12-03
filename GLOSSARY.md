@@ -24,6 +24,14 @@ _Avoid_: user, housemate
 A household a visitor gets without signing in, with made-up housemates, deleted after a day. Sealed: nobody joins it and its visitor can't leave it.
 _Avoid_: sandbox, guest mode
 
+**New version**:
+A newer build of the app that a device has downloaded and switches to without asking. Most new versions change nothing a person can see.
+_Avoid_: update, release, upgrade
+
+**What's new**:
+A short note about a change people can see, written by hand and shown once on each device after it switches to the new version that has it. Only changes worth telling people about get one.
+_Avoid_: changelog, release notes, announcement
+
 ### Shopping
 
 **Item**:

@@ -12,6 +12,7 @@ import { JotButton } from "@/components/JotButton.tsx";
 import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
 import { HouseholdShell, type RailInfo } from "@/components/layout/HouseholdShell.tsx";
 import { SheetContent } from "@/components/layout/Sheet.tsx";
+import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
 import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
@@ -88,6 +89,7 @@ function HouseholdLayout() {
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
     >
       <Outlet />
+      <WhatsNewToast />
       <AddThingSheet
         adding={adding}
         onAdding={setAdding}

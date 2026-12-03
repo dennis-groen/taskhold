@@ -1,0 +1,76 @@
+// What's new: short notes about changes people can see, shown once per device after it switches to
+// the new version that has them. Glossary: "What's new".
+
+/** The newest entry this device has seen, "" if it saw the list while it was empty */
+const STORAGE_KEY = "taskhold-whats-new-seen";
+
+export type WhatsNewEntry = {
+  /** Never changes once shipped: devices remember the newest one they've seen by it */
+  id: string;
+  /** When it shipped, as a plain date (YYYY-MM-DD) */
+  date: string;
+  title: string;
+  body: string;
+};
+
+/**
+ * What a device shows as the app starts, and what it saves as seen. `saved` is what it saved last
+ * time, or null if it never saved anything: a new install, which starts up to date.
+ */
+export function whatsNewOnStart(
+  saved: string | null,
+  entries: readonly WhatsNewEntry[],
+): { unseen: WhatsNewEntry[]; seen: string } {
+  const newest = entries[0]?.id ?? "";
+  if (saved === null) return { unseen: [], seen: newest };
+  // "" is a device that saw the list while it was empty: everything since is new to it
+  const seenAt = saved === "" ? entries.length : entries.findIndex((entry) => entry.id === saved);
+  // An id the list doesn't have (an entry taken out) can't say what's newer: start up to date
+  return { unseen: seenAt === -1 ? [] : entries.slice(0, seenAt), seen: newest };
+}
+
+/** What the one toast after a switch says: the new thing's title, or how many there are */
+export function whatsNewToastText(
+  unseen: readonly WhatsNewEntry[],
+): { message: string; detail?: string } | null {
+  const [only, ...more] = unseen;
+  if (!only) return null;
+  if (more.length === 0) return { message: "New in taskhold", detail: only.title };
+  return { message: `${unseen.length} new things in taskhold` };
+}
+
+/** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
+export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  {
+    id: "quiet-new-versions",
+    date: "2026-12-03",
+    title: "No more reload prompts",
+    body: "taskhold now moves to its newest version by itself while it's in the background. When something new arrives, it's listed here.",
+  },
+  {
+    id: "house-info",
+    date: "2026-12-03",
+    title: "House info",
+    body: "The Wi-Fi password, door codes and who to call, kept in one place under Household. Lines can stay hidden until you tap their eye.",
+  },
+  {
+    id: "set-days",
+    date: "2026-11-28",
+    title: "Chores can repeat on set days",
+    body: "Pick the days a chore comes back on, like every Monday and Thursday, instead of counting from when it was last done.",
+  },
+];
+
+/**
+ * The entries this device hasn't seen yet, marking them seen: each shows once. Storage that can't
+ * be read or written (private browsing) shows nothing rather than the same toast every start.
+ */
+export function takeWhatsNew(): WhatsNewEntry[] {
+  try {
+    const { unseen, seen } = whatsNewOnStart(localStorage.getItem(STORAGE_KEY), WHATS_NEW);
+    localStorage.setItem(STORAGE_KEY, seen);
+    return unseen;
+  } catch {
+    return [];
+  }
+}

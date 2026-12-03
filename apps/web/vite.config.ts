@@ -16,6 +16,10 @@ const allowedHosts = process.env.VITE_ALLOWED_HOSTS?.split(",")
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    // When this build was made, shown on the What's new page so a version can be told apart
+    "import.meta.env.VITE_BUILT_AT": JSON.stringify(Temporal.Now.instant().toString()),
+  },
   plugins: [
     tanstackRouter({
       target: "react",
@@ -30,7 +34,8 @@ export default defineConfig({
     // the installed app opens without a connection. API responses are never cached: they're private
     // and change all the time.
     VitePWA({
-      // components/UpdatePrompt.tsx asks before switching an open app to a new version
+      // components/NewVersionSwitch.tsx decides when an open app switches to a new version: never
+      // while someone is looking at it
       registerType: "prompt",
       injectRegister: false,
       // The manifest is public/manifest.webmanifest, linked from index.html
@@ -42,7 +47,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         // The first service worker takes over pages already open, so a later update can reload them.
-        // Updates themselves still wait for the prompt.
+        // Later new versions still wait for NewVersionSwitch.
         clientsClaim: true,
         // Shows chore reminders (public/push-handler.js)
         importScripts: ["/push-handler.js"],

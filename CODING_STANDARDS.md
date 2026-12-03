@@ -4,7 +4,7 @@ Rules for reviewing a diff. Each one is a judgement call: anything a fixed patte
 
 ## Older apps
 
-An installed app is rarely reloaded (see `apps/web/src/components/UpdatePrompt.tsx`), so the previous web build keeps talking to the new API for days. Every change to what the API sends or accepts has to work for that **older app**.
+An open app only switches to a new version when it comes back after a while in the background (see `apps/web/src/components/NewVersionSwitch.tsx`), so the previous web build keeps talking to the new API for hours, or days on a tab that stays open. Every change to what the API sends or accepts has to work for that **older app**.
 
 When a response shape changes, read it through main's web code (`git show main:<file>`) and answer both:
 
@@ -34,3 +34,7 @@ The repo is public and anyone can open a demo, so read every new route and job a
 ## Docs follow the rules
 
 A diff that changes what a feature does updates the rule where it's written down: [docs/features.md](docs/features.md) for the behaviour, [GLOSSARY.md](GLOSSARY.md) for a word that changed meaning, and an ADR in `docs/adr/` for a decision someone would otherwise reverse.
+
+## What's new
+
+A diff that changes something people can see or do (a new screen, a new way to do something, a change in how a thing behaves) adds a What's new entry at the top of `WHATS_NEW` in `apps/web/src/lib/whats-new.ts`: a title and a sentence or two in the words someone using the app would use. Refactors, dependency bumps, CI work and fixes nobody would notice don't get one: a new version without an entry switches silently. An entry's `id` never changes once shipped, since devices remember the newest one they've seen by it.
