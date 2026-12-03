@@ -5,7 +5,7 @@ A phone-first app for people who share a household: shared shopping lists, chore
 ## Language
 
 **Area**:
-A part of the app whose data is fetched, refreshed and kept on the device as a whole: shopping, chores or to-dos.
+A part of the app whose data is fetched, refreshed and kept on the device as a whole: shopping, chores, to-dos or House info.
 _Avoid_: topic, section, module
 
 **Change**:
@@ -17,7 +17,7 @@ Taking back a change you just made, offered for a few seconds after it. Whatever
 _Avoid_: revert, restore, cancel
 
 **Member**:
-Someone in a household. Only its members see or change its shopping lists and chores, and someone stops being one the moment they leave or are removed.
+Someone in a household. Only its members see or change its shopping lists, chores and House info, and someone stops being one the moment they leave or are removed.
 _Avoid_: user, housemate
 
 **Demo**:
@@ -90,3 +90,17 @@ _Avoid_: postpone, snooze
 **History**:
 The times a chore was marked done or skipped, newest first. Undo takes back the newest. A chore that stops repeating starts over with an empty history.
 _Avoid_: completions
+
+### House info
+
+**House info**:
+The practical facts a household needs to know, kept together: its Wi-Fi, door and alarm codes, who to call, and how things in the home work. Every member sees and changes all of it.
+_Avoid_: house notes, wiki, vault
+
+**Entry**:
+One fact in House info, of one kind: a Wi-Fi network, a code, a contact or a note.
+_Avoid_: item (that's shopping's word), card, secret, note (that's one kind)
+
+**Sensitive**:
+A line in an entry that shows as dots until its eye is tapped, and hides again when the app goes to the background, so it isn't read over a shoulder. It hides the line from view, not from other members, and is stored like any other line (every entry is encrypted alike).
+_Avoid_: secret, private, locked

@@ -1,10 +1,30 @@
 // Data access for households: the only place that queries household tables.
 // Functions return plain records and take an optional executor so services can run them in a transaction.
-import { and, asc, count, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
-import { household, householdMember, inviteCodeAttempt } from "./households.table.ts";
+import { user } from "../auth/auth.table.ts";
+import {
+  household,
+  householdDeparture,
+  householdMember,
+  inviteCodeAttempt,
+} from "./households.table.ts";
 import type { HouseholdRecord, MembershipRecord } from "./households.schema.ts";
 
 export type { HouseholdRecord, MembershipRecord } from "./households.schema.ts";
@@ -244,5 +264,74 @@ export async function recordFailedInviteAttempt(
         or(eq(inviteCodeAttempt.identity, identity), isNull(inviteCodeAttempt.identity)),
         lt(inviteCodeAttempt.attemptedAt, prunedBefore),
       ),
+    );
+}
+
+/** Records that the user left the household now, under the name they have at this moment */
+export async function insertDeparture(
+  values: { householdId: string; userId: string },
+  executor: Executor = db,
+): Promise<void> {
+  const rows = await executor
+    .select({ name: user.name })
+    .from(user)
+    .where(eq(user.id, values.userId));
+  await executor
+    .insert(householdDeparture)
+    .values({ householdId: values.householdId, name: rows[0]?.name ?? "Someone" });
+  // Only the latest few matter, and names shouldn't pile up after people delete their accounts
+  const kept = executor
+    .select({ id: householdDeparture.id })
+    .from(householdDeparture)
+    .where(eq(householdDeparture.householdId, values.householdId))
+    .orderBy(desc(householdDeparture.leftAt))
+    .limit(DEPARTURES_KEPT);
+  await executor
+    .delete(householdDeparture)
+    .where(
+      and(
+        eq(householdDeparture.householdId, values.householdId),
+        notInArray(householdDeparture.id, kept),
+      ),
+    );
+}
+
+/** How many departures a household keeps, latest first */
+const DEPARTURES_KEPT = 10;
+
+/** Who left the household after the user joined it, and when, latest first */
+export function findDeparturesSince(
+  ref: { userId: string; householdId: string },
+  executor: Executor = db,
+): Promise<{ name: string; leftAt: Temporal.Instant }[]> {
+  return executor
+    .select({ name: householdDeparture.name, leftAt: householdDeparture.leftAt })
+    .from(householdDeparture)
+    .innerJoin(
+      householdMember,
+      and(
+        eq(householdMember.householdId, householdDeparture.householdId),
+        eq(householdMember.userId, ref.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(householdDeparture.householdId, ref.householdId),
+        gt(householdDeparture.leftAt, householdMember.joinedAt),
+      ),
+    )
+    .orderBy(desc(householdDeparture.leftAt));
+}
+
+/** Forgets the household's departures up to and including `upTo` */
+export async function deleteDepartures(
+  householdId: string,
+  upTo: Temporal.Instant,
+  executor: Executor = db,
+): Promise<void> {
+  await executor
+    .delete(householdDeparture)
+    .where(
+      and(eq(householdDeparture.householdId, householdId), lte(householdDeparture.leftAt, upTo)),
     );
 }

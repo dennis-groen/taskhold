@@ -12,7 +12,8 @@ The root `Dockerfile` builds one image for the whole app. The API serves the web
 - **Environment:** the image needs the same variables as `apps/api/.env.example`:
   - `DATABASE_URL`;
   - `BETTER_AUTH_URL`, the public `https://` origin;
-  - `BETTER_AUTH_SECRET`;
+  - `BETTER_AUTH_SECRET`, which also encrypts the Google tokens Better Auth stores;
+  - `DATA_ENCRYPTION_KEY`, 32 random bytes in base64 (`openssl rand -base64 32`), which seals House info in the database (see [Encryption at rest](#encryption-at-rest));
   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`;
   - `TRUSTED_PROXIES`, the reverse proxy's addresses;
   - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for chore reminders (optional: without them reminders are off), and `VAPID_SUBJECT`, the contact push services see (optional: defaults to `BETTER_AUTH_URL`);
@@ -49,6 +50,18 @@ docker build -t taskhold .
   - Postgres ends a session that sits in an open transaction for 10 seconds.
 
   Every query the app runs takes milliseconds, so these only stop something stuck from holding one of the pool's 10 connections forever.
+
+## Encryption at rest
+
+Values the app has to show back can't be hashed. A few of them would still do harm in a leaked database dump or backup, so they're stored encrypted:
+
+- **House info:** each entry's fields (Wi-Fi passwords, door and alarm codes, contacts, notes) are sealed with AES-256-GCM under `DATA_ENCRYPTION_KEY` (`apps/api/src/lib/encryption.ts`). Each value is bound to its household and entry id, so a sealed value copied to another row won't open. Kind, sensitivity and dates stay readable.
+- **Google tokens:** Better Auth encrypts the access, refresh and ID tokens it stores, using `BETTER_AUTH_SECRET`. Tokens saved before that was switched on stay readable until the next sign-in replaces them.
+
+This protects against a copy of the database: a dump, a backup, a replica, a read-only SQL injection. It doesn't protect against a compromised API server, which holds the keys, or against the copy kept on members' phones ([ADR 0003](adr/0003-house-info-is-kept-offline.md)). So:
+
+- Keep `DATA_ENCRYPTION_KEY` out of database backups, and back it up somewhere else. Without it, House info can't be read.
+- Don't change it. There's no rotation yet: a sealed value names the key it was sealed with, and the API refuses to open one sealed with another key. Changing `BETTER_AUTH_SECRET` likewise signs everyone out, and makes the stored Google tokens unreadable.
 
 ## Request limits
 

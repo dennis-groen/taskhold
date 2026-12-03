@@ -15,6 +15,8 @@ export default defineConfig({
       DATABASE_URL: databaseUrl,
       BETTER_AUTH_URL: "http://localhost:5173",
       BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters-long",
+      // 32 bytes for tests only
+      DATA_ENCRYPTION_KEY: "dGVzdC1rZXktb2YtMzItYnl0ZXMtZm9yLXRhc2tob2w=",
       GOOGLE_CLIENT_ID: "test-client-id",
       GOOGLE_CLIENT_SECRET: "test-client-secret",
       // A key pair made for tests only; nothing is sent with it (tests replace the sender)

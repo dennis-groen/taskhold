@@ -144,11 +144,12 @@
       }
     },
     {
-      // Chores and shopping write through householdWrites, which holds the household for the
+      // Chores, shopping and House info write through householdWrites, which holds the household for the
       // write and announces it on commit. Same rules as other services, plus no way around it.
       // An override replaces the rule's options rather than adding to them, hence the repeats.
       "files": [
         "apps/api/src/features/chores/chores.service.ts",
+        "apps/api/src/features/house-info/house-info.service.ts",
         "apps/api/src/features/shopping/shopping.service.ts"
       ],
       "rules": {
@@ -264,6 +265,7 @@
     {
       "files": [
         "apps/api/src/features/chores/chore-schedule.ts",
+        "apps/api/src/features/house-info/entry-lines.ts",
         "apps/api/src/features/households/invite-code.ts",
         "apps/api/src/features/live/live-topics.ts",
         "apps/api/src/features/reminders/reminder-summary.ts"
@@ -488,7 +490,8 @@
       "files": [
         "apps/web/src/features/shopping/components/*.tsx",
         "apps/web/src/features/chores/components/*.tsx",
-        "apps/web/src/features/todos/components/*.tsx"
+        "apps/web/src/features/todos/components/*.tsx",
+        "apps/web/src/features/house-info/components/*.tsx"
       ],
       "rules": {
         "no-restricted-imports": [

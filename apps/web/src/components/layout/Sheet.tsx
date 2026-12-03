@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "cn";
 
-import { XIcon, type Icon } from "@/components/icons.ts";
+import { CaretLeftIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { DrawerClose, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
 
 /** A bottom sheet as wide as a page at most, centred on wide screens */
@@ -29,26 +29,36 @@ export function SheetEyebrow({
   icon: EyebrowIcon,
   children,
   actions,
+  back = false,
 }: {
   icon: Icon;
   children: ReactNode;
   /** Buttons before the ✕, e.g. a pencil to edit */
   actions?: ReactNode;
+  /** On a sheet stacked on another: a ‹ at the start, back to the one under it, instead of the ✕ */
+  back?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-1 pt-3 pr-3 pl-5">
+    <div className={cn("flex items-center gap-1 pt-3 pr-3", back ? "pl-2" : "pl-5")}>
+      {back && (
+        <DrawerClose aria-label="Back" className={SHEET_ICON_BUTTON}>
+          <CaretLeftIcon weight="bold" className="size-5" />
+        </DrawerClose>
+      )}
       <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[0.8125rem] font-[650] text-muted-foreground">
         <EyebrowIcon aria-hidden weight="bold" className="size-4 shrink-0 text-area-fg" />
         <span className="truncate">{children}</span>
       </p>
       {actions}
-      <DrawerClose aria-label="Close" className={SHEET_ICON_BUTTON}>
-        <XIcon weight="bold" className="size-5" />
-      </DrawerClose>
+      {!back && (
+        <DrawerClose aria-label="Close" className={SHEET_ICON_BUTTON}>
+          <XIcon weight="bold" className="size-5" />
+        </DrawerClose>
+      )}
     </div>
   );
 }
 
 /** A round grey button at the top of a sheet: ✕, or a pencil */
 export const SHEET_ICON_BUTTON =
-  "grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] motion-reduce:active:scale-100";
+  "grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] active:bg-muted motion-reduce:active:scale-100";

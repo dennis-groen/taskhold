@@ -101,6 +101,14 @@ describe("live updates", () => {
     );
     await until(() => ownerStream.received().includes("chores"));
 
+    await json(
+      await member.api["house-info"].$post({
+        json: { kind: "code", fields: { label: "Alarm", code: "Secret 1234" } },
+      }),
+      201,
+    );
+    await until(() => ownerStream.received().includes("house-info"));
+
     await settle();
     expect(outsiderStream.received()).toEqual([]);
     // Topics only: what changed has to be fetched through the API

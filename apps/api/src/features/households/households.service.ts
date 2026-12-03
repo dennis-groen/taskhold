@@ -81,7 +81,7 @@ export type HouseholdScope = {
  * called `changed()`, everyone in the household hears about `topic` when it commits; never when it
  * rolls back. Read results back on `scope.tx` too, so they see the write.
  */
-export function householdWrites(topic: "chores" | "shopping") {
+export function householdWrites(topic: "chores" | "shopping" | "house-info") {
   return async function write<T>(
     userId: string,
     work: (scope: HouseholdScope) => Promise<T>,
@@ -230,6 +230,7 @@ async function leave(userId: string, tx: Transaction): Promise<{ householdDelete
   }
   // Every member can see the invite code, so the person who left would still know how to rejoin
   await replaceInviteCode(householdId, tx);
+  await householdsRepo.insertDeparture({ householdId, userId }, tx);
   if (membership.role === "owner") {
     await householdsRepo.setMemberRole(
       { householdId, userId: successor.userId, role: "owner" },
@@ -255,6 +256,7 @@ export async function removeMember(ownerId: string, memberId: string): Promise<H
     );
     if (!removed) throw memberNotFound();
     await replaceInviteCode(owner.householdId, tx);
+    await householdsRepo.insertDeparture({ householdId: owner.householdId, userId: memberId }, tx);
     await membershipChanged({ householdId: owner.householdId, userId: memberId }, tx);
     annotate("household", { removed_member_id: memberId });
     return owner.householdId;
@@ -377,4 +379,24 @@ async function membershipChanged(
 export async function memberIdsOf(householdId: string): Promise<string[]> {
   const household = await getHousehold(householdId);
   return household.members.map((member) => member.id);
+}
+
+/**
+ * Who left the household (or was removed) while the user was in it, and when, latest first: for
+ * House info, which tells the rest which codes they knew. Kept until forgetDepartures.
+ */
+export function findDeparturesSeenBy(
+  userId: string,
+  householdId: string,
+): Promise<{ name: string; leftAt: Temporal.Instant }[]> {
+  return householdsRepo.findDeparturesSince({ userId, householdId });
+}
+
+/** Forgets the household's departures up to `upTo`, once its members have dealt with them */
+export function forgetDepartures(
+  householdId: string,
+  upTo: Temporal.Instant,
+  tx: Transaction,
+): Promise<void> {
+  return householdsRepo.deleteDepartures(householdId, upTo, tx);
 }

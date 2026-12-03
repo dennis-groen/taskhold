@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { pastDateLabel, today } from "@/lib/dates.ts";
+import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 
 import { categorize } from "../categories.ts";
@@ -202,7 +202,8 @@ function EditItemForm({
         {item.addedBy && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserAvatar name={item.addedBy.name} image={null} size="sm" />
-            {youOrFirstName(item.addedBy, viewerId)} added it {addedWhen(item.createdAt)}
+            {youOrFirstName(item.addedBy, viewerId)} added it{" "}
+            {pastDayPhrase(localDate(item.createdAt), today())}
           </p>
         )}
 
@@ -217,17 +218,4 @@ function EditItemForm({
       </form>
     </>
   );
-}
-
-/** "today", "yesterday", "on Tuesday" within the week, "on 14 Nov" before that */
-function addedWhen(createdAt: string): string {
-  const on = today();
-  const day = Temporal.Instant.from(createdAt).toZonedDateTimeISO(Temporal.Now.timeZoneId());
-  const date = day.toPlainDate().toString();
-  const label = pastDateLabel(date, on);
-  if (label === "today" || label === "yesterday") return label;
-  const days = Temporal.PlainDate.from(date).until(Temporal.PlainDate.from(on)).days;
-  return days < 7
-    ? `on ${day.toLocaleString("en", { weekday: "long" })}`
-    : `on ${day.toLocaleString("en-GB", { day: "numeric", month: "short" })}`;
 }

@@ -1,7 +1,14 @@
 import { Temporal as PolyfilledTemporal } from "temporal-polyfill";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { daysBetween, dueGroup, dueLabel, formatDate, pastDateLabel } from "./dates.ts";
+import {
+  daysBetween,
+  dueGroup,
+  dueLabel,
+  formatDate,
+  pastDateLabel,
+  pastDayPhrase,
+} from "./dates.ts";
 
 // Browsers without Temporal (Safari) run these helpers on the polyfill, so check both
 describe.each([
@@ -12,6 +19,14 @@ describe.each([
   afterAll(() => vi.unstubAllGlobals());
 
   const today = "2026-11-01"; // a Sunday
+
+  it("says when something past happened, to follow a verb", () => {
+    expect(pastDayPhrase(today, today)).toBe("today");
+    expect(pastDayPhrase("2026-10-31", today)).toBe("yesterday");
+    expect(pastDayPhrase("2026-10-27", today)).toBe("on Tuesday");
+    expect(pastDayPhrase("2026-10-14", today)).toBe("on 14 Oct");
+    expect(pastDayPhrase("2025-11-14", today)).toBe("on 14 Nov 2025");
+  });
 
   it("counts whole days between dates, across daylight saving changes", () => {
     expect(daysBetween(today, "2026-11-04")).toBe(3);

@@ -4,6 +4,7 @@
  * Keep the list alphabetical and add icons as you need them.
  */
 export {
+  AddressBookIcon,
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
   ArrowRightIcon,
@@ -35,6 +36,8 @@ export {
   DotsThreeIcon,
   EggIcon,
   ExportIcon,
+  EyeIcon,
+  EyeSlashIcon,
   FishSimpleIcon,
   HandPointingIcon,
   HandSoapIcon,
@@ -54,9 +57,12 @@ export {
   NotePencilIcon,
   PaletteIcon,
   PaperPlaneTiltIcon,
+  PasswordIcon,
   PencilSimpleIcon,
+  PhoneIcon,
   PlusIcon,
   PlusSquareIcon,
+  QrCodeIcon,
   RepeatIcon,
   ShareNetworkIcon,
   SignOutIcon,
@@ -70,6 +76,7 @@ export {
   UserMinusIcon,
   UserPlusIcon,
   WarningCircleIcon,
+  WifiHighIcon,
   XIcon,
 } from "@phosphor-icons/react";
 

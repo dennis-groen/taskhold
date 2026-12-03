@@ -20,7 +20,12 @@ import { changeFailed, offerUndo } from "./feedback.ts";
  * The parts of the app whose data is fetched, refetched and kept on the device as a whole. Each is
  * a live topic (the API's live-topics.ts), so a live update can name the area to refetch.
  */
-export const AREAS = ["shopping", "chores", "todos"] as const satisfies readonly Topic[];
+export const AREAS = [
+  "shopping",
+  "chores",
+  "todos",
+  "house-info",
+] as const satisfies readonly Topic[];
 
 export type Area = (typeof AREAS)[number];
 
@@ -258,6 +263,7 @@ const AREA_NAMES: Record<Area, string> = {
   shopping: "Shopping",
   chores: "Chores",
   todos: "To-dos",
+  "house-info": "House info",
 };
 
 function isArea(value: unknown): value is Area {

@@ -61,6 +61,10 @@ export const auth = betterAuth({
     },
   },
   disabledPaths: UNUSED_ENDPOINTS,
+  // Google's access, refresh and ID tokens are stored encrypted with the secret, so a database
+  // dump doesn't give anyone a way into people's Google accounts. Ones stored before this stay
+  // readable until the next sign-in replaces them.
+  account: { encryptOAuthTokens: true },
   plugins: [
     // Throwaway accounts for the demo (features/demo). Signing in with Google from one starts a
     // real account and leaves the demo to its cleanup, rather than deleting it here: Better Auth's

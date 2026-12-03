@@ -1,7 +1,8 @@
 // What a demo household starts with: four lists, two months of shopping trips, chores that have
-// been kept up (mostly), and private to-dos. Everything is dated from `today`, so the demo never
+// been kept up (mostly), private to-dos, and House info. Everything is dated from `today`, so the demo never
 // looks stale. Plain records only; demo.repo.ts inserts them.
 import type { RepeatRule } from "../chores/chore-schedule.ts";
+import type { EntryContent } from "../house-info/house-info.schema.ts";
 
 /** The visitor and the two made-up housemates the demo household is shared with */
 export type DemoPeople = { you: string; noor: string; sam: string };
@@ -38,6 +39,7 @@ export type DemoSeed = {
     dueOn: Temporal.PlainDate | null;
     doneAt: Temporal.Instant | null;
   }[];
+  houseInfo: (EntryContent & { updatedBy: string })[];
 };
 
 type ListKey = "groceries" | "bbq" | "hardware" | "drugstore";
@@ -202,6 +204,36 @@ export function buildDemoSeed(
       { name: "Send Noor the rent split", notes: null, dueOn: null, doneAt: null },
       { name: "Plan Sam's birthday dinner", notes: "He likes Thai", dueOn: null, doneAt: null },
       { name: "Cancel the gym trial", notes: null, dueOn: null, doneAt: hoursAgo(26) },
+    ],
+    // Made up, every one of them
+    houseInfo: [
+      {
+        kind: "wifi",
+        fields: { network: "Fernhill-5G", password: "kettle-on-42", security: "WPA" },
+        sensitive: true,
+        updatedBy: noor,
+      },
+      {
+        kind: "code",
+        fields: { label: "Front door", code: "4471" },
+        sensitive: true,
+        updatedBy: sam,
+      },
+      {
+        kind: "contact",
+        fields: { name: "Pat Example", role: "Landlord", phone: "+44 20 7946 0000" },
+        sensitive: false,
+        updatedBy: noor,
+      },
+      {
+        kind: "note",
+        fields: {
+          title: "Topping up the boiler",
+          text: "Open the grey tap under the boiler until the dial reads 1.5, then close it again.",
+        },
+        sensitive: false,
+        updatedBy: sam,
+      },
     ],
   };
 

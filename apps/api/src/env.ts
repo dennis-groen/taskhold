@@ -8,6 +8,8 @@ const optionalString = () =>
     .optional()
     .transform((value) => value || undefined);
 
+const KEY_HINT = "Use 32 random bytes in base64 (openssl rand -base64 32)";
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -15,6 +17,13 @@ const envSchema = z.object({
   // Public origin the browser uses; in dev that's the Vite server, which proxies /api
   BETTER_AUTH_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32, "Use at least 32 characters (pnpm exec auth secret)"),
+  // Seals values stored in the database that the app must show again, such as House info's Wi-Fi
+  // passwords and codes (lib/encryption.ts). 32 random bytes in base64: openssl rand -base64 32.
+  // Keep it out of database backups, and never change it: what it sealed can't be opened without it.
+  DATA_ENCRYPTION_KEY: z
+    .base64(KEY_HINT)
+    .transform((value) => Buffer.from(value, "base64"))
+    .refine((key) => key.length === 32, KEY_HINT),
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   // IPs or CIDR ranges of reverse proxies in front of the API, comma-separated. Empty when the

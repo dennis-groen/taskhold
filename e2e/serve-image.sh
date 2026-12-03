@@ -17,6 +17,7 @@ exec docker run --rm --name taskhold-e2e --publish 127.0.0.1:3100:3000 \
   --env DATABASE_URL=postgres://taskhold:taskhold@host.docker.internal:5432/taskhold_e2e \
   --env BETTER_AUTH_URL=http://localhost:3100 \
   --env BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
+  --env DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
   --env GOOGLE_CLIENT_ID=unused \
   --env GOOGLE_CLIENT_SECRET=unused \
   --env DEMO_MODE=true \

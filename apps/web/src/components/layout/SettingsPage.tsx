@@ -6,12 +6,24 @@ import { CompactHeader } from "./AreaHeader.tsx";
 
 /**
  * A page behind a row on the Household page (Account, Notifications, Appearance): the compact
- * slab with the way back, and the page's groups under it
+ * slab with the way back, and the page's groups under it. `right` is a button on the slab.
  */
-export function SettingsPage({ title, children }: { title: string; children: ReactNode }) {
+export function SettingsPage({
+  title,
+  right,
+  children,
+}: {
+  title: string;
+  right?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <>
-      <CompactHeader back={<BackLink to="/household" label="Household" onSlab />} title={title} />
+      <CompactHeader
+        back={<BackLink to="/household" label="Household" onSlab />}
+        title={title}
+        right={right}
+      />
       <div className="pt-2">{children}</div>
     </>
   );
