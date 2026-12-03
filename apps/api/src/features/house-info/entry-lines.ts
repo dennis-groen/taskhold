@@ -1,0 +1,37 @@
+// What an entry looks like as a title and plain lines, for apps that don't know its kind
+// (docs/adr/0004-entries-carry-display-lines.md). Every kind needs a case here, and its secret
+// field must come out as a sensitive line.
+import type { EntryContent, EntryLine } from "./house-info.schema.ts";
+
+export function entryLines(content: EntryContent): { title: string; lines: EntryLine[] } {
+  const { sensitive } = content;
+  switch (content.kind) {
+    case "wifi": {
+      const { network, password } = content.fields;
+      return {
+        title: network,
+        lines: [
+          { label: "Network", value: network, sensitive: false },
+          ...(password ? [{ label: "Password", value: password, sensitive }] : []),
+        ],
+      };
+    }
+    case "code":
+      return {
+        title: content.fields.label,
+        lines: [{ label: "Code", value: content.fields.code, sensitive }],
+      };
+    case "contact": {
+      const { name, role, phone } = content.fields;
+      return {
+        title: name,
+        lines: [
+          ...(role ? [{ label: "Role", value: role, sensitive: false }] : []),
+          ...(phone ? [{ label: "Phone", value: phone, sensitive: false }] : []),
+        ],
+      };
+    }
+  }
+  const { title, text } = content.fields;
+  return { title, lines: text ? [{ label: "Note", value: text, sensitive }] : [] };
+}

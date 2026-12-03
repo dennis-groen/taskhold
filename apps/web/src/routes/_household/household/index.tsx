@@ -3,6 +3,7 @@ import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { PaletteIcon, UserCircleIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
 import { EndDemoButton } from "@/features/demo/components/EndDemoButton.tsx";
+import { HouseInfoLink } from "@/features/house-info/components/HouseInfoLink.tsx";
 import { HouseholdOverviewPage } from "@/features/households/components/HouseholdOverviewPage.tsx";
 import { NotificationsLink } from "@/features/reminders/components/NotificationsLink.tsx";
 import { useTheme, type ThemeChoice } from "@/lib/theme.ts";
@@ -26,6 +27,7 @@ function HouseholdRoute() {
   return (
     <HouseholdOverviewPage
       endDemo={demoEndsAt ? <EndDemoButton /> : undefined}
+      houseInfo={<HouseInfoLink />}
       settings={
         <>
           <NotificationsLink />

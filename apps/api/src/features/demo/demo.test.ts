@@ -80,6 +80,13 @@ describe("starting the demo", () => {
     expect(chores.length).toBe(10);
     const { todos } = await json(await api.todos.$get(), 200);
     expect(todos.length).toBe(6);
+    const { entries } = await json(await api["house-info"].$get(), 200);
+    expect(entries.map((entry) => entry.kind).toSorted()).toEqual([
+      "code",
+      "contact",
+      "note",
+      "wifi",
+    ]);
   });
 
   it("tells signed-out visitors the demo is there", async () => {

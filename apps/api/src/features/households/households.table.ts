@@ -66,3 +66,20 @@ export const inviteCodeAttempt = pgTable(
     index("invite_code_attempt_identity_attemptedAt_idx").on(table.identity, table.attemptedAt),
   ],
 );
+
+// Who left a household and when, so House info can tell the members still in it which codes the
+// person knew. The name is kept as it was, since the account may be deleted afterwards.
+export const householdDeparture = pgTable(
+  "household_departure",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => household.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    leftAt: instant("left_at").default(now).notNull(),
+  },
+  (table) => [index("household_departure_householdId_idx").on(table.householdId)],
+);

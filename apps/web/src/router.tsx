@@ -4,6 +4,7 @@ import { createRouter } from "@tanstack/react-router";
 // Import the generated route tree
 import { PageSkeleton } from "./components/PageSkeleton.tsx";
 import { choreChanges } from "./features/chores/chores.changes.ts";
+import { houseInfoChanges } from "./features/house-info/house-info.changes.ts";
 import { shoppingChanges } from "./features/shopping/shopping.changes.ts";
 import { todoChanges } from "./features/todos/todos.changes.ts";
 import { registerAllChanges } from "./lib/offline-changes.ts";
@@ -26,6 +27,7 @@ registerAllChanges(queryClient, {
   shopping: shoppingChanges,
   chores: choreChanges,
   todos: todoChanges,
+  "house-info": houseInfoChanges,
 });
 
 // React Query assumes it's online until the browser says otherwise. Opening the app without a

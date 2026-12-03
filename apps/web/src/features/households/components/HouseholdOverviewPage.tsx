@@ -19,13 +19,16 @@ const householdRoute = getRouteApi("/_household");
  * account last), each opening a page of its own, and Leave at the foot. A new setting is a new row
  * here, not a new block, so the page stays one calm screen.
  *
- * `settings` are those rows; the route passes them in, since other features own them. In the demo,
+ * `houseInfo` is House info's row, right under People: what the household knows, before settings
+ * about you. `settings` are those rows; the route passes both in, since other features own them. In the demo,
  * `endDemo` takes the place of Invite and Leave: its household can't be shared or left.
  */
 export function HouseholdOverviewPage({
+  houseInfo,
   settings,
   endDemo,
 }: {
+  houseInfo?: ReactNode;
   settings?: ReactNode;
   endDemo?: ReactNode;
 }) {
@@ -49,6 +52,8 @@ export function HouseholdOverviewPage({
       ) : (
         <People household={household} currentUserId={user.id} canInvite={!endDemo} />
       )}
+
+      {houseInfo && <Group className="mt-3">{houseInfo}</Group>}
 
       {settings && (
         <>

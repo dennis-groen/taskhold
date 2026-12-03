@@ -7,6 +7,7 @@ import { and, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { chore, choreCompletion } from "../chores/chores.table.ts";
+import { houseInfoEntry } from "../house-info/house-info.table.ts";
 import { household, householdMember } from "../households/households.table.ts";
 import {
   shoppingItem,
@@ -64,6 +65,9 @@ export async function insertSeed(
   if (completions.length > 0) await tx.insert(choreCompletion).values(completions);
 
   await tx.insert(todo).values(seed.todos.map((entry) => ({ ...entry, userId: visitorId })));
+  await tx
+    .insert(houseInfoEntry)
+    .values(seed.houseInfo.map((entry) => ({ ...entry, householdId })));
 }
 
 /** How many demo households exist right now */
