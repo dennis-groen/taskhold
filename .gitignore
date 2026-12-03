@@ -3,6 +3,7 @@ logs
 *.log
 npm-debug.log*
 pnpm-debug.log*
+.data
 
 # Dependencies and build output
 node_modules
