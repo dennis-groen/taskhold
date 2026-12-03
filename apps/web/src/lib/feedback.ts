@@ -19,9 +19,6 @@ type ToastId = string | number;
 /** The toast on screen, if any */
 let current: ToastId | undefined;
 
-/** The update prompt, while it waits for the person: hidden whenever another toast shows */
-let waitingUpdate: { onReload: () => void; onLater: () => void; hidden: boolean } | null = null;
-
 /**
  * Shows a toast in place of the one on screen. The one it replaces closes as if it timed out, so
  * an Undo in it is saved.
@@ -37,8 +34,7 @@ function show(
     onClose?: () => void;
   } = {},
 ): void {
-  if (waitingUpdate) waitingUpdate.hidden = true;
-  // Cleared first, so the toast being replaced doesn't count as gone and bring the update back
+  // Cleared first, so the toast being replaced doesn't count as gone
   current = undefined;
   stopClock();
   toast.dismiss();
@@ -67,12 +63,11 @@ function show(
   startClock(id, SHOWN_FOR_MS[kind][detail ? 1 : 0]);
 }
 
-/** A toast went (timed out, swiped away, tapped): the update prompt can come back */
+/** A toast went (timed out, swiped away, tapped) */
 function closed(id: ToastId) {
   if (id !== current) return;
   current = undefined;
   stopClock();
-  if (waitingUpdate?.hidden) showUpdate();
 }
 
 /*
@@ -218,32 +213,4 @@ export function notifyAction(message: string, action: ToastAction, detail?: stri
  */
 export function changeFailed(err: unknown, fallback: string): void {
   show("failure", errorMessage(err, fallback), undefined, { type: "error" });
-}
-
-/**
- * Offers a new version of the app. It stays until the person picks, and steps aside while another
- * toast shows. Swiping it away counts as Later.
- */
-export function offerUpdate(onReload: () => void, onLater: () => void): void {
-  if (waitingUpdate) return;
-  waitingUpdate = { onReload, onLater, hidden: current !== undefined };
-  if (!waitingUpdate.hidden) showUpdate();
-}
-
-function showUpdate() {
-  const offer = waitingUpdate;
-  if (!offer) return;
-  offer.hidden = false;
-  const later = () => {
-    if (offer.hidden || waitingUpdate !== offer) return;
-    waitingUpdate = null;
-    offer.onLater();
-  };
-  toast("A new version of taskhold is ready", {
-    description: "Reload to get the latest.",
-    duration: Number.POSITIVE_INFINITY,
-    action: { label: "Reload", onClick: () => offer.onReload() },
-    cancel: { label: "Later", onClick: later },
-    onDismiss: later,
-  });
 }

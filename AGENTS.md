@@ -45,6 +45,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - house-info: House info, the household's practical facts (Wi-Fi with a QR code, codes, contacts, notes), on `/household/info`. Lines can be shown as dots until their eye is tapped, and after someone leaves it lists the hidden entries they knew
 - reminders: push reminders for chores (API scheduler and device settings)
 - demo: try the app without signing in (`DEMO_MODE`). Each visitor gets an anonymous account and a sealed, seeded household with two made-up housemates, deleted after a day; a button has a housemate tick something off
+- What's new (web only, `lib/whats-new.ts`, `/household/whats-new`): hand-written notes about changes people can see, one toast per device after it switches to a new version that has them, and "Check for a new version". Switching itself is silent (`components/NewVersionSwitch.tsx`)
 - live (API only): server-sent change notifications. The web side is `lib/live-updates.ts`, which every feature may use
 - viewer (API only): `GET /api/viewer`, who is signed in and their household, and account deletion. The web side is `features/auth/auth.api.ts`
 

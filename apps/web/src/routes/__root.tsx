@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import { RootError } from "@/components/RootError.tsx";
 import { Toaster } from "@/components/ui/sonner";
-import { UpdatePrompt } from "@/components/UpdatePrompt.tsx";
+import { NewVersionSwitch } from "@/components/NewVersionSwitch.tsx";
 import { ViewerUnavailableError, fetchViewer, type Viewer } from "@/features/auth/auth.api.ts";
 import { whereToSend } from "@/features/auth/page-access.ts";
 import {
@@ -99,8 +99,8 @@ function RootLayout() {
   return (
     <>
       <Outlet />
-      <UpdatePrompt />
-      {/* Brief notices after an action: undo, failed saves, a new version. Not for form errors.
+      <NewVersionSwitch />
+      {/* Brief notices after an action: undo, failed saves, What's new. Not for form errors.
           Shown through lib/feedback.ts, one at a time, as wide as the dock (styles/globals.css). */}
       <Toaster
         position="bottom-center"

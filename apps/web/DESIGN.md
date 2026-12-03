@@ -76,8 +76,8 @@ A dark slip just above the dock, as wide as the dock on a phone (26rem on a desk
   1. **Undo** (`offerUndo`): a change that can be taken back: removing, clearing, deleting, adding several items at once from Buy again, marking a chore done, skipping it or putting it off.
   2. **Failure** (`changeFailed`): a change made in the background didn't save. Errors in forms and dialogs stay next to the form.
   3. **Out of sight** (`notify`, `notifyAction`, `inform`): the result isn't on screen: the person was taken somewhere else ("Groceries deleted" from inside the list), it happened on other devices, or a housemate is involved ("Sam is already out shopping").
-  4. **A decision** (`offerUpdate`): a new version is ready. It stays until the person picks Reload or Later.
-- **One at a time**: a new toast replaces the one on screen. A replaced Undo counts as timed out, so its change is saved. The update prompt steps aside while another toast shows and comes back after.
+  4. **What's new** (`notifyAction`, from `components/WhatsNewToast.tsx`): the app moved to a new version with something people can see. Once per device, never for new versions with nothing to tell.
+- **One at a time**: a new toast replaces the one on screen. A replaced Undo counts as timed out, so its change is saved.
 - **How long**: notices 4s (6s with a second line), Undo and View 6s (8s), failures 8s. `feedback.ts` keeps the time, not Sonner, and pauses it while a finger presses the toast, a mouse is over it, keyboard focus is in it, or the app is in the background. A tap on the toast's text doesn't pause it.
 - **Closing**: swipe left, right or down, or wait. No ✕: it would crowd the text and sit beside Undo. Swiping away an Undo is the same as letting it time out.
 - **Motion**: it rises 12px out of the dock and fades in (240ms, `--ease-out`), and sinks back when it goes. Swiped, it follows the finger. With reduced motion it only fades.

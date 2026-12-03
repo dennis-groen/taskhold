@@ -67,6 +67,7 @@ export {
   ShareNetworkIcon,
   SignOutIcon,
   SnowflakeIcon,
+  SparkleIcon,
   SprayBottleIcon,
   SunIcon,
   TagIcon,

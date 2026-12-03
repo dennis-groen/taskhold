@@ -1,12 +1,13 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
-import { PaletteIcon, UserCircleIcon } from "@/components/icons.ts";
+import { PaletteIcon, SparkleIcon, UserCircleIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
 import { EndDemoButton } from "@/features/demo/components/EndDemoButton.tsx";
 import { HouseInfoLink } from "@/features/house-info/components/HouseInfoLink.tsx";
 import { HouseholdOverviewPage } from "@/features/households/components/HouseholdOverviewPage.tsx";
 import { NotificationsLink } from "@/features/reminders/components/NotificationsLink.tsx";
 import { useTheme, type ThemeChoice } from "@/lib/theme.ts";
+import { WHATS_NEW } from "@/lib/whats-new.ts";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -37,6 +38,12 @@ function HouseholdRoute() {
             title="Appearance"
             sub="Theme and left-handed layout"
             value={THEME_NAMES[choice]}
+          />
+          <SettingLink
+            to="/household/whats-new"
+            icon={SparkleIcon}
+            title="What's new"
+            sub={WHATS_NEW[0]?.title ?? "Check for a new version"}
           />
           <SettingLink
             to="/household/account"

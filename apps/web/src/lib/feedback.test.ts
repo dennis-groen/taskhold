@@ -6,7 +6,6 @@ type Options = {
   description?: string;
   duration?: number;
   action?: { label: string; onClick: () => void };
-  cancel?: { label: string; onClick: () => void };
   onDismiss?: () => void;
 };
 type Shown = { id: number; message: string; type?: string; options: Options; open: boolean };
@@ -48,7 +47,7 @@ function tap(toast: Shown) {
   toast.options.action?.onClick();
 }
 
-// Each test starts with nothing on screen and no update waiting
+// Each test starts with nothing on screen
 let feedback: typeof import("./feedback.ts");
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -113,39 +112,6 @@ describe("one toast at a time", () => {
     vi.advanceTimersByTime(10_000);
     expect(undone).toHaveBeenCalledOnce();
     expect(notCommitted).not.toHaveBeenCalled();
-  });
-});
-
-describe("the update prompt", () => {
-  it("waits for the toast on screen, and steps aside for a new one", () => {
-    const onLater = vi.fn();
-    feedback.notify("Groceries deleted");
-    feedback.offerUpdate(() => {}, onLater);
-    expect(onScreen()).toEqual(["Groceries deleted"]);
-
-    vi.advanceTimersByTime(4_000);
-    expect(onScreen()).toEqual(["A new version of taskhold is ready"]);
-
-    feedback.notifyAction("Moved to Chores", { label: "View", onClick: () => {} });
-    expect(onScreen()).toEqual(["Moved to Chores"]);
-    expect(onLater).not.toHaveBeenCalled();
-
-    tap(last());
-    expect(onScreen()).toEqual(["A new version of taskhold is ready"]);
-  });
-
-  it("counts swiping it away as Later, and isn't offered twice", () => {
-    const onLater = vi.fn();
-    feedback.offerUpdate(() => {}, onLater);
-    feedback.offerUpdate(() => {}, onLater);
-    expect(onScreen()).toHaveLength(1);
-
-    sonner.close(last());
-    expect(onLater).toHaveBeenCalledOnce();
-
-    feedback.notify("Groceries deleted");
-    vi.advanceTimersByTime(4_000);
-    expect(onScreen()).toHaveLength(0);
   });
 });
 
