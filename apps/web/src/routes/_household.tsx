@@ -55,7 +55,13 @@ export const Route = createFileRoute("/_household")({
       if (kept?.id !== householdId) throw new ViewerUnavailableError();
       return { ...kept, offline: true };
     }
-    const household = await fetchCurrentHousehold();
+    // The lists come too, alongside: the sidebar shows them under Shopping, and rows arriving
+    // after the first paint would push the rest of the sidebar down under the pointer. A saved
+    // copy is used as it is; a failure leaves the lists to load as usual.
+    const [household] = await Promise.all([
+      fetchCurrentHousehold(),
+      queryClient.query({ ...listsQuery(), staleTime: "static" }).catch(() => undefined),
+    ]);
     keepForOffline(queryClient, "household", householdSummary(household));
     return household;
   },

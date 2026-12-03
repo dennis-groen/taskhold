@@ -72,13 +72,134 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* A metric-matched stand-in, so rows don't reflow if Archivo is slow or missing */
+/*
+ * A metric-matched stand-in, so text doesn't change width or line height when Archivo arrives.
+ * Archivo gets wider as it gets heavier, faster than the system fonts do, so each band of weights
+ * the app uses has its own size-adjust: Archivo's width over the stand-in's, measured in Chrome on
+ * a line of typical text. Heavy weights use the stand-in's bold, so it doesn't fake one. The
+ * ascent and descent are Archivo's (0.878 and 0.21 of the font size) divided by the size-adjust,
+ * since the browser scales them by it. The wide cut has no system equivalent, so its stand-in is
+ * the bold, scaled up.
+ */
 @font-face {
   font-family: "Archivo Fallback";
-  src: local("Helvetica Neue"), local("Arial");
-  size-adjust: 103%;
-  ascent-override: 90%;
-  descent-override: 22%;
+  src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"), local("ArialMT");
+  font-weight: 1 474;
+  size-adjust: 96.9%;
+  ascent-override: 90.6%;
+  descent-override: 21.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"), local("ArialMT");
+  font-weight: 475 599;
+  size-adjust: 99.2%;
+  ascent-override: 88.5%;
+  descent-override: 21.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 600 624;
+  size-adjust: 95.2%;
+  ascent-override: 92.2%;
+  descent-override: 22.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 625 674;
+  size-adjust: 96.7%;
+  ascent-override: 90.8%;
+  descent-override: 21.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 675 724;
+  size-adjust: 98.3%;
+  ascent-override: 89.3%;
+  descent-override: 21.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 725 789;
+  size-adjust: 101.2%;
+  ascent-override: 86.8%;
+  descent-override: 20.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 790 834;
+  size-adjust: 103.5%;
+  ascent-override: 84.8%;
+  descent-override: 20.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 835 1000;
+  size-adjust: 106.1%;
+  ascent-override: 82.8%;
+  descent-override: 19.8%;
+  line-gap-override: 0%;
+}
+/* The wide cut, for titles and counts (always heavy), at each width the app sets it */
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 1 1000;
+  font-stretch: 106% 115%;
+  size-adjust: 114.2%;
+  ascent-override: 76.9%;
+  descent-override: 18.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 1 1000;
+  font-stretch: 116% 121%;
+  size-adjust: 122.4%;
+  ascent-override: 71.7%;
+  descent-override: 17.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src:
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"),
+    local("Arial-BoldMT");
+  font-weight: 1 1000;
+  font-stretch: 122% 200%;
+  size-adjust: 129.4%;
+  ascent-override: 67.9%;
+  descent-override: 16.2%;
   line-gap-override: 0%;
 }
 
