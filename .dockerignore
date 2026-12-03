@@ -16,3 +16,5 @@ docs
 e2e
 test-results
 playwright-report
+# Local dev logs
+.data
