@@ -1,9 +1,11 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
+import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
 import type { TodoInput } from "../todos.api.ts";
 
@@ -16,14 +18,14 @@ const EMPTY: TodoInput = { name: "", notes: null, dueOn: null };
 export function TodoForm({
   initial = EMPTY,
   submitLabel,
-  nameRef,
+  formRef,
   onSubmit,
   footer,
 }: {
   initial?: TodoInput;
   submitLabel: string;
-  /** Gets focus when the form opens */
-  nameRef?: RefObject<HTMLInputElement | null>;
+  /** For the sheet to put focus in when the form opens (lib/form-focus.ts) */
+  formRef?: RefObject<HTMLFormElement | null>;
   onSubmit: (input: TodoInput) => void;
   /** Extra actions under the submit button, e.g. Delete */
   footer?: ReactNode;
@@ -32,34 +34,46 @@ export function TodoForm({
   const [name, setName] = useState(initial.name);
   const [dueOn, setDueOn] = useState(initial.dueOn ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFieldErrors<"name">();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      setError("Write what you need to do.");
-      nameRef?.current?.focus();
+      errors.show(
+        { field: "name", message: "Write what you need to do." },
+        event.currentTarget.querySelector('[name="name"]'),
+      );
       return;
     }
-    setError(null);
     // Shows straight away; a failure shows as a notice (see todos.changes.ts)
     onSubmit({ name: name.trim(), notes: notes.trim() || null, dueOn: dueOn || null });
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    <form
+      ref={formRef}
+      tabIndex={-1}
+      noValidate
+      onSubmit={submit}
+      className="flex flex-col gap-6 outline-none"
+    >
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.name}>To-do</Label>
         <Input
           id={ids.name}
-          ref={nameRef}
+          name="name"
           placeholder="Call the dentist"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            errors.clear();
+          }}
           maxLength={100}
           autoComplete="off"
+          {...errors.describe("name")}
           className="h-12 rounded-xl px-4 text-base md:text-base"
         />
+        <FieldError error={errors.messageFor("name")} />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -91,14 +105,6 @@ export function TodoForm({
           rows={3}
           className="rounded-xl px-4 py-3 text-base md:text-base"
         />
-      </div>
-
-      <div aria-live="polite">
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
       </div>
 
       <Button type="submit" size="xl">

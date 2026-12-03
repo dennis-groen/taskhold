@@ -2,11 +2,13 @@ import { useId, useState, type FormEvent, type ReactNode, type RefObject } from 
 
 import { CalendarBlankIcon, MinusIcon, PlusIcon, RepeatIcon } from "@/components/icons.ts";
 import { BigTitleInput, Choices, Tile } from "@/components/layout/AddSheet.tsx";
+import { FieldError } from "@/components/FieldError.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { rowDueLabel, shortDate, today as todayOnDevice } from "@/lib/dates.ts";
 import { firstName, namesList, youOrFirstName } from "@/lib/shared-with.ts";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { fixedDueOn, repeatLabel, weeklyAround } from "../chore-dates.ts";
@@ -46,14 +48,14 @@ export function NewChoreForm({
   nameRef: RefObject<HTMLInputElement | null>;
   onAdded: () => void;
 }) {
-  const ids = { who: useId(), due: useId(), repeat: useId(), error: useId() };
+  const ids = { who: useId(), due: useId(), repeat: useId() };
+  const errors = useFieldErrors<"name">();
   const { add } = useManageChores(members);
   const today = todayOnDevice();
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const [schedule, setSchedule] = useState<Schedule>({ repeat: null, dueOn: today });
   const { repeat, dueOn } = schedule;
   const [open, setOpen] = useState<Open>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const assignee = members.find((member) => member.id === assigneeId) ?? null;
 
@@ -64,8 +66,7 @@ export function NewChoreForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      setError("Give the chore a name.");
-      nameRef.current?.focus();
+      errors.show({ field: "name", message: "Give the chore a name." }, nameRef.current);
       return;
     }
     const input: ChoreInput = {
@@ -89,17 +90,12 @@ export function NewChoreForm({
         value={name}
         onChange={(event) => {
           onNameChange(event.target.value);
-          setError(null);
+          errors.clear();
         }}
         maxLength={60}
-        aria-invalid={error !== null || undefined}
-        aria-describedby={error ? ids.error : undefined}
+        {...errors.describe("name")}
       />
-      {error && (
-        <p id={ids.error} role="alert" className="mt-1 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FieldError error={errors.messageFor("name")} className="mt-1" />
 
       <div className="mt-4 flex gap-2">
         <Tile

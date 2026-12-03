@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { cn } from "cn";
 
@@ -12,6 +13,7 @@ import { BroomIcon, CheckIcon, LockIcon, PencilSimpleIcon } from "@/components/i
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
+import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 
 import type { Todo, TodoInput } from "../todos.api.ts";
 import { TodoForm } from "./TodoForm.tsx";
@@ -79,6 +81,7 @@ function SheetBody({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const late = !todo.done && todo.dueOn !== null && daysBetween(today, todo.dueOn) < 0;
 
   return (
@@ -90,7 +93,12 @@ function SheetBody({
             <button
               type="button"
               aria-label={`Change ${todo.name}`}
-              onClick={() => setEditing(true)}
+              onClick={(event) => {
+                // The pencil goes away, so focus moves into the form that takes its place
+                const openedBy = openedByOf(event);
+                flushSync(() => setEditing(true));
+                formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
+              }}
               className={SHEET_ICON_BUTTON}
             >
               <PencilSimpleIcon weight="bold" className="size-5" />
@@ -108,6 +116,7 @@ function SheetBody({
           <TodoForm
             initial={{ name: todo.name, notes: todo.notes, dueOn: todo.dueOn }}
             submitLabel="Save changes"
+            formRef={formRef}
             onSubmit={(input) => {
               onSave(input);
               setEditing(false);

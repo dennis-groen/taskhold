@@ -1,5 +1,4 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { flushSync } from "react-dom";
 
 import { cn } from "cn";
 
@@ -15,7 +14,10 @@ import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { FieldError } from "@/components/FieldError.tsx";
 import { Textarea } from "@/components/ui/textarea";
+import { formFocusTarget } from "@/lib/form-focus.ts";
+import { useFieldErrors, type FieldErrors } from "@/lib/use-field-errors.ts";
 
 import {
   contentFrom,
@@ -100,13 +102,9 @@ function FormDrawer({
   return (
     <Drawer open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent
-        // Adding: ready to type. Changing on a phone: the keyboard would cover what you came to
-        // read, so nothing pops up until you tap a field (as EditItemSheet does).
-        initialFocus={(type) => {
-          const form = formRef.current;
-          if (!form || (editing && type === "touch")) return form;
-          return form.querySelector<HTMLElement>("input, textarea") ?? form;
-        }}
+        initialFocus={(openedBy) =>
+          formFocusTarget(formRef.current, { forTyping: !editing, openedBy })
+        }
       >
         {shown && "adding" in shown && (
           <EntryForm
@@ -210,7 +208,7 @@ function EntryForm({
   onDelete?: () => void;
 }) {
   const [draft, setDraft] = useState<EntryDraft>(() => draftFrom(kind, entry));
-  const [error, setError] = useState<DraftError | null>(null);
+  const errors = useFieldErrors<EntryField>();
   const meta = kindMeta(kind);
   // An open network has no password to hide. An empty note has no text yet: its switch stays put,
   // off and disabled, so the Add button doesn't jump as the first letter is typed.
@@ -219,24 +217,19 @@ function EntryForm({
   // Typing again clears the last complaint; Save checks afresh
   const set = (changes: Partial<EntryDraft>) => {
     setDraft({ ...draft, ...changes });
-    setError(null);
+    errors.clear();
   };
-  const invalid: Invalid = error ?? { error: null, field: null };
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const result = contentFrom(kind, draft);
     if ("error" in result) {
-      // On screen before focus lands, so the field is read with the error as its description.
-      // Already in that field (Enter on an empty one): leave and come back, so it's read again.
-      flushSync(() => setError(result));
-      const field = event.currentTarget.elements.namedItem(result.field);
-      if (!(field instanceof HTMLElement)) return;
-      if (document.activeElement === field) field.blur();
-      field.focus();
+      errors.show(
+        { field: result.field, message: result.error },
+        event.currentTarget.querySelector(`[name="${result.field}"]`),
+      );
       return;
     }
-    setError(null);
     onSubmit(result.content);
   }
 
@@ -260,7 +253,7 @@ function EntryForm({
           </DrawerDescription>
         </div>
 
-        <KindFields kind={kind} draft={draft} set={set} invalid={invalid} adding={!entry} />
+        <KindFields kind={kind} draft={draft} set={set} errors={errors} adding={!entry} />
 
         {hides && (
           <HiddenSwitch
@@ -290,23 +283,23 @@ function kindMeta(kind: EntryKind): (typeof ENTRY_KINDS)[number] {
   return meta;
 }
 
-/** The form's complaint, if any, and the field it's about, which shows it */
-type Invalid = DraftError | { error: null; field: null };
+/** The fields a problem can be in; each input carries its name, so focus can find it */
+type EntryField = DraftError["field"];
 
 function KindFields({
   kind,
   draft,
   set,
   adding,
-  invalid,
+  errors,
 }: {
   kind: EntryKind;
   draft: EntryDraft;
   set: (changes: Partial<EntryDraft>) => void;
-  invalid: Invalid;
+  errors: FieldErrors<EntryField>;
   adding: boolean;
 }) {
-  const field = (name: keyof EntryDraft) => ({ name, invalid });
+  const field = (name: EntryField) => ({ name, errors });
   // A secret is masked on a line set to show as dots, but readable while it's first typed in
   const secret = { secret: draft.sensitive, startShown: adding };
   switch (kind) {
@@ -420,7 +413,7 @@ function KindFields({
 
 function TextField({
   name,
-  invalid,
+  errors,
   label,
   value,
   onChange,
@@ -432,8 +425,8 @@ function TextField({
   secret = false,
   startShown = false,
 }: {
-  name: string;
-  invalid: Invalid;
+  name: EntryField;
+  errors: FieldErrors<EntryField>;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -449,14 +442,11 @@ function TextField({
   startShown?: boolean;
 }) {
   const id = useId();
-  const errorId = useId();
-  const wrong = invalid.field === name;
   const shared: SharedProps = {
     id,
     name,
     value,
-    "aria-invalid": wrong || undefined,
-    "aria-describedby": wrong ? errorId : undefined,
+    ...errors.describe(name),
     maxLength,
     placeholder,
     autoComplete: "off",
@@ -476,12 +466,7 @@ function TextField({
           what={label.toLowerCase()}
         />
       )}
-      {wrong && (
-        // Under its field, which focus moves to and which reads it as its description
-        <p id={errorId} className="text-sm text-destructive">
-          {invalid.error}
-        </p>
-      )}
+      <FieldError error={errors.messageFor(name)} />
     </Field>
   );
 }

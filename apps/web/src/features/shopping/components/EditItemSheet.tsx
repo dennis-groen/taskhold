@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 
 import { cn } from "cn";
 
+import { FieldError } from "@/components/FieldError.tsx";
 import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { BasketIcon, MinusIcon, PlusIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
@@ -10,7 +11,9 @@ import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
+import { formFocusTarget } from "@/lib/form-focus.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
 import { categorize } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
@@ -40,7 +43,6 @@ export function EditItemSheet({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const nameRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // Keeps showing the last item while the sheet slides away, instead of collapsing as it goes
   const [shown, setShown] = useState(item);
@@ -49,9 +51,11 @@ export function EditItemSheet({
   return (
     <Drawer open={item !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
-        // With a keyboard or mouse, ready to type. On a phone the keyboard would cover the − and
-        // +, which are what you came for most of the time, so nothing pops up until you tap a field.
-        initialFocus={(type) => (type === "touch" ? formRef.current : nameRef.current)}
+        // On a phone the keyboard would cover the − and +, which are what you came for most of
+        // the time, so nothing pops up until you tap a field
+        initialFocus={(openedBy) =>
+          formFocusTarget(formRef.current, { forTyping: false, openedBy })
+        }
       >
         {shown && (
           <EditItemForm
@@ -60,7 +64,6 @@ export function EditItemSheet({
             item={shown}
             listName={listName}
             viewerId={viewerId}
-            nameRef={nameRef}
             formRef={formRef}
             onSave={(input) => {
               onSave(input);
@@ -81,7 +84,6 @@ function EditItemForm({
   item,
   listName,
   viewerId,
-  nameRef,
   formRef,
   onSave,
   onRemove,
@@ -89,15 +91,15 @@ function EditItemForm({
   item: ShoppingItem;
   listName: string;
   viewerId: string;
-  nameRef: RefObject<HTMLInputElement | null>;
   formRef: RefObject<HTMLFormElement | null>;
   onSave: (input: ItemInput) => void;
   onRemove: () => void;
 }) {
-  const ids = { name: useId(), quantity: useId(), error: useId() };
+  const ids = { name: useId(), quantity: useId() };
+  const nameRef = useRef<HTMLInputElement>(null);
+  const errors = useFieldErrors<"name">();
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
-  const [error, setError] = useState<string | null>(null);
   const fewer = stepQuantity(quantity, -1);
   const more = stepQuantity(quantity, 1);
 
@@ -105,8 +107,7 @@ function EditItemForm({
     event.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError("Type what you need.");
-      nameRef.current?.focus();
+      errors.show({ field: "name", message: "Type what you need." }, nameRef.current);
       return;
     }
     const trimmedQuantity = quantity.trim() || null;
@@ -140,20 +141,15 @@ function EditItemForm({
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setError(null);
+              errors.clear();
             }}
             maxLength={100}
             autoComplete="off"
             enterKeyHint="done"
-            aria-invalid={error !== null || undefined}
-            aria-describedby={error ? ids.error : undefined}
+            {...errors.describe("name")}
             className="h-14 rounded-2xl border-transparent bg-muted px-4 text-lg font-semibold md:text-lg dark:bg-muted"
           />
-          {error && (
-            <p id={ids.error} role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          <FieldError error={errors.messageFor("name")} />
         </div>
 
         <div className="flex flex-col gap-2">

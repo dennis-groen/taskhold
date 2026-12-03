@@ -1,11 +1,13 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
+import { FieldError } from "@/components/FieldError.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { today } from "@/lib/dates.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
+import { useFieldErrors, type FieldErrors, type FieldProblem } from "@/lib/use-field-errors.ts";
 
 import { fixedDueOn, weeklyAround } from "../chore-dates.ts";
 import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
@@ -66,7 +68,7 @@ export function ChoreForm({
   members,
   viewerId,
   submitLabel,
-  nameRef,
+  formRef,
   onSubmit,
   footer,
 }: {
@@ -74,8 +76,8 @@ export function ChoreForm({
   members: Member[];
   viewerId: string;
   submitLabel: string;
-  /** Gets focus when the form opens */
-  nameRef?: RefObject<HTMLInputElement | null>;
+  /** For the sheet to put focus in when the form opens (lib/form-focus.ts) */
+  formRef?: RefObject<HTMLFormElement | null>;
   onSubmit: (input: ChoreInput) => void;
   /** Extra actions next to the submit button, e.g. Delete */
   footer?: ReactNode;
@@ -89,7 +91,7 @@ export function ChoreForm({
   const [dueOn, setDueOn] = useState(start.dueOn);
   const [fixed, setFixed] = useState(start.fixed);
   const [assigneeId, setAssigneeId] = useState(initial.assigneeId);
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFieldErrors<ChoreField>();
 
   const repeat = repeatFor(choice, fixed, every, unit);
 
@@ -109,9 +111,8 @@ export function ChoreForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const problem = whatsMissing(name, repeat, dueOn);
-    setError(problem);
     if (problem !== null) {
-      if (!name.trim()) nameRef?.current?.focus();
+      errors.show(problem, event.currentTarget.querySelector(`[name="${problem.field}"]`));
       return;
     }
     // Shows straight away; a failure shows as a notice (see chores.changes.ts)
@@ -119,19 +120,30 @@ export function ChoreForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-6">
+    <form
+      ref={formRef}
+      tabIndex={-1}
+      noValidate
+      onSubmit={submit}
+      className="flex flex-col gap-6 outline-none"
+    >
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.name}>Chore</Label>
         <Input
           id={ids.name}
-          ref={nameRef}
+          name="name"
           placeholder="Take out the bins"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            errors.clear();
+          }}
           maxLength={60}
           autoComplete="off"
+          {...errors.describe("name")}
           className="h-12 rounded-xl px-4 text-base md:text-base"
         />
+        <FieldError error={errors.messageFor("name")} />
       </div>
 
       <fieldset className="flex flex-col gap-2">
@@ -154,12 +166,17 @@ export function ChoreForm({
             </Label>
             <Input
               id={ids.every}
+              name="every"
               type="number"
               inputMode="numeric"
               min={1}
               max={365}
               value={every}
-              onChange={(event) => setEvery(event.target.value)}
+              onChange={(event) => {
+                setEvery(event.target.value);
+                errors.clear();
+              }}
+              {...errors.describe("every")}
               className="h-10 w-20 text-base tabular-nums md:text-base"
             />
             <Chips>
@@ -172,6 +189,7 @@ export function ChoreForm({
             </Chips>
           </div>
         )}
+        {choice === "custom" && <FieldError error={errors.messageFor("every")} className="mt-2" />}
         {choice === "fixed" && (
           <div className="mt-2">
             <FixedRepeatPicker rule={fixed} around={dueOn || today()} onChange={pickFixed} />
@@ -179,7 +197,16 @@ export function ChoreForm({
         )}
       </fieldset>
 
-      <DueField id={ids.due} repeat={repeat} dueOn={dueOn} onChange={setDueOn} />
+      <DueField
+        id={ids.due}
+        repeat={repeat}
+        dueOn={dueOn}
+        errors={errors}
+        onChange={(next) => {
+          setDueOn(next);
+          errors.clear();
+        }}
+      />
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">Assigned to</legend>
@@ -199,14 +226,6 @@ export function ChoreForm({
           </Chip>
         </Chips>
       </fieldset>
-
-      <div aria-live="polite">
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="xl" className="flex-1">
@@ -235,11 +254,18 @@ function repeatFor(
  * Why the form can't be saved yet, or null. Checked here rather than by the browser, so the
  * message sits with the others.
  */
-function whatsMissing(name: string, repeat: RepeatInput | null, dueOn: string): string | null {
-  if (!name.trim()) return "Give the chore a name.";
-  if (repeat && !dueOn) return "Pick when it's next due.";
+/** The fields a problem can be in; each input carries its name, so focus can find it */
+type ChoreField = "name" | "every" | "due";
+
+function whatsMissing(
+  name: string,
+  repeat: RepeatInput | null,
+  dueOn: string,
+): FieldProblem<ChoreField> | null {
+  if (!name.trim()) return { field: "name", message: "Give the chore a name." };
+  if (repeat && !dueOn) return { field: "due", message: "Pick when it's next due." };
   if (repeat && repeat.kind !== "fixed" && !(Number.isInteger(repeat.every) && repeat.every >= 1)) {
-    return `Repeat at least every 1 ${repeat.unit}.`;
+    return { field: "every", message: `Repeat at least every 1 ${repeat.unit}.` };
   }
   return null;
 }
@@ -252,11 +278,13 @@ function DueField({
   id,
   repeat,
   dueOn,
+  errors,
   onChange,
 }: {
   id: string;
   repeat: RepeatInput | null;
   dueOn: string;
+  errors: FieldErrors<ChoreField>;
   onChange: (dueOn: string) => void;
 }) {
   if (repeat?.kind === "fixed") {
@@ -264,6 +292,7 @@ function DueField({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold">Next due</legend>
         <FixedDayChoices rule={repeat} value={dueOn || null} today={today()} onChange={onChange} />
+        <FieldError error={errors.messageFor("due")} />
         <p className="text-sm text-muted-foreground">
           It stays on its days. Done early, it counts for the day it was due.
         </p>
@@ -276,10 +305,12 @@ function DueField({
       <div className="flex gap-2">
         <Input
           id={id}
+          name="due"
           type="date"
           value={dueOn}
           required={repeat !== null}
           onChange={(event) => onChange(event.target.value)}
+          {...errors.describe("due")}
           className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
         />
         {!repeat && dueOn && (
@@ -288,6 +319,7 @@ function DueField({
           </Button>
         )}
       </div>
+      <FieldError error={errors.messageFor("due")} />
       {repeat && (
         <p className="text-sm text-muted-foreground">
           After it's done, it's due again {repeatAfter(repeat)} from that day.

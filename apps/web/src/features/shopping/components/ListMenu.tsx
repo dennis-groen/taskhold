@@ -1,6 +1,7 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
+import { FieldError } from "@/components/FieldError.tsx";
 import { PencilSimpleIcon, TrashIcon } from "@/components/icons.ts";
 import { SHEET_BODY, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { MoreMenu } from "@/components/MoreMenu.tsx";
@@ -8,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formFocusTarget } from "@/lib/form-focus.ts";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { useManageLists } from "../shopping.hooks.ts";
@@ -35,6 +38,7 @@ export function ListMenu({
 }) {
   const { remove } = useManageLists();
   const [renaming, setRenaming] = useState(false);
+  const renameRef = useRef<HTMLFormElement>(null);
   const [deleting, setDeleting] = useState(false);
   const count = list.itemCount;
 
@@ -56,13 +60,19 @@ export function ListMenu({
       />
 
       <Drawer open={renaming} onOpenChange={setRenaming}>
-        <SheetContent>
+        <SheetContent
+          initialFocus={(openedBy) =>
+            formFocusTarget(renameRef.current, { forTyping: true, openedBy })
+          }
+        >
           <SheetHeader>
             <DrawerTitle>Rename list</DrawerTitle>
             <DrawerDescription>Everyone in your household sees the new name.</DrawerDescription>
           </SheetHeader>
           {/* Mounted only while open, so it starts from the current name each time */}
-          {renaming && <RenameForm list={list} onDone={() => setRenaming(false)} />}
+          {renaming && (
+            <RenameForm list={list} formRef={renameRef} onDone={() => setRenaming(false)} />
+          )}
         </SheetContent>
       </Drawer>
 
@@ -87,17 +97,28 @@ export function ListMenu({
   );
 }
 
-function RenameForm({ list, onDone }: { list: ListInfo; onDone: () => void }) {
+function RenameForm({
+  list,
+  formRef,
+  onDone,
+}: {
+  list: ListInfo;
+  formRef: RefObject<HTMLFormElement | null>;
+  onDone: () => void;
+}) {
   const { rename } = useManageLists();
   const nameId = useId();
   const [name, setName] = useState(list.name);
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFieldErrors<"name">();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Give the list a name.");
+      errors.show(
+        { field: "name", message: "Give the list a name." },
+        event.currentTarget.querySelector('[name="name"]'),
+      );
       return;
     }
     // Shows straight away and is sent once there is a connection; a failure shows a notice
@@ -106,23 +127,30 @@ function RenameForm({ list, onDone }: { list: ListInfo; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className={cn("flex flex-col gap-6", SHEET_BODY)}>
+    <form
+      ref={formRef}
+      tabIndex={-1}
+      noValidate
+      onSubmit={submit}
+      className={cn("flex flex-col gap-6 outline-none", SHEET_BODY)}
+    >
       <div className="flex flex-col gap-2">
         <Label htmlFor={nameId}>Name</Label>
         <Input
           id={nameId}
+          name="name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            errors.clear();
+          }}
           maxLength={60}
           autoComplete="off"
           enterKeyHint="done"
+          {...errors.describe("name")}
           className="h-14 rounded-2xl border-0 bg-muted px-4 text-[1.0625rem] md:text-[1.0625rem]"
         />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        <FieldError error={errors.messageFor("name")} />
       </div>
       <Button type="submit" size="xl">
         Save name
