@@ -33,8 +33,21 @@ const MAX_MEALS = 500;
 /** Planned meals are kept and planned up to a year either side of today */
 const DAYS_KEPT = 366;
 
-/** Every write to a household's meals goes through here (see householdWrites) */
-const writeMeals = householdsService.householdWrites("meals");
+const writeHousehold = householdsService.householdWrites("meals");
+
+/**
+ * Every write to a household's meals goes through here (see householdWrites). The household's
+ * meal writes take turns (holdMeals), since each checks a day or a name before changing it.
+ */
+function writeMeals<T>(
+  userId: string,
+  work: (scope: householdsService.HouseholdScope) => Promise<T>,
+): Promise<T> {
+  return writeHousehold(userId, async (scope) => {
+    await mealsRepo.holdMeals(scope.householdId, scope.tx);
+    return work(scope);
+  });
+}
 
 export async function getMeals(
   userId: string,
@@ -117,8 +130,10 @@ export function updatePlannedMeal(
     const current = await mealsRepo.findStoredPlannedMeal(ref, tx);
     if (!current) throw plannedMealNotFound();
     if (changes.cookId) await checkCook(householdId, changes.cookId, tx);
+    const moving = changes.day !== undefined && !changes.day.equals(current.day);
+    const newCook = changes.cookId !== undefined && changes.cookId !== current.cookId;
 
-    if (changes.day && !changes.day.equals(current.day)) {
+    if (moving && changes.day) {
       const other = await mealsRepo.findPlannedOn(householdId, changes.day, tx);
       if (other) await mealsRepo.deletePlannedMeal({ householdId, plannedMealId: other.id }, tx);
       await mealsRepo.updatePlannedMeal(ref, { day: changes.day }, tx);
@@ -126,10 +141,9 @@ export function updatePlannedMeal(
         await mealsRepo.insertPlannedMeal({ ...other, householdId, day: current.day }, tx);
       }
     }
-    if (changes.cookId !== undefined) {
-      await mealsRepo.updatePlannedMeal(ref, { cookId: changes.cookId }, tx);
-    }
-    scope.changed();
+    if (newCook) await mealsRepo.updatePlannedMeal(ref, { cookId: changes.cookId }, tx);
+    // A change to what's already there tells nobody
+    if (moving || newCook) scope.changed();
 
     const record = await mealsRepo.findPlannedMeal(ref, tx);
     if (!record) throw plannedMealNotFound();

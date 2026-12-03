@@ -1,9 +1,9 @@
 // Data access for meals and planned meals: the only place that queries their tables. Every query is
 // scoped to the household, so another household's id reads as missing.
-import { and, asc, count, eq, gte, lt, lte } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, lte, sql } from "drizzle-orm";
 
 import { now } from "../../db/columns.ts";
-import { db, type Executor } from "../../db/db.ts";
+import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { Cook } from "./meals.schema.ts";
@@ -260,15 +260,24 @@ export async function deletePlannedMeal(
   return rows[0] ?? null;
 }
 
-/** Deletes the household's planned meals before `day`. Returns how many went. */
+/** Deletes the household's planned meals before `day` */
 export async function deletePlannedMealsBefore(
   householdId: string,
   day: Temporal.PlainDate,
   executor: Executor = db,
-): Promise<number> {
-  const rows = await executor
+): Promise<void> {
+  await executor
     .delete(plannedMeal)
-    .where(and(eq(plannedMeal.householdId, householdId), lt(plannedMeal.day, day)))
-    .returning({ id: plannedMeal.id });
-  return rows.length;
+    .where(and(eq(plannedMeal.householdId, householdId), lt(plannedMeal.day, day)));
+}
+
+/**
+ * Holds the household's meals until the transaction ends, so housemates' writes take turns: two
+ * plans for one day, or two renames to one name, then each see what the other did instead of
+ * both passing the check and one failing on the unique index
+ */
+export async function holdMeals(householdId: string, tx: Transaction): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`meals:${householdId}`}, 0))`,
+  );
 }

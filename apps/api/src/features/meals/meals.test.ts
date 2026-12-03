@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { db } from "../../db/db.ts";
+import { watch, type FeedEvent } from "../live/live-changes.ts";
 import { meal as mealTable, plannedMeal as plannedMealTable } from "./meals.table.ts";
 
 import {
@@ -130,6 +131,87 @@ describe("planning lunch", () => {
     expect((await mealsOf(owner)).meals[0]?.forgotten).toBe(false);
   });
 });
+
+describe("housemates at the same moment", () => {
+  it("both plan one day: both get in, and the day has one lunch", async () => {
+    const [owner, member] = [await signUp(), await signUp()];
+    await householdWith(owner, member);
+    for (let days = 1; days <= 5; days++) {
+      const day = today.add({ days });
+      const responses = await Promise.all([
+        plan(owner, { day, name: "Lasagne" }),
+        plan(member, { day, name: "Tacos" }),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([201, 201]);
+    }
+    const { plannedMeals } = await mealsOf(owner);
+    expect(plannedMeals.filter((p) => p.day > today.toString())).toHaveLength(5);
+  });
+
+  it("one moves a lunch onto a day the other plans: both get in", async () => {
+    const [owner, member] = [await signUp(), await signUp()];
+    await householdWith(owner, member);
+    for (let days = 1; days <= 5; days++) {
+      const from = today.add({ days });
+      const to = today.subtract({ days });
+      const { plannedMeal } = await planned(owner, { day: from, name: "Lasagne" });
+      const responses = await Promise.all([
+        editPlanned(owner, plannedMeal.id, { day: to.toString() }),
+        plan(member, { day: to, name: "Tacos" }),
+      ]);
+      expect(responses.map((response) => response.status)).toEqual([200, 201]);
+    }
+  });
+
+  it("both rename a meal to one name: one gets it, the other is told", async () => {
+    const [owner, member] = [await signUp(), await signUp()];
+    await householdWith(owner, member);
+    for (let round = 0; round < 5; round++) {
+      const first = await planned(owner, { day: today.add({ days: 1 }), name: `Soup ${round}` });
+      const second = await planned(owner, { day: today.add({ days: 2 }), name: `Stew ${round}` });
+      const responses = await Promise.all([
+        editMeal(owner, first.meal.id, { name: `Curry ${round}` }),
+        editMeal(member, second.meal.id, { name: `curry ${round}` }),
+      ]);
+      expect(responses.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([
+        200, 409,
+      ]);
+    }
+  });
+});
+
+describe("telling the household", () => {
+  it("tells nobody when a change changes nothing", async () => {
+    const owner = await signUp();
+    const { id: householdId } = await householdWith(owner);
+    const { plannedMeal } = await planned(owner, { day: today.add({ days: 1 }) });
+    const listening = await heard(householdId);
+
+    await json(await editPlanned(owner, plannedMeal.id, { day: plannedMeal.day }), 200);
+
+    expect(await listening.changes()).toEqual([]);
+  });
+});
+
+/** Collects the live changes announced to one household from now on. Other tests announce too. */
+async function heard(householdId: string) {
+  const events: FeedEvent[] = [];
+  const stop = await watch((event) => events.push(event));
+  return {
+    changes: async () => {
+      // Notifications arrive on another connection, a moment after the commit
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      stop();
+      return events.flatMap((event) =>
+        event.type === "change" &&
+        "householdId" in event.change &&
+        event.change.householdId === householdId
+          ? [event.change]
+          : [],
+      );
+    },
+  };
+}
 
 describe("putting a day back", () => {
   it("plans the same meal by its id, even after it was renamed", async () => {
