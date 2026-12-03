@@ -169,7 +169,7 @@ describe("adding a to-do", () => {
 
     await vi.waitFor(() =>
       expect(api.createTodo).toHaveBeenCalledExactlyOnceWith({
-        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
         name: "Water plants",
         notes: null,
         dueOn: null,

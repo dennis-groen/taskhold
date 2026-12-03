@@ -27,15 +27,17 @@ vi.mock("./reminders.api.ts", () => ({ ...api, fetchReminderStatus: vi.fn() }));
 // "AQID" is base64url for the bytes 1, 2, 3
 const KEY = "AQID";
 
+const defaultSettings = {
+  remindAt: "08:00",
+  timeZone: "Europe/Amsterdam",
+  dailySummary: true,
+  shoppingTrips: false,
+};
+
 const status: ReminderStatus = {
   available: true,
   publicKey: KEY,
-  settings: {
-    remindAt: "08:00",
-    timeZone: "Europe/Amsterdam",
-    dailySummary: true,
-    shoppingTrips: false,
-  },
+  settings: defaultSettings,
 };
 
 function subscription(key: number[] = [1, 2, 3]) {
@@ -100,7 +102,7 @@ describe("deviceState", () => {
 
   it("is on with a subscription, which it saves again", async () => {
     const existing = subscription();
-    const saved = { ...status, settings: { ...status.settings!, remindAt: "07:30" } };
+    const saved = { ...status, settings: { ...defaultSettings, remindAt: "07:30" } };
     api.saveDevice.mockResolvedValue(saved);
     const queryClient = appClient(undefined);
     const device = fakeDevice({ permission: () => "granted", subscription: async () => existing });
@@ -183,7 +185,7 @@ it("turnOff forgets the device", async () => {
 describe("saveChoice", () => {
   it("shows the change at once and keeps what the server answers", async () => {
     const queryClient = appClient();
-    const answer = { ...status, settings: { ...status.settings!, shoppingTrips: true } };
+    const answer = { ...status, settings: { ...defaultSettings, shoppingTrips: true } };
     let answered!: (value: unknown) => void;
     api.updateReminderSettings.mockReturnValue(new Promise((resolve) => (answered = resolve)));
 
@@ -210,7 +212,7 @@ describe("saveChoice", () => {
 describe("saveTime", () => {
   it("saves a new time", async () => {
     const queryClient = appClient();
-    const answer = { ...status, settings: { ...status.settings!, remindAt: "07:15" } };
+    const answer = { ...status, settings: { ...defaultSettings, remindAt: "07:15" } };
     api.updateReminderSettings.mockResolvedValue(answer);
 
     await saveTime(queryClient, "07:15");

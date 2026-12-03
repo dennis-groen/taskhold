@@ -36,8 +36,16 @@ function written({ id, content, by }: EntryWrite, createdAt?: string): Entry {
 
 /** What the entry says, without what the API adds to it */
 export function contentOf(entry: EntryContent): EntryContent {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kind, fields and sensitive come from one entry
-  return { kind: entry.kind, fields: entry.fields, sensitive: entry.sensitive } as EntryContent;
+  switch (entry.kind) {
+    case "wifi":
+      return { kind: entry.kind, fields: entry.fields, sensitive: entry.sensitive };
+    case "code":
+      return { kind: entry.kind, fields: entry.fields, sensitive: entry.sensitive };
+    case "contact":
+      return { kind: entry.kind, fields: entry.fields, sensitive: entry.sensitive };
+    case "note":
+      return { kind: entry.kind, fields: entry.fields, sensitive: entry.sensitive };
+  }
 }
 
 const titleOf = (id: string, info: HouseInfo | undefined) =>

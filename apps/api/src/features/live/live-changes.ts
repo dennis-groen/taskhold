@@ -10,7 +10,7 @@ import { db, type Executor } from "../../db/db.ts";
 import { env } from "../../env.ts";
 import { logger } from "../../lib/logger.ts";
 import { describeError } from "../../lib/wide-event.ts";
-import type { Topic } from "./live-topics.ts";
+import { TOPICS, type Topic } from "./live-topics.ts";
 
 const CHANNEL = "taskhold_changes";
 const RECONNECT_DELAY = Temporal.Duration.from({ seconds: 2 });
@@ -134,8 +134,20 @@ function parse(payload: string | undefined): LiveChange | null {
   try {
     const value: unknown = JSON.parse(payload ?? "");
     if (typeof value !== "object" || value === null || !("topic" in value)) return null;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only announce() writes to the channel
-    return value as LiveChange;
+    if (value.topic === "account") {
+      return "userId" in value && typeof value.userId === "string"
+        ? { userId: value.userId, topic: "account" }
+        : null;
+    }
+    const topic = TOPICS.find((candidate) => candidate === value.topic);
+    if (!topic) return null;
+    if ("householdId" in value && typeof value.householdId === "string") {
+      return { householdId: value.householdId, topic };
+    }
+    if ("userId" in value && typeof value.userId === "string") {
+      return { userId: value.userId, topic };
+    }
+    return null;
   } catch {
     return null;
   }

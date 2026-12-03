@@ -58,6 +58,8 @@ const PROXY_SAYS_DOWN = new Set([502, 503, 504]);
  * not this.
  */
 export function isUnreachable(error: unknown): boolean {
-  if (error instanceof DetailedError) return PROXY_SAYS_DOWN.has(error.statusCode ?? 0);
+  if (error instanceof DetailedError) {
+    return typeof error.statusCode === "number" && PROXY_SAYS_DOWN.has(error.statusCode);
+  }
   return error instanceof TypeError;
 }

@@ -37,7 +37,9 @@ export function entryLines(content: EntryContent): { title: string; lines: Entry
         ],
       };
     }
+    case "note": {
+      const { title, text } = content.fields;
+      return { title, lines: text ? [{ label: "Note", value: text, sensitive }] : [] };
+    }
   }
-  const { title, text } = content.fields;
-  return { title, lines: text ? [{ label: "Note", value: text, sensitive }] : [] };
 }

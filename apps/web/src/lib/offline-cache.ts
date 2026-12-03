@@ -9,6 +9,7 @@ import {
 } from "@tanstack/query-persist-client-core";
 import type { DehydrateOptions, Mutation, Query, QueryClient } from "@tanstack/react-query";
 
+import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
 import { AREAS } from "./offline-changes.ts";
 
 const STORAGE_KEY = "taskhold:offline-cache";
@@ -76,12 +77,8 @@ function createPersister(): Persister & { flush: () => void; discard: () => void
     if (!pending) return;
     const client = asWaiting(pending);
     pending = null;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(client));
-    } catch {
-      // Storage full or switched off (some private windows): the app works as before, it just
-      // won't keep waiting changes across a restart
-    }
+    // Storage full or switched off: the app works as before, it just won't keep waiting changes across a restart
+    writeStorage(STORAGE_KEY, JSON.stringify(client));
   }
 
   /** Forgets a save that hasn't happened yet, leaving what's stored alone */
@@ -97,17 +94,13 @@ function createPersister(): Persister & { flush: () => void; discard: () => void
       timer ??= setTimeout(flush, SAVE_DELAY.total("milliseconds"));
     },
     restoreClient() {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = readStorage(STORAGE_KEY);
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written by flush above; VERSION guards the shape
       return saved === null ? undefined : (JSON.parse(saved) as PersistedClient);
     },
     removeClient() {
       discard();
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        // Nothing was saved if storage is unavailable
-      }
+      removeStorage(STORAGE_KEY);
     },
     flush,
     discard,
@@ -207,12 +200,7 @@ export async function openSavedCopy(queryClient: QueryClient): Promise<void> {
 
 /** The person the saved copy belongs to, read from its buster */
 function savedFor(): string | null {
-  try {
-    return ownerOf(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    // Storage switched off
-    return null;
-  }
+  return ownerOf(readStorage(STORAGE_KEY));
 }
 
 /** The person a saved copy (as stored) belongs to, read from its buster */

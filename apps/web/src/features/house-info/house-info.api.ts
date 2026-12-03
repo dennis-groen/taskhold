@@ -18,13 +18,11 @@ export async function fetchHouseInfo(): Promise<HouseInfo> {
 }
 
 export async function createEntry(input: EntryContent & { id: string }): Promise<Entry> {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each kind keeps its own fields
   const json = input as Parameters<typeof houseInfo.$post>[0]["json"];
   return (await parseResponse(houseInfo.$post({ json }))).entry;
 }
 
 export async function updateEntry(entryId: string, content: EntryContent): Promise<Entry> {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each kind keeps its own fields
   const json = content as Parameters<(typeof houseInfo)[":entryId"]["$put"]>[0]["json"];
   return (
     await parseResponse(

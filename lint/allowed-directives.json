@@ -1,0 +1,97 @@
+[
+  {
+    "file": "apps/api/src/features/chores/chores.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid",
+    "reason": "The test sends a deliberately invalid payload to assert the API's validation error."
+  },
+  {
+    "file": "apps/api/test/harness.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the status check above is what narrows it",
+    "reason": "Asserting the HTTP status narrows the Hono RPC response union before parsing JSON."
+  },
+  {
+    "file": "apps/api/test/harness.ts",
+    "directive": "oxlint-disable-next-line no-restricted-globals -- Better Auth's tables require Date",
+    "reason": "Better Auth's generated schema expects JS Date values for session expiry columns."
+  },
+  {
+    "file": "apps/web/src/features/house-info/entry-groups.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only kind and title matter here",
+    "reason": "Constructs minimal entry fixtures including a future unknown kind to test the Other fallback group."
+  },
+  {
+    "file": "apps/web/src/features/reminders/device-notifications.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the module reads",
+    "reason": "Minimal PushSubscription stub providing only the fields device-notifications reads."
+  },
+  {
+    "file": "apps/web/src/features/shopping/buy-again.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- simulates pre-v2 offline cache",
+    "reason": "Simulates an older persisted cache shape missing newer fields."
+  },
+  {
+    "file": "apps/web/src/features/shopping/list-entry.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved by this change",
+    "reason": "Reads typed variables back from React Query's untyped mutation state."
+  },
+  {
+    "file": "apps/web/src/lib/offline-cache.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the app reads",
+    "reason": "Minimal StorageEvent stub with key and newValue for cross-tab storage tests."
+  },
+  {
+    "file": "apps/web/src/lib/offline-cache.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written by flush above; VERSION guards the shape",
+    "reason": "JSON.parse of the persisted query client; VERSION in the buster guards incompatible shapes."
+  },
+  {
+    "file": "apps/web/src/lib/offline-changes.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- round trip of what was just written",
+    "reason": "Asserts round-trip deserialization of persisted mutation state in tests."
+  },
+  {
+    "file": "apps/web/src/lib/offline-changes.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what spec.send resolved with",
+    "reason": "Generic change framework bridges React Query's unknown mutation result to the spec's type."
+  },
+  {
+    "file": "apps/web/src/lib/offline-changes.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- read from this target in onMutate",
+    "reason": "Generic change framework bridges React Query's unknown mutation context to the spec's type."
+  },
+  {
+    "file": "apps/web/src/lib/offline-changes.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved by this change",
+    "reason": "Reads typed variables back from React Query's untyped mutation cache."
+  },
+  {
+    "file": "apps/web/src/routes/__root.tsx",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from fetchViewer",
+    "reason": "Restores viewer data kept for offline use under the VERSION-guarded cache."
+  },
+  {
+    "file": "apps/web/src/routes/_household.tsx",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from householdSummary",
+    "reason": "Restores household summary kept for offline use under the VERSION-guarded cache."
+  },
+  {
+    "file": "test/lint-rules.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- oxlint's JSON output",
+    "reason": "Parses oxlint's --format json CLI output in the lint-probe test harness."
+  },
+  {
+    "file": "test/repo-invariants.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- .oxlintrc.json schema",
+    "reason": "Parses .oxlintrc.json to verify override inheritance and regex validity."
+  },
+  {
+    "file": "test/repo-invariants.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- package.json exports map",
+    "reason": "Parses apps/api/package.json exports map to verify types-only overrides."
+  },
+  {
+    "file": "test/repo-invariants.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- manifest.webmanifest schema",
+    "reason": "Parses manifest.webmanifest to verify icons and shortcuts match the app."
+  }
+]

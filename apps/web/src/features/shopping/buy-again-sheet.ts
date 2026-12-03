@@ -589,7 +589,7 @@ function announcementFor(outcome: Outcome, listName: string): string | null {
       return `Took ${outcome.name} off ${listName}`;
     case "ticked-again":
       return `${outcome.item.name} ticked off again`;
-    default:
+    case "clash":
       return null;
   }
 }

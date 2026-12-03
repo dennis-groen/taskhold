@@ -39,7 +39,11 @@ const sonner = vi.hoisted(() => {
 vi.mock("sonner", () => ({ toast: sonner.toast }));
 
 const onScreen = () => sonner.shown.filter((each) => each.open).map((each) => each.message);
-const last = () => sonner.shown.at(-1)!;
+const last = () => {
+  const item = sonner.shown.at(-1);
+  if (!item) throw new Error("No toast shown");
+  return item;
+};
 
 /** The person taps its button */
 function tap(toast: Shown) {

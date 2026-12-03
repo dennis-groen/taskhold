@@ -1,6 +1,6 @@
 // Repository invariants that oxlint and TypeScript can't express on their own:
 // keeps cross-package wiring, .oxlintrc.json regexes, table exports and feature layout in sync.
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 
@@ -619,6 +619,45 @@ describe("repository invariants", () => {
     expect(
       missingPaths,
       "add each household nav route to DEFAULT_PATHS in e2e/screenshots.ts",
+    ).toEqual([]);
+  });
+
+  it("keeps lint/allowed-directives.json free of stale or self-silencing entries", () => {
+    const parsed: unknown = JSON.parse(readText("lint/allowed-directives.json"));
+    expect(Array.isArray(parsed)).toBe(true);
+    const entries = Array.isArray(parsed) ? parsed : [];
+    const problems: string[] = [];
+
+    for (const entry of entries) {
+      if (
+        !isRecord(entry) ||
+        typeof entry.file !== "string" ||
+        typeof entry.directive !== "string" ||
+        typeof entry.reason !== "string"
+      ) {
+        problems.push(`malformed entry: ${JSON.stringify(entry)}`);
+        continue;
+      }
+      if (!entry.reason.trim()) {
+        problems.push(`${entry.file}: missing reason for "${entry.directive}"`);
+      }
+      if (entry.directive.includes("local/allowed-directives")) {
+        problems.push(`${entry.file}: may not silence local/allowed-directives`);
+      }
+      const abs = path.join(ROOT, entry.file);
+      if (!existsSync(abs)) {
+        problems.push(`${entry.file}: file no longer exists`);
+        continue;
+      }
+      const source = readFileSync(abs, "utf8");
+      if (!source.includes(entry.directive)) {
+        problems.push(`${entry.file}: stale directive "${entry.directive}"`);
+      }
+    }
+
+    expect(
+      problems,
+      "update lint/allowed-directives.json to match the directives still present in the repo",
     ).toEqual([]);
   });
 });

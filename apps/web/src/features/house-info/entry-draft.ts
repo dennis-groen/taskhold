@@ -112,15 +112,17 @@ export function contentFrom(
           sensitive: false,
         },
       };
+    case "note": {
+      if (!t(draft.title)) return { error: "Give it a title.", field: "title" };
+      const text = t(draft.text);
+      return {
+        content: {
+          kind,
+          fields: { title: t(draft.title), text },
+          // A note with no text has nothing to hide, so text added later starts shown
+          sensitive: text ? draft.sensitive : false,
+        },
+      };
+    }
   }
-  if (!t(draft.title)) return { error: "Give it a title.", field: "title" };
-  const text = t(draft.text);
-  return {
-    content: {
-      kind,
-      fields: { title: t(draft.title), text },
-      // A note with no text has nothing to hide, so text added later starts shown
-      sensitive: text ? draft.sensitive : false,
-    },
-  };
 }

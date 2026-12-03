@@ -102,7 +102,7 @@ describe("planning a day", () => {
       day: tuesday,
       meal: { id: "lasagne", name: "Lasagne" },
       cookId: "sam",
-      replaces: expect.any(String),
+      replaces: expect.any(String) as unknown,
     });
     expect(api.planMeal.mock.lastCall?.[0]).toMatchObject({ replaces: tacosPlanId });
     expect(mealsIn(queryClient)?.plannedMeals).toEqual(data.plannedMeals);

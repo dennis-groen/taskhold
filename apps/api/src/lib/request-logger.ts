@@ -1,4 +1,4 @@
-import type { Context } from "hono";
+import type { Context, Env, Input } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
 
@@ -84,7 +84,9 @@ function complete(event: WideEvent, c: Context, status: number, durationMs: numb
  * request, `routeIndex` points at the route that responded. When that was middleware (an auth or
  * origin check answering first), use the route the request was headed for instead.
  */
-export function handlerRoute(c: Context): string {
+export function handlerRoute<E extends Env, P extends string, I extends Input>(
+  c: Context<E, P, I>,
+): string {
   const routes = matchedRoutes(c);
   const responded = routes[c.req.routeIndex];
   const headedFor = routes

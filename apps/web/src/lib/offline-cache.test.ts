@@ -1,6 +1,8 @@
 import { QueryClient, dehydrate } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
+
 // React Query keeps everything forever on a server, which Node looks like without a window. The app
 // runs in a browser, where unused queries are dropped after a while.
 vi.hoisted(() => {
@@ -62,8 +64,8 @@ beforeEach(() => {
 
 /** Another tab of the app changing the saved copy, as this tab hears of it */
 function otherTabStores(newValue: string | null) {
-  if (newValue === null) localStorage.removeItem(STORAGE_KEY);
-  else localStorage.setItem(STORAGE_KEY, newValue);
+  if (newValue === null) removeStorage(STORAGE_KEY);
+  else writeStorage(STORAGE_KEY, newValue);
   const listener = windowListeners.get("storage");
   if (!listener) throw new Error("The app doesn't follow other tabs");
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the app reads
@@ -94,7 +96,7 @@ describe("opening the app without a connection", () => {
     await app.openOfflineCache(app.queryClient, "sam");
 
     expect(app.queryClient.getQueryData(["shopping", "lists"])).toEqual(lists);
-    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+    expect(readStorage(STORAGE_KEY)).not.toBeNull();
   });
 
   it("holds waiting changes back while the server can't be reached, and sends them once it can", async () => {
@@ -124,7 +126,7 @@ describe("opening the app without a connection", () => {
 
     expect(app.keptForOffline(app.queryClient, "viewer")).toBeUndefined();
     expect(app.queryClient.getQueryData(["shopping", "lists"])).toBeUndefined();
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(readStorage(STORAGE_KEY)).toBeNull();
   });
 
   it("restores nothing after signing out", async () => {
@@ -146,14 +148,14 @@ describe("opening the app without a connection", () => {
     await app.openSavedCopy(app.queryClient);
 
     expect(app.keptForOffline(app.queryClient, "viewer")).toBeUndefined();
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(readStorage(STORAGE_KEY)).toBeNull();
   });
 
   it("ignores a copy saved by an older version of the app", async () => {
     await useOnlineAsSam();
-    const saved = localStorage.getItem(STORAGE_KEY) ?? "";
+    const saved = readStorage(STORAGE_KEY) ?? "";
     expect(saved).toContain('"buster":"2:sam"');
-    localStorage.setItem(STORAGE_KEY, saved.replace('"buster":"2:sam"', '"buster":"1:sam"'));
+    writeStorage(STORAGE_KEY, saved.replace('"buster":"2:sam"', '"buster":"1:sam"'));
 
     const app = await openApp();
     await app.openSavedCopy(app.queryClient);
@@ -195,7 +197,7 @@ describe("another tab of the app", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     windowListeners.get("pagehide")?.(new Event("pagehide"));
 
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(newValue);
+    expect(readStorage(STORAGE_KEY)).toBe(newValue);
     expect(app.queryClient.getQueryData(["shopping", "lists"])).toBeUndefined();
     expect(reload).toHaveBeenCalledOnce();
   });

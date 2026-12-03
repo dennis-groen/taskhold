@@ -29,7 +29,7 @@ export function ShoppingTripBar({
           size="lg"
           className="min-h-11 w-full"
           disabled={!online || starting}
-          onClick={start}
+          onClick={() => void start()}
         >
           <BasketIcon aria-hidden />
           I&apos;m going shopping
@@ -51,7 +51,7 @@ export function ShoppingTripBar({
           You&apos;re out shopping
           {added > 0 && <> · {added} added since you left</>}
         </output>
-        <Button variant="ghost" size="sm" className="min-h-11 shrink-0" onClick={end}>
+        <Button variant="ghost" size="sm" className="min-h-11 shrink-0" onClick={() => void end()}>
           I&apos;m done
         </Button>
       </div>

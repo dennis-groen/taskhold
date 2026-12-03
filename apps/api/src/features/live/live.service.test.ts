@@ -58,7 +58,7 @@ describe("following changes", () => {
       ),
     );
     const opened = attempts.filter((r) => r.status === "fulfilled").map((r) => r.value);
-    const rejected = attempts.filter((r) => r.status === "rejected").map((r) => r.reason);
+    const rejected = attempts.filter((r) => r.status === "rejected").map((r): unknown => r.reason);
     cleanups.push(...opened);
 
     expect(opened).toHaveLength(MAX_STREAMS_PER_USER);

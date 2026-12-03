@@ -62,7 +62,10 @@ test("the notification switches turn the moment they're tapped", async ({ page }
   });
   await page.route("**/api/reminders/settings", async (route) => {
     await later();
-    settings = { ...settings!, ...route.request().postDataJSON() };
+    const patch: unknown = route.request().postDataJSON();
+    if (settings && typeof patch === "object" && patch !== null) {
+      settings = { ...settings, ...patch };
+    }
     await route.fulfill({ json: status() });
   });
 
