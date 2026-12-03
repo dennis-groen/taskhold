@@ -1,4 +1,6 @@
-import { DotsThreeIcon, type Icon } from "@/components/icons.ts";
+import { Fragment } from "react";
+
+import { DotsThreeIcon } from "@/components/icons.ts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,17 +10,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "cn";
 
-export type MoreMenuItem = {
-  label: string;
-  icon: Icon;
-  onSelect: () => void;
-  /** Deletes or removes something: red, and below a line */
-  danger?: boolean;
-};
+import { formatMenuLabel, groupMenuItems, type MoreMenuItem } from "./more-menu-groups.ts";
 
 /**
  * The ⋯ button and its menu: the actions on a row or a page that don't deserve a button of their
- * own. It grows out of the button it came from.
+ * own. Items declare their semantic `group` (`open`, `edit`, `create`, `move`, `copy`, `danger`)
+ * so ordering, separators, destructive styling, and dialog ellipses stay consistent everywhere.
  */
 export function MoreMenu({
   label,
@@ -33,8 +30,7 @@ export function MoreMenu({
   onSlab?: boolean;
   className?: string;
 }) {
-  const safe = items.filter((item) => !item.danger);
-  const danger = items.filter((item) => item.danger);
+  const sections = groupMenuItems(items);
 
   return (
     <DropdownMenu>
@@ -55,29 +51,31 @@ export function MoreMenu({
         sideOffset={6}
         className="w-auto min-w-56 rounded-[18px] bg-popover p-1.5 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.35)] ring-1 ring-border transition-[opacity,scale] duration-150 ease-(--ease-out) before:hidden data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none"
       >
-        {safe.map((item) => (
-          <Item key={item.label} {...item} />
-        ))}
-        {safe.length > 0 && danger.length > 0 && <DropdownMenuSeparator className="mx-2 my-1" />}
-        {danger.map((item) => (
-          <Item key={item.label} {...item} />
+        {sections.map((section, index) => (
+          <Fragment key={section.group}>
+            {index > 0 && <DropdownMenuSeparator className="mx-2 my-1" />}
+            {section.items.map((item) => (
+              <Item key={`${item.group}:${item.label}`} {...item} />
+            ))}
+          </Fragment>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function Item({ label, icon: ItemIcon, onSelect, danger }: MoreMenuItem) {
+function Item({ group, label, icon: ItemIcon, onSelect, opensDialog, disabled }: MoreMenuItem) {
   return (
     <DropdownMenuItem
+      disabled={disabled}
       onClick={onSelect}
       className={cn(
         "min-h-11 gap-3 rounded-xl px-3 text-[0.9375rem] font-[550]",
-        danger && "text-destructive",
+        group === "danger" && "text-destructive",
       )}
     >
       <ItemIcon aria-hidden className="size-5" />
-      {label}
+      {formatMenuLabel(label, opensDialog)}
     </DropdownMenuItem>
   );
 }

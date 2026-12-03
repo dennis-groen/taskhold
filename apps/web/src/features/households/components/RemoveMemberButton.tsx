@@ -27,9 +27,10 @@ export function RemoveMemberButton({
         className="-mr-1"
         items={[
           {
-            label: `Remove ${firstName}…`,
+            group: "danger",
+            label: `Remove ${firstName}`,
             icon: UserMinusIcon,
-            danger: true,
+            opensDialog: true,
             onSelect: () => setAsking(true),
           },
         ]}
