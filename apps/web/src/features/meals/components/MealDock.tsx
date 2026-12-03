@@ -1,4 +1,4 @@
-import { getRouteApi } from "@tanstack/react-router";
+import { useSearch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
 import { ForkKnifeIcon } from "@/components/icons.ts";
@@ -12,8 +12,6 @@ import { today as todayOnDevice } from "@/lib/dates.ts";
 import { usePlanning } from "../meals.hooks.ts";
 import { shownWeek, weekOf } from "../meal-week.ts";
 
-const mealsRoute = getRouteApi("/_household/meals/");
-
 /** Most Cook again chips shown at once */
 const MAX_CHIPS = 8;
 
@@ -23,7 +21,10 @@ const MAX_CHIPS = 8;
  */
 export function MealDock() {
   const today = todayOnDevice();
-  const { day } = shownWeek(mealsRoute.useSearch(), today);
+  // Not strict: the dock shows from what the shell matches, which can run ahead of (or behind) the
+  // page while moving between areas
+  const { week, day: pickedDay } = useSearch({ strict: false });
+  const { day } = shownWeek({ week, day: pickedDay }, today);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
