@@ -13,6 +13,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)
 - `pnpm test:invariants`: fast cross-package repo-invariant tests (also run by `pnpm check`)
 - `pnpm test <feature>`: one feature's tests in both apps, e.g. `pnpm test chores`
+- `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:web` and `pnpm test:api`; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
 - `pnpm screenshots [path ...]`: phone-sized screenshots of the demo household in light and dark, saved under `test-results/screenshots/` (needs `pnpm db:up`). Runs on its own free port and database, next to `pnpm dev`. Give them to UI reviewers so they see the screens instead of only reading code
