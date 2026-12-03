@@ -9,7 +9,7 @@ CREATE TABLE "house_info_entry" (
 	"id" text PRIMARY KEY,
 	"household_id" text NOT NULL,
 	"kind" text NOT NULL,
-	"fields" jsonb NOT NULL,
+	"sealed_fields" text NOT NULL,
 	"sensitive" boolean DEFAULT false NOT NULL,
 	"updated_by" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,

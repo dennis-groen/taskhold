@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "7a26d09a-93f0-4e80-843d-702b9a7b26af",
+  "id": "9232b893-0109-4123-8101-c07e724c57f2",
   "prevIds": [
     "d45eb6cd-0d1a-458a-8557-b60a790210a8"
   ],
@@ -291,8 +291,8 @@
       "row": {
         "schema": "public",
         "table": "house_info_entry",
-        "name": "fields",
-        "type": "jsonb",
+        "name": "sealed_fields",
+        "type": "text",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,

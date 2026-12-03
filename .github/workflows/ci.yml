@@ -116,6 +116,7 @@ jobs:
             --env DATABASE_URL=postgres://taskhold:taskhold@localhost:5432/taskhold \
             --env BETTER_AUTH_URL=http://localhost:3000 \
             --env BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
+            --env DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
             --env GOOGLE_CLIENT_ID=unused \
             --env GOOGLE_CLIENT_SECRET=unused \
             --env DEMO_MODE=true \

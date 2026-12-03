@@ -76,7 +76,7 @@ What each part of the app does and the rules behind it. The [README](../README.m
 - House info is an area like shopping and chores: it's kept in the offline copy on the device, hidden lines included ([ADR 0003](adr/0003-house-info-is-kept-offline.md)), and adding, changing, deleting (with Undo) and Leave as is work offline and wait for a connection. Entries the app adds carry the app's own id, so a retried add makes one entry.
 - **Older apps.** Each entry comes with its kind's typed fields plus a title and plain lines (`entry-lines.ts`, `@taskhold/api/entry-lines`). An app that doesn't know a kind shows it read-only from those lines, under Other, with "Update taskhold to edit this." ([ADR 0004](adr/0004-entries-carry-display-lines.md)). A change always sends the typed fields.
 - Changes reach other members through the `house-info` live topic. Wide events log only entry ids and kinds, never titles or values. The demo household starts with a made-up Wi-Fi, door code, landlord and boiler note.
-- Table: `house_info_entry` in `apps/api/src/features/house-info/house-info.table.ts`, its fields as JSON checked against the kind's schema. Deleting a household deletes them; when the person who changed one last deletes their account, it stays with nobody named.
+- Table: `house_info_entry` in `apps/api/src/features/house-info/house-info.table.ts`, its fields as JSON checked against the kind's schema and stored encrypted under `DATA_ENCRYPTION_KEY`, every entry alike, hidden or not ([ADR 0005](adr/0005-house-info-is-encrypted-at-rest.md)). Only `house-info.repo.ts` seals and opens them. Deleting a household deletes them; when the person who changed one last deletes their account, it stays with nobody named.
 
 ## Reminders
 

@@ -65,6 +65,7 @@ cp apps/api/.env.example apps/api/.env
 Fill in `apps/api/.env`:
 
 - `BETTER_AUTH_SECRET`: generate one with `pnpm --filter @taskhold/api exec auth secret`
+- `DATA_ENCRYPTION_KEY`: generate one with `openssl rand -base64 32`
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: create an OAuth client ID (Web application) in Google Cloud Console under APIs & Services > Credentials, with
   - Authorized JavaScript origin: `http://localhost:5173`
   - Authorized redirect URI: `http://localhost:5173/api/auth/callback/google`

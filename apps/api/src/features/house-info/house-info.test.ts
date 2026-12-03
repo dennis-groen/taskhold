@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "../../db/db.ts";
 import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
+import * as houseInfoRepo from "./house-info.repo.ts";
 import { houseInfoEntry } from "./house-info.table.ts";
 
 const wifi = {
@@ -180,12 +181,17 @@ describe("house info", () => {
     const household = await householdWith(owner);
     const id = randomUUID();
     await entryOf(owner, { ...wifi, id });
-    await db.insert(houseInfoEntry).values(
-      Array.from({ length: 99 }, (_, n) => ({
-        householdId: household.id,
-        kind: "note",
-        fields: { title: `Note ${n}`, text: "" },
-      })),
+    await Promise.all(
+      Array.from({ length: 99 }, (_, n) =>
+        houseInfoRepo.insertEntry({
+          id: randomUUID(),
+          householdId: household.id,
+          kind: "note",
+          fields: { title: `Note ${n}`, text: "" },
+          sensitive: false,
+          updatedBy: owner.id,
+        }),
+      ),
     );
 
     expect((await add(owner, { ...wifi, id })).status).toBe(201);
@@ -217,12 +223,13 @@ describe("house info", () => {
     const owner = await signUp();
     const household = await householdWith(owner);
     const id = randomUUID();
-    await db.insert(houseInfoEntry).values({
+    await houseInfoRepo.insertEntry({
       id,
       householdId: household.id,
       kind: "code",
       fields: { label: "Gate", code: "11", addedLater: "kept" },
       sensitive: true,
+      updatedBy: owner.id,
     });
 
     const edit = await owner.api["house-info"][":entryId"].$put({
@@ -231,8 +238,26 @@ describe("house info", () => {
     });
     await json(edit, 200);
 
-    const [stored] = await db.select().from(houseInfoEntry).where(eq(houseInfoEntry.id, id));
+    const stored = await houseInfoRepo.findEntry({ householdId: household.id, entryId: id });
     expect(stored?.fields).toEqual({ label: "Gate", code: "22", addedLater: "kept" });
+  });
+
+  it("keeps an entry's fields sealed in the database, so a leaked copy doesn't give them away", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const entry = await entryOf(owner);
+    await owner.api["house-info"][":entryId"].$put({
+      param: { entryId: entry.id },
+      json: { ...wifi, fields: { ...wifi.fields, password: "kettle-on-43" } },
+    });
+
+    const rows = await db.select().from(houseInfoEntry).where(eq(houseInfoEntry.id, entry.id));
+    const stored = JSON.stringify(rows);
+    expect(stored).not.toContain("kettle-on");
+    expect(stored).not.toContain("Fernhill");
+    expect((await houseInfoOf(owner)).entries[0]?.fields).toMatchObject({
+      password: "kettle-on-43",
+    });
   });
 
   it("only tells people who were there when someone left", async () => {
