@@ -16,8 +16,10 @@ const POLICY: Record<string, string[]> = {
   // Google profile pictures, and small images Vite inlines
   "img-src": ["'self'", "data:", "https://*.googleusercontent.com"],
   "font-src": ["'self'", "data:"],
-  // The API is on the same origin (/api)
-  "connect-src": ["'self'"],
+  // The API is on the same origin (/api); Sentry receives browser errors, traces, logs and replays
+  "connect-src": ["'self'", "https://*.ingest.sentry.io", "https://*.ingest.de.sentry.io"],
+  // The PWA service worker ('self') and Sentry Session Replay's compression worker (blob:)
+  "worker-src": ["'self'", "blob:"],
   "object-src": ["'none'"],
   "base-uri": ["'none'"],
   "form-action": ["'self'"],

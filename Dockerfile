@@ -18,7 +18,15 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+ARG VITE_SENTRY_DSN=""
+ARG VITE_SENTRY_ENVIRONMENT=""
+ARG VITE_SENTRY_RELEASE=""
+# Build-stage only (never ENV, never copied to the final image): uploads web source maps when set
+ARG SENTRY_AUTH_TOKEN=""
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
+    VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT \
+    VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
+RUN SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" pnpm build
 # The API with only its production dependencies, ready to copy into the final image
 RUN pnpm --filter @taskhold/api deploy --prod --legacy /deploy
 
@@ -37,4 +45,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD wget -q --spider http://127.0.0.1:3000/api/health || exit 1
 # Migrate, then replace the shell with the API so it receives SIGTERM directly
-CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/index.js"]
+CMD ["sh", "-c", "node dist/db/migrate.js && exec node --enable-source-maps --import ./dist/instrument.js dist/index.js"]

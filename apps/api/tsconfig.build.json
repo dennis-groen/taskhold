@@ -9,7 +9,8 @@
 
     /* Referenced by apps/web, which reads the RPC client types from the emitted .d.ts */
     "composite": true,
-    "declarationMap": true
+    "declarationMap": true,
+    "sourceMap": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]
