@@ -39,6 +39,7 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 - **Web** (`apps/web/src/**/*.test.ts`): unit tests for the date helpers, offline changes and the copy kept on the device (`lib/`), each feature's changes (`features/*/*.changes.test.ts`), and shopping's quick-add parsing, categories, sorting and buy-again ranking. The date helpers run twice, on native Temporal and on `temporal-polyfill`, because browsers without Temporal use the polyfill.
 - Vitest is installed once, at the workspace root.
 - **Browser** (`e2e/`, [Playwright](https://playwright.dev)): one smoke test of the production build in a phone-sized Chromium. It starts a demo, has a housemate tick an item and waits for the change to arrive over live updates, checks the service worker installs, and fails on any console error, so a Content Security Policy violation or a broken bundle shows up before the deploy. It runs against the Docker image rather than the dev server: `pnpm test:e2e` builds the image, starts it on port 3100 on a fresh `taskhold_e2e` database in the Docker Postgres (`e2e/serve-image.sh`), and stops it afterwards. Postgres must be running (`pnpm db:up`), and Playwright's browser installed once (`pnpm exec playwright install chromium`). Set `E2E_BASE_URL` to test an app that's already running instead.
+- **Screenshots** (`e2e/screenshots.ts`): `pnpm screenshots` saves every page of a demo household, as a Pixel 7 shows it, in light and dark. It takes about 20 seconds, with no Docker build: it builds the web app into a temp folder, starts the API from source on a free port to serve that build, with a fresh `taskhold_screenshots_<port>` database, and removes both afterwards. So it runs next to `pnpm dev`, and two runs don't collide. Pass paths to take only those (`pnpm screenshots /household/info`) and `--out <folder>` to choose where they go. Each image is as tall as the page, with fixed bars at its foot, and the demo's banner is hidden so the screens look as they do in a real household. It captures pages, not open sheets or other states a tap leads to.
 
 ### CI
 
@@ -64,6 +65,7 @@ On a push to `main`, a fourth job deploys once all three pass (see [Deploying](o
 | `pnpm test:api`       | Run only API tests (needs Postgres: `pnpm db:up`)      |
 | `pnpm test <feature>` | Run one feature's tests, e.g. `pnpm test chores`       |
 | `pnpm test:e2e`       | Build and start the Docker image, test it in a browser |
+| `pnpm screenshots`    | Phone screenshots of the demo, light and dark          |
 | `pnpm lint`           | Lint everything with oxlint                            |
 | `pnpm format`         | Format everything with oxfmt                           |
 | `pnpm check`          | Format check, lint, typecheck, repo invariants, `knip` |
