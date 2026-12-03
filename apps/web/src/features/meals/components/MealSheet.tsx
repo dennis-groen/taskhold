@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
 import { FieldError } from "@/components/FieldError.tsx";
-import { ForkKnifeIcon, PencilSimpleIcon, ShareNetworkIcon } from "@/components/icons.ts";
+import { BasketIcon, ForkKnifeIcon, PencilSimpleIcon, PlusIcon } from "@/components/icons.ts";
 import {
   SHEET_BODY,
   SHEET_ICON_BUTTON,
@@ -15,6 +15,7 @@ import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { shortDate } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { firstName } from "@/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
@@ -47,12 +48,20 @@ export function MealSheet({
   planned: PlannedMeal | null;
   meal: Meal | undefined;
 }) {
+  // The day it showed last, which gets focus back when it closes: what opened it may be gone,
+  // like the planning sheet
+  const [shownDay, setShownDay] = useState<string | null>(null);
+  if (planned && planned.day !== shownDay) setShownDay(planned.day);
   return (
     <Drawer
       open={planned !== null && meal !== undefined}
       onOpenChange={(open) => !open && rest.onClose()}
     >
-      <SheetContent>
+      <SheetContent
+        finalFocus={() =>
+          document.querySelector<HTMLElement>(`button[data-day="${shownDay ?? ""}"]`) ?? true
+        }
+      >
         {planned && meal && (
           // Fresh state for each planned meal
           <SheetBody key={planned.id} planned={planned} meal={meal} {...rest} />
@@ -69,6 +78,8 @@ type SheetProps = {
   meals: readonly Meal[];
   /** The days of the planned meal's week, to move it to */
   weekDays: string[];
+  /** The name of the meal planned on a day, if any */
+  plannedOn: (day: string) => string | undefined;
   today: string;
   members: Cook[];
   sendToList: SendToList;
@@ -81,6 +92,7 @@ function SheetBody({
   meal,
   meals,
   weekDays,
+  plannedOn,
   today,
   members,
   sendToList,
@@ -89,14 +101,28 @@ function SheetBody({
 }: SheetProps) {
   const [editing, setEditing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const pencilRef = useRef<HTMLButtonElement>(null);
+  const listsRef = useRef<HTMLDivElement>(null);
   const [choosingList, setChoosingList] = useState(false);
-  const day = Temporal.PlainDate.from(planned.day);
-  const dayName = day.toLocaleString("en", { weekday: "long" });
+  const dayName = weekdayOf(planned.day);
 
   function send(list: ShoppingList) {
     rememberList(list.id);
     sendToList.send(list, meal.ingredients);
     onClose();
+  }
+
+  /** Opens the form, focused on `field` when given, else as form-focus.ts decides */
+  function startEditing(openedBy: ReturnType<typeof openedByOf>, field?: MealField) {
+    flushSync(() => setEditing(true));
+    const target = field && formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`);
+    (target || formFocusTarget(formRef.current, { forTyping: false, openedBy }))?.focus();
+  }
+
+  /** Back to the meal, with focus on the pencil the form replaced */
+  function stopEditing() {
+    flushSync(() => setEditing(false));
+    pencilRef.current?.focus();
   }
 
   return (
@@ -106,14 +132,10 @@ function SheetBody({
         actions={
           !editing && (
             <button
+              ref={pencilRef}
               type="button"
               aria-label={`Change ${meal.name}`}
-              onClick={(event) => {
-                // The pencil goes away, so focus moves into the form that takes its place
-                const openedBy = openedByOf(event);
-                flushSync(() => setEditing(true));
-                formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
-              }}
+              onClick={(event) => startEditing(openedByOf(event))}
               className={SHEET_ICON_BUTTON}
             >
               <PencilSimpleIcon weight="bold" className="size-5" />
@@ -121,7 +143,9 @@ function SheetBody({
           )
         }
       >
-        {editing ? "Change meal" : `${dayName}'s lunch${planned.day < today ? " · past" : ""}`}
+        {editing
+          ? "Change meal"
+          : `Lunch · ${planned.day === today ? "Today" : shortDate(planned.day)}`}
       </SheetEyebrow>
 
       <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
@@ -137,8 +161,9 @@ function SheetBody({
               formRef={formRef}
               onSubmit={(input) => {
                 commands.edit(meal.id, input);
-                setEditing(false);
+                stopEditing();
               }}
+              onCancel={stopEditing}
             />
           </>
         ) : (
@@ -146,11 +171,15 @@ function SheetBody({
             <DrawerTitle className="text-[2rem] leading-[1.05] break-words">
               {meal.name}
             </DrawerTitle>
-            <DrawerDescription className="mt-2 text-sm text-muted-foreground">
-              {day.toLocaleString("en", { weekday: "long", day: "numeric", month: "long" })}
+            <DrawerDescription className="sr-only">
+              {`Lunch on ${Temporal.PlainDate.from(planned.day).toLocaleString("en-GB", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}`}
             </DrawerDescription>
 
-            <Section title="Who's cooking">
+            <Choices title="Who's cooking">
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="chip"
@@ -172,43 +201,63 @@ function SheetBody({
                   </Button>
                 ))}
               </div>
-            </Section>
+            </Choices>
 
-            <Section title="Ingredients">
+            <section className="mt-6">
+              <h3 className="mb-2 text-sm font-[750]">Ingredients</h3>
               {meal.ingredients.length > 0 ? (
-                <ul className="rounded-2xl bg-muted px-4 py-3 text-[0.9375rem]">
+                <ul className="rounded-2xl bg-muted px-4 py-3 text-[0.9375rem] leading-7">
                   {meal.ingredients.map((line, index) => (
                     // Lines can repeat, and never move on their own
                     <li key={`${index}-${line}`}>{line}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[0.9375rem] text-muted-foreground">
-                  None yet. Add them with the pencil, one per line, to send them to a list.
-                </p>
+                <>
+                  <p className="text-[0.9375rem] text-muted-foreground">
+                    No ingredients yet. Add them to send them to a shopping list in one tap.
+                  </p>
+                  <Button
+                    variant="soft"
+                    size="xl"
+                    className="mt-3 w-full"
+                    onClick={(event) => startEditing(openedByOf(event), "ingredients")}
+                  >
+                    <PlusIcon aria-hidden weight="bold" />
+                    Add ingredients
+                  </Button>
+                </>
               )}
               {meal.ingredients.length > 0 && sendToList.lists.length > 0 && !choosingList && (
                 <Button
+                  variant="soft"
                   size="xl"
-                  className="mt-3 w-full rounded-2xl"
+                  className="mt-3 w-full"
                   onClick={() => {
                     const [only] = sendToList.lists;
-                    if (sendToList.lists.length === 1 && only) send(only);
-                    else setChoosingList(true);
+                    if (sendToList.lists.length === 1 && only) {
+                      send(only);
+                      return;
+                    }
+                    // The button goes away, so focus moves to the first list
+                    flushSync(() => setChoosingList(true));
+                    listsRef.current?.querySelector("button")?.focus();
                   }}
                 >
-                  <ShareNetworkIcon aria-hidden weight="bold" className="size-5" />
+                  <BasketIcon aria-hidden weight="bold" />
                   Send to list
                 </Button>
               )}
               {choosingList && (
-                <fieldset className="mt-3 flex flex-wrap gap-2">
-                  <legend className="sr-only">Send to which list</legend>
-                  {lastListFirst(sendToList.lists).map((list) => (
-                    <Button key={list.id} variant="chip" onClick={() => send(list)}>
-                      {list.name}
-                    </Button>
-                  ))}
+                <fieldset className="mt-4">
+                  <legend className="mb-2 text-sm font-[750]">Which list?</legend>
+                  <div ref={listsRef} className="flex flex-wrap gap-2">
+                    {lastListFirst(sendToList.lists).map((list) => (
+                      <Button key={list.id} variant="chip" onClick={() => send(list)}>
+                        {list.name}
+                      </Button>
+                    ))}
+                  </div>
                 </fieldset>
               )}
               {meal.ingredients.length > 0 && sendToList.lists.length === 0 && (
@@ -216,60 +265,98 @@ function SheetBody({
                   Make a shopping list first to send these to it.
                 </p>
               )}
-            </Section>
+            </section>
 
             {meal.note && (
-              <Section title="Note">
+              <section className="mt-6">
+                <h3 className="mb-2 text-sm font-[750]">Note</h3>
                 <Note text={meal.note} />
-              </Section>
+              </section>
             )}
 
-            <Section title="Move to">
+            <Choices title="Move to">
               <div className="grid grid-cols-7 gap-1">
-                {weekDays.map((date) => (
-                  <Button
-                    key={date}
-                    variant="chip"
-                    aria-pressed={date === planned.day}
-                    aria-label={Temporal.PlainDate.from(date).toLocaleString("en", {
-                      weekday: "long",
-                    })}
-                    onClick={() => {
-                      commands.move(planned.id, date);
-                      onClose();
-                    }}
-                    className="px-0"
-                  >
-                    {Temporal.PlainDate.from(date).toLocaleString("en", { weekday: "narrow" })}
-                  </Button>
-                ))}
+                {weekDays.map((date) => {
+                  const here = date === planned.day;
+                  const other = here ? undefined : plannedOn(date);
+                  const day = Temporal.PlainDate.from(date);
+                  return (
+                    <Button
+                      key={date}
+                      variant="chip"
+                      disabled={here}
+                      // Shown as chosen, in the chip's own style (light and dark)
+                      aria-pressed={here || undefined}
+                      onClick={() => {
+                        commands.move(planned.id, date);
+                        onClose();
+                      }}
+                      className={cn(
+                        "relative h-auto flex-col gap-0 rounded-xl px-0 py-1.5 text-[0.8125rem] leading-tight",
+                        here && "disabled:opacity-100",
+                      )}
+                    >
+                      {/* Read as "Move to Mon 30, swapping with Lasagne": the name holds what shows */}
+                      {!here && <span className="sr-only">Move to </span>}
+                      <span>
+                        {day.toLocaleString("en-GB", { weekday: "short" })}
+                        <span className="sr-only"> </span>
+                      </span>
+                      <span className="text-[0.9375rem] font-[750] tabular-nums">{day.day}</span>
+                      <span className="sr-only">
+                        {here ? ", planned here" : other ? `, swapping with ${other}` : ""}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "mt-0.5 size-1.5 rounded-full",
+                          other ? "bg-area-fg" : "bg-transparent",
+                        )}
+                      />
+                    </Button>
+                  );
+                })}
               </div>
-            </Section>
+              <p className="mt-2 text-[0.8125rem] text-muted-foreground">
+                Days with a dot have a meal. Moving there swaps the two.
+              </p>
+            </Choices>
 
-            <Button
-              variant="ghost"
-              size="xl"
-              className="mt-6 w-full rounded-2xl"
-              onClick={() => {
-                commands.clear(planned.id);
-                onClose();
-              }}
-            >
-              Take off {dayName}
-            </Button>
-            {!meal.forgotten && (
+            <div className="mt-6 border-t border-border pt-4">
               <Button
-                variant="destructive-ghost"
-                size="xl"
-                className="mt-1 w-full rounded-2xl"
+                variant="ghost"
+                size="lg"
+                className="w-full font-[650] text-muted-foreground"
                 onClick={() => {
-                  commands.forget(meal.id);
+                  commands.clear(planned.id);
                   onClose();
                 }}
               >
-                Forget {meal.name} in Cook again
+                Clear {dayName}
               </Button>
-            )}
+              {!meal.forgotten && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    className="mt-1 w-full font-[650] text-muted-foreground"
+                    aria-describedby={`${planned.id}-forget`}
+                    onClick={() => {
+                      commands.forget(meal.id);
+                      onClose();
+                    }}
+                  >
+                    Forget {meal.name}
+                  </Button>
+                  <p
+                    id={`${planned.id}-forget`}
+                    className="mt-1 text-center text-[0.8125rem] text-muted-foreground"
+                  >
+                    Takes it out of Cook again. The days it's planned stay.
+                  </p>
+                </>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -277,13 +364,19 @@ function SheetBody({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A group of choices, named by its legend */
+function Choices({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-5">
-      <h3 className="mb-2 text-sm font-[750]">{title}</h3>
+    <fieldset className="mt-6">
+      <legend className="mb-2 text-sm font-[750]">{title}</legend>
       {children}
-    </section>
+    </fieldset>
   );
+}
+
+/** "Thursday" */
+function weekdayOf(day: string): string {
+  return Temporal.PlainDate.from(day).toLocaleString("en-GB", { weekday: "long" });
 }
 
 /** The note, with a link to a recipe as a link. Only web addresses become links. */
@@ -302,6 +395,7 @@ function Note({ text }: { text: string }) {
             className="font-[650] text-area-fg underline underline-offset-2"
           >
             {part}
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
           part
@@ -316,12 +410,15 @@ function MealForm({
   meals,
   formRef,
   onSubmit,
+  onCancel,
 }: {
   meal: Meal;
   /** Every meal, so a name another one has is caught here */
   meals: readonly Meal[];
   formRef: RefObject<HTMLFormElement | null>;
   onSubmit: (input: MealInput) => void;
+  /** Back to the meal without saving */
+  onCancel: () => void;
 }) {
   const ids = { name: useId(), ingredients: useId(), note: useId() };
   const [name, setName] = useState(meal.name);
@@ -379,7 +476,7 @@ function MealForm({
           }}
           rows={6}
           {...errors.describe("ingredients")}
-          className="rounded-xl px-4 py-3 text-base md:text-base"
+          className="resize-none rounded-xl px-4 py-3 text-base md:text-base"
         />
         <FieldError error={errors.messageFor("ingredients")} />
       </div>
@@ -397,16 +494,21 @@ function MealForm({
           maxLength={500}
           rows={2}
           {...errors.describe("note")}
-          className="rounded-xl px-4 py-3 text-base md:text-base"
+          className="resize-none rounded-xl px-4 py-3 text-base md:text-base"
         />
         <FieldError error={errors.messageFor("note")} />
       </div>
       <p className="-mt-3 text-[0.8125rem] text-muted-foreground">
         Changes show on every day {meal.name} is planned.
       </p>
-      <Button type="submit" size="xl">
-        Save changes
-      </Button>
+      <div className="flex gap-2">
+        <Button type="button" variant="ghost" size="xl" className="flex-1" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="xl" className="flex-[2]">
+          Save changes
+        </Button>
+      </div>
     </form>
   );
 }

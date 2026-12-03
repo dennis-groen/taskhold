@@ -68,15 +68,18 @@ describe("planning a day", () => {
 
   it("makes a new meal for a new name", async () => {
     const queryClient = appClient();
-    mealCommands(queryClient).plan(wednesday, "Tacos");
+    const plannedId = mealCommands(queryClient).plan(wednesday, "Tacos");
     await settled();
+
+    // The page opens what was just planned, for its cook and ingredients
+    expect(mealsIn(queryClient)?.plannedMeals.find((p) => p.id === plannedId)?.day).toBe(wednesday);
 
     expect(mealsIn(queryClient)?.meals.map((meal) => meal.name)).toContain("Tacos");
     expect(mealsIn(queryClient)?.plannedMeals).toHaveLength(2);
   });
 
   it("does nothing for an empty name", () => {
-    mealCommands(appClient()).plan(wednesday, "  ");
+    expect(mealCommands(appClient()).plan(wednesday, "  ")).toBeNull();
     expect(api.planMeal).not.toHaveBeenCalled();
   });
 
@@ -132,6 +135,9 @@ describe("moving and clearing", () => {
 
     expect(api.deletePlannedMeal).toHaveBeenCalledExactlyOnceWith("p-lasagne");
     expect(mealsIn(queryClient)?.plannedMeals).toEqual([]);
+    expect(offerUndo).toHaveBeenCalledWith("Tuesday cleared", expect.any(Function), {
+      detail: "Lasagne",
+    });
     vi.mocked(offerUndo).mock.lastCall?.[1]();
     await settled();
     expect(mealsIn(queryClient)?.plannedMeals).toEqual(data.plannedMeals);
@@ -182,8 +188,8 @@ describe("editing a meal", () => {
     mealCommands(appClient()).forget("lasagne");
     await settled();
     expect(api.updateMeal).toHaveBeenCalledExactlyOnceWith("lasagne", { forgotten: true });
-    expect(offerUndo).toHaveBeenCalledWith("Forgot Lasagne", expect.any(Function), {
-      detail: "Planning it again brings it back.",
+    expect(offerUndo).toHaveBeenCalledWith("Lasagne forgotten", expect.any(Function), {
+      detail: "It's out of Cook again. Planning it again brings it back.",
     });
   });
 });

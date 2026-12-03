@@ -22,9 +22,11 @@ function dayParam(value: unknown): string | undefined {
 }
 
 export const Route = createFileRoute("/_household/meals/")({
-  validateSearch: (search): { week?: string; day?: string } => ({
+  validateSearch: (search): { week?: string; day?: string; plan?: true } => ({
     week: dayParam(search.week),
     day: dayParam(search.day),
+    // The planning sheet is open, from the dock or an empty day
+    plan: search.plan === true || search.plan === "true" ? true : undefined,
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(mealsQuery()),
   component: MealsRoute,
@@ -34,7 +36,10 @@ export const Route = createFileRoute("/_household/meals/")({
 function MealsRoute() {
   const household = householdRoute.useLoaderData();
   const { user } = householdRoute.useRouteContext();
-  const { week, day } = shownWeek(Route.useSearch(), today());
+  const search = Route.useSearch();
+  const { data: meals } = useQuery(mealsQuery());
+  const plannedDays = meals?.plannedMeals.map((planned) => planned.day) ?? [];
+  const { week, day } = shownWeek(search, today(), plannedDays);
   const navigate = Route.useNavigate();
   const { data: lists = [] } = useQuery(listsQuery());
   const sendLines = useSendLines(user);
@@ -47,9 +52,10 @@ function MealsRoute() {
     <MealsPage
       week={week}
       day={day}
+      planning={search.plan === true}
       members={household.members}
       sendToList={sendToList}
-      onPick={(pick) => void navigate({ search: pick, replace: true })}
+      onSearch={(next) => void navigate({ search: next, replace: true })}
     />
   );
 }

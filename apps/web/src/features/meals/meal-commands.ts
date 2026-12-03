@@ -16,9 +16,9 @@ import { mealsQuery } from "./meals.queries.ts";
 export type MealCommands = {
   /**
    * Plans `day`'s lunch: the household's meal called `name`, or a new one. Offers Undo when it
-   * takes another meal's place.
+   * takes another meal's place. Returns the planned meal's id, or null for an empty name.
    */
-  plan: (day: string, name: string) => void;
+  plan: (day: string, name: string) => string | null;
   /** Moves it to `day`, swapping with whatever is planned there, with Undo */
   move: (plannedMealId: string, day: string) => void;
   setCook: (plannedMealId: string, cook: Cook | null) => void;
@@ -41,9 +41,10 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
   return {
     plan: (day, typed) => {
       const name = typed.trim();
-      if (!name) return;
+      if (!name) return null;
       const named = data().meals.find((candidate) => mealKey(candidate.name) === mealKey(name));
-      const replaced = meal(plannedOn(day)?.mealId);
+      const before = plannedOn(day);
+      const replaced = meal(before?.mealId);
       const vars = {
         id: crypto.randomUUID(),
         day,
@@ -51,7 +52,7 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
         cookId: null,
         cook: null,
       };
-      if (replaced?.id === named?.id && named) return;
+      if (before && named && replaced?.id === named.id) return before.id;
       startChange(
         queryClient,
         mealChanges.plan,
@@ -61,6 +62,7 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
           detail: weekday(day),
         },
       );
+      return vars.id;
     },
 
     move: (plannedMealId, day) => {
@@ -88,7 +90,8 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
       const current = planned(plannedMealId);
       if (!current) return;
       startChange(queryClient, mealChanges.clear, plannedMealId, {
-        message: `${meal(current.mealId)?.name ?? "Lunch"} taken off ${weekday(current.day)}`,
+        message: `${weekday(current.day)} cleared`,
+        detail: meal(current.mealId)?.name,
       });
     },
 
@@ -104,8 +107,8 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
       const current = meal(mealId);
       if (!current || current.forgotten) return;
       startChange(queryClient, mealChanges.forget, mealId, {
-        message: `Forgot ${current.name}`,
-        detail: "Planning it again brings it back.",
+        message: `${current.name} forgotten`,
+        detail: "It's out of Cook again. Planning it again brings it back.",
       });
     },
   };
@@ -113,7 +116,7 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
 
 /** "Tuesday" */
 export function weekday(day: string): string {
-  return Temporal.PlainDate.from(day).toLocaleString("en", { weekday: "long" });
+  return Temporal.PlainDate.from(day).toLocaleString("en-GB", { weekday: "long" });
 }
 
 /** Only what's different from the meal, so an edit from another device to the rest stays */

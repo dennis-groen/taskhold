@@ -14,17 +14,24 @@ export function useMeals() {
   return { ...data, ...mealCommands(useQueryClient()) };
 }
 
-/** Planning a day from the dock: Cook again for what's typed, and the plan command */
+/**
+ * Planning a day: Cook again for what's typed, the name of the meal planned on `day` now (which
+ * planning replaces), and the plan command
+ */
 export function usePlanning({
   typed,
+  day,
   today,
   week,
 }: {
   typed: string;
+  day: string;
   today: string;
   week: string;
 }) {
   const { data } = useQuery(mealsQuery());
+  const plannedNow = data?.plannedMeals.find((planned) => planned.day === day);
+  const replacing = data?.meals.find((meal) => meal.id === plannedNow?.mealId)?.name ?? null;
   const suggestions = cookAgain({
     meals: data?.meals ?? [],
     planned: data?.plannedMeals ?? [],
@@ -32,5 +39,5 @@ export function usePlanning({
     week,
     typed,
   });
-  return { suggestions, plan: mealCommands(useQueryClient()).plan };
+  return { suggestions, replacing, plan: mealCommands(useQueryClient()).plan };
 }
