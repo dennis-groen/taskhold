@@ -397,6 +397,31 @@
         "react/only-export-components": ["warn", { "allowConstantExport": true }]
       }
     },
+    {
+      // Keep UI state decisions in plain tested modules instead of tangled hooks (CODING_STANDARDS.md)
+      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
+      "rules": {
+        "local/frontend-state": [
+          "error",
+          {
+            "allowlist": "lint/frontend-state-allowlist.json",
+            "maxUseState": 4,
+            "maxStatefulEffects": 1
+          }
+        ]
+      }
+    },
+    {
+      // Generated shadcn primitives and unit tests are exempt from the frontend-state ceiling
+      "files": [
+        "apps/web/src/components/ui/**",
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx"
+      ],
+      "rules": {
+        "local/frontend-state": "off"
+      }
+    },
 
     // Icons come from one module, so the icon library can be swapped in one file.
     // Repeated in the layering overrides below, because a later override replaces the rule's options.

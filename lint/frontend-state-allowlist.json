@@ -1,0 +1,37 @@
+[
+  {
+    "file": "apps/web/src/features/chores/components/ChoreForm.tsx",
+    "maxUseState": 8,
+    "reason": "Pre-existing form field states (title, cadence, due date, repeat kind/unit/days); shrink as form state consolidates."
+  },
+  {
+    "file": "apps/web/src/features/house-info/components/CopyLine.tsx",
+    "maxStatefulEffects": 2,
+    "reason": "Pre-existing visibility-hide and copied-label reset timers; shrink if moved to a shared hook or plain helper."
+  },
+  {
+    "file": "apps/web/src/features/meals/components/MealSheet.tsx",
+    "maxUseState": 6,
+    "reason": "Pre-existing sheet view and meal form field states; shrink as form state consolidates."
+  },
+  {
+    "file": "apps/web/src/features/reminders/components/ChoreReminders.tsx",
+    "maxUseState": 5,
+    "reason": "Pre-existing reminder settings, test result, and sheet states; shrink when settings UI simplifies."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/BuyAgainSheet.tsx",
+    "maxUseState": 5,
+    "reason": "Pre-existing search, keyboard, and confirmation states across sheet subcomponents; shrink when consolidated."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShopDock.tsx",
+    "maxUseState": 5,
+    "reason": "Pre-existing quick-add input, restock sheet, and clash confirmation states; shrink when consolidated."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShoppingListPage.tsx",
+    "maxUseState": 5,
+    "reason": "Pre-existing sheet, edit target, and folded-aisle tracking states; shrink when consolidated."
+  }
+]

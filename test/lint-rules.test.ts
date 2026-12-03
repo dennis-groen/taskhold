@@ -336,6 +336,38 @@ const PROBES: Probe[] = [
     expect:
       "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries.",
   },
+
+  // Frontend state ceiling (local/frontend-state)
+  {
+    file: `${WEB}/components/TooManyStatesProbe.tsx`,
+    line: `import { useState } from "react"; export function TooManyStatesProbe() { const [a] = useState(1); const [b] = useState(2); const [c] = useState(3); const [d] = useState(4);`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/components/TooManyStatesProbe.tsx`,
+    line: `const [e] = useState(5); return [a, b, c, d, e]; }`,
+    expect: "File has 5 useState calls (limit 4).",
+  },
+  {
+    file: `${WEB}/components/StatefulEffectsProbe.tsx`,
+    line: `import { useEffect, useState } from "react"; export function StatefulEffectsProbe() { const [a, setA] = useState(0); const [b, setB] = useState(0); useEffect(() => { setA(1); }, []);`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/components/StatefulEffectsProbe.tsx`,
+    line: `useEffect(() => { setB(2); }, []); return [a, b]; }`,
+    expect: "File has 2 useEffect hooks calling local useState setters (limit 1).",
+  },
+  {
+    file: `${WEB}/components/CleanEffectsProbe.tsx`,
+    line: `import { useEffect, useState } from "react"; export function CleanEffectsProbe() { const [a] = useState(0); useEffect(() => { document.title = String(a); }, [a]); useEffect(() => () => {}, []); return a; }`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/components/ui/state-probe.tsx`,
+    line: `import { useState } from "react"; export function StateProbe() { const [a] = useState(1); const [b] = useState(2); const [c] = useState(3); const [d] = useState(4); const [e] = useState(5); return [a, b, c, d, e]; }`,
+    expect: null,
+  },
 ];
 
 type Diagnostic = {
@@ -425,7 +457,9 @@ describe("lint rules", () => {
   });
 
   it.each(PROBES.filter((probe) => probe.expect === null))("allows $file: $line", (probe) => {
-    const restricted = diagnosticsAt(probe).filter((d) => d.code.includes("no-restricted"));
-    expect(restricted.map((d) => d.help)).toEqual([]);
+    const restricted = diagnosticsAt(probe).filter(
+      (d) => d.code.includes("no-restricted") || d.code.includes("frontend-state"),
+    );
+    expect(restricted.map((d) => d.help ?? d.message)).toEqual([]);
   });
 });
