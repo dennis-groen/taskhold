@@ -34,7 +34,7 @@ The repo is public and anyone can open a demo, so read every new route and job a
 
 ## Decisions live in plain modules
 
-When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it.
+When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it. `local/frontend-state` enforces a ceiling of 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter per web file, with a shrink-only allowlist in `lint/frontend-state-allowlist.json` for pre-existing files.
 
 ## Docs follow the rules
 

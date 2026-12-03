@@ -644,6 +644,11 @@ describe("repository invariants", () => {
       if (entry.directive.includes("local/allowed-directives")) {
         problems.push(`${entry.file}: may not silence local/allowed-directives`);
       }
+      if (entry.directive.includes("local/frontend-state")) {
+        problems.push(
+          `${entry.file}: may not silence local/frontend-state; extract state or update lint/frontend-state-allowlist.json`,
+        );
+      }
       const abs = path.join(ROOT, entry.file);
       if (!existsSync(abs)) {
         problems.push(`${entry.file}: file no longer exists`);
@@ -660,7 +665,79 @@ describe("repository invariants", () => {
       "update lint/allowed-directives.json to match the directives still present in the repo",
     ).toEqual([]);
   });
+
+  it("keeps lint/frontend-state-allowlist.json valid, sorted, and free of stale entries", () => {
+    const parsed: unknown = JSON.parse(readText("lint/frontend-state-allowlist.json"));
+    expect(Array.isArray(parsed)).toBe(true);
+    const entries = Array.isArray(parsed) ? parsed : [];
+
+    const stateOverride = overrideWith("local/frontend-state", (override) =>
+      Array.isArray(override.rules?.["local/frontend-state"]),
+    );
+    const rule = stateOverride.rules?.["local/frontend-state"];
+    const ruleOpts = Array.isArray(rule) && isRecord(rule[1]) ? rule[1] : {};
+    const defaults = {
+      maxUseState: typeof ruleOpts.maxUseState === "number" ? ruleOpts.maxUseState : 4,
+      maxStatefulEffects:
+        typeof ruleOpts.maxStatefulEffects === "number" ? ruleOpts.maxStatefulEffects : 1,
+    };
+
+    const seen = new Set<string>();
+    const files: string[] = [];
+    const problems = entries.flatMap((entry) =>
+      frontendStateEntryProblems(entry, defaults, seen, files),
+    );
+    if (files.join("\n") !== files.toSorted().join("\n")) {
+      problems.push("entries must be sorted alphabetically by file");
+    }
+
+    expect(
+      problems,
+      "keep lint/frontend-state-allowlist.json shrink-only and matching existing files",
+    ).toEqual([]);
+  });
 });
+
+function invalidCap(value: unknown, minExclusive: number): boolean {
+  return typeof value !== "number" || !Number.isInteger(value) || value <= minExclusive;
+}
+
+function frontendStateEntryProblems(
+  entry: unknown,
+  defaults: { maxUseState: number; maxStatefulEffects: number },
+  seen: Set<string>,
+  files: string[],
+): string[] {
+  if (!isRecord(entry) || typeof entry.file !== "string" || typeof entry.reason !== "string") {
+    return [`malformed entry: ${JSON.stringify(entry)}`];
+  }
+  const problems: string[] = [];
+  if (!entry.reason.trim()) problems.push(`${entry.file}: missing reason`);
+  if (seen.has(entry.file)) problems.push(`${entry.file}: duplicate allowlist entry`);
+  seen.add(entry.file);
+  files.push(entry.file);
+
+  if (entry.maxUseState === undefined && entry.maxStatefulEffects === undefined) {
+    problems.push(`${entry.file}: must specify maxUseState or maxStatefulEffects`);
+  }
+  if (entry.maxUseState !== undefined && invalidCap(entry.maxUseState, defaults.maxUseState)) {
+    problems.push(
+      `${entry.file}: maxUseState must be an integer > ${defaults.maxUseState} (remove if at or below the default)`,
+    );
+  }
+  if (
+    entry.maxStatefulEffects !== undefined &&
+    invalidCap(entry.maxStatefulEffects, defaults.maxStatefulEffects)
+  ) {
+    problems.push(
+      `${entry.file}: maxStatefulEffects must be an integer > ${defaults.maxStatefulEffects} (remove if at or below the default)`,
+    );
+  }
+  if (!existsSync(path.join(ROOT, entry.file))) {
+    problems.push(`${entry.file}: file no longer exists`);
+  }
+  return problems;
+}
 
 // Every defineChange key under the offline cache's current VERSION. A queued change is saved by
 // its key, so a key may only go away together with a VERSION bump (see CODING_STANDARDS.md).
