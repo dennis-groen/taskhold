@@ -198,6 +198,11 @@
               {
                 "regex": "\\.(service|routes|middleware)(\\.ts)?$",
                 "message": "The repo is the bottom layer. It can't call services or routes."
+              },
+              {
+                // The demo repo writes other features' tables, never through their repos
+                "regex": "^\\.\\./[^/]+/[^/]+\\.repo(\\.ts)?$",
+                "message": "A repo queries its own feature's tables. Import the other feature's table, not its repo."
               }
             ]
           }

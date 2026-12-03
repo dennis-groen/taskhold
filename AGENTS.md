@@ -24,7 +24,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `apps/api/src/features/<noun>/`: routes, service, repo, table, schema, errors, tests
 - `apps/api/src/app.ts`: every router is mounted here, and nowhere else
 - `apps/api/src/db/schema.ts`: re-exports every `*.table.ts`, listed by hand
-- `apps/api/src/lib/`: infrastructure only (AppError, error handler, logger, push, encryption). No business logic
+- `apps/api/src/lib/`: infrastructure that knows no feature. No business logic
 - `apps/api/test/`: shared test setup only (`harness.ts`, `global-setup.ts`)
 - `apps/web/src/features/<noun>/`: api, queries, changes, hooks, components
 - `apps/web/src/routes/`: thin TanStack file routes that compose feature components

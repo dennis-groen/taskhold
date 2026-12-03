@@ -1,5 +1,7 @@
 // What a Wi-Fi entry's QR code says, in the format iPhone and Android cameras offer to join from
-type WifiFields = { network: string; password: string; security: "WPA" | "WEP" | "nopass" };
+import type { EntryContent } from "./house-info.api.ts";
+
+type WifiFields = Extract<EntryContent, { kind: "wifi" }>["fields"];
 
 export function wifiPayload({ network, password, security }: WifiFields): string {
   const pass = security === "nopass" ? "" : `P:${escaped(password)};`;

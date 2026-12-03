@@ -100,6 +100,17 @@ const PROBES: Probe[] = [
     expect: "The repo is the bottom layer. It can't call services or routes.",
   },
   {
+    file: `${API}/features/demo/demo.repo.ts`,
+    line: `import { todosRepo } from "../todos/todos.repo.ts";`,
+    expect:
+      "A repo queries its own feature's tables. Import the other feature's table, not its repo.",
+  },
+  {
+    file: `${API}/features/demo/demo.repo.ts`,
+    line: `import { todo } from "../todos/todos.table.ts";`,
+    expect: null,
+  },
+  {
     file: `${API}/features/todos/todos.schema.ts`,
     line: `import { todosRepo } from "./todos.repo.ts";`,
     expect:
