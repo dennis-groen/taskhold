@@ -3,6 +3,7 @@ import { useId } from "react";
 import { PencilSimpleIcon, QrCodeIcon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 
+import { canRing } from "../entry-draft.ts";
 import { isKnownKind } from "../entry-groups.ts";
 import { KIND_ICONS, OTHER_KIND_ICON } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
@@ -28,7 +29,7 @@ export function EntryCard({
   const known = isKnownKind(entry.kind);
   const KindIcon = isKnownKind(entry.kind) ? KIND_ICONS[entry.kind] : OTHER_KIND_ICON;
   // Only a number with digits gets a call button (an older app may have saved one without)
-  const phone = entry.kind === "contact" && /\d/.test(entry.fields.phone) ? entry.fields.phone : "";
+  const phone = entry.kind === "contact" && canRing(entry.fields.phone) ? entry.fields.phone : "";
 
   return (
     <article aria-labelledby={titleId} className="py-2.5 pr-2 pl-4">

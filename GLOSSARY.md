@@ -102,5 +102,5 @@ One fact in House info, of one kind: a Wi-Fi network, a code, a contact or a not
 _Avoid_: item (that's shopping's word), card, secret, note (that's one kind)
 
 **Sensitive**:
-A line in an entry that shows hidden until someone taps it, so it isn't read over a shoulder. It hides the line from view, not from other members.
+A line in an entry that shows as dots until its eye is tapped, and hides again when the app goes to the background, so it isn't read over a shoulder. It hides the line from view, not from other members, and is stored like any other line (every entry is encrypted alike).
 _Avoid_: secret, private, locked

@@ -4,7 +4,12 @@ import { flushSync } from "react-dom";
 import { cn } from "cn";
 
 import { CaretRightIcon, EyeIcon, EyeSlashIcon, PlusIcon } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import {
+  SHEET_BODY,
+  SHEET_ICON_BUTTON,
+  SheetContent,
+  SheetEyebrow,
+} from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -555,7 +560,7 @@ function RevealButton({
       aria-label={`Show ${what}`}
       aria-pressed={revealed}
       onClick={onReveal}
-      className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] active:bg-muted motion-reduce:active:scale-100"
+      className={cn("absolute top-0.5 right-0.5", SHEET_ICON_BUTTON)}
     >
       {revealed ? (
         <EyeSlashIcon weight="bold" className="size-5" />

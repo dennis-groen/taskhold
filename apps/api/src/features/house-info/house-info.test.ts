@@ -142,6 +142,40 @@ describe("house info", () => {
     expect(await errorCode(letters, 400)).toBe("INVALID_REQUEST");
   });
 
+  it("still takes what older apps send that the form now stops: no Wi-Fi password, a phone without digits", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+
+    const noPassword = await add(owner, {
+      kind: "wifi",
+      fields: { network: "Fernhill", password: "", security: "WPA" },
+    });
+    expect((await json(noPassword, 201)).entry.lines).toEqual([
+      { label: "Network", value: "Fernhill", sensitive: false },
+    ]);
+    const noDigits = await add(owner, {
+      kind: "contact",
+      fields: { name: "Neighbour", role: "", phone: "+" },
+    });
+    expect(noDigits.status).toBe(201);
+  });
+
+  it("shows no password for a network an older app opened while keeping its old password", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const entry = await entryOf(owner);
+
+    // An older app sends the password it had along with the change to No password
+    const opened = await owner.api["house-info"][":entryId"].$put({
+      param: { entryId: entry.id },
+      json: { ...wifi, fields: { ...wifi.fields, security: "nopass" } },
+    });
+
+    expect((await json(opened, 200)).entry.lines).toEqual([
+      { label: "Network", value: "Fernhill", sensitive: false },
+    ]);
+  });
+
   it("stops at 100 entries a household", async () => {
     const owner = await signUp();
     await householdWith(owner);

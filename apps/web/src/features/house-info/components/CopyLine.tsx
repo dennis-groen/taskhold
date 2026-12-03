@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { cn } from "cn";
 
 import { CopyIcon, EyeIcon, EyeSlashIcon, PhoneIcon } from "@/components/icons.ts";
+import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 
 import type { Entry } from "../house-info.api.ts";
 
@@ -11,7 +12,8 @@ type Line = Entry["lines"][number];
 const COPIED_FOR_MS = 1500;
 
 // Longer than this, or on more than one line, a value is read rather than copied whole: it stays
-// selectable text with a copy button beside it, so tapping to read it doesn't copy it
+// selectable text with a copy button beside it, so tapping to read it doesn't copy it. Dots have
+// nothing to read, so a hidden line copies when tapped however long it is (a long password).
 const SHORT = 60;
 
 /**
@@ -24,7 +26,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
   const hidden = line.sensitive && !shown;
-  const long = line.value.length > SHORT || line.value.includes("\n");
+  const long = !hidden && (line.value.length > SHORT || line.value.includes("\n"));
 
   // Shown means while you look: putting the phone away hides it again
   useEffect(() => {
@@ -87,7 +89,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
           aria-label={`Show ${line.label}`}
           aria-pressed={shown}
           onClick={() => setShown(!shown)}
-          className={ROUND_BUTTON}
+          className={SHEET_ICON_BUTTON}
         >
           {shown ? (
             <EyeSlashIcon weight="bold" className="size-5" />
@@ -101,13 +103,13 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
           type="button"
           aria-label={`Copy ${line.label}`}
           onClick={() => void copy()}
-          className={ROUND_BUTTON}
+          className={SHEET_ICON_BUTTON}
         >
           <CopyIcon weight="bold" className="size-5" />
         </button>
       )}
       {call && (
-        <a href={`tel:${call.replaceAll(/[^0-9+*#]/g, "")}`} className={ROUND_BUTTON}>
+        <a href={`tel:${call.replaceAll(/[^0-9+*#]/g, "")}`} className={SHEET_ICON_BUTTON}>
           <PhoneIcon weight="bold" aria-hidden className="size-5" />
           <span className="sr-only">Call {call}</span>
         </a>
@@ -161,6 +163,3 @@ const COPY_STATUS = {
     said: (label: string) => `Couldn't copy ${label}`,
   },
 };
-
-const ROUND_BUTTON =
-  "grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] active:bg-muted motion-reduce:active:scale-100";

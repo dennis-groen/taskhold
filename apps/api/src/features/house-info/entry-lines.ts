@@ -3,6 +3,10 @@
 // field must come out as a sensitive line.
 import type { EntryContent, EntryLine } from "./house-info.schema.ts";
 
+/** What a contact's phone number may be made of: what a tel: link can dial. Here so the web app's
+ * form checks the same characters the API does. */
+export const PHONE_CHARACTERS = /^[0-9+()\-.\s*#]*$/;
+
 export function entryLines(content: EntryContent): { title: string; lines: EntryLine[] } {
   const { sensitive } = content;
   switch (content.kind) {

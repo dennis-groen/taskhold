@@ -26,6 +26,7 @@ Security-relevant areas of the codebase include:
 
 - Authentication, sessions, and origin checks (`apps/api/src/features/auth/`, `apps/api/src/lib/same-origin.ts`)
 - Household/user data isolation across API features (`apps/api/src/features/`)
+- Encryption at rest: House info and Google tokens in the database (`apps/api/src/lib/encryption.ts`, `apps/api/src/features/house-info/sealed-fields.ts`, `DATA_ENCRYPTION_KEY`)
 - Demo mode: sealed demo households and their limits (`apps/api/src/features/demo/`)
 - Web Push endpoint validation and subscription ownership (`apps/api/src/features/reminders/`)
 - Content Security Policy and security headers (`apps/web/content-security-policy.ts`, `apps/api/src/server.ts`, `apps/api/src/app.ts`)

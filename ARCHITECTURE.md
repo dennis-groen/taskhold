@@ -13,7 +13,7 @@ env.ts                    environment, validated with zod at startup
 db/                       Postgres pool and transaction() (db.ts), column types, migrations at start,
                           schema.ts (re-exports every feature's *.table.ts)
 lib/                      infrastructure that knows no feature: AppError, error handler, validate(), logger,
-                          wide events, the push sender
+                          wide events, the push sender, encryption at rest
 features/<name>/          one folder per feature; AGENTS.md lists them. For example:
   households/
     households.routes.ts      HTTP: routes, input validation, status codes
@@ -48,7 +48,7 @@ Requests flow `routes → service → repo → database`, never backwards.
 - A feature may call another feature's service, never its repo or routes. Services also call `announce()` from `live/live-changes.ts`. `viewer` uses `auth` and `households` this way, `chores`, `shopping` and `house-info` write through `householdsService.householdWrites()`, which runs the write for a member only, in one transaction that holds the household so nobody leaves meanwhile, and announces it on commit. Reads ask `householdsService.getMembershipOf()`. `todos` moves a to-do to chores inside `choresService.writeChores()` with `choresService.createChoreIn()`.
 - Data that belongs to a household is always queried with the household id in the `WHERE` clause, so an id from another household reads as missing (404) and never leaks.
 - Table files may import other features' tables, because foreign keys cross features.
-- The one repo that writes other features' tables is `demo.repo.ts`: it seeds a demo household with backdated history (which no service would accept) and deletes a whole demo when it ends. What a visitor does inside the demo goes through the usual services.
+- The one repo that writes other features' tables is `demo.repo.ts`: it seeds a demo household with backdated history (which no service would accept) and deletes a whole demo when it ends. What a visitor does inside the demo goes through the usual services. It stores House info through `house-info/sealed-fields.ts`, like `house-info.repo.ts`, so the seeded entries are encrypted too. It stores House info through `house-info/sealed-fields.ts`, like `house-info.repo.ts`, so the seeded entries are encrypted too.
 - Each feature mounts under its own path in `app.ts`. A feature that needs a signed-in user builds its router with `protectedRouter()`, so every route in it returns 401 without a session and 403 for a state-changing request from another origin (`lib/same-origin.ts`).
 - When a rule depends on other rows (the last member leaving deletes the household, the owner leaving hands over ownership), the service locks the parent row first (`householdsRepo.lockHousehold`) and re-reads under the lock. Concurrent requests then run one after another instead of acting on stale reads.
 - DB-specific error handling stays in the repo: it turns a constraint conflict into a plain result (`null` or `false`) that the service can act on, using `onConflictDoNothing`, or a savepoint plus `db/pg-errors.ts` where an insert can't skip conflicts.

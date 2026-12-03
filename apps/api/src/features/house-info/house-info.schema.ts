@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import { instantSchema } from "../../db/zod.ts";
+import { PHONE_CHARACTERS } from "./entry-lines.ts";
 
 const required = (max: number, empty: string) =>
   z.string().trim().min(1, empty).max(max, `Keep it under ${max} characters.`);
@@ -33,7 +34,7 @@ const contactFields = z.object({
     .string()
     .trim()
     .max(40, "Keep it under 40 characters.")
-    .regex(/^[0-9+()\-.\s*#]*$/, "Use only digits, spaces and + ( ) - . * #."),
+    .regex(PHONE_CHARACTERS, "Use only digits, spaces and + ( ) - . * #."),
 });
 
 const noteFields = z.object({

@@ -1,6 +1,8 @@
 // What's typed into the entry form, one draft shape for every kind, turned into the entry's content
 // on Save. The API checks the same rules (house-info.schema.ts); these catch them before the sheet
 // closes, since a change the API refuses later rolls back and loses what was typed.
+import { PHONE_CHARACTERS } from "@taskhold/api/entry-lines";
+
 import type { EntryContent, EntryKind } from "./house-info.api.ts";
 
 export type WifiSecurity = "WPA" | "WEP" | "nopass";
@@ -48,8 +50,8 @@ export function draftFrom(kind: EntryKind, entry?: EntryContent): EntryDraft {
 
 const t = (value: string) => value.trim();
 
-// The same characters house-info.schema.ts accepts in a phone number
-const PHONE = /^[0-9+()\-.\s*#]*$/;
+/** Whether a phone number has something for its call button to ring */
+export const canRing = (phone: string) => /\d/.test(phone);
 
 /** What's wrong, and the field to fix it in */
 export type DraftError = { error: string; field: keyof EntryDraft };
@@ -92,7 +94,7 @@ export function contentFrom(
       };
     case "contact":
       if (!t(draft.name)) return { error: "Write who it is.", field: "name" };
-      if (!PHONE.test(draft.phone)) {
+      if (!PHONE_CHARACTERS.test(draft.phone)) {
         return {
           error: "Use only digits, spaces and + ( ) - . * # in the phone number.",
           field: "phone",
@@ -100,7 +102,7 @@ export function contentFrom(
       }
       // Or its call button rings nothing. Only here, like the Wi-Fi password: older apps may
       // have sent one without digits
-      if (t(draft.phone) && !/\d/.test(draft.phone)) {
+      if (t(draft.phone) && !canRing(draft.phone)) {
         return { error: "Write a phone number with digits in it.", field: "phone" };
       }
       return {

@@ -5,8 +5,8 @@
 import { and, asc, count, eq } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
-import { seal, unseal } from "../../lib/encryption.ts";
 import { houseInfoEntry } from "./house-info.table.ts";
+import { openFields, sealFields, type EntryRef } from "./sealed-fields.ts";
 
 export type EntryRecord = {
   id: string;
@@ -17,8 +17,6 @@ export type EntryRecord = {
   updatedAt: Temporal.Instant;
   createdAt: Temporal.Instant;
 };
-
-type EntryRef = { householdId: string; entryId: string };
 
 export type EntryValues = {
   kind: string;
@@ -42,25 +40,14 @@ const columns = {
 const inHousehold = (ref: EntryRef) =>
   and(eq(houseInfoEntry.id, ref.entryId), eq(houseInfoEntry.householdId, ref.householdId));
 
-// Binds sealed fields to their row: copied to another entry or household, they won't open
-const sealedFor = (ref: EntryRef) => `house_info_entry:${ref.householdId}:${ref.entryId}`;
-
-function sealFields(ref: EntryRef, fields: unknown): string {
-  return seal(JSON.stringify(fields), sealedFor(ref));
-}
-
 function opened(
   householdId: string,
   { sealedFields, ...row }: Omit<EntryRecord, "fields"> & { sealedFields: string },
 ): EntryRecord {
-  const fields: unknown = JSON.parse(
-    unseal(sealedFields, sealedFor({ householdId, entryId: row.id })),
-  );
-  return { ...row, fields };
+  return { ...row, fields: openFields({ householdId, entryId: row.id }, sealedFields) };
 }
 
-/** The row an entry is stored as, its fields sealed. For inserts outside this file (the demo seed). */
-export function entryRow({ fields, ...values }: NewEntry) {
+function entryRow({ fields, ...values }: NewEntry) {
   const ref = { householdId: values.householdId, entryId: values.id };
   return { ...values, sealedFields: sealFields(ref, fields) };
 }
