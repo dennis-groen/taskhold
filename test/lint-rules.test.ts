@@ -2,7 +2,7 @@
 // copy of the folder layout, so a rule that stops firing (a pattern dropped from an override, a
 // regex oxlint can't parse, a glob that no longer matches) fails here instead of going quiet.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -126,6 +126,21 @@ const PROBES: Probe[] = [
     line: `import { todosService } from "../features/todos/todos.service.ts";`,
     expect: "Shared code can't depend on a feature.",
   },
+  {
+    file: `${API}/lib/probe.ts`,
+    line: `export const envVal = process.env.FOO;`,
+    expect: "Read environment variables from apps/api/src/env.ts, which validates them at startup.",
+  },
+  {
+    file: `${API}/lib/probe.ts`,
+    line: `console.log("debug");`,
+    expect: "Unexpected console statement",
+  },
+  {
+    file: `${API}/env.ts`,
+    line: `export const envVal = process.env.FOO;`,
+    expect: null,
+  },
 
   // API files the web app bundles
   {
@@ -143,6 +158,40 @@ const PROBES: Probe[] = [
   // Web shared code
   {
     file: `${WEB}/lib/probe.ts`,
+    line: `export const now = new Date();`,
+    expect:
+      "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations.",
+  },
+  {
+    file: `${WEB}/lib/probe.ts`,
+    line: `export const saved = localStorage.getItem("k");`,
+    expect:
+      "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage.",
+  },
+  {
+    file: `${WEB}/lib/probe.ts`,
+    line: `export const winSaved = window.localStorage.getItem("k");`,
+    expect:
+      "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage.",
+  },
+  {
+    file: `${WEB}/lib/probe.ts`,
+    line: `export const globalSaved = globalThis.localStorage.getItem("k");`,
+    expect:
+      "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage.",
+  },
+  {
+    file: `${WEB}/lib/probe.ts`,
+    line: `// oxlint-disable-next-line no-console`,
+    expect: "is not in lint/allowed-directives.json for this file.",
+  },
+  {
+    file: `${WEB}/lib/device-storage.ts`,
+    line: `export const saved = localStorage.getItem("k");`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/lib/device-storage.ts`,
     line: `export const now = new Date();`,
     expect:
       "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations.",
@@ -319,6 +368,7 @@ let diagnostics: Diagnostic[] = [];
 
 beforeAll(() => {
   tree = mkdtempSync(path.join(tmpdir(), "taskhold-lint-rules-"));
+  cpSync(path.join(ROOT, "lint"), path.join(tree, "lint"), { recursive: true });
   // Type-aware rules need the real tsconfigs and aren't what this test is about
   writeFileSync(
     path.join(tree, ".oxlintrc.json"),

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { readStorage, removeStorage, writeStorage } from "@/lib/device-storage.ts";
 import { syncStatusBar, ThemeContext, type Theme, type ThemeChoice } from "@/lib/theme.ts";
 
 // Must match the inline script in index.html, which applies the theme before the first paint
@@ -22,12 +23,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // "system" forgets the pick, so the device's setting leads again (index.html reads the same key)
   function setChoice(next: ThemeChoice) {
     setChosen(next === "system" ? null : next);
-    try {
-      if (next === "system") localStorage.removeItem(STORAGE_KEY);
-      else localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Storage blocked (e.g. some private windows): the choice lasts until the page reloads
-    }
+    if (next === "system") removeStorage(STORAGE_KEY);
+    else writeStorage(STORAGE_KEY, next);
   }
 
   return (
@@ -36,12 +33,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 function readChoice(): Theme | null {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === "light" || stored === "dark" ? stored : null;
-  } catch {
-    return null;
-  }
+  const stored = readStorage(STORAGE_KEY);
+  return stored === "light" || stored === "dark" ? stored : null;
 }
 
 function readSystemTheme(): Theme {

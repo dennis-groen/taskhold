@@ -67,7 +67,6 @@ export function EntryCard({
         {entry.lines.map((line, index) => (
           <CopyLine
             // Lines don't change order within an entry, and a newer kind may repeat a label
-            // oxlint-disable-next-line react/no-array-index-key -- see above
             key={index}
             line={line}
             call={phone && line.value === phone ? phone : undefined}

@@ -1,5 +1,6 @@
 // What's new: short notes about changes people can see, shown once per device after it switches to
 // the new version that has them. Glossary: "What's new".
+import { readStorage, writeStorage } from "./device-storage.ts";
 
 /** The newest entry this device has seen, "" if it saw the list while it was empty */
 const STORAGE_KEY = "taskhold-whats-new-seen";
@@ -78,11 +79,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
  * be read or written (private browsing) shows nothing rather than the same toast every start.
  */
 export function takeWhatsNew(): WhatsNewEntry[] {
-  try {
-    const { unseen, seen } = whatsNewOnStart(localStorage.getItem(STORAGE_KEY), WHATS_NEW);
-    localStorage.setItem(STORAGE_KEY, seen);
-    return unseen;
-  } catch {
-    return [];
-  }
+  const { unseen, seen } = whatsNewOnStart(readStorage(STORAGE_KEY), WHATS_NEW);
+  return writeStorage(STORAGE_KEY, seen) ? unseen : [];
 }

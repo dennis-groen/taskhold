@@ -180,7 +180,7 @@ describe("adding a chore", () => {
       expect(api.createChore).toHaveBeenCalledExactlyOnceWith({
         ...asInput(bins),
         assigneeId: "sam",
-        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
       }),
     );
     expect(queryClient.getQueryData(choresQuery().queryKey)?.[0]?.assignee).toEqual(sam);

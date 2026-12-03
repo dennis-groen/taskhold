@@ -1,8 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "options": {
-    "typeAware": true
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
   },
+  "jsPlugins": ["./lint/local.js"],
   "plugins": ["typescript", "unicorn", "oxc", "import"],
   "categories": {
     "correctness": "error",
@@ -13,32 +15,103 @@
   },
   "ignorePatterns": ["**/routeTree.gen.ts"],
   "rules": {
+    // Every lint-disable or TS-suppression directive must be registered with a reason
+    "local/allowed-directives": ["error", { "allowlist": "lint/allowed-directives.json" }],
+    // A disable directive must name the rule it silences (a bare one would silence allowed-directives)
+    "unicorn/no-abusive-eslint-disable": "error",
     // Named exports keep one name per thing across every import
     "import/no-default-export": "error",
     // A cycle between modules breaks at load time, with a binding read before it's set
     "import/no-cycle": "error",
-    // Both apps use the Temporal API for dates and times (see ARCHITECTURE.md)
+    // Exhaustive switches catch new union/enum variants at compile time
+    "typescript/switch-exhaustiveness-check": "error",
+    // Conflicts with exhaustive switches without a dummy default; tsc checks return paths
+    "typescript/consistent-return": "off",
+    // Promises must be awaited, handled, or explicitly marked void; throw real Errors
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/only-throw-error": "error",
+    // Keep types sound: no explicit any, no non-null assertions, no unchecked any flow
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    // Global APIs have one owner (see ARCHITECTURE.md)
     "no-restricted-globals": [
       "error",
       {
         "name": "Date",
         "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+      },
+      {
+        "name": "localStorage",
+        "message": "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage."
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "window",
+        "property": "localStorage",
+        "message": "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage."
+      },
+      {
+        "object": "globalThis",
+        "property": "localStorage",
+        "message": "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage."
       }
     ],
     "complexity": ["error", { "max": 15, "variant": "modified" }]
   },
   "overrides": [
     {
-      // Tool configs must export a default
-      "files": ["**/*.config.ts"],
+      // Tool configs and the local oxlint plugin must export a default
+      "files": ["**/*.config.ts", "lint/local.js"],
       "rules": {
         "import/no-default-export": "off"
       }
     },
     {
-      "files": ["apps/api/**", "test/**"],
+      "files": ["apps/api/**", "test/**", "lint/**"],
       "env": {
         "node": true
+      }
+    },
+    {
+      // Plain JS files (local oxlint plugin, scripts, service worker) run without TypeScript types
+      "files": ["**/*.js", "**/*.mjs"],
+      "rules": {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    },
+    {
+      // API runtime code reads env through env.ts and logs through logger / annotate()
+      "files": ["apps/api/src/**"],
+      "rules": {
+        "no-console": "error",
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "process",
+            "property": "env",
+            "message": "Read environment variables from apps/api/src/env.ts, which validates them at startup."
+          }
+        ]
+      }
+    },
+    {
+      // The one file that parses and validates process.env at startup
+      "files": ["apps/api/src/env.ts"],
+      "rules": {
+        "no-restricted-properties": "off"
       }
     },
     {
@@ -46,6 +119,19 @@
       "files": ["apps/api/src/features/auth/auth.table.ts"],
       "rules": {
         "no-restricted-globals": "off"
+      }
+    },
+    {
+      // The one module that touches localStorage directly (still keeps Date banned)
+      "files": ["apps/web/src/lib/device-storage.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Date",
+            "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+          }
+        ]
       }
     },
 
@@ -665,8 +751,17 @@
       }
     },
     {
-      // TanStack route files export `Route`, shadcn components export variants
-      "files": ["apps/web/src/routes/**", "apps/web/**/components/ui/**"],
+      // TanStack route files export `Route` and throw `redirect(...)` from loaders/beforeLoad
+      "files": ["apps/web/src/routes/**"],
+      "plugins": ["react"],
+      "rules": {
+        "react/only-export-components": "off",
+        "typescript/only-throw-error": "off"
+      }
+    },
+    {
+      // shadcn components export variants
+      "files": ["apps/web/**/components/ui/**"],
       "plugins": ["react"],
       "rules": {
         "react/only-export-components": "off"

@@ -388,27 +388,28 @@ function KindFields({
           />
         </>
       );
+    case "note":
+      return (
+        <>
+          <TextField
+            label="Title"
+            value={draft.title}
+            onChange={(title) => set({ title })}
+            {...field("title")}
+            maxLength={60}
+            placeholder="Topping up the boiler"
+          />
+          <TextField
+            label="Note"
+            value={draft.text}
+            onChange={(text) => set({ text })}
+            {...field("text")}
+            maxLength={2000}
+            multiline
+          />
+        </>
+      );
   }
-  return (
-    <>
-      <TextField
-        label="Title"
-        value={draft.title}
-        onChange={(title) => set({ title })}
-        {...field("title")}
-        maxLength={60}
-        placeholder="Topping up the boiler"
-      />
-      <TextField
-        label="Note"
-        value={draft.text}
-        onChange={(text) => set({ text })}
-        {...field("text")}
-        maxLength={2000}
-        multiline
-      />
-    </>
-  );
 }
 
 function TextField({

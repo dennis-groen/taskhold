@@ -251,7 +251,10 @@ export function listEntry(
             changes: { quantity: outcome.item.quantity },
           });
       }
-      default:
+      case "already-there":
+      case "clash":
+      case "taken-off":
+      case "ticked-again":
         return null;
     }
   }
@@ -384,7 +387,10 @@ function outcomeItemId(outcome: Outcome): string | null {
     case "unticked":
     case "amount-set":
       return outcome.item.id;
-    default:
+    case "already-there":
+    case "clash":
+    case "taken-off":
+    case "ticked-again":
       return null;
   }
 }

@@ -3,18 +3,15 @@
 // data-ticks on <html>.
 import { useSyncExternalStore } from "react";
 
+import { readStorage, writeStorage } from "./device-storage.ts";
+
 export type TickSide = "right" | "left";
 
 const KEY = "taskhold:ticks";
 const listeners = new Set<() => void>();
 
 function read(): TickSide {
-  try {
-    return localStorage.getItem(KEY) === "left" ? "left" : "right";
-  } catch {
-    // Storage blocked (private mode): the default
-    return "right";
-  }
+  return readStorage(KEY) === "left" ? "left" : "right";
 }
 
 /** Puts the setting on <html>; call once at startup, before the first paint */
@@ -34,11 +31,8 @@ export function useTickSide(): [TickSide, (side: TickSide) => void] {
     (): TickSide => "right",
   );
   function set(next: TickSide) {
-    try {
-      localStorage.setItem(KEY, next);
-    } catch {
-      // Not kept, but still applies until the app is closed
-    }
+    // When storage is blocked, the choice still applies until the app is closed
+    writeStorage(KEY, next);
     applyTickSide(next);
     for (const listener of listeners) listener();
   }

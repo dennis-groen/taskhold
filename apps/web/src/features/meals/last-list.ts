@@ -1,22 +1,15 @@
 // The shopping list this device last sent a meal's ingredients to, offered first next time. Kept
 // on this device only, like the other choices a phone remembers.
+import { readStorage, writeStorage } from "@/lib/device-storage.ts";
+
 const KEY = "taskhold:meals-list";
 
 export function lastListId(): string | null {
-  try {
-    return localStorage.getItem(KEY);
-  } catch {
-    // Storage blocked (private mode): nothing remembered
-    return null;
-  }
+  return readStorage(KEY);
 }
 
 export function rememberList(listId: string): void {
-  try {
-    localStorage.setItem(KEY, listId);
-  } catch {
-    // Not kept; the lists show in their usual order next time
-  }
+  writeStorage(KEY, listId);
 }
 
 /** The lists with the one last sent to first, the rest as they were */

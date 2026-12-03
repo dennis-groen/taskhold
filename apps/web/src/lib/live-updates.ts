@@ -10,7 +10,7 @@ import { useEffect } from "react";
  */
 export type LiveMessage = Topic | "resync" | "down";
 
-const MESSAGES = new Set<string>([...TOPICS, "resync"]);
+const STREAM_MESSAGES: readonly LiveMessage[] = [...TOPICS, "resync"];
 
 // The browser gives up on a stream the server refused (e.g. 401 after the session expired)
 const RETRY_AFTER_REFUSAL = Temporal.Duration.from({ seconds: 30 });
@@ -41,9 +41,9 @@ export function useLiveUpdates(onMessage: (message: LiveMessage) => void) {
           // The first connection comes with freshly loaded pages; after that, catch up
           if (connectedBefore) onMessage("resync");
           connectedBefore = true;
-        } else if (MESSAGES.has(event.data)) {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked against MESSAGES
-          onMessage(event.data as LiveMessage);
+        } else {
+          const message = STREAM_MESSAGES.find((candidate) => candidate === event.data);
+          if (message) onMessage(message);
         }
       });
       source.addEventListener("error", () => {

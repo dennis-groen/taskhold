@@ -57,4 +57,5 @@ export async function checkForNewVersion(): Promise<NewVersionCheck> {
 }
 
 /** When this version was built, to tell versions apart; set by vite.config.ts */
-export const BUILT_AT: string | undefined = import.meta.env.VITE_BUILT_AT;
+const rawBuiltAt: unknown = import.meta.env.VITE_BUILT_AT;
+export const BUILT_AT: string | undefined = typeof rawBuiltAt === "string" ? rawBuiltAt : undefined;

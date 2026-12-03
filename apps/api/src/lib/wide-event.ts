@@ -61,8 +61,10 @@ export function appendToEvent(group: string, list: string, item: unknown): boole
   const event = storage.getStore();
   if (!event) return false;
   const fields = event[group];
-  const existing = typeof fields === "object" && fields !== null ? Reflect.get(fields, list) : [];
-  annotate(group, { [list]: [...(Array.isArray(existing) ? existing : []), item] });
+  const existing: unknown =
+    typeof fields === "object" && fields !== null ? Reflect.get(fields, list) : [];
+  const items: unknown[] = Array.isArray(existing) ? existing : [];
+  annotate(group, { [list]: [...items, item] });
   return true;
 }
 

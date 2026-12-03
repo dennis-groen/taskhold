@@ -36,8 +36,9 @@ function secretOf(entry: Entry): string {
       return `the ${entry.title} code`;
     case "note":
       return `the note “${entry.title}”`;
+    case "contact":
+      return entry.title;
   }
-  return entry.title;
 }
 
 function changedBefore(entry: Entry, instant: Temporal.Instant): boolean {
