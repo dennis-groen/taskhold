@@ -137,6 +137,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @taskhold/web test:browser:ci
       # Against the image started above, instead of the one Playwright builds locally
       - run: pnpm test:e2e
         env:

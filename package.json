@@ -19,6 +19,7 @@
     "test": "pnpm --recursive run test",
     "test:api": "pnpm --filter @taskhold/api test",
     "test:web": "pnpm --filter @taskhold/web test",
+    "test:browser": "pnpm --filter @taskhold/web test:browser",
     "test:invariants": "vitest run --config vitest.config.ts",
     "test:ci": "pnpm test:invariants && pnpm --recursive run test:ci",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
