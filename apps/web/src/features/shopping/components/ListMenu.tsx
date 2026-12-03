@@ -49,11 +49,17 @@ export function ListMenu({
         onSlab={onSlab}
         className={className}
         items={[
-          { label: "Rename list", icon: PencilSimpleIcon, onSelect: () => setRenaming(true) },
           {
-            label: "Delete list…",
+            group: "edit",
+            label: "Rename list",
+            icon: PencilSimpleIcon,
+            onSelect: () => setRenaming(true),
+          },
+          {
+            group: "danger",
+            label: "Delete list",
             icon: TrashIcon,
-            danger: true,
+            opensDialog: true,
             onSelect: () => setDeleting(true),
           },
         ]}
