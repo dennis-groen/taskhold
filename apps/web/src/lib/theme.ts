@@ -21,7 +21,7 @@ export function useTheme(): ThemeContextValue {
 }
 
 /** The shell sections with their own colour (styles/globals.css, data-area) */
-export type ShellArea = "shop" | "chores" | "todos" | "home";
+export type ShellArea = "shop" | "chores" | "meals" | "todos" | "home";
 
 /**
  * Paints the phone's status bar the colour at the top of the screen: the section's slab inside a

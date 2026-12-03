@@ -27,6 +27,7 @@ import { Route as HouseholdHouseholdNotificationsRouteImport } from './routes/_h
 import { Route as HouseholdHouseholdWhatsNewRouteImport } from './routes/_household/household/whats-new'
 import { Route as HouseholdListsIndexRouteImport } from './routes/_household/lists/index'
 import { Route as HouseholdListsListIdRouteImport } from './routes/_household/lists/$listId'
+import { Route as HouseholdMealsIndexRouteImport } from './routes/_household/meals/index'
 import { Route as HouseholdPersonalIndexRouteImport } from './routes/_household/personal/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -122,6 +123,11 @@ const HouseholdListsListIdRoute = HouseholdListsListIdRouteImport.update({
   path: '/lists/$listId',
   getParentRoute: () => HouseholdRoute,
 } as any)
+const HouseholdMealsIndexRoute = HouseholdMealsIndexRouteImport.update({
+  id: '/meals/',
+  path: '/meals/',
+  getParentRoute: () => HouseholdRoute,
+} as any)
 const HouseholdPersonalIndexRoute = HouseholdPersonalIndexRouteImport.update({
   id: '/personal/',
   path: '/personal/',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/chores/': typeof HouseholdChoresIndexRoute
   '/household/': typeof HouseholdHouseholdIndexRoute
   '/lists/': typeof HouseholdListsIndexRoute
+  '/meals/': typeof HouseholdMealsIndexRoute
   '/personal/': typeof HouseholdPersonalIndexRoute
 }
 export interface FileRoutesByTo {
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/chores': typeof HouseholdChoresIndexRoute
   '/household': typeof HouseholdHouseholdIndexRoute
   '/lists': typeof HouseholdListsIndexRoute
+  '/meals': typeof HouseholdMealsIndexRoute
   '/personal': typeof HouseholdPersonalIndexRoute
 }
 export interface FileRoutesById {
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/_household/chores/': typeof HouseholdChoresIndexRoute
   '/_household/household/': typeof HouseholdHouseholdIndexRoute
   '/_household/lists/': typeof HouseholdListsIndexRoute
+  '/_household/meals/': typeof HouseholdMealsIndexRoute
   '/_household/personal/': typeof HouseholdPersonalIndexRoute
 }
 export interface FileRouteTypes {
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/chores/'
     | '/household/'
     | '/lists/'
+    | '/meals/'
     | '/personal/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/chores'
     | '/household'
     | '/lists'
+    | '/meals'
     | '/personal'
   id:
     | '__root__'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_household/chores/'
     | '/_household/household/'
     | '/_household/lists/'
+    | '/_household/meals/'
     | '/_household/personal/'
   fileRoutesById: FileRoutesById
 }
@@ -387,6 +399,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HouseholdListsListIdRouteImport
       parentRoute: typeof HouseholdRoute
     }
+    '/_household/meals/': {
+      id: '/_household/meals/'
+      path: '/meals'
+      fullPath: '/meals/'
+      preLoaderRoute: typeof HouseholdMealsIndexRouteImport
+      parentRoute: typeof HouseholdRoute
+    }
     '/_household/personal/': {
       id: '/_household/personal/'
       path: '/personal'
@@ -409,6 +428,7 @@ interface HouseholdRouteChildren {
   HouseholdChoresIndexRoute: typeof HouseholdChoresIndexRoute
   HouseholdHouseholdIndexRoute: typeof HouseholdHouseholdIndexRoute
   HouseholdListsIndexRoute: typeof HouseholdListsIndexRoute
+  HouseholdMealsIndexRoute: typeof HouseholdMealsIndexRoute
   HouseholdPersonalIndexRoute: typeof HouseholdPersonalIndexRoute
 }
 
@@ -424,6 +444,7 @@ const HouseholdRouteChildren: HouseholdRouteChildren = {
   HouseholdChoresIndexRoute: HouseholdChoresIndexRoute,
   HouseholdHouseholdIndexRoute: HouseholdHouseholdIndexRoute,
   HouseholdListsIndexRoute: HouseholdListsIndexRoute,
+  HouseholdMealsIndexRoute: HouseholdMealsIndexRoute,
   HouseholdPersonalIndexRoute: HouseholdPersonalIndexRoute,
 }
 

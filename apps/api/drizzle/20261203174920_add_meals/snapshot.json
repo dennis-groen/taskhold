@@ -1,0 +1,684 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "49fd59ea-b671-4ba4-ac38-009e4d6f7297",
+  "prevIds": [
+    "9232b893-0109-4123-8101-c07e724c57f2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meal"
+      ],
+      "writes": [
+        "s|tbl|public.meal",
+        "n|tbl|public.meal",
+        "e|tbl|public.meal",
+        "n|rel|public.meal",
+        "n|type|public.meal",
+        "n|rel|public.meal_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "planned_meal"
+      ],
+      "writes": [
+        "s|tbl|public.planned_meal",
+        "n|tbl|public.planned_meal",
+        "e|tbl|public.planned_meal",
+        "n|rel|public.planned_meal",
+        "n|type|public.planned_meal",
+        "n|rel|public.planned_meal_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meal",
+        "meal_householdId_nameKey_idx"
+      ],
+      "writes": [
+        "s|idx|public.meal_householdId_nameKey_idx",
+        "n|idx|public.meal_householdId_nameKey_idx",
+        "e|idx|public.meal_householdId_nameKey_idx",
+        "n|rel|public.meal_householdId_nameKey_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meal",
+        "n|sch|public",
+        "n|col|public.meal.household_id",
+        "n|col|public.meal.name_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "planned_meal",
+        "planned_meal_householdId_day_idx"
+      ],
+      "writes": [
+        "s|idx|public.planned_meal_householdId_day_idx",
+        "n|idx|public.planned_meal_householdId_day_idx",
+        "e|idx|public.planned_meal_householdId_day_idx",
+        "n|rel|public.planned_meal_householdId_day_idx"
+      ],
+      "reads": [
+        "n|tbl|public.planned_meal",
+        "n|sch|public",
+        "n|col|public.planned_meal.household_id",
+        "n|col|public.planned_meal.day"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "planned_meal",
+        "planned_meal_mealId_idx"
+      ],
+      "writes": [
+        "s|idx|public.planned_meal_mealId_idx",
+        "n|idx|public.planned_meal_mealId_idx",
+        "e|idx|public.planned_meal_mealId_idx",
+        "n|rel|public.planned_meal_mealId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.planned_meal",
+        "n|sch|public",
+        "n|col|public.planned_meal.meal_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meal"
+      ],
+      "writes": [
+        "s|fk|public.meal.meal_household_id_household_id_fkey",
+        "n|fk|public.meal.meal_household_id_household_id_fkey",
+        "e|fk|public.meal.meal_household_id_household_id_fkey",
+        "n|con|public.meal.meal_household_id_household_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meal",
+        "n|sch|public",
+        "n|tbl|public.household",
+        "n|sch|public",
+        "n|col|public.meal.household_id",
+        "n|col|public.household.id",
+        "e|uniqueness|public.household.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "planned_meal"
+      ],
+      "writes": [
+        "s|fk|public.planned_meal.planned_meal_household_id_household_id_fkey",
+        "n|fk|public.planned_meal.planned_meal_household_id_household_id_fkey",
+        "e|fk|public.planned_meal.planned_meal_household_id_household_id_fkey",
+        "n|con|public.planned_meal.planned_meal_household_id_household_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.planned_meal",
+        "n|sch|public",
+        "n|tbl|public.household",
+        "n|sch|public",
+        "n|col|public.planned_meal.household_id",
+        "n|col|public.household.id",
+        "e|uniqueness|public.household.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "planned_meal"
+      ],
+      "writes": [
+        "s|fk|public.planned_meal.planned_meal_meal_id_meal_id_fkey",
+        "n|fk|public.planned_meal.planned_meal_meal_id_meal_id_fkey",
+        "e|fk|public.planned_meal.planned_meal_meal_id_meal_id_fkey",
+        "n|con|public.planned_meal.planned_meal_meal_id_meal_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.planned_meal",
+        "n|sch|public",
+        "n|tbl|public.meal",
+        "n|sch|public",
+        "n|col|public.planned_meal.meal_id",
+        "n|col|public.meal.id",
+        "e|uniqueness|public.meal.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "planned_meal"
+      ],
+      "writes": [
+        "s|fk|public.planned_meal.planned_meal_cook_id_user_id_fkey",
+        "n|fk|public.planned_meal.planned_meal_cook_id_user_id_fkey",
+        "e|fk|public.planned_meal.planned_meal_cook_id_user_id_fkey",
+        "n|con|public.planned_meal.planned_meal_cook_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.planned_meal",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.planned_meal.cook_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "meal",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "planned_meal",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "household_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "name_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "ingredients",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "forgotten_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "household_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "meal_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "cook_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "cook_set_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "meal_householdId_nameKey_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "household_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_householdId_day_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "household_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "day",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_mealId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "meal_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "meal_household_id_household_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "household_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "household",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_household_id_household_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "household_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "household",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_meal_id_meal_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "meal_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "meal",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_cook_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "cook_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meal",
+        "name": "meal_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

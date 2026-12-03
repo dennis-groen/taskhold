@@ -39,6 +39,7 @@ export {
   EyeIcon,
   EyeSlashIcon,
   FishSimpleIcon,
+  ForkKnifeIcon,
   HandPointingIcon,
   HandSoapIcon,
   HouseIcon,

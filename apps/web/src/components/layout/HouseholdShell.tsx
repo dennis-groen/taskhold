@@ -6,6 +6,7 @@ import { ConnectionStatus } from "@/components/ConnectionStatus.tsx";
 import {
   BasketIcon,
   BroomIcon,
+  ForkKnifeIcon,
   HouseIcon,
   ListChecksIcon,
   LockIcon,
@@ -34,6 +35,7 @@ type NavItem = {
 const AREA_DOT: Record<ShellArea, string> = {
   shop: "bg-(--shop-slab)",
   chores: "bg-(--cho-slab)",
+  meals: "bg-(--meal-slab)",
   todos: "bg-(--todo-slab) dark:bg-foreground",
   home: "bg-(--home-slab)",
 };
@@ -49,13 +51,14 @@ export type RailInfo = {
 const NAV: NavItem[] = [
   { to: "/lists", label: "Shopping", icon: BasketIcon, area: "shop" },
   { to: "/chores", label: "Chores", icon: BroomIcon, area: "chores" },
+  { to: "/meals", label: "Meals", icon: ForkKnifeIcon, area: "meals" },
   { to: "/personal", label: "To-dos", icon: ListChecksIcon, area: "todos", private: true },
   { to: "/household", label: "Household", icon: HouseIcon, area: "home", alsoOn: ["/invite"] },
 ];
 
 /**
  * Frame for people in a household. On phones, one dock under the thumb: the add field for the
- * section you're in, over four tabs. On wide screens a sidebar holds both. The section colours the
+ * section you're in, over five tabs. On wide screens a sidebar holds both. The section colours the
  * whole app while you're in it (styles/globals.css, data-area), status bar included.
  *
  * With `foldAddOnScroll`, scrolling down folds the phone dock's add field into a + beside the tabs,
@@ -207,7 +210,10 @@ export function HouseholdShell({
           <ul
             className={cn(
               "grid h-14 transition-[grid-template-columns,margin] duration-240 ease-(--ease-in-out) motion-reduce:transition-none",
-              folded ? "grid-cols-[1fr_1fr_1fr_1fr_3.5rem]" : "grid-cols-[1fr_1fr_1fr_1fr_0rem]",
+              // One column per tab, plus the + the add field folds into
+              folded
+                ? "grid-cols-[repeat(5,minmax(0,1fr))_3.5rem]"
+                : "grid-cols-[repeat(5,minmax(0,1fr))_0rem]",
               addButton && !folded && "mt-0.5",
             )}
           >

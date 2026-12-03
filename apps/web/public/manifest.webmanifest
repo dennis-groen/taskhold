@@ -42,6 +42,12 @@
       "url": "/chores"
     },
     {
+      "name": "Meals",
+      "short_name": "Meals",
+      "description": "This week's lunches",
+      "url": "/meals"
+    },
+    {
       "name": "To-dos",
       "short_name": "To-dos",
       "description": "Your private to-dos",

@@ -24,6 +24,7 @@ import {
   type Household,
   type SavedHousehold,
 } from "@/features/households/households.api.ts";
+import { MealDock } from "@/features/meals/components/MealDock.tsx";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
 import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
@@ -115,6 +116,7 @@ function HouseholdLayout() {
 function useShellArea(): ShellArea {
   const matchRoute = useMatchRoute();
   if (matchRoute({ to: "/chores", fuzzy: true })) return "chores";
+  if (matchRoute({ to: "/meals", fuzzy: true })) return "meals";
   if (matchRoute({ to: "/personal", fuzzy: true })) return "todos";
   if (matchRoute({ to: "/household", fuzzy: true }) || matchRoute({ to: "/invite", fuzzy: true })) {
     return "home";
@@ -133,6 +135,7 @@ function dockAdd(
 ): ReactNode {
   if (area === "chores") return <JotButton label="Add a chore" onClick={() => onAdd("chore")} />;
   if (area === "todos") return <JotButton label="Jot a to-do" onClick={() => onAdd("todo")} />;
+  if (area === "meals") return <MealDock />;
   if (area === "shop") return <ShopDock viewer={viewer} />;
   return null;
 }

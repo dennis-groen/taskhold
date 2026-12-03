@@ -205,7 +205,7 @@
 
 /*
  * taskhold's palette. Warm neutrals and one colour per area: basil for shopping, cobalt for
- * chores, yolk for the household. To-dos are graphite, because colour means shared and graphite
+ * chores, terracotta for meals, yolk for the household. To-dos are graphite, because colour means shared and graphite
  * means only you. The shell sets data-area on <html>; --primary and friends follow it, so every
  * button, tick and sheet takes the area's colour, portals included.
  */
@@ -266,6 +266,14 @@
   --cho-btn-on: #ffffff;
   --cho-tab: #2f4cf2;
   --cho-tab-on: #ffffff;
+  --meal-slab: #b4462b;
+  --meal-on: #ffffff;
+  --meal-fg: #b0432a;
+  --meal-tint: #f7e6de;
+  --meal-btn: #b4462b;
+  --meal-btn-on: #ffffff;
+  --meal-tab: #b4462b;
+  --meal-tab-on: #ffffff;
   --todo-slab: #1e2024;
   --todo-on: #ffffff;
   --todo-fg: #18191c;
@@ -339,6 +347,12 @@
   --cho-btn: #4b5ed0;
   --cho-tab: #93a3ff;
   --cho-tab-on: #0d0e10;
+  --meal-slab: #8c4532;
+  --meal-fg: #ff9f82;
+  --meal-tint: #2c1a14;
+  --meal-btn: #a8533c;
+  --meal-tab: #ff9f82;
+  --meal-tab-on: #0d0e10;
   --todo-slab: #303237;
   --todo-fg: #f2f2f0;
   --todo-tint: #202226;
@@ -378,6 +392,16 @@
   --area-btn-on: var(--cho-btn-on);
   --area-tab: var(--cho-tab);
   --area-tab-on: var(--cho-tab-on);
+}
+:root[data-area="meals"] {
+  --area-slab: var(--meal-slab);
+  --area-on: var(--meal-on);
+  --area-fg: var(--meal-fg);
+  --area-tint: var(--meal-tint);
+  --area-btn: var(--meal-btn);
+  --area-btn-on: var(--meal-btn-on);
+  --area-tab: var(--meal-tab);
+  --area-tab-on: var(--meal-tab-on);
 }
 :root[data-area="todos"] {
   --area-slab: var(--todo-slab);

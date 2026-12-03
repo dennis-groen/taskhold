@@ -273,6 +273,7 @@
         "apps/api/src/features/house-info/entry-lines.ts",
         "apps/api/src/features/households/invite-code.ts",
         "apps/api/src/features/live/live-topics.ts",
+        "apps/api/src/features/meals/meal-name.ts",
         "apps/api/src/features/reminders/reminder-summary.ts"
       ],
       "rules": {
@@ -496,7 +497,8 @@
         "apps/web/src/features/shopping/components/*.tsx",
         "apps/web/src/features/chores/components/*.tsx",
         "apps/web/src/features/todos/components/*.tsx",
-        "apps/web/src/features/house-info/components/*.tsx"
+        "apps/web/src/features/house-info/components/*.tsx",
+        "apps/web/src/features/meals/components/*.tsx"
       ],
       "rules": {
         "no-restricted-imports": [
