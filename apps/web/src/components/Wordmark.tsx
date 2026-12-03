@@ -28,6 +28,8 @@ export function Wordmark({
   );
 }
 
+// favicon.svg, the PWA icons and the push badge in apps/web/public are drawn from this: after
+// changing it, run `pnpm icons` (the repo invariants fail until you do)
 export function LogoMark({ className }: { className?: string }) {
   // useId gives characters url(#…) can trip on; keep letters and digits
   const clip = `logo-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
