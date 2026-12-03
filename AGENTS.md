@@ -7,7 +7,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 ## Commands
 
 - `pnpm dev`: run the API (port 3000) and web app (port 5173)
-- `pnpm check`: format check, lint, typecheck, repo invariants and dead-code check (`knip`). Run it before finishing any task
+- `pnpm check`: format check, lint, typecheck, repo invariants and dead-code check (`knip`). Run it before finishing any task (`pnpm check:fix` formats first)
 - `pnpm test`: all tests (the API's need Postgres: `pnpm db:up`)
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)

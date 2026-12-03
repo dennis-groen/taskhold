@@ -1,10 +1,11 @@
 // Phone-sized screenshots of the app as it is in this checkout, in light and dark, for UI reviews
-// that can't run a dev server of their own: `pnpm screenshots [path ...] [--out <folder>]`.
+// that can't run a dev server of their own:
+//   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop]
 //
-// It builds the web app into a temp folder, starts the API from source on a free port to serve that
-// build (as the Docker image does), against a fresh database of its own, starts the demo, and saves
-// each page. Nothing it starts uses the dev ports or the dev database, so it runs next to `pnpm dev`
-// and next to another run. Needs Postgres: `pnpm db:up`.
+// Without --base-url, it builds the web app into a temp folder, starts the API from source on a
+// free port to serve that build (as the Docker image does), against a fresh database of its own,
+// starts the demo, and saves each page. With --base-url (e.g. http://localhost:5173), it reuses
+// an already-running dev server instead. Needs Postgres: `pnpm db:up`.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -33,12 +34,16 @@ const DEFAULT_PATHS = [
 ];
 const SCHEMES = ["light", "dark"] as const;
 
-type Options = { paths: string[]; out: string };
+type Options = { paths: string[]; out: string; baseUrl?: string; desktop: boolean };
 
 function options(): Options {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { out: { type: "string" } },
+    options: {
+      out: { type: "string" },
+      "base-url": { type: "string" },
+      desktop: { type: "boolean", default: false },
+    },
   });
   const stamp = Temporal.Now.instant().toString({ smallestUnit: "second" }).replaceAll(":", "-");
   for (const page of positionals) {
@@ -47,6 +52,8 @@ function options(): Options {
   return {
     paths: positionals,
     out: path.resolve(values.out ?? path.join(ROOT, "test-results/screenshots", stamp)),
+    baseUrl: values["base-url"],
+    desktop: values.desktop,
   };
 }
 
@@ -170,10 +177,13 @@ const slug = (pagePath: string) =>
     .replaceAll(/^\/+|\/+$/g, "")
     .replaceAll(/[^a-zA-Z0-9]+/g, "-") || "home";
 
-async function screenshots(baseURL: string, { paths, out }: Options): Promise<string[]> {
+async function screenshots(baseURL: string, { paths, out, desktop }: Options): Promise<string[]> {
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({ ...devices["Pixel 7"], baseURL });
+    const contextOptions = desktop
+      ? { viewport: { width: 1280, height: 800 }, baseURL }
+      : { ...devices["Pixel 7"], baseURL };
+    const context = await browser.newContext(contextOptions);
     const page = await context.newPage();
     const errors = errorsOn(page);
     const firstList = await startDemo(page);
@@ -183,12 +193,13 @@ async function screenshots(baseURL: string, { paths, out }: Options): Promise<st
     for (const colorScheme of SCHEMES) {
       await page.emulateMedia({ colorScheme });
       for (const pagePath of pages) {
-        const file = path.join(out, `${slug(pagePath)}.${colorScheme}.png`);
+        const suffix = desktop ? `${colorScheme}.desktop` : colorScheme;
+        const file = path.join(out, `${slug(pagePath)}.${suffix}.png`);
         await capture(page, pagePath, file);
         files.push(file);
       }
     }
-    if (errors.length > 0) console.warn(`The page logged errors:\n${errors.join("\n")}`);
+    if (errors.length > 0) throw new Error(`The page logged errors:\n${errors.join("\n")}`);
     return files;
   } finally {
     await browser.close();
@@ -198,6 +209,12 @@ async function screenshots(baseURL: string, { paths, out }: Options): Promise<st
 async function main() {
   const opts = options();
   mkdirSync(opts.out, { recursive: true });
+  if (opts.baseUrl) {
+    console.log(`Taking screenshots against ${opts.baseUrl}…`);
+    const files = await screenshots(opts.baseUrl, opts);
+    console.log(`Saved ${files.length} screenshots:\n${files.join("\n")}`);
+    return;
+  }
   const port = await freePort();
   const database = `taskhold_screenshots_${port}`;
   const temp = mkdtempSync(path.join(tmpdir(), "taskhold-screenshots-"));

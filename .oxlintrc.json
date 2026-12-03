@@ -144,12 +144,14 @@
       }
     },
     {
-      // Chores, shopping and House info write through householdWrites, which holds the household for the
-      // write and announces it on commit. Same rules as other services, plus no way around it.
-      // An override replaces the rule's options rather than adding to them, hence the repeats.
+      // Chores, shopping, House info and meals write through householdWrites, which holds the
+      // household for the write and announces it on commit. Same rules as other services, plus no
+      // way around it. An override replaces the rule's options rather than adding to them, hence
+      // the repeats.
       "files": [
         "apps/api/src/features/chores/chores.service.ts",
         "apps/api/src/features/house-info/house-info.service.ts",
+        "apps/api/src/features/meals/meals.service.ts",
         "apps/api/src/features/shopping/shopping.service.ts"
       ],
       "rules": {
@@ -514,6 +516,73 @@
                 "name": "@/lib/offline-changes.ts",
                 "importNames": ["runChange", "startChange", "useWaitingVars"],
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/routes/**", "@/router.tsx", "@/main.tsx"],
+                "message": "Features can't import routes or the router. Read route data with getRouteApi(), and the query client with useQueryClient()."
+              },
+              {
+                "group": ["@/features/**"],
+                "message": "Features don't import each other. Compose features in a route instead."
+              },
+              {
+                "regex": "^\\.\\./\\.\\./",
+                "message": "Relative imports stay inside the feature. Use @/components or @/lib for shared code."
+              },
+              {
+                "regex": "^@phosphor-icons/",
+                "message": "Import icons from @/components/icons.ts, so the icon library can be swapped in one file."
+              },
+              {
+                "regex": "^sonner$",
+                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+              },
+              {
+                "regex": "^\\.\\./[a-z-]+\\.changes(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
+              },
+              {
+                "regex": "^\\.\\./[a-z-]+-commands(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
+              },
+              {
+                "regex": "^\\.\\./[a-z-]+\\.api(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Docks mount in the household shell before or after their child route matches, so reading
+      // a child route via getRouteApi() crashes while moving between tabs. Same rules as area
+      // components above, plus no getRouteApi.
+      "files": ["apps/web/src/features/*/components/*Dock.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": ["useMutation", "mutationOptions"],
+                "message": "Declare a change with defineChange (lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+              },
+              {
+                "name": "@/lib/offline-changes.ts",
+                "importNames": ["runChange", "startChange", "useWaitingVars"],
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
+              },
+              {
+                "name": "@tanstack/react-router",
+                "importNames": ["getRouteApi"],
+                "message": "Docks mount in the household shell before or after their route matches. Use useSearch({ strict: false }) or useParams({ strict: false }) instead of getRouteApi()."
               }
             ],
             "patterns": [

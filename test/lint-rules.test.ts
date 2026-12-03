@@ -268,6 +268,25 @@ const PROBES: Probe[] = [
     expect:
       "Import icons from @/components/icons.ts, so the icon library can be swapped in one file.",
   },
+
+  // Dock components rendered in the household shell
+  {
+    file: `${WEB}/features/meals/components/MealDock.tsx`,
+    line: `import { getRouteApi } from "@tanstack/react-router";`,
+    expect:
+      "Docks mount in the household shell before or after their route matches. Use useSearch({ strict: false }) or useParams({ strict: false }) instead of getRouteApi().",
+  },
+  {
+    file: `${WEB}/features/meals/components/MealDock.tsx`,
+    line: `import { useSearch } from "@tanstack/react-router";`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/features/meals/components/MealDock.tsx`,
+    line: `import { planMeal } from "../meals.api.ts";`,
+    expect:
+      "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries.",
+  },
 ];
 
 type Diagnostic = {

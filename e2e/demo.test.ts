@@ -31,6 +31,20 @@ test("a visitor starts the demo and sees a housemate's change arrive", async ({ 
   await expect(page.getByText("Noor ticked Oat milk")).toBeVisible();
   await expect(groceries).toContainText(`${ticked + 1} ticked`);
 
+  // Move across every household tab on the client so dock/route transition crashes surface in CI
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const [label, url] of [
+    [/^Chores/, /\/chores/],
+    [/^Meals/, /\/meals/],
+    [/^To-dos/, /\/personal/],
+    [/^Household/, /\/household/],
+    [/^Shopping/, /\/lists/],
+  ] as const) {
+    await nav.getByRole("link", { name: label }).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole("main")).toBeVisible();
+  }
+
   // Installed and ready to work offline
   await expect
     .poll(() =>
