@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import { defineConfig } from "vite";
@@ -52,6 +53,14 @@ export default defineConfig({
         // Shows chore reminders (public/push-handler.js)
         importScripts: ["/push-handler.js"],
       },
+    }),
+    // Must stay last: generates hidden source maps, uploads them to Sentry, and deletes .map files
+    // from dist when SENTRY_AUTH_TOKEN is set at build time.
+    sentryVitePlugin({
+      org: "dennis-groen",
+      project: "taskhold-frontend",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      disable: !process.env.SENTRY_AUTH_TOKEN,
     }),
   ],
   resolve: {

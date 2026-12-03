@@ -58,6 +58,10 @@ const envSchema = z.object({
   LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
   // Share of successful, fast requests to log (0 to 1). Errors and slow requests are always kept.
   LOG_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(1),
+  // Sentry error monitoring, tracing and logs. Leave empty to disable Sentry.
+  SENTRY_DSN: optionalString(),
+  SENTRY_ENVIRONMENT: optionalString(),
+  SENTRY_RELEASE: optionalString(),
 });
 
 const parsed = envSchema.safeParse(process.env);
