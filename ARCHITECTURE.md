@@ -12,8 +12,7 @@ rpc-client.ts             typed RPC client for the web app (@taskhold/api/client
 env.ts                    environment, validated with zod at startup
 db/                       Postgres pool and transaction() (db.ts), column types, migrations at start,
                           schema.ts (re-exports every feature's *.table.ts)
-lib/                      infrastructure that knows no feature: AppError, error handler, validate(), logger,
-                          wide events, the push sender, encryption at rest
+lib/                      infrastructure that knows no feature, shared by all of them
 features/<name>/          one folder per feature; AGENTS.md lists them. For example:
   households/
     households.routes.ts      HTTP: routes, input validation, status codes
@@ -86,8 +85,7 @@ features/<name>/          one folder per feature. For example:
     components/           every .tsx: rows, forms, sheets, buttons and pages
 components/               shared: shadcn ui/ (extended with taskhold variants, see apps/web/DESIGN.md), layout/
                           (the shells with nav, headings, groups), and small app-wide pieces
-lib/                      shared, and usable by every feature: the RPC client (api.ts), dates, theme, offline
-                          changes and cache, live updates, the push device, feedback toasts
+lib/                      shared, and usable by every feature; every API call goes through api.ts
 ```
 
 - Server data that changes while a page is open (shopping lists, chores, to-dos) goes through React Query. Loaders call `context.queryClient.ensureQueryData(...)` with the feature's `queryOptions`, and components read the same query with `useSuspenseQuery`. Simpler, load-once data (the household) still comes straight from route loaders.
