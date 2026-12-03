@@ -72,6 +72,15 @@ function overrideFor(files: string[]): OxlintOverride {
   return found;
 }
 
+function overrideWith(
+  label: string,
+  predicate: (override: OxlintOverride) => boolean,
+): OxlintOverride {
+  const found = oxlint.overrides?.find(predicate);
+  if (!found) throw new Error(`no override in .oxlintrc.json for ${label}`);
+  return found;
+}
+
 /** The broad override's restrictions the narrow one leaves out, apart from `except` */
 function missing(narrow: OxlintOverride, broad: OxlintOverride, except: string[] = []): string[] {
   const have = new Set(restrictionKeys(narrow));
@@ -259,30 +268,51 @@ describe("repository invariants", () => {
         !restrictionKeys(override).includes("regex:.*"),
     );
 
+    const areaComponents = overrideWith(
+      "area components",
+      (override) =>
+        Boolean(override.files?.every((file) => file.endsWith("/components/*.tsx"))) &&
+        restrictedImportPatterns(override).some((pattern) => pattern.regex?.includes("\\.api")),
+    );
+    const dockComponents = overrideFor(["apps/web/src/features/*/components/*Dock.tsx"]);
+    const householdServices = overrideWith("householdWrites services", (override) =>
+      restrictedImportPatterns(override).some((pattern) =>
+        pattern.regex?.includes("/live/live-changes"),
+      ),
+    );
+
     const gaps = [
       ...webOverrides.flatMap((override) =>
         missing(override, web, exceptions[JSON.stringify(override.files)]),
       ),
-      ...missing(
-        overrideFor([
-          "apps/web/src/features/shopping/components/*.tsx",
-          "apps/web/src/features/chores/components/*.tsx",
-          "apps/web/src/features/todos/components/*.tsx",
-          "apps/web/src/features/house-info/components/*.tsx",
-          "apps/web/src/features/meals/components/*.tsx",
-        ]),
-        overrideFor(["apps/web/src/features/*/components/*.tsx"]),
-      ),
-      ...missing(
-        overrideFor([
-          "apps/api/src/features/chores/chores.service.ts",
-          "apps/api/src/features/house-info/house-info.service.ts",
-          "apps/api/src/features/shopping/shopping.service.ts",
-        ]),
-        overrideFor(["apps/api/src/features/**/*.service.ts"]),
-      ),
+      ...missing(areaComponents, overrideFor(["apps/web/src/features/*/components/*.tsx"])),
+      ...missing(dockComponents, areaComponents),
+      ...missing(householdServices, overrideFor(["apps/api/src/features/**/*.service.ts"])),
     ];
     expect([...new Set(gaps)]).toEqual([]);
+  });
+
+  it("covers every householdWrites topic in .oxlintrc.json's household-service override", () => {
+    const source = readText("apps/api/src/features/households/households.service.ts");
+    const match = source.match(/export function householdWrites\(topic: ([^)]+)\)/);
+    expect(match, "householdWrites signature not found in households.service.ts").not.toBeNull();
+    const topics = [...(match?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
+    expect(topics.length).toBeGreaterThan(0);
+
+    const expectedFiles = topics
+      .map((topic) => `apps/api/src/features/${topic}/${topic}.service.ts`)
+      .toSorted();
+
+    const householdServices = overrideWith("householdWrites services", (override) =>
+      restrictedImportPatterns(override).some((pattern) =>
+        pattern.regex?.includes("/live/live-changes"),
+      ),
+    );
+
+    expect(
+      householdServices.files?.toSorted(),
+      "every feature using householdWrites must be in .oxlintrc.json's household-service override",
+    ).toEqual(expectedFiles);
   });
 
   it("re-exports every API feature's *.table.ts from apps/api/src/db/schema.ts", () => {
@@ -570,6 +600,26 @@ describe("repository invariants", () => {
       manifest.shortcuts?.map(({ name, url }) => ({ name, url })),
       "manifest.webmanifest's shortcuts should match NAV in HouseholdShell.tsx, in order",
     ).toEqual(nav);
+  });
+
+  it("includes every household nav area in e2e/screenshots.ts's DEFAULT_PATHS", () => {
+    const navPaths = [
+      ...readText("apps/web/src/components/layout/HouseholdShell.tsx").matchAll(
+        /\{ to: "([^"]+)", label: "([^"]+)"/g,
+      ),
+    ].map(([, url]) => url ?? "");
+    const screenshotsSource = readText("e2e/screenshots.ts");
+    const block = screenshotsSource.match(/const DEFAULT_PATHS = \[([^\]]+)\]/);
+    expect(block, "DEFAULT_PATHS not found in e2e/screenshots.ts").not.toBeNull();
+    const screenshotPaths = new Set(
+      [...(block?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(([, p]) => p ?? ""),
+    );
+
+    const missingPaths = navPaths.filter((p) => !screenshotPaths.has(p));
+    expect(
+      missingPaths,
+      "add each household nav route to DEFAULT_PATHS in e2e/screenshots.ts",
+    ).toEqual([]);
   });
 });
 
