@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import {
@@ -20,12 +20,11 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { errorMessage } from "@/lib/api.ts";
 import { cn } from "cn";
 
-import { useDeviceReminders, type DeviceState } from "../reminders.hooks.ts";
-import { sendTestReminder, updateReminderSettings, type ReminderStatus } from "../reminders.api.ts";
-import { reminderKeys, reminderStatusQuery } from "../reminders.queries.ts";
+import type { ReminderStatus } from "../reminders.api.ts";
+import { useDeviceReminders, useReminderSettings, type DeviceState } from "../reminders.hooks.ts";
+import { reminderStatusQuery } from "../reminders.queries.ts";
 
 /** What today's reminder would say, from what's due now. The route works it out. */
 export type ReminderPreview = { title: string; body: string };
@@ -94,8 +93,8 @@ function ReminderSettings({
   settings: Settings | null;
   preview: ReminderPreview | null;
 }) {
-  const queryClient = useQueryClient();
   const device = useDeviceReminders(publicKey);
+  const writes = useReminderSettings();
   const switchId = useId();
   const [pending, setPending] = useState(false);
   // Where the phone's switch is headed while that's saved, so a tap shows at once. Turning on can
@@ -107,60 +106,25 @@ function ReminderSettings({
   const [sheet, setSheet] = useState<Sheet>(null);
   const time = settings?.remindAt ?? "8:00";
 
-  async function run(action: () => Promise<unknown>, fallback: string) {
+  // Each write throws an Error that says what to tell the person
+  async function run(action: () => Promise<unknown>) {
     setPending(true);
     setError(null);
     await action()
-      .catch((err: unknown) => setError(errorMessage(err, fallback)))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setPending(false));
   }
 
-  async function saveTime(value: string) {
-    if (!settings || !value || value === settings.remindAt) return;
-    await run(async () => {
-      queryClient.setQueryData(
-        reminderKeys.status(),
-        await updateReminderSettings({ remindAt: value }),
-      );
-    }, "Couldn't change the time. Try again.");
-  }
-
-  async function saveChoice(changes: { dailySummary: boolean } | { shoppingTrips: boolean }) {
-    const key = reminderStatusQuery().queryKey;
-    const before = queryClient.getQueryData(key);
-    // Shown at once, and put back if the save fails
-    queryClient.setQueryData(key, (status) =>
-      status?.settings ? { ...status, settings: { ...status.settings, ...changes } } : status,
-    );
-    await run(async () => {
-      try {
-        queryClient.setQueryData(key, await updateReminderSettings(changes));
-      } catch (err) {
-        queryClient.setQueryData(key, before);
-        throw err;
-      }
-    }, "Couldn't save that. Try again.");
-  }
-
-  async function switchDevice(next: boolean, action: () => Promise<unknown>, fallback: string) {
+  async function switchDevice(next: boolean, action: () => Promise<unknown>) {
     setTurning(next);
-    await run(action, fallback);
+    await run(action);
     setTurning(null);
   }
 
-  function turnOn() {
-    void switchDevice(true, device.turnOn, "Couldn't turn notifications on. Try again.");
-  }
-
   function flip(checked: boolean) {
-    if (!checked) {
-      void switchDevice(false, device.turnOff, "Couldn't turn notifications off.");
-      return;
-    }
-    if (device.state === "needs-install") return setSheet("install");
-    // Explained once, before the phone's own question, which can't be asked twice
-    if (Notification.permission === "default") return setSheet("ask");
-    turnOn();
+    const tap = checked ? device.firstTap() : null;
+    if (tap === "install" || tap === "ask") setSheet(tap);
+    else void switchDevice(checked, checked ? device.turnOn : device.turnOff);
   }
 
   const on = device.state === "on";
@@ -209,18 +173,9 @@ function ReminderSettings({
             settings={settings}
             pending={pending}
             testResult={testResult}
-            onChoice={(changes) => void saveChoice(changes)}
-            onTime={(value) => void saveTime(value)}
-            onTest={() =>
-              void run(async () => {
-                const sent = await sendTestReminder();
-                setTestResult(
-                  sent === 0
-                    ? "Nothing arrived. Turn the reminder off and on again."
-                    : `Sent to ${sent === 1 ? "1 phone" : `${sent} phones`}`,
-                );
-              }, "Couldn't send a test. Try again.")
-            }
+            onChoice={(changes) => void run(() => writes.saveChoice(changes))}
+            onTime={(value) => void run(() => writes.saveTime(value))}
+            onTest={() => void run(async () => setTestResult(await writes.sendTest()))}
           />
         )}
 
@@ -246,7 +201,7 @@ function ReminderSettings({
               preview={preview}
               onTurnOn={() => {
                 setSheet(null);
-                turnOn();
+                void switchDevice(true, device.turnOn);
               }}
               onNotNow={() => setSheet(null)}
             />
