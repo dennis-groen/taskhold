@@ -41,7 +41,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - shopping: shared lists and items with categories, quick add (reads "2 milk" as milk, 2, and catches items already on the list), editing items, offline ticks, "buy again" suggestions
 - chores: shared chores with repeat rules, marking done, skipping a time or putting it off to tomorrow, history
 - todos: private to-dos, can be moved to chores
-- house-info: House info, the household's practical facts (Wi-Fi with a QR code, codes, contacts, notes), on `/household/info`. Lines can be hidden until tapped, and after someone leaves it lists the hidden entries they knew
+- house-info: House info, the household's practical facts (Wi-Fi with a QR code, codes, contacts, notes), on `/household/info`. Lines can be shown as dots until their eye is tapped, and after someone leaves it lists the hidden entries they knew
 - reminders: push reminders for chores (API scheduler and device settings)
 - demo: try the app without signing in (`DEMO_MODE`). Each visitor gets an anonymous account and a sealed, seeded household with two made-up housemates, deleted after a day; a button has a housemate tick something off
 - live (API only): server-sent change notifications. The web side is `lib/live-updates.ts`, which every feature may use

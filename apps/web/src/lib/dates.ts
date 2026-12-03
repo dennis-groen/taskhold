@@ -79,3 +79,29 @@ export function rowDueLabel(dueOn: string, on: string): string | null {
   if (days === 1) return "Tomorrow";
   return shortDate(dueOn);
 }
+
+/** The day an instant fell on, on this device: "2026-11-14" */
+export function localDate(instant: string): string {
+  return Temporal.Instant.from(instant)
+    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+    .toPlainDate()
+    .toString();
+}
+
+/**
+ * When something past happened, to follow a verb ("added it on Tuesday"): "today", "yesterday",
+ * "on Tuesday" within the week, "on 14 Nov" before that, "on 14 Nov 2025" in an earlier year
+ */
+export function pastDayPhrase(date: string, on: string): string {
+  const days = daysBetween(date, on);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  const day = Temporal.PlainDate.from(date);
+  return days < 7
+    ? `on ${day.toLocaleString("en", { weekday: "long" })}`
+    : `on ${day.toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: day.year === Temporal.PlainDate.from(on).year ? undefined : "numeric",
+      })}`;
+}

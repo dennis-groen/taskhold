@@ -10,10 +10,27 @@ function entry(id: string, title: string, changed: string, sensitive = true): En
     title,
     sensitive,
     fields: { label: title, code: "1" },
-    lines: [],
+    lines: [{ label: "Code", value: "1", sensitive }],
     updatedBy: null,
     updatedAt: changed,
     createdAt: changed,
+  };
+}
+
+function wifi(id: string, password: string): Entry {
+  return {
+    id,
+    kind: "wifi",
+    title: id,
+    sensitive: true,
+    fields: { network: id, password, security: password ? "WPA" : "nopass" },
+    lines: [
+      { label: "Network", value: id, sensitive: false },
+      ...(password ? [{ label: "Password", value: password, sensitive: true }] : []),
+    ],
+    updatedBy: null,
+    updatedAt: "2026-11-01T09:00:00Z",
+    createdAt: "2026-11-01T09:00:00Z",
   };
 }
 
@@ -32,9 +49,18 @@ describe("the notice after someone leaves", () => {
     };
 
     expect(departureNotice(info)).toEqual({
-      text: "Sam left. They knew Alarm and Front door.",
+      text: "Sam left. They knew the Alarm code and the Front door code.",
+      count: 2,
       leftAt,
     });
+  });
+
+  it("names a Wi-Fi network's password, and leaves out a network without one", () => {
+    const info: HouseInfo = {
+      departure: { names: ["Sam"], leftAt },
+      entries: [wifi("Fernhill-5G", "hunter2"), wifi("Guest", "")],
+    };
+    expect(departureNotice(info)?.text).toBe("Sam left. They knew the Fernhill-5G Wi-Fi password.");
   });
 
   it("names everyone who left, and shows nothing once every hidden entry has changed", () => {
@@ -42,7 +68,9 @@ describe("the notice after someone leaves", () => {
       departure: { names: ["Sam", "Kit", "Noor"], leftAt },
       entries: [entry("door", "Front door", "2026-11-01T09:00:00Z")],
     };
-    expect(departureNotice(info)?.text).toBe("Sam, Kit and Noor left. They knew Front door.");
+    expect(departureNotice(info)?.text).toBe(
+      "Sam, Kit and Noor left. They knew the Front door code.",
+    );
 
     const changed = { ...info, entries: [entry("door", "Front door", "2026-11-22T09:00:00Z")] };
     expect(departureNotice(changed)).toBeNull();

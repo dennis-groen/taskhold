@@ -7,12 +7,14 @@ export function entryLines(content: EntryContent): { title: string; lines: Entry
   const { sensitive } = content;
   switch (content.kind) {
     case "wifi": {
-      const { network, password } = content.fields;
+      const { network, password, security } = content.fields;
+      // An open network shows no password, even one kept from before it was opened
+      const hasPassword = security !== "nopass" && password !== "";
       return {
         title: network,
         lines: [
           { label: "Network", value: network, sensitive: false },
-          ...(password ? [{ label: "Password", value: password, sensitive }] : []),
+          ...(hasPassword ? [{ label: "Password", value: password, sensitive }] : []),
         ],
       };
     }
@@ -26,7 +28,7 @@ export function entryLines(content: EntryContent): { title: string; lines: Entry
       return {
         title: name,
         lines: [
-          ...(role ? [{ label: "Role", value: role, sensitive: false }] : []),
+          ...(role ? [{ label: "Who they are", value: role, sensitive: false }] : []),
           ...(phone ? [{ label: "Phone", value: phone, sensitive: false }] : []),
         ],
       };

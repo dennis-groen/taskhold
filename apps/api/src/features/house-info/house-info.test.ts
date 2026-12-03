@@ -131,7 +131,7 @@ describe("house info", () => {
       fields: { name: "Pat Jones", role: "Landlord", phone: "+44 20 7946 0000" },
     });
     expect(contact.lines).toEqual([
-      { label: "Role", value: "Landlord", sensitive: false },
+      { label: "Who they are", value: "Landlord", sensitive: false },
       { label: "Phone", value: "+44 20 7946 0000", sensitive: false },
     ]);
 

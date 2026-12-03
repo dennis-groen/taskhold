@@ -1,6 +1,6 @@
-// What's typed into the entry form, kept for every kind at once so switching kinds while adding
-// keeps what was typed, and turned into the entry's content on Save. The API checks the same rules
-// (house-info.schema.ts); these catch what's missing before the sheet closes.
+// What's typed into the entry form, one draft shape for every kind, turned into the entry's content
+// on Save. The API checks the same rules (house-info.schema.ts); these catch them before the sheet
+// closes, since a change the API refuses later rolls back and loses what was typed.
 import type { EntryContent, EntryKind } from "./house-info.api.ts";
 
 export type WifiSecurity = "WPA" | "WEP" | "nopass";
@@ -46,30 +46,43 @@ export function draftFrom(kind: EntryKind, entry?: EntryContent): EntryDraft {
   return { ...EMPTY, ...entry.fields, sensitive: entry.sensitive };
 }
 
-/** A new kind picked while adding: hidden or not as that kind starts, the rest as typed */
-export function switchKind(draft: EntryDraft, kind: EntryKind): EntryDraft {
-  return { ...draft, sensitive: HIDDEN_AT_FIRST[kind] };
-}
-
 const t = (value: string) => value.trim();
+
+// The same characters house-info.schema.ts accepts in a phone number
+const PHONE = /^[0-9+()\-.\s*#]*$/;
+
+/** What's wrong, and the field to fix it in */
+export type DraftError = { error: string; field: keyof EntryDraft };
 
 export function contentFrom(
   kind: EntryKind,
   draft: EntryDraft,
-): { content: EntryContent } | { error: string } {
+): { content: EntryContent } | DraftError {
   switch (kind) {
-    case "wifi":
-      if (!t(draft.network)) return { error: "Write the network's name." };
+    case "wifi": {
+      if (!t(draft.network)) return { error: "Write the network's name.", field: "network" };
+      // A network without a password has nothing to keep or hide
+      const open = draft.security === "nopass";
+      // Or its QR code would offer to join and fail. Only here: the API still takes one without,
+      // as older apps send it.
+      if (!open && draft.password === "") {
+        return { error: "Write the password, or pick No password.", field: "password" };
+      }
       return {
         content: {
           kind,
-          fields: { network: t(draft.network), password: draft.password, security: draft.security },
-          sensitive: draft.sensitive,
+          fields: {
+            network: t(draft.network),
+            password: open ? "" : draft.password,
+            security: draft.security,
+          },
+          sensitive: open ? false : draft.sensitive,
         },
       };
+    }
     case "code":
-      if (!t(draft.label)) return { error: "Write what the code is for." };
-      if (!t(draft.code)) return { error: "Write the code." };
+      if (!t(draft.label)) return { error: "Write what the code is for.", field: "label" };
+      if (!t(draft.code)) return { error: "Write the code.", field: "code" };
       return {
         content: {
           kind,
@@ -78,7 +91,18 @@ export function contentFrom(
         },
       };
     case "contact":
-      if (!t(draft.name)) return { error: "Write who it is." };
+      if (!t(draft.name)) return { error: "Write who it is.", field: "name" };
+      if (!PHONE.test(draft.phone)) {
+        return {
+          error: "Use only digits, spaces and + ( ) - . * # in the phone number.",
+          field: "phone",
+        };
+      }
+      // Or its call button rings nothing. Only here, like the Wi-Fi password: older apps may
+      // have sent one without digits
+      if (t(draft.phone) && !/\d/.test(draft.phone)) {
+        return { error: "Write a phone number with digits in it.", field: "phone" };
+      }
       return {
         content: {
           kind,
@@ -87,12 +111,14 @@ export function contentFrom(
         },
       };
   }
-  if (!t(draft.title)) return { error: "Give it a title." };
+  if (!t(draft.title)) return { error: "Give it a title.", field: "title" };
+  const text = t(draft.text);
   return {
     content: {
       kind,
-      fields: { title: t(draft.title), text: t(draft.text) },
-      sensitive: draft.sensitive,
+      fields: { title: t(draft.title), text },
+      // A note with no text has nothing to hide, so text added later starts shown
+      sensitive: text ? draft.sensitive : false,
     },
   };
 }

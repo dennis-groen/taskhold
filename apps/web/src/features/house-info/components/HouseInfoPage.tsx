@@ -2,12 +2,13 @@ import { getRouteApi } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 
 import { HouseIcon, PlusIcon, WarningCircleIcon } from "@/components/icons.ts";
+import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { GroupNote, SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { Button } from "@/components/ui/button";
-import { pastDateLabel, today } from "@/lib/dates.ts";
+import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
 
 import { departureNotice, type DepartureNotice } from "../departure-notice.ts";
 import { groupEntries } from "../entry-groups.ts";
@@ -35,21 +36,29 @@ export function HouseInfoPage() {
 
   const names = new Map(household.members.map((member) => [member.id, member.name]));
   const on = today();
+  // "Changed by Sam on 14 Nov", or just "Changed yesterday" for the viewer's own
   const changed = (entry: Entry) => {
-    const who =
-      entry.updatedBy === user.id
-        ? "you"
-        : (names.get(entry.updatedBy ?? "")?.split(" ")[0] ?? "someone");
-    const when = Temporal.Instant.from(entry.updatedAt)
-      .toZonedDateTimeISO(Temporal.Now.timeZoneId())
-      .toPlainDate()
-      .toString();
-    return `Changed by ${who} ${pastDateLabel(when, on)}`;
+    const when = pastDayPhrase(localDate(entry.updatedAt), on);
+    if (entry.updatedBy === user.id) return `Changed ${when}`;
+    const who = names.get(entry.updatedBy ?? "")?.split(" ")[0] ?? "someone";
+    return `Changed by ${who} ${when}`;
   };
+  const addButton = entries.length > 0 && (
+    <button
+      type="button"
+      aria-label="Add to House info"
+      onClick={() => setSheet({ choosing: null })}
+      className="grid size-11 shrink-0 place-items-center rounded-[14px] text-area-on outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-area-on/12 focus-visible:ring-3 focus-visible:ring-area-on/70 active:scale-[0.94] active:bg-area-on/15 motion-reduce:active:scale-100"
+    >
+      <PlusIcon weight="bold" className="size-6" />
+    </button>
+  );
 
   return (
-    <SettingsPage title="House info">
-      {notice && <Departure notice={notice} onLeaveAsIs={leaveAsIs} />}
+    <SettingsPage title="House info" right={addButton}>
+      {notice && (
+        <Departure notice={notice} householdName={household.name} onLeaveAsIs={leaveAsIs} />
+      )}
 
       {entries.length === 0 ? (
         <Empty onAdd={(kind) => setSheet({ adding: kind })} />
@@ -76,27 +85,39 @@ export function HouseInfoPage() {
               icon={PlusIcon}
               title="Add to House info"
               sub="Wi-Fi, a code, a contact or a note"
-              onClick={() => setSheet({ adding: "choose" })}
+              onClick={() => setSheet({ choosing: null })}
             />
           </Group>
         </>
       )}
       <GroupNote>
-        Everyone in {household.name} can see and change this. Hidden lines show as dots until
-        tapped; they're hidden from view, not from the household.
+        Everyone in {household.name} can see and change this.
+        {entries.length > 0 &&
+          " Tap a line to copy it; longer ones have a copy button. Lines shown as dots stay hidden until you tap the eye; they're hidden from view, not from the household."}
       </GroupNote>
 
       <EntrySheet open={sheet} onOpen={setSheet} onAdd={add} onSave={save} onDelete={remove} />
       <WifiQrSheet
-        wifi={qrEntry?.kind === "wifi" ? qrEntry.fields : null}
+        wifi={qrEntry?.kind === "wifi" ? { ...qrEntry.fields, sensitive: qrEntry.sensitive } : null}
         onClose={() => setQrFor(null)}
       />
     </SettingsPage>
   );
 }
 
-/** After someone left: which hidden entries they knew, until each changes or it's left as is */
-function Departure({ notice, onLeaveAsIs }: { notice: DepartureNotice; onLeaveAsIs: () => void }) {
+/**
+ * After someone left: which hidden entries they knew, until each changes or it's left as is. Leaving
+ * it as is ends the notice for everyone and can't be undone, so it asks first.
+ */
+function Departure({
+  notice,
+  householdName,
+  onLeaveAsIs,
+}: {
+  notice: DepartureNotice;
+  householdName: string;
+  onLeaveAsIs: () => void;
+}) {
   return (
     <section
       aria-label="Someone left"
@@ -108,11 +129,24 @@ function Departure({ notice, onLeaveAsIs }: { notice: DepartureNotice; onLeaveAs
           weight="duotone"
           className="mt-0.5 size-5 shrink-0 text-(--warn)"
         />
-        <span>{notice.text} Change any that matter; they change for everyone.</span>
+        <span className="min-w-0 break-words">
+          {notice.text}{" "}
+          {notice.count === 1
+            ? "Change it if it matters; it changes for everyone."
+            : "Change any that matter; they change for everyone."}
+        </span>
       </p>
-      <Button variant="ghost" size="sm" className="self-end" onClick={onLeaveAsIs}>
-        Leave as is
-      </Button>
+      <ConfirmDialog
+        trigger={
+          <Button variant="outline" size="sm" className="self-end active:bg-foreground/10">
+            Leave as is
+          </Button>
+        }
+        title={notice.count === 1 ? "Leave it as it is?" : "Leave them as they are?"}
+        description={`The notice goes away for everyone in ${householdName}.`}
+        confirmLabel="Leave as is"
+        onConfirm={async () => onLeaveAsIs()}
+      />
     </section>
   );
 }
@@ -124,14 +158,17 @@ function Empty({ onAdd }: { onAdd: (kind: Entry["kind"]) => void }) {
         The Wi-Fi, the door code, who to call when the boiler stops. Write it down once for
         everyone.
       </EmptyState>
-      <div className="grid grid-cols-2 gap-2">
-        {ENTRY_KINDS.map(({ kind, add, icon: KindIcon }) => (
-          <Button key={kind} variant="secondary" size="xl" onClick={() => onAdd(kind)}>
-            <KindIcon aria-hidden weight="bold" />
-            {add}
-          </Button>
+      <Group>
+        {ENTRY_KINDS.map(({ kind, add, hint, icon }) => (
+          <SettingButton
+            key={kind}
+            icon={icon}
+            title={add}
+            sub={hint}
+            onClick={() => onAdd(kind)}
+          />
         ))}
-      </div>
+      </Group>
     </>
   );
 }

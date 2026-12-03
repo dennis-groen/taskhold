@@ -27,7 +27,8 @@ export function EntryCard({
   const titleId = useId();
   const known = isKnownKind(entry.kind);
   const KindIcon = isKnownKind(entry.kind) ? KIND_ICONS[entry.kind] : OTHER_KIND_ICON;
-  const phone = entry.kind === "contact" ? entry.fields.phone : "";
+  // Only a number with digits gets a call button (an older app may have saved one without)
+  const phone = entry.kind === "contact" && /\d/.test(entry.fields.phone) ? entry.fields.phone : "";
 
   return (
     <article aria-labelledby={titleId} className="py-2.5 pr-2 pl-4">
@@ -35,31 +36,33 @@ export function EntryCard({
         <span aria-hidden className="grid size-10 shrink-0 place-items-center">
           <KindIcon className="size-[22px] text-area-fg" weight="duotone" />
         </span>
-        <h3 id={titleId} className="min-w-0 flex-1 truncate text-base font-[650]">
+        <h3 id={titleId} className="min-w-0 flex-1 text-base font-[650] break-words">
           {entry.title}
         </h3>
-        {entry.kind === "wifi" && (
-          <button
-            type="button"
-            aria-label={`Show a QR code for ${entry.title}`}
-            onClick={onShowQr}
-            className={SHEET_ICON_BUTTON}
-          >
-            <QrCodeIcon weight="bold" className="size-5" />
-          </button>
-        )}
-        {known && (
-          <button
-            type="button"
-            aria-label={`Change ${entry.title}`}
-            onClick={onEdit}
-            className={SHEET_ICON_BUTTON}
-          >
-            <PencilSimpleIcon weight="bold" className="size-5" />
-          </button>
-        )}
+        <div className="flex shrink-0 items-center">
+          {entry.kind === "wifi" && (
+            <button
+              type="button"
+              aria-label={`Show a QR code for ${entry.title}`}
+              onClick={onShowQr}
+              className={SHEET_ICON_BUTTON}
+            >
+              <QrCodeIcon weight="bold" className="size-5" />
+            </button>
+          )}
+          {known && (
+            <button
+              type="button"
+              aria-label={`Change ${entry.title}`}
+              onClick={onEdit}
+              className={SHEET_ICON_BUTTON}
+            >
+              <PencilSimpleIcon weight="bold" className="size-5" />
+            </button>
+          )}
+        </div>
       </div>
-      <div className="pr-2 pl-[3.375rem]">
+      <div className="pl-[3.375rem]">
         {entry.lines.map((line, index) => (
           <CopyLine
             // Lines don't change order within an entry, and a newer kind may repeat a label
@@ -69,7 +72,7 @@ export function EntryCard({
             call={phone && line.value === phone ? phone : undefined}
           />
         ))}
-        <p className="pt-0.5 pb-1 text-[0.8125rem] text-muted-foreground">
+        <p className="pt-0.5 pr-2 pb-1 text-[0.8125rem] text-muted-foreground">
           {known ? changed : "Update taskhold to edit this."}
         </p>
       </div>

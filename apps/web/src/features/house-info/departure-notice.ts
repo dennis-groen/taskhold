@@ -3,21 +3,41 @@
 // counting once it's changed after they left; "Leave as is" ends the notice.
 import type { Entry, HouseInfo } from "./house-info.api.ts";
 
-export type DepartureNotice = { text: string; leftAt: string };
+/** `count`: how many hidden entries it names */
+export type DepartureNotice = { text: string; count: number; leftAt: string };
 
 export function departureNotice(info: HouseInfo): DepartureNotice | null {
   const { departure } = info;
   if (!departure) return null;
   const leftAt = Temporal.Instant.from(departure.leftAt);
   const known = info.entries
-    .filter((entry) => entry.sensitive && changedBefore(entry, leftAt))
-    .map((entry) => entry.title)
-    .toSorted(new Intl.Collator(undefined, { sensitivity: "base" }).compare);
+    .filter((entry) => hasHiddenLine(entry) && changedBefore(entry, leftAt))
+    .toSorted((a, b) => byTitle.compare(a.title, b.title))
+    .map(secretOf);
   if (known.length === 0) return null;
   return {
     text: `${listOf(departure.names)} left. They knew ${listOf(known)}.`,
+    count: known.length,
     leftAt: departure.leftAt,
   };
+}
+
+const byTitle = new Intl.Collator(undefined, { sensitivity: "base" });
+
+// What's hidden, not whether the entry says to hide it: a network without a password hides nothing
+const hasHiddenLine = (entry: Entry) => entry.lines.some((line) => line.sensitive);
+
+/** "the Fernhill-5G Wi-Fi password", so a network's name doesn't read as a code */
+function secretOf(entry: Entry): string {
+  switch (entry.kind) {
+    case "wifi":
+      return `the ${entry.title} Wi-Fi password`;
+    case "code":
+      return `the ${entry.title} code`;
+    case "note":
+      return `the note “${entry.title}”`;
+  }
+  return entry.title;
 }
 
 function changedBefore(entry: Entry, instant: Temporal.Instant): boolean {

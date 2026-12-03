@@ -21,7 +21,7 @@ export const houseInfoEntry = pgTable(
     kind: text("kind").notNull(),
     // The fields as JSON, sealed to this entry's household and id
     sealedFields: text("sealed_fields").notNull(),
-    // Whether its secret line (a password, a code, a note's text) shows hidden until tapped
+    // Whether its secret line (a password, a code, a note's text) shows as dots until its eye is tapped
     sensitive: boolean("sensitive").default(false).notNull(),
     // Who changed it last; the entry stays when they delete their account
     updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
