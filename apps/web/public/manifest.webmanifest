@@ -7,8 +7,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f4ef",
-  "theme_color": "#f7f4ef",
+  "background_color": "#f6f5f2",
+  "theme_color": "#f6f5f2",
   "categories": ["lifestyle", "productivity"],
   "icons": [
     {
@@ -26,6 +26,32 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shopping",
+      "short_name": "Shopping",
+      "description": "Your household's shopping lists",
+      "url": "/lists"
+    },
+    {
+      "name": "Chores",
+      "short_name": "Chores",
+      "description": "What's due today",
+      "url": "/chores"
+    },
+    {
+      "name": "To-dos",
+      "short_name": "To-dos",
+      "description": "Your private to-dos",
+      "url": "/personal"
+    },
+    {
+      "name": "Household",
+      "short_name": "Household",
+      "description": "People, House info and settings",
+      "url": "/household"
     }
   ]
 }

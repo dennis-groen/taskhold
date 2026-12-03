@@ -42,6 +42,12 @@ export function whatsNewToastText(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "new-app-icon",
+    date: "2026-12-03",
+    title: "A new app icon",
+    body: "The home screen icon is now the same three-colour house you see in the app. On Android, press and hold it to jump straight to Shopping, Chores, To-dos or Household. On iPhone, remove taskhold from your home screen and add it again to get the new icon.",
+  },
+  {
     id: "quiet-new-versions",
     date: "2026-12-03",
     title: "No more reload prompts",
