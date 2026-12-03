@@ -1,6 +1,6 @@
 # Coding standards
 
-Rules for reviewing a diff. Each one is a judgement call: anything a fixed pattern can catch belongs in `.oxlintrc.json` or `test/repo-invariants.test.ts` instead, and `pnpm check` already runs those. [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) hold the layout and layer rules.
+Rules for reviewing a diff. Each one is a judgement call: anything a fixed pattern can catch belongs in `.oxlintrc.json` or `test/repo-invariants.test.ts` instead, and `pnpm check` already runs those. [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) hold the layout and layer rules; [docs/TESTING_STANDARDS.md](docs/TESTING_STANDARDS.md) holds the testing rules.
 
 ## Older apps
 

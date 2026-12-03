@@ -2,7 +2,7 @@
 
 A phone-first PWA for people who share a household: shared shopping lists, chores with reminders, meals, and private to-dos.
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains the layers, data flow and lint rules in full. This file is the short map. [GLOSSARY.md](GLOSSARY.md) holds the domain's words; [docs/features.md](docs/features.md) the rules each feature follows (update it when you change one); [apps/web/DESIGN.md](apps/web/DESIGN.md) and [apps/web/PRODUCT.md](apps/web/PRODUCT.md) cover the UI tokens, components, and product constraints. [CODING_STANDARDS.md](CODING_STANDARDS.md) holds the review rules.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the layers, data flow and lint rules in full. This file is the short map. [GLOSSARY.md](GLOSSARY.md) holds the domain's words; [docs/features.md](docs/features.md) the rules each feature follows (update it when you change one); [apps/web/DESIGN.md](apps/web/DESIGN.md) and [apps/web/PRODUCT.md](apps/web/PRODUCT.md) cover the UI tokens, components, and product constraints. [CODING_STANDARDS.md](CODING_STANDARDS.md) holds the review rules, and [docs/TESTING_STANDARDS.md](docs/TESTING_STANDARDS.md) the testing rules.
 
 ## Commands
 
@@ -10,6 +10,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm check`: format check, lint, typecheck, repo invariants and dead-code check (`knip`). Run it before finishing any task (`pnpm check:fix` formats first)
 - `pnpm test`: all tests (the API's need Postgres: `pnpm db:up`)
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
+- `pnpm test:browser`: Vitest Browser Mode tests in headless Chromium for DOM-only wiring (`*.browser.test.tsx`)
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)
 - `pnpm test:invariants`: fast cross-package repo-invariant tests (also run by `pnpm check`)
 - `pnpm test <feature>`: one feature's tests in both apps, e.g. `pnpm test chores`
