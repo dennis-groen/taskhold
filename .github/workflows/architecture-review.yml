@@ -11,8 +11,8 @@ name: Architecture review
 
 on:
   schedule:
-    # 09:00 UTC, Monday to Friday. GitHub may delay scheduled runs under load.
-    - cron: "0 9 * * 1-5"
+    # 08:17 UTC, Monday to Friday. Off the hour because GitHub delays or drops runs at :00 under load.
+    - cron: "17 8 * * 1-5"
   workflow_dispatch:
 
 concurrency:
