@@ -1,16 +1,36 @@
 // Live updates: the API's server-sent events stream (/api/live) says which part of the app another
 // member (or another of your devices) just changed, and the app refetches it. While the stream is
 // down, pages fall back to polling (see isLive).
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { TOPICS, type Topic } from "@taskhold/api/live-topics";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
-/**
- * What the stream says: refetch one area, or refetch everything because changes may have been
- * missed ("resync", once it's back). "down" says it was lost, so polling should start again.
- */
-export type LiveMessage = Topic | "resync" | "down";
+import { refetchArea, refetchEverything } from "./offline-changes.ts";
 
-const STREAM_MESSAGES: readonly LiveMessage[] = [...TOPICS, "resync"];
+/** The connection to /api/live: the browser's EventSource, or a fake in tests */
+export type LiveStream = {
+  onMessage(listener: (data: string) => void): void;
+  onError(listener: () => void): void;
+  /** Whether the browser gave up reconnecting by itself */
+  isClosed(): boolean;
+  close(): void;
+};
+
+/** A live stream through the browser's EventSource */
+export function browserLiveStream(url: string): LiveStream {
+  const source = new EventSource(url);
+  return {
+    onMessage: (listener) =>
+      source.addEventListener("message", (event: MessageEvent<string>) => listener(event.data)),
+    onError: (listener) => source.addEventListener("error", listener),
+    isClosed: () => source.readyState === EventSource.CLOSED,
+    close: () => source.close(),
+  };
+}
+
+// What the server sends: a topic that changed, or "resync" when changes may have been missed
+type StreamMessage = Topic | "resync";
+const STREAM_MESSAGES: readonly StreamMessage[] = [...TOPICS, "resync"];
 
 // The browser gives up on a stream the server refused (e.g. 401 after the session expired)
 const RETRY_AFTER_REFUSAL = Temporal.Duration.from({ seconds: 30 });
@@ -23,52 +43,80 @@ export function isLive(): boolean {
 }
 
 /**
- * Keeps a live stream open while mounted and calls `onMessage` for each change. Also calls it with
- * "down" when the stream is lost, so polling queries pick up their interval again, and "resync"
- * when it comes back after being down.
+ * Keeps a live stream open and refetches whatever another member, or another of the person's
+ * devices, just changed. Returns `stop`.
  */
-export function useLiveUpdates(onMessage: (message: LiveMessage) => void) {
-  useEffect(() => {
-    let source: EventSource | null = null;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    let connectedBefore = false;
+export function startLiveUpdates({
+  queryClient,
+  reloadRouteData,
+  openStream = browserLiveStream,
+}: {
+  queryClient: QueryClient;
+  /** Reloads what the routes loaded (who's signed in, the household) */
+  reloadRouteData: () => void;
+  openStream?: (url: string) => LiveStream;
+}): () => void {
+  let stream: LiveStream | null = null;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let connectedBefore = false;
 
-    function connect() {
-      source = new EventSource("/api/live");
-      source.addEventListener("message", (event: MessageEvent<string>) => {
-        if (event.data === "ready") {
-          setLive(true);
-          // The first connection comes with freshly loaded pages; after that, catch up
-          if (connectedBefore) onMessage("resync");
-          connectedBefore = true;
-        } else {
-          const message = STREAM_MESSAGES.find((candidate) => candidate === event.data);
-          if (message) onMessage(message);
-        }
-      });
-      source.addEventListener("error", () => {
-        if (live) {
-          setLive(false);
-          // Usually the connection itself is gone (a phone waking up, a train tunnel), so this is
-          // no time to reload anything that can't fail quietly
-          onMessage("down");
-        }
-        // Reconnecting is the browser's job, unless it gave up
-        if (source?.readyState === EventSource.CLOSED) {
-          retry = setTimeout(connect, RETRY_AFTER_REFUSAL.total("milliseconds"));
-        }
-      });
-    }
+  function catchUp() {
+    // Members, the invite code, or whether the person is still in this household at all. Chores
+    // show assignees, so everything else follows.
+    reloadRouteData();
+    refetchEverything(queryClient);
+  }
 
-    connect();
-    return () => {
-      clearTimeout(retry);
-      source?.close();
-      setLive(false);
-    };
-  }, [onMessage]);
+  function connect() {
+    const current = openStream("/api/live");
+    stream = current;
+    current.onMessage((data) => {
+      if (data === "ready") {
+        live = true;
+        // The first connection comes with freshly loaded pages; after that, catch up
+        if (connectedBefore) catchUp();
+        connectedBefore = true;
+        return;
+      }
+      const message = STREAM_MESSAGES.find((candidate) => candidate === data);
+      if (message === "household" || message === "resync") catchUp();
+      else if (message) refetchArea(queryClient, message);
+    });
+    current.onError(() => {
+      if (live) {
+        // Not live first, so the refetched queries pick their polling interval back up. Usually
+        // the connection itself is gone (a phone waking up, a train tunnel), so this is no time
+        // to reload anything that can't fail quietly: a refetch that fails keeps what's on screen.
+        live = false;
+        refetchEverything(queryClient);
+      }
+      // Reconnecting is the browser's job, unless it gave up
+      if (current.isClosed()) {
+        retry = setTimeout(connect, RETRY_AFTER_REFUSAL.total("milliseconds"));
+      }
+    });
+  }
+
+  connect();
+  return () => {
+    clearTimeout(retry);
+    stream?.close();
+    live = false;
+  };
 }
 
-function setLive(next: boolean) {
-  live = next;
+/**
+ * Keeps live updates running while mounted. A new `reloadRouteData` is picked up without reopening
+ * the stream, which would lose the catch-up after a reconnect.
+ */
+export function useLiveUpdates(reloadRouteData: () => void) {
+  const queryClient = useQueryClient();
+  const reload = useRef(reloadRouteData);
+  useEffect(() => {
+    reload.current = reloadRouteData;
+  });
+  useEffect(
+    () => startLiveUpdates({ queryClient, reloadRouteData: () => reload.current() }),
+    [queryClient],
+  );
 }
