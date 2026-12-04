@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Outlet,
   createFileRoute,
@@ -6,7 +6,7 @@ import {
   useMatchRoute,
   useRouter,
 } from "@tanstack/react-router";
-import { useCallback, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { JotButton } from "@/components/JotButton.tsx";
 import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
@@ -29,11 +29,10 @@ import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
 import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
-import { useLiveUpdates, type LiveMessage } from "@/lib/live-updates.ts";
+import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 import { keepForOffline, keptForOffline } from "@/lib/offline-cache.ts";
 import type { ShellArea } from "@/lib/theme.ts";
-import { refetchArea, refetchEverything } from "@/lib/offline-changes.ts";
 
 // Pages for people who belong to a household; loads that household once for all of them
 export const Route = createFileRoute("/_household")({
@@ -70,7 +69,9 @@ export const Route = createFileRoute("/_household")({
 });
 
 function HouseholdLayout() {
-  useRefetchOnLiveChanges();
+  const router = useRouter();
+  // Refetches whatever another member, or another of the person's devices, just changed
+  useLiveUpdates(() => void router.invalidate());
   const { user, demoEndsAt } = Route.useRouteContext();
   const household = Route.useLoaderData();
   const overdue = useOverdueCount();
@@ -223,30 +224,4 @@ function useRailInfo(
     viewer: { name: viewer.name, image: viewer.image ?? null },
     householdName,
   };
-}
-
-/** Refetches whatever another member, or another of the person's devices, just changed */
-function useRefetchOnLiveChanges() {
-  const queryClient = useQueryClient();
-  const router = useRouter();
-
-  const onMessage = useCallback(
-    (message: LiveMessage) => {
-      if (message === "household" || message === "resync") {
-        // Members, the invite code, or whether the person is still in this household at all.
-        // Chores show assignees, so everything else follows.
-        void router.invalidate();
-        refetchEverything(queryClient);
-        return;
-      }
-      if (message === "down") {
-        // Refetching restarts polling. A refetch that fails keeps what's on screen.
-        refetchEverything(queryClient);
-        return;
-      }
-      refetchArea(queryClient, message);
-    },
-    [queryClient, router],
-  );
-  useLiveUpdates(onMessage);
 }
