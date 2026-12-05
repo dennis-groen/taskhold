@@ -9,7 +9,12 @@ import { cn } from "cn";
 
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
-import { useChoreActions, useChores, useManageChores } from "../chores.hooks.ts";
+import {
+  useChoreActions,
+  useChores,
+  useManageChores,
+  usePendingCompletionIds,
+} from "../chores.hooks.ts";
 import type { Member } from "./ChoreForm.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
@@ -47,6 +52,7 @@ export function ChoresPage({
 }) {
   const chores = useChores();
   const actions = useChoreActions(viewer);
+  const unsynced = usePendingCompletionIds();
   const { add, clearDone } = useManageChores(members);
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -99,6 +105,7 @@ export function ChoresPage({
     viewerId: viewer.id,
     onComplete: () => tick(chore),
     settling: settling.has(chore.id),
+    unsynced: unsynced.has(chore.id),
     onUndo: () => {
       hold(chore, null);
       actions.undo(chore.id);

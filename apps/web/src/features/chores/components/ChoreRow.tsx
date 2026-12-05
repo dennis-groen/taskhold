@@ -21,6 +21,7 @@ export function ChoreRow({
   viewerId,
   soon = false,
   settling = false,
+  unsynced = false,
   justDone,
   onComplete,
   onUndo,
@@ -33,6 +34,8 @@ export function ChoreRow({
   soon?: boolean;
   /** Just ticked or unticked here, and held in place for a moment (lib/use-settling-items.ts) */
   settling?: boolean;
+  /** Marked done on this phone and still waiting to sync: its tick says so */
+  unsynced?: boolean;
   /** Marked done here a moment ago: the row says so, and when it's due next */
   justDone?: { dueOn: string | null };
   onComplete: () => void;
@@ -68,17 +71,40 @@ export function ChoreRow({
       </button>
       <span className="relative grid size-11 shrink-0 place-items-center">
         <Checkbox
-          aria-label={`Mark ${chore.name} done`}
+          aria-label={`Mark ${chore.name} done${unsynced ? ", not synced yet" : ""}`}
           aria-describedby={sub.length > 0 ? subId : undefined}
           checked={chore.done || Boolean(justDone)}
           onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
           variant="done"
           className={cn(soon && "border-[1.5px] border-area-fg/70 text-area-fg/70")}
         />
-        {chore.done && doneBy && <MemberMark name={doneBy.name} className="bottom-px left-px" />}
+        <TickMark doneBy={chore.done ? doneBy : undefined} unsynced={unsynced} />
       </span>
     </li>
   );
+}
+
+/**
+ * Who did it, tucked against the done tick; while the done is only saved on this phone, its
+ * waiting shape. A repeating chore is open again for next time, but its done hasn't gone yet.
+ */
+function TickMark({
+  doneBy,
+  unsynced,
+}: {
+  doneBy: { name: string } | null | undefined;
+  unsynced: boolean;
+}) {
+  if (doneBy) {
+    return (
+      <MemberMark
+        name={doneBy.name}
+        waiting={unsynced}
+        className={unsynced ? undefined : "bottom-px left-px"}
+      />
+    );
+  }
+  return unsynced ? <MemberMark waiting /> : null;
 }
 
 /**

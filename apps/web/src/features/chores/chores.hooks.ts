@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 import { dueGroup, today } from "@/lib/dates.ts";
+import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Chore } from "./chores.api.ts";
@@ -11,6 +12,7 @@ import {
   type ManageChoreCommands,
 } from "./chore-commands.ts";
 import { useWithoutHeld } from "./chore-delete-hold.ts";
+import { choreChanges } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
 
 /** The household's chores, waiting for them to load */
@@ -25,6 +27,11 @@ export function useChores(): Chore[] {
  */
 export function useChoreActions(viewer: PersonSummary): ChoreActionCommands {
   return choreActionCommands(useQueryClient(), viewer);
+}
+
+/** Chore ids marked done on this device whose completion is still waiting to reach the server */
+export function usePendingCompletionIds(): Set<string> {
+  return new Set(useWaitingVars(choreChanges.complete).map((vars) => vars.choreId));
 }
 
 /** The household's chores once they've loaded, for pages that don't wait for them (empty until then) */

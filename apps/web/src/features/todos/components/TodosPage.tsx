@@ -10,7 +10,7 @@ import { cn } from "cn";
 
 import { TodoRow } from "./TodoRow.tsx";
 import { TodoSheet } from "./TodoSheet.tsx";
-import { useTodos } from "../todos.hooks.ts";
+import { usePendingTickIds, useTodos } from "../todos.hooks.ts";
 import type { Todo } from "../todos.api.ts";
 
 /**
@@ -22,6 +22,7 @@ export function TodosPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const navigate = useNavigate();
   const today = todayOnDevice();
+  const unsynced = usePendingTickIds();
 
   const { settling, touched, listRef } = useSettlingItems();
   // Just-ticked to-dos stay among the open ones for a moment, so a slip can be untapped in place
@@ -37,6 +38,7 @@ export function TodosPage() {
       todo={todo}
       today={today}
       settling={settling.has(todo.id)}
+      unsynced={unsynced.has(todo.id)}
       onDone={(isDone) => {
         touched(todo.id);
         setDone(todo.id, isDone);
