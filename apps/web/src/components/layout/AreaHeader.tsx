@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * The block of area colour at the top of an overview page (Shopping, Chores, To-dos, Household):
@@ -139,7 +140,7 @@ export function Meter({
   /** The 5px version, for rows */
   thin?: boolean;
 }) {
-  const label = `${done} of ${total} done`;
+  const label = m.progress_done_of({ done, total });
   const height = thin ? "h-[5px]" : "h-2";
   if (total > MAX_SEGMENTS) {
     return (

@@ -4,7 +4,8 @@ import { CheckIcon, MinusCircleIcon, MinusIcon, PlusIcon } from "@/components/ic
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-import { lastBoughtCue, type BuyAgainCatalogItem } from "../buy-again.ts";
+import type { BuyAgainCatalogItem } from "../buy-again.ts";
+import { lastBoughtCue } from "../last-bought-cue.ts";
 import { itemKey } from "../item-entry.ts";
 import { stepQuantity } from "../item-quantity.ts";
 import { addedByOther } from "../shopping-items.ts";

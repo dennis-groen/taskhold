@@ -25,7 +25,7 @@ import { cn } from "cn";
 import type { ReminderStatus } from "../reminders.api.ts";
 import { useDeviceReminders, useReminderSettings, type DeviceState } from "../reminders.hooks.ts";
 import { reminderStatusQuery } from "../reminders.queries.ts";
-import { messageParts } from "@/lib/message-parts.tsx";
+import { messageParts } from "@/lib/message-parts.ts";
 import { m } from "@/paraglide/messages.js";
 
 /** What today's reminder would say, from what's due now. The route works it out. */
@@ -56,7 +56,11 @@ export function ChoreReminders({ preview }: { preview: ReminderPreview | null })
             onClick={() => void refetch()}
           />
         ) : (
-          <SettingRow icon={BellIcon} title={m.reminders_on_this_phone()} end={<Spinner />} />
+          <SettingRow
+            icon={BellIcon}
+            title={m.reminders_on_this_phone()}
+            end={<Spinner aria-label={m.common_loading()} />}
+          />
         )}
       </Group>
     );
@@ -152,7 +156,7 @@ function ReminderSettings({
           htmlFor={switchId}
           end={
             device.state === "loading" ? (
-              <Spinner />
+              <Spinner aria-label={m.common_loading()} />
             ) : (
               <Switch
                 id={switchId}

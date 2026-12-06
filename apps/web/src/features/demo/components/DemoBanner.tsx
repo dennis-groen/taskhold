@@ -36,7 +36,7 @@ export function DemoBanner({ endsAt }: { endsAt: string }) {
         <span className="block text-muted-foreground">{deletedIn(endsAt)}</span>
       </p>
       <Button type="button" variant="soft" size="sm" disabled={pending} onClick={() => void ask()}>
-        {pending ? <Spinner /> : <HandPointingIcon />}
+        {pending ? <Spinner aria-label={m.common_loading()} /> : <HandPointingIcon />}
         {m.demo_housemates_turn()}
       </Button>
     </aside>

@@ -360,7 +360,7 @@ function ChoreHistory({
       </div>
       {isPending ? (
         <div className="flex justify-center py-6">
-          <Spinner />
+          <Spinner aria-label={m.common_loading()} />
         </div>
       ) : history.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">{m.chores_not_done_yet()}</p>

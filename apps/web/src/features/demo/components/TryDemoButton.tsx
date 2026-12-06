@@ -37,7 +37,7 @@ export function TryDemoButton() {
         onClick={() => void start()}
         className="h-14 w-full rounded-[17px] text-[1.0625rem] font-bold"
       >
-        {pending && <Spinner />}
+        {pending && <Spinner aria-label={m.common_loading()} />}
         {m.demo_try()}
       </Button>
       {error && (

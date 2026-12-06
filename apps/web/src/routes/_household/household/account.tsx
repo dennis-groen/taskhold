@@ -4,6 +4,7 @@ import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
 import { AccountPage } from "@/features/auth/components/AccountPage.tsx";
 import { EndDemoButton } from "@/features/demo/components/EndDemoButton.tsx";
 import { isSavedHousehold } from "@/features/households/households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -21,11 +22,7 @@ function AccountRoute() {
       household={offline ? null : household}
       demo={demoEndsAt ? <EndDemoButton /> : undefined}
       offline={
-        offline ? (
-          <OfflineNote className="mt-4">
-            You're offline. Signing out and deleting your account wait until you're connected.
-          </OfflineNote>
-        ) : undefined
+        offline ? <OfflineNote className="mt-4">{m.account_offline()}</OfflineNote> : undefined
       }
     />
   );

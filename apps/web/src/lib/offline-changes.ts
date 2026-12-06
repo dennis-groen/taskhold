@@ -292,11 +292,11 @@ export function useWaitingChanges(): WaitingChange[] {
       const key = mutation.options.mutationKey ?? [];
       const change = registered.get(key.join("/"));
       const [area] = key;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved by this change
+      const described = change?.describe(queryClient, mutation.state.variables as never);
       return {
         id: mutation.mutationId,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved by this change
-        what:
-          change?.describe(queryClient, mutation.state.variables as never) ?? m.change_unnamed(),
+        what: described ?? m.change_unnamed(),
         area: isArea(area) ? AREA_NAMES[area] : "taskhold",
         at: mutation.state.submittedAt,
       };

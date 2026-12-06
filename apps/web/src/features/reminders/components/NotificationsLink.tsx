@@ -8,13 +8,13 @@ import { reminderStatusQuery } from "../reminders.queries.ts";
 import { m } from "@/paraglide/messages.js";
 
 // Short, so the line under the title keeps to one line on a phone. The page says why.
-const VALUE: Record<DeviceState, string | undefined> = {
+const VALUE: Record<DeviceState, (() => string) | undefined> = {
   loading: undefined,
-  unsupported: "Off",
-  "needs-install": "Off",
-  blocked: "Blocked",
-  off: "Off",
-  on: "On",
+  unsupported: m.reminders_value_off,
+  "needs-install": m.reminders_value_off,
+  blocked: m.reminders_value_blocked,
+  off: m.reminders_value_off,
+  on: m.reminders_value_on,
 };
 
 /**
@@ -28,7 +28,15 @@ export function NotificationsLink() {
   // A query made offline waits rather than fails
   if (!status) {
     return (
-      <Row value={fetchStatus === "paused" ? "Offline" : isError ? "Unavailable" : undefined} />
+      <Row
+        value={
+          fetchStatus === "paused"
+            ? m.reminders_value_offline()
+            : isError
+              ? m.reminders_value_unavailable()
+              : undefined
+        }
+      />
     );
   }
   return <DeviceRow publicKey={status.publicKey} />;
@@ -36,7 +44,7 @@ export function NotificationsLink() {
 
 function DeviceRow({ publicKey }: { publicKey: string | null }) {
   const { state } = useDeviceReminders(publicKey);
-  return <Row value={VALUE[state]} on={state === "on" || state === "loading"} />;
+  return <Row value={VALUE[state]?.()} on={state === "on" || state === "loading"} />;
 }
 
 function Row({ value, on = true }: { value?: string; on?: boolean }) {

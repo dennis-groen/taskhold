@@ -13,7 +13,9 @@
       "entry": ["src/db/migrate.ts", "drizzle.config.ts"]
     },
     "apps/web": {
-      "ignore": ["src/components/ui/**", "public/**", "src/paraglide/**"]
+      "ignore": ["src/components/ui/**", "public/**"],
+      // Loaded by path from project.inlang/settings.json
+      "ignoreDependencies": ["@inlang/plugin-message-format"]
     }
   }
 }

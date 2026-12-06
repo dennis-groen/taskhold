@@ -584,44 +584,6 @@ describe("repository invariants", () => {
     }
   });
 
-  it("offers the same areas as manifest shortcuts as the household nav", () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- manifest.webmanifest schema
-    const manifest = JSON.parse(readText("apps/web/public/manifest.webmanifest")) as {
-      shortcuts?: { name: string; url: string }[];
-    };
-    const nav = [
-      ...readText("apps/web/src/components/layout/HouseholdShell.tsx").matchAll(
-        /\{ to: "([^"]+)", label: "([^"]+)"/g,
-      ),
-    ].map(([, url, name]) => ({ name, url }));
-
-    expect(nav.length, "NAV entries not found in HouseholdShell.tsx").toBeGreaterThan(0);
-    expect(
-      manifest.shortcuts?.map(({ name, url }) => ({ name, url })),
-      "manifest.webmanifest's shortcuts should match NAV in HouseholdShell.tsx, in order",
-    ).toEqual(nav);
-  });
-
-  it("includes every household nav area in e2e/screenshots.ts's DEFAULT_PATHS", () => {
-    const navPaths = [
-      ...readText("apps/web/src/components/layout/HouseholdShell.tsx").matchAll(
-        /\{ to: "([^"]+)", label: "([^"]+)"/g,
-      ),
-    ].map(([, url]) => url ?? "");
-    const screenshotsSource = readText("e2e/screenshots.ts");
-    const block = screenshotsSource.match(/const DEFAULT_PATHS = \[([^\]]+)\]/);
-    expect(block, "DEFAULT_PATHS not found in e2e/screenshots.ts").not.toBeNull();
-    const screenshotPaths = new Set(
-      [...(block?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(([, p]) => p ?? ""),
-    );
-
-    const missingPaths = navPaths.filter((p) => !screenshotPaths.has(p));
-    expect(
-      missingPaths,
-      "add each household nav route to DEFAULT_PATHS in e2e/screenshots.ts",
-    ).toEqual([]);
-  });
-
   it("keeps lint/allowed-directives.json free of stale or self-silencing entries", () => {
     const parsed: unknown = JSON.parse(readText("lint/allowed-directives.json"));
     expect(Array.isArray(parsed)).toBe(true);

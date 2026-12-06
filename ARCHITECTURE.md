@@ -118,6 +118,21 @@ Both apps use the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/Ja
 - **Comparing timestamps:** use `Temporal.Instant.compare`, not string comparison. ISO strings vary in precision (`…:00Z` vs `…:00.5Z`).
 - **Not converted:** `performance.now()` stays for measuring request durations, because it's monotonic and not a date. pino's log timestamps come from pino itself.
 
+## Words on screen
+
+Every word the web app shows comes from `apps/web/messages/en.json`, compiled by [Paraglide JS](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) into typed functions in `apps/web/src/paraglide/` (generated, gitignored, rebuilt by `pnpm messages` and by every script that needs it). Why Paraglide: [ADR 0007](docs/adr/0007-translations-are-compiled-with-paraglide.md).
+
+- **Use:** `import { m } from "@/paraglide/messages.js"`, then `m.todos_title()` or `m.households_welcome({ household })`. A renamed or missing message is a type error.
+- **Keys** start with their area (`shopping_`, `chores_`, `meals_`, `todos_`, `house_info_`, `households_`, `reminders_`, `auth_`, `demo_`) or with what they're shared by (`common_`, `nav_`, `due_`, `connection_`, `whats_new_`). Reuse a key only when the words mean the same thing in every place; a word that happens to match in English (`Household` the tab, `Household` the shopping category) gets its own.
+- **Whole sentences:** a message is a sentence a translator can reorder, never a piece glued to another. Choices between sentences are separate messages (`house_info_dots_code`, `house_info_dots_note`), not a noun put into one. Names, numbers and dates go in as inputs.
+- **Plurals:** a count picks its words through `Intl.PluralRules`, so Polish gets its few/many forms. In `en.json` that's a variant: `declarations` `["input count", "local countPlural = count: plural"]`, `selectors` `["countPlural"]`, and `match` keys `countPlural=one` and `countPlural=*`. Use one for any message with a count in it, even where English says the same either way (`todos_count_open`).
+- **Styled parts:** `messageParts(m.key, { part: <b>…</b> })` from `lib/message-parts.ts` keeps a sentence whole when a bold name or an icon sits inside it.
+- **Module level:** calling `m.x()` at a module's top level (`ENTRY_KINDS`, `COPY_STATUS`) is fine. Changing the language reloads the app.
+- **Ids stay English:** stored values such as shopping categories (`"Personal care"`) are ids. Their words come from a function (`categoryName()`).
+- **What people type and what the API sends** are shown as they are. The API's own words (push, the demo's seed, error messages, House info's line labels) get their language in a later stage.
+- **Formats:** dates, lists and numbers use `Intl` with `en-GB` for now; they follow the person's language once it's a setting.
+- `local/no-hardcoded-text` flags English written straight into the web app: JSX text, text props and fields (`aria-label`, `label:`, `message:`), and strings that read as a sentence. It can't see everything: a lowercase phrase in a variable passes. Tests, `components/ui/` and data that isn't words (`grocery-words.ts`, the category ids) are left out. The shadcn `Spinner` says "Loading" in English, so give each one `aria-label={m.common_loading()}`.
+
 ## Enforced by lint and repo invariants
 
 `.oxlintrc.json` turns these rules into lint errors, and `test/repo-invariants.test.ts` plus `knip` catch cross-package drift and dead code, so `pnpm check` fails when a file reaches across a boundary:
@@ -137,6 +152,7 @@ Both apps use the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/Ja
 - Frontend state ceiling (`local/frontend-state`): web files outside `components/ui/` and tests are capped at 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter, so UI state decisions live in plain tested modules instead of tangled hooks. Pre-existing exceptions are listed in `lint/frontend-state-allowlist.json`, which is shrink-only (lowering a file's count requires lowering or removing its cap).
 - File size ceiling (`test/file-size.test.ts`): source and test files outside generated code and `components/ui/` are capped at ~5,500 tokens (~22 KB). Pre-existing exceptions live in `lint/file-size-allowlist.json`, which is shrink-only (dropping under the ceiling removes the entry, and shrinking by 500+ tokens tightens the cap).
 - No function goes over a complexity of 15 (`complexity`, modified variant).
+- Words people see come from messages (`local/no-hardcoded-text`, see [Words on screen](#words-on-screen)).
 - Default exports are errors everywhere except tool configs (`*.config.ts`).
 - `test/repo-invariants.test.ts` keeps files that must agree in step (its test names list each pair), checks that each narrower `.oxlintrc.json` override repeats the broader one's restrictions, and enforces the naming rules: component files named after their export, no index barrels or `utils`/`helpers`/`common` modules, query keys from the feature's key factory.
 - `test/lint-rules.test.ts` runs oxlint over a probe file that breaks each rule, so a rule that stops firing fails `pnpm check`. A new rule message needs a probe there.

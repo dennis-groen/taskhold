@@ -74,7 +74,7 @@ export function CreateHouseholdPage() {
         </Field>
 
         <Button type="submit" size="lg" disabled={creating} className="mt-6">
-          {creating && <Spinner />}
+          {creating && <Spinner aria-label={m.common_loading()} />}
           {m.households_create()}
         </Button>
       </form>

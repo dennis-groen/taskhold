@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "cn";
 import { m } from "@/paraglide/messages.js";
-import { messageParts } from "@/lib/message-parts.tsx";
+import { messageParts } from "@/lib/message-parts.ts";
 
 /** "Adds to Groceries ▾": which list a tap on a chip adds to */
 export function ListPicker({

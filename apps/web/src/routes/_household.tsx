@@ -33,6 +33,7 @@ import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 import { keepForOffline, keptForOffline } from "@/lib/offline-cache.ts";
 import type { ShellArea } from "@/lib/theme.ts";
+import { m } from "@/paraglide/messages.js";
 
 // Pages for people who belong to a household; loads that household once for all of them
 export const Route = createFileRoute("/_household")({
@@ -134,8 +135,10 @@ function dockAdd(
   viewer: PersonSummary,
   onAdd: (kind: AddKind) => void,
 ): ReactNode {
-  if (area === "chores") return <JotButton label="Add a chore" onClick={() => onAdd("chore")} />;
-  if (area === "todos") return <JotButton label="Jot a to-do" onClick={() => onAdd("todo")} />;
+  if (area === "chores")
+    return <JotButton label={m.dock_add_chore()} onClick={() => onAdd("chore")} />;
+  if (area === "todos")
+    return <JotButton label={m.dock_jot_todo()} onClick={() => onAdd("todo")} />;
   if (area === "meals") return <MealDock />;
   if (area === "shop") return <ShopDock viewer={viewer} />;
   return null;
@@ -166,9 +169,11 @@ function AddThingSheet({
   return (
     <Drawer open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
       <SheetContent initialFocus={nameRef}>
-        <DrawerTitle className="sr-only">{chore ? "New chore" : "New to-do"}</DrawerTitle>
+        <DrawerTitle className="sr-only">
+          {chore ? m.dock_new_chore() : m.dock_new_todo()}
+        </DrawerTitle>
         <DrawerDescription className="sr-only">
-          {chore ? "Everyone in the household sees it." : "Only you can see it."}
+          {chore ? m.dock_chore_everyone() : m.dock_todo_only_you()}
         </DrawerDescription>
         <AddSheetTop
           kind={shownKind}
@@ -217,7 +222,7 @@ function useRailInfo(
   return {
     counts: {
       shop: { text: String(toGet) },
-      ...(overdue > 0 && { chores: { text: `${overdue} overdue`, alert: true } }),
+      ...(overdue > 0 && { chores: { text: m.nav_overdue({ count: overdue }), alert: true } }),
       todos: { text: String(openTodos) },
     },
     lists: lists.map((list) => ({ id: list.id, name: list.name, count: list.openCount })),

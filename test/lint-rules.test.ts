@@ -368,6 +368,41 @@ const PROBES: Probe[] = [
     line: `import { useState } from "react"; export function StateProbe() { const [a] = useState(1); const [b] = useState(2); const [c] = useState(3); const [d] = useState(4); const [e] = useState(5); return [a, b, c, d, e]; }`,
     expect: null,
   },
+
+  // Words on screen come from messages (local/no-hardcoded-text)
+  {
+    file: `${WEB}/components/TextProbe.tsx`,
+    line: `export const a = <p>Nothing here yet</p>;`,
+    expect:
+      "Put words people see in apps/web/messages/en.json and call m.<key>() instead (ARCHITECTURE.md, Words on screen).",
+  },
+  {
+    file: `${WEB}/components/TextProbe.tsx`,
+    line: `export const b = <button aria-label="Close" />;`,
+    expect:
+      "Put words people see in apps/web/messages/en.json and call m.<key>() instead (ARCHITECTURE.md, Words on screen).",
+  },
+  {
+    file: `${WEB}/components/TextProbe.tsx`,
+    line: `export const c = (done: boolean) => ({ message: done ? "1 to-do cleared" : "" });`,
+    expect:
+      "Put words people see in apps/web/messages/en.json and call m.<key>() instead (ARCHITECTURE.md, Words on screen).",
+  },
+  {
+    file: `${WEB}/components/TextProbe.tsx`,
+    line: `export const d = (open: boolean) => <p className={open ? "text-area-fg md:px-2" : "hidden"}>{open && "taskhold"}</p>;`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/components/TextProbe.tsx`,
+    line: `export const e = () => { throw new Error("Missing the root element"); };`,
+    expect: null,
+  },
+  {
+    file: `${WEB}/components/ui/text-probe.tsx`,
+    line: `export const f = <p>Loading the page</p>;`,
+    expect: null,
+  },
 ];
 
 type Diagnostic = {
@@ -458,7 +493,10 @@ describe("lint rules", () => {
 
   it.each(PROBES.filter((probe) => probe.expect === null))("allows $file: $line", (probe) => {
     const restricted = diagnosticsAt(probe).filter(
-      (d) => d.code.includes("no-restricted") || d.code.includes("frontend-state"),
+      (d) =>
+        d.code.includes("no-restricted") ||
+        d.code.includes("frontend-state") ||
+        d.code.includes("no-hardcoded-text"),
     );
     expect(restricted.map((d) => d.help ?? d.message)).toEqual([]);
   });

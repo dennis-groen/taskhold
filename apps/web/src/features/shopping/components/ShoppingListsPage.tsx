@@ -18,7 +18,7 @@ import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListPicker } from "./ListPicker.tsx";
 import { m } from "@/paraglide/messages.js";
-import { messageParts } from "@/lib/message-parts.tsx";
+import { messageParts } from "@/lib/message-parts.ts";
 
 const householdRoute = getRouteApi("/_household");
 

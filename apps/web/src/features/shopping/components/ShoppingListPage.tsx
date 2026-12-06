@@ -41,7 +41,7 @@ import { ListNotFound } from "./ListNotFound.tsx";
 import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 import { m } from "@/paraglide/messages.js";
-import { messageParts } from "@/lib/message-parts.tsx";
+import { messageParts } from "@/lib/message-parts.ts";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
 

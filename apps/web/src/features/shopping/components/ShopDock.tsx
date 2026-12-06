@@ -24,7 +24,7 @@ import { listQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { m } from "@/paraglide/messages.js";
-import { messageParts } from "@/lib/message-parts.tsx";
+import { messageParts } from "@/lib/message-parts.ts";
 
 /**
  * Shopping's part of the dock. On a list: Buy again chips over a field that adds straight to it,

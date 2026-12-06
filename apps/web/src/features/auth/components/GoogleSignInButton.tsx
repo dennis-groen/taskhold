@@ -42,7 +42,11 @@ export function GoogleSignInButton({
         )}
       >
         <span className="grid size-[26px] place-items-center rounded-full bg-white">
-          {pending ? <Spinner className="text-[#18191c]" /> : <GoogleLogo />}
+          {pending ? (
+            <Spinner className="text-[#18191c]" aria-label={m.common_loading()} />
+          ) : (
+            <GoogleLogo />
+          )}
         </span>
         {m.auth_continue_google()}
       </Button>

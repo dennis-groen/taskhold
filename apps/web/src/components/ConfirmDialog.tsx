@@ -83,7 +83,7 @@ export function ConfirmDialog({
             disabled={pending}
             onClick={() => void confirm()}
           >
-            {pending && <Spinner />}
+            {pending && <Spinner aria-label={m.common_loading()} />}
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

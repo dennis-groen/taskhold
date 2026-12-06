@@ -4,6 +4,7 @@ import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { GroupNote, SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { LeftHandedRow } from "@/components/LeftHandedRow.tsx";
 import { ThemeToggle } from "@/components/ThemeToggle.tsx";
+import { m } from "@/paraglide/messages.js";
 
 export const Route = createFileRoute("/_household/household/appearance")({
   component: AppearanceRoute,
@@ -11,16 +12,14 @@ export const Route = createFileRoute("/_household/household/appearance")({
 
 function AppearanceRoute() {
   return (
-    <SettingsPage title="Appearance">
-      <GroupHeading className="pt-2">Theme</GroupHeading>
+    <SettingsPage title={m.appearance_title()}>
+      <GroupHeading className="pt-2">{m.theme_legend()}</GroupHeading>
       <Group className="py-1.5 pr-4 pl-5 sm:pr-5 sm:pl-6 lg:px-0">
         <ThemeToggle />
       </Group>
-      <GroupNote>
-        Auto matches your phone's light or dark setting. Each device keeps its own.
-      </GroupNote>
+      <GroupNote>{m.appearance_auto_note()}</GroupNote>
 
-      <GroupHeading>Layout</GroupHeading>
+      <GroupHeading>{m.appearance_layout()}</GroupHeading>
       <Group>
         <LeftHandedRow />
       </Group>

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, createElement, type ReactNode } from "react";
 
 // Marks where each part goes in the message's text. Private-use characters, so no translation or
 // typed name can contain them.
@@ -25,6 +25,8 @@ export function messageParts<Key extends string, Values extends object = object>
   return text
     .split(new RegExp(`${OPEN}(.*?)${CLOSE}`, "u"))
     .map((piece, index) =>
-      index % 2 === 0 ? piece : <Fragment key={`${piece}-${index}`}>{byKey.get(piece)}</Fragment>,
+      index % 2 === 0
+        ? piece
+        : createElement(Fragment, { key: `${piece}-${index}` }, byKey.get(piece)),
     );
 }

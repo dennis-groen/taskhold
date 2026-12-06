@@ -10,11 +10,6 @@
     "reason": "Pre-existing integration test suite covering lists, items, and buy-again history; shrink by splitting by concern."
   },
   {
-    "file": "apps/web/src/features/shopping/buy-again-sheet.ts",
-    "maxTokens": 5610,
-    "reason": "Pre-existing buy-again sheet state and commands; shrink as sheet helpers are extracted."
-  },
-  {
     "file": "apps/web/src/features/shopping/buy-again.ts",
     "maxTokens": 6191,
     "reason": "Pre-existing buy-again ranking and suggestion logic; shrink by splitting ranking from formatting."

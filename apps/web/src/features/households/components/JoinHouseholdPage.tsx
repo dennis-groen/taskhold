@@ -106,7 +106,7 @@ export function JoinHouseholdPage() {
         )}
         {lookup.status === "loading" && (
           <FieldDescription className="flex items-center gap-2">
-            <Spinner className="size-3.5" />
+            <Spinner className="size-3.5" aria-label={m.common_loading()} />
             {m.households_looking_up()}
           </FieldDescription>
         )}
@@ -137,7 +137,7 @@ export function JoinHouseholdPage() {
         onClick={() => void join()}
         className="mt-6 w-full bg-foreground text-background hover:bg-foreground/90"
       >
-        {joining && <Spinner />}
+        {joining && <Spinner aria-label={m.common_loading()} />}
         <span className="truncate">
           {invite
             ? m.households_join_named({ household: invite.householdName })

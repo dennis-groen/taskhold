@@ -112,7 +112,7 @@ export function manageListCommands(queryClient: QueryClient): ManageListCommands
       startChange(queryClient, shoppingChanges.renameList, { listId, name }),
     remove: (list, { leftItsPage }) => {
       startChange(queryClient, shoppingChanges.deleteList, { listId: list.id });
-      if (leftItsPage) notify(`${list.name} deleted`);
+      if (leftItsPage) notify(m.shopping_list_deleted({ name: list.name }));
     },
   };
 }

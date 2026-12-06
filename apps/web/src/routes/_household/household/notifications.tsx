@@ -10,6 +10,7 @@ import {
 } from "@/features/reminders/components/ChoreReminders.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { today } from "@/lib/dates.ts";
+import { m } from "@/paraglide/messages.js";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_household/household/notifications")({
 function NotificationsRoute() {
   const preview = useReminderPreview();
   return (
-    <SettingsPage title="Notifications">
+    <SettingsPage title={m.reminders_notifications()}>
       <ChoreReminders preview={preview} />
     </SettingsPage>
   );

@@ -26,6 +26,7 @@ function isGeneratedOrVendor(relPath: string): boolean {
   return (
     relPath.endsWith("routeTree.gen.ts") ||
     relPath.endsWith("auth.table.ts") ||
+    relPath.includes("/src/paraglide/") ||
     relPath.includes("/components/ui/")
   );
 }
