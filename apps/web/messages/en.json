@@ -3,13 +3,8 @@
   "whats_new_toast_one": "New in taskhold",
   "whats_new_toast_many": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} new thing in taskhold",
         "countPlural=*": "{count} new things in taskhold"
@@ -37,13 +32,8 @@
   "connection_offline_label_empty": "Offline. Changes will wait on this phone",
   "connection_changes_waiting": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} change waiting",
         "countPlural=*": "{count} changes waiting"
@@ -52,13 +42,8 @@
   ],
   "connection_offline_label": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Offline, {count} change waiting to sync",
         "countPlural=*": "Offline, {count} changes waiting to sync"
@@ -67,13 +52,8 @@
   ],
   "connection_sending_detail": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "sending {count} change…",
         "countPlural=*": "sending {count} changes…"
@@ -82,13 +62,8 @@
   ],
   "connection_sending_label": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Back online, sending {count} change",
         "countPlural=*": "Back online, sending {count} changes"
@@ -97,13 +72,8 @@
   ],
   "connection_sent_detail": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} change sent",
         "countPlural=*": "{count} changes sent"
@@ -112,13 +82,8 @@
   ],
   "connection_synced_label": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "All synced, {count} change sent",
         "countPlural=*": "All synced, {count} changes sent"
@@ -127,13 +92,8 @@
   ],
   "connection_stuck_label": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Online, {count} change still waiting to sync",
         "countPlural=*": "Online, {count} changes still waiting to sync"
@@ -142,13 +102,8 @@
   ],
   "connection_offline_said": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Offline. {count} change waiting",
         "countPlural=*": "Offline. {count} changes waiting"
@@ -157,13 +112,8 @@
   ],
   "connection_stuck_said": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} change still waiting to sync",
         "countPlural=*": "{count} changes still waiting to sync"
@@ -174,13 +124,8 @@
   "connection_nothing_waiting_detail": "Everything you've done is saved. Changes you make offline wait on this phone and sync on their own.",
   "connection_stuck_detail": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Couldn't send it yet. It will retry on its own.",
         "countPlural=*": "Couldn't send them yet. They will retry on their own."
@@ -189,13 +134,8 @@
   ],
   "connection_waiting_detail": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "It's saved on this phone and syncs on its own when you're back online. You don't need to do anything.",
         "countPlural=*": "They're saved on this phone and sync on their own when you're back online. You don't need to do anything."
@@ -252,13 +192,8 @@
   "due_group_anytime": "No date",
   "due_overdue": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} day overdue",
         "countPlural=*": "{count} days overdue"
@@ -272,13 +207,8 @@
   "past_yesterday": "yesterday",
   "past_days_ago": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} day ago",
         "countPlural=*": "{count} days ago"
@@ -288,13 +218,8 @@
   "row_due_yesterday": "Yesterday",
   "row_due_late": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} day late",
         "countPlural=*": "{count} days late"
@@ -307,14 +232,8 @@
   "person_you_mid": "you",
   "names_and_others": [
     {
-      "declarations": [
-        "input count",
-        "input names",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{names} and {count} other",
         "countPlural=*": "{names} and {count} others"
@@ -340,13 +259,8 @@
   "shopping_stays_on": "{name} stays on {list}. Someone changed it since",
   "buy_again_past_buys_fit": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} past buy fits. Keep typing to pick one",
         "countPlural=*": "{count} past buys fit. Keep typing to pick one"
@@ -368,13 +282,8 @@
   "buy_again_bought_yesterday": "Bought yesterday",
   "buy_again_bought_days_ago": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Bought {count} day ago",
         "countPlural=*": "Bought {count} days ago"
@@ -383,13 +292,8 @@
   ],
   "buy_again_bought_weeks_ago": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Bought {count} week ago",
         "countPlural=*": "Bought {count} weeks ago"
@@ -410,13 +314,8 @@
   "shopping_already_there": "{count} already there",
   "shopping_cleared_ticked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Cleared {count} ticked item",
         "countPlural=*": "Cleared {count} ticked items"
@@ -461,14 +360,8 @@
   "buy_again_running_low": "Running low",
   "buy_again_all_already_on": [
     {
-      "declarations": [
-        "input list",
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input list", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "It's already on {list}",
         "countPlural=*": "All {count} are already on {list}"
@@ -528,13 +421,8 @@
   "shopping_delete_list_empty": "The list goes away for everyone in your household.",
   "shopping_delete_list_items": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "The list and its item go away for everyone in your household.",
         "countPlural=*": "The list and its {count} items go away for everyone in your household."
@@ -576,14 +464,8 @@
   "shopping_lists_back": "Lists",
   "shopping_meta_to_get": [
     {
-      "declarations": [
-        "input number",
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input number", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{number} to get",
         "countPlural=*": "{number} to get"
@@ -592,14 +474,8 @@
   ],
   "shopping_meta_ticked": [
     {
-      "declarations": [
-        "input number",
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input number", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{number} ticked",
         "countPlural=*": "{number} ticked"
@@ -611,13 +487,8 @@
   "shopping_all_in_basket": "Everything's in the basket",
   "shopping_clear_ticked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Clear {count} ticked",
         "countPlural=*": "Clear {count} ticked"
@@ -632,13 +503,8 @@
   "shopping_past_buys_to_add": "Past buys to add",
   "shopping_add_these": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Add this {count}",
         "countPlural=*": "Add these {count}"
@@ -661,14 +527,8 @@
   "shopping_all_in_the_basket": "All in the basket",
   "shopping_none_ticked_of": [
     {
-      "declarations": [
-        "input number",
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input number", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "None ticked of {number} item",
         "countPlural=*": "None ticked of {number} items"
@@ -683,9 +543,7 @@
         "input count",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{ticked} ticked of {number} item",
         "countPlural=*": "{ticked} ticked of {number} items"
@@ -695,13 +553,8 @@
   "shopping_title": "Shopping",
   "shopping_count_lists": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "list",
         "countPlural=*": "lists"
@@ -711,13 +564,8 @@
   "shopping_nothing_to_get_yet": "Nothing to get yet",
   "shopping_count_to_get": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "to get",
         "countPlural=*": "to get"
@@ -737,13 +585,8 @@
   "chores_deleted_toast": "{name} deleted",
   "chores_cleared_toast": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chore cleared",
         "countPlural=*": "{count} chores cleared"
@@ -754,13 +597,8 @@
   "chores_every_day": "Every day",
   "chores_every_n_days": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Every {count} day",
         "countPlural=*": "Every {count} days"
@@ -769,13 +607,8 @@
   ],
   "chores_every_n_weeks": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Every {count} week",
         "countPlural=*": "Every {count} weeks"
@@ -801,13 +634,8 @@
   "chores_change_cleared": "Cleared done chores",
   "chores_month_day": [
     {
-      "declarations": [
-        "input day",
-        "local dayOrdinal = day: plural type=ordinal"
-      ],
-      "selectors": [
-        "dayOrdinal"
-      ],
+      "declarations": ["input day", "local dayOrdinal = day: plural type=ordinal"],
+      "selectors": ["dayOrdinal"],
       "match": {
         "dayOrdinal=one": "{day}st",
         "dayOrdinal=two": "{day}nd",
@@ -881,13 +709,8 @@
   "chores_filter_mine": "Mine",
   "chores_count_chores": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "chore",
         "countPlural=*": "chores"
@@ -897,13 +720,8 @@
   "chores_nothing_due": "Nothing due",
   "chores_count_overdue": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "overdue",
         "countPlural=*": "overdue"
@@ -912,13 +730,8 @@
   ],
   "chores_count_today": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "today",
         "countPlural=*": "today"
@@ -927,13 +740,8 @@
   ],
   "chores_count_upcoming": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "upcoming",
         "countPlural=*": "upcoming"
@@ -970,13 +778,8 @@
   "chores_unit": "Unit",
   "chores_unit_day": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "day",
         "countPlural=*": "days"
@@ -985,13 +788,8 @@
   ],
   "chores_unit_week": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "week",
         "countPlural=*": "weeks"
@@ -1002,13 +800,8 @@
   "chores_everyone_who_joins": "Everyone who joins will see it",
   "chores_rolling_hint_day": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "After it's done, it's due again a day from that day.",
         "countPlural=*": "After it's done, it's due again {count} days from that day."
@@ -1017,13 +810,8 @@
   ],
   "chores_rolling_hint_week": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "After it's done, it's due again a week from that day.",
         "countPlural=*": "After it's done, it's due again {count} weeks from that day."
@@ -1091,13 +879,8 @@
   "meals_title": "Meals",
   "meals_planned_of_7": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "of 7 lunches planned",
         "countPlural=*": "of 7 lunches planned"
@@ -1122,13 +905,8 @@
   "shopping_item_removed": "{name} removed",
   "meals_ingredient_count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "1 ingredient",
         "countPlural=*": "{count} ingredients"
@@ -1167,13 +945,8 @@
   "todos_only_you": "Only you",
   "todos_count_open": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "open",
         "countPlural=*": "open"
@@ -1182,13 +955,8 @@
   ],
   "todos_count_overdue": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "overdue",
         "countPlural=*": "overdue"
@@ -1197,13 +965,8 @@
   ],
   "todos_count_done": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "done",
         "countPlural=*": "done"
@@ -1232,14 +995,8 @@
   "meals_label_past": "{date}, past",
   "meals_label_ingredients": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{name}, 1 ingredient",
         "countPlural=*": "{name}, {count} ingredients"
@@ -1251,13 +1008,8 @@
   "meals_label_cooking": "{day}: {what}, {cook} cooking",
   "todos_cleared": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "1 to-do cleared",
         "countPlural=*": "{count} to-dos cleared"
@@ -1280,13 +1032,8 @@
   "households_member": "Member",
   "households_count_people": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "person",
         "countPlural=*": "people"
@@ -1345,9 +1092,7 @@
         "input second",
         "local othersPlural = others: plural"
       ],
-      "selectors": [
-        "othersPlural"
-      ],
+      "selectors": ["othersPlural"],
       "match": {
         "othersPlural=one": "{first}, {second} and 1 other are already here.",
         "othersPlural=*": "{first}, {second} and {others} others are already here."
@@ -1487,5 +1232,56 @@
   "house_info_dots_password": "Hides the password until someone taps the eye, so it isn't read over their shoulder.",
   "house_info_dots_code": "Hides the code until someone taps the eye, so it isn't read over their shoulder.",
   "house_info_dots_note": "Hides the note until someone taps the eye, so it isn't read over their shoulder.",
-  "house_info_network_placeholder": "Fernhill-5G"
+  "house_info_network_placeholder": "Fernhill-5G",
+  "reminders_offline": "You're offline. Notification settings come back once you're connected.",
+  "reminders_load_failed": "Couldn't load your notification settings.",
+  "reminders_on_this_phone": "Notifications on this phone",
+  "reminders_notifications": "Notifications",
+  "reminders_unavailable": "taskhold isn't sending notifications right now.",
+  "reminders_unsupported": "This browser can't show notifications. Try taskhold in Chrome or Safari, or add it to your Home Screen.",
+  "reminders_separately": "Turn notifications on separately on each phone or browser. Which ones you get and the reminder time are the same on all of them.",
+  "reminders_blocked_sub": "Blocked in your phone's Settings",
+  "reminders_on_sub": "On for this phone",
+  "reminders_off_sub": "{time}, when chores or to-dos are due",
+  "reminders_blocked_title": "Notifications are blocked for taskhold",
+  "reminders_blocked_body": "Your phone said no when we asked, so taskhold can't ask again. Allow notifications for taskhold in your phone's or browser's settings, then come back here.",
+  "reminders_daily": "Daily reminder",
+  "reminders_daily_sub": "Your chores, Anyone's, and your to-dos",
+  "reminders_time": "Reminder time",
+  "reminders_time_sub": "Same on all your devices",
+  "reminders_shopping": "When someone goes shopping",
+  "reminders_shopping_sub": "So you can add what you need",
+  "reminders_test": "Send a test",
+  "reminders_test_sub": "Arrives on every phone with notifications on",
+  "reminders_install_share": "Tap {share} {icon} in Safari's bar.",
+  "reminders_share": "Share",
+  "reminders_install_add": "Choose {add} {icon}",
+  "reminders_add_to_home": "Add to Home Screen",
+  "reminders_install_open": "Open taskhold from your Home Screen and turn on the reminder here.",
+  "reminders_install_title": "Add taskhold to your Home Screen first",
+  "reminders_install_description": "iPhone only sends notifications to web apps on the Home Screen. It takes three taps.",
+  "reminders_ask_title": "One reminder a day, only when something's due",
+  "reminders_preview_title": "2 due today",
+  "reminders_preview_body": "Your chores and to-dos that are due, by name",
+  "reminders_ask_description": "At {time}, when your chores, Anyone's chores or your to-dos are due or late. Nothing on days with nothing due. You can change the time.",
+  "reminders_turn_on": "Turn on reminders",
+  "reminders_not_now": "Not now",
+  "reminders_phone_asks": "Next, your phone asks to allow notifications.",
+  "reminders_link_sub": "Daily reminder and shopping trips",
+  "reminders_turn_on_failed": "Couldn't turn notifications on. Try again.",
+  "reminders_turn_off_failed": "Couldn't turn notifications off.",
+  "reminders_save_failed": "Couldn't save that. Try again.",
+  "reminders_time_failed": "Couldn't change the time. Try again.",
+  "reminders_test_failed": "Couldn't send a test. Try again.",
+  "reminders_test_none": "Nothing arrived. Turn the reminder off and on again.",
+  "reminders_test_sent": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sent to 1 phone",
+        "countPlural=*": "Sent to {count} phones"
+      }
+    }
+  ]
 }

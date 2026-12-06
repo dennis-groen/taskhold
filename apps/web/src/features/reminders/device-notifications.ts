@@ -13,6 +13,7 @@ import {
   type ReminderStatus,
 } from "./reminders.api.ts";
 import { reminderKeys } from "./reminders.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Whether this device gets reminders, or why it can't:
@@ -72,7 +73,7 @@ export function turnOn(
   publicKey: string | null,
   queryClient: QueryClient,
 ): Promise<DeviceState> {
-  return saying("Couldn't turn notifications on. Try again.", async () => {
+  return saying(m.reminders_turn_on_failed(), async () => {
     if (!publicKey || (await device.support()) !== "ok") return "unsupported";
     if ((await device.requestPermission()) !== "granted") {
       return device.permission() === "denied" ? "blocked" : "off";
@@ -83,7 +84,7 @@ export function turnOn(
 }
 
 export function turnOff(device: PushDevice): Promise<"off"> {
-  return saying("Couldn't turn notifications off.", async () => {
+  return saying(m.reminders_turn_off_failed(), async () => {
     await device.forget();
     return "off" as const;
   });
@@ -99,7 +100,7 @@ export function saveChoice(
   queryClient.setQueryData<ReminderStatus>(key, (status) =>
     status?.settings ? { ...status, settings: { ...status.settings, ...changes } } : status,
   );
-  return saying("Couldn't save that. Try again.", async () => {
+  return saying(m.reminders_save_failed(), async () => {
     try {
       saved(queryClient, await updateReminderSettings(changes));
     } catch (err) {
@@ -113,17 +114,17 @@ export function saveChoice(
 export async function saveTime(queryClient: QueryClient, value: string): Promise<void> {
   const settings = queryClient.getQueryData<ReminderStatus>(reminderKeys.status())?.settings;
   if (!settings || !value || value === settings.remindAt) return;
-  await saying("Couldn't change the time. Try again.", async () => {
+  await saying(m.reminders_time_failed(), async () => {
     saved(queryClient, await updateReminderSettings({ remindAt: value }));
   });
 }
 
 /** Sends a test notification and says where it went */
 export function sendTest(): Promise<string> {
-  return saying("Couldn't send a test. Try again.", async () => {
+  return saying(m.reminders_test_failed(), async () => {
     const sent = await sendTestReminder();
-    if (sent === 0) return "Nothing arrived. Turn the reminder off and on again.";
-    return `Sent to ${sent === 1 ? "1 phone" : `${sent} phones`}`;
+    if (sent === 0) return m.reminders_test_none();
+    return m.reminders_test_sent({ count: sent });
   });
 }
 

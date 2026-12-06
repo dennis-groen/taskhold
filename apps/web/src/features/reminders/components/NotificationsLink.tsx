@@ -5,6 +5,7 @@ import { SettingLink } from "@/components/layout/SettingRow.tsx";
 
 import { useDeviceReminders, type DeviceState } from "../reminders.hooks.ts";
 import { reminderStatusQuery } from "../reminders.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 // Short, so the line under the title keeps to one line on a phone. The page says why.
 const VALUE: Record<DeviceState, string | undefined> = {
@@ -43,8 +44,8 @@ function Row({ value, on = true }: { value?: string; on?: boolean }) {
     <SettingLink
       to="/household/notifications"
       icon={on ? BellIcon : BellSlashIcon}
-      title="Notifications"
-      sub="Daily reminder and shopping trips"
+      title={m.reminders_notifications()}
+      sub={m.reminders_link_sub()}
       value={value}
     />
   );

@@ -25,6 +25,8 @@ import { cn } from "cn";
 import type { ReminderStatus } from "../reminders.api.ts";
 import { useDeviceReminders, useReminderSettings, type DeviceState } from "../reminders.hooks.ts";
 import { reminderStatusQuery } from "../reminders.queries.ts";
+import { messageParts } from "@/lib/message-parts.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /** What today's reminder would say, from what's due now. The route works it out. */
 export type ReminderPreview = { title: string; body: string };
@@ -41,11 +43,7 @@ export function ChoreReminders({ preview }: { preview: ReminderPreview | null })
   if (!status) {
     // A query made offline waits rather than fails
     if (fetchStatus === "paused") {
-      return (
-        <OfflineNote className="mt-2">
-          You're offline. Notification settings come back once you're connected.
-        </OfflineNote>
-      );
+      return <OfflineNote className="mt-2">{m.reminders_offline()}</OfflineNote>;
     }
     return (
       <Group className="mt-2">
@@ -53,12 +51,12 @@ export function ChoreReminders({ preview }: { preview: ReminderPreview | null })
           <SettingButton
             icon={ArrowClockwiseIcon}
             tone="plain"
-            title="Try again"
-            sub="Couldn't load your notification settings."
+            title={m.common_try_again()}
+            sub={m.reminders_load_failed()}
             onClick={() => void refetch()}
           />
         ) : (
-          <SettingRow icon={BellIcon} title="Notifications on this phone" end={<Spinner />} />
+          <SettingRow icon={BellIcon} title={m.reminders_on_this_phone()} end={<Spinner />} />
         )}
       </Group>
     );
@@ -70,8 +68,8 @@ export function ChoreReminders({ preview }: { preview: ReminderPreview | null })
         <SettingRow
           icon={BellSlashIcon}
           tone="muted"
-          title="Notifications"
-          sub="taskhold isn't sending notifications right now."
+          title={m.reminders_notifications()}
+          sub={m.reminders_unavailable()}
         />
       </Group>
     );
@@ -136,8 +134,8 @@ function ReminderSettings({
         <SettingRow
           icon={BellSlashIcon}
           tone="muted"
-          title="Notifications"
-          sub="This browser can't show notifications. Try taskhold in Chrome or Safari, or add it to your Home Screen."
+          title={m.reminders_notifications()}
+          sub={m.reminders_unsupported()}
         />
       </Group>
     );
@@ -149,7 +147,7 @@ function ReminderSettings({
         <SettingRow
           icon={blocked ? BellSlashIcon : BellIcon}
           tone={blocked ? "muted" : undefined}
-          title="Notifications on this phone"
+          title={m.reminders_on_this_phone()}
           sub={deviceSub(device.state, time)}
           htmlFor={switchId}
           end={
@@ -185,14 +183,11 @@ function ReminderSettings({
           </p>
         )}
       </Group>
-      <GroupNote>
-        Turn notifications on separately on each phone or browser. Which ones you get and the
-        reminder time are the same on all of them.
-      </GroupNote>
+      <GroupNote>{m.reminders_separately()}</GroupNote>
 
       <Drawer open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
         <SheetContent>
-          <SheetEyebrow icon={BellIcon}>Notifications</SheetEyebrow>
+          <SheetEyebrow icon={BellIcon}>{m.reminders_notifications()}</SheetEyebrow>
           {sheet === "install" ? (
             <InstallFirst />
           ) : (
@@ -214,19 +209,16 @@ function ReminderSettings({
 
 /** The line under the phone's switch */
 function deviceSub(state: DeviceState, time: string): string {
-  if (state === "blocked") return "Blocked in your phone's Settings";
-  if (state === "on") return "On for this phone";
-  return `${time}, when chores or to-dos are due`;
+  if (state === "blocked") return m.reminders_blocked_sub();
+  if (state === "on") return m.reminders_on_sub();
+  return m.reminders_off_sub({ time });
 }
 
 function BlockedNote() {
   return (
     <div className="mx-4 my-2 rounded-2xl bg-destructive/8 px-4 py-3 text-sm">
-      <b className="block font-[700]">Notifications are blocked for taskhold</b>
-      <p className="mt-1 text-pretty text-muted-foreground">
-        Your phone said no when we asked, so taskhold can't ask again. Allow notifications for
-        taskhold in your phone's or browser's settings, then come back here.
-      </p>
+      <b className="block font-[700]">{m.reminders_blocked_title()}</b>
+      <p className="mt-1 text-pretty text-muted-foreground">{m.reminders_blocked_body()}</p>
     </div>
   );
 }
@@ -256,8 +248,8 @@ function ReminderChoices({
     <>
       <SettingRow
         icon={BellIcon}
-        title="Daily reminder"
-        sub="Your chores, Anyone's, and your to-dos"
+        title={m.reminders_daily()}
+        sub={m.reminders_daily_sub()}
         htmlFor={dailyId}
         end={
           <Switch
@@ -271,8 +263,8 @@ function ReminderChoices({
       {settings.dailySummary && (
         <SettingRow
           icon={ClockIcon}
-          title="Reminder time"
-          sub="Same on all your devices"
+          title={m.reminders_time()}
+          sub={m.reminders_time_sub()}
           htmlFor={timeId}
           end={
             <input
@@ -293,8 +285,8 @@ function ReminderChoices({
       )}
       <SettingRow
         icon={BasketIcon}
-        title="When someone goes shopping"
-        sub="So you can add what you need"
+        title={m.reminders_shopping()}
+        sub={m.reminders_shopping_sub()}
         htmlFor={shoppingId}
         end={
           <Switch
@@ -307,9 +299,9 @@ function ReminderChoices({
       />
       <SettingButton
         icon={PaperPlaneTiltIcon}
-        title="Send a test"
+        title={m.reminders_test()}
         liveSub
-        sub={testResult ?? "Arrives on every phone with notifications on"}
+        sub={testResult ?? m.reminders_test_sub()}
         disabled={pending}
         onClick={onTest}
       />
@@ -322,22 +314,21 @@ const TITLE = "text-[1.75rem] leading-[1.08] font-[850] tracking-[-0.02em] [font
 /** iPhone and iPad only notify from the Home Screen: three steps to get there */
 function InstallFirst() {
   const steps = [
-    <>
-      Tap <b>Share</b>{" "}
-      <ExportIcon aria-hidden weight="bold" className="inline size-4.5 align-[-3px]" /> in Safari's
-      bar.
-    </>,
-    <>
-      Choose <b>Add to Home Screen</b>{" "}
-      <PlusSquareIcon aria-hidden weight="bold" className="inline size-4.5 align-[-3px]" />
-    </>,
-    <>Open taskhold from your Home Screen and turn on the reminder here.</>,
+    messageParts(m.reminders_install_share, {
+      share: <b>{m.reminders_share()}</b>,
+      icon: <ExportIcon aria-hidden weight="bold" className="inline size-4.5 align-[-3px]" />,
+    }),
+    messageParts(m.reminders_install_add, {
+      add: <b>{m.reminders_add_to_home()}</b>,
+      icon: <PlusSquareIcon aria-hidden weight="bold" className="inline size-4.5 align-[-3px]" />,
+    }),
+    m.reminders_install_open(),
   ];
   return (
     <div className={cn(SHEET_BODY, "pt-1")}>
-      <DrawerTitle className={TITLE}>Add taskhold to your Home Screen first</DrawerTitle>
+      <DrawerTitle className={TITLE}>{m.reminders_install_title()}</DrawerTitle>
       <DrawerDescription className="mt-2 text-[0.9375rem] text-muted-foreground">
-        iPhone only sends notifications to web apps on the Home Screen. It takes three taps.
+        {m.reminders_install_description()}
       </DrawerDescription>
       <ol className="mt-4 divide-y divide-border border-t border-border">
         {steps.map((step, index) => (
@@ -370,37 +361,36 @@ function AskFirst({
 }) {
   return (
     <div className={cn(SHEET_BODY, "pt-1")}>
-      <DrawerTitle className={TITLE}>One reminder a day, only when something's due</DrawerTitle>
+      <DrawerTitle className={TITLE}>{m.reminders_ask_title()}</DrawerTitle>
       <div aria-hidden className="mt-4 flex gap-3 rounded-[20px] bg-muted p-3.5">
         <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-card shadow-card">
           <BellIcon weight="fill" className="size-5 text-area-fg" />
         </span>
         <span className="min-w-0 flex-1 text-sm">
           <span className="flex items-baseline justify-between gap-2">
-            <b className="font-[700]">{preview?.title ?? "2 due today"}</b>
+            <b className="font-[700]">{preview?.title ?? m.reminders_preview_title()}</b>
             <span className="text-xs text-muted-foreground tabular-nums">{time}</span>
           </span>
           <span className="block text-pretty text-muted-foreground">
-            {preview?.body ?? "Your chores and to-dos that are due, by name"}
+            {preview?.body ?? m.reminders_preview_body()}
           </span>
         </span>
       </div>
       <DrawerDescription className="mt-3 text-[0.9375rem] text-pretty text-muted-foreground">
-        At {time}, when your chores, Anyone's chores or your to-dos are due or late. Nothing on days
-        with nothing due. You can change the time.
+        {m.reminders_ask_description({ time })}
       </DrawerDescription>
       <Button
         size="xl"
         onClick={onTurnOn}
         className="mt-5 w-full rounded-2xl bg-foreground text-background hover:bg-foreground/90"
       >
-        Turn on reminders
+        {m.reminders_turn_on()}
       </Button>
       <Button size="xl" variant="secondary" onClick={onNotNow} className="mt-2 w-full rounded-2xl">
-        Not now
+        {m.reminders_not_now()}
       </Button>
       <p className="mt-3 text-center text-[0.8125rem] text-muted-foreground">
-        Next, your phone asks to allow notifications.
+        {m.reminders_phone_asks()}
       </p>
     </div>
   );
