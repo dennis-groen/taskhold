@@ -6,7 +6,6 @@ import {
   useState,
   type FocusEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
 
@@ -28,6 +27,8 @@ import {
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Wordmark } from "@/components/Wordmark.tsx";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
+import { dockRowShown } from "@/lib/connection-row.ts";
+import { focusAfterRowFolds } from "@/lib/dock-focus.ts";
 import { useConnectionStatus } from "@/lib/use-connection-status.ts";
 import { useScrollCollapse } from "@/lib/use-scroll-collapse.ts";
 import { cn } from "cn";
@@ -123,7 +124,8 @@ export function HouseholdShell({
   const connection = useConnectionStatus();
   const [waitingOpen, setWaitingOpen] = useState(false);
   // Folded away while the add field is in use, for room above the keyboard
-  const [rowShown, rowRef] = useDockRow(connection.shown, addFocused, addRef);
+  const rowShown = dockRowShown(connection.shown, addFocused);
+  const rowRef = useFocusAfterFold(rowShown);
 
   function unfold() {
     // Committed before focusing: the field is inert while folded, and iOS only raises the keyboard
@@ -214,7 +216,8 @@ export function HouseholdShell({
           )}
           inert={!rowShown}
         >
-          <div className="min-h-0 overflow-hidden">
+          {/* Reaches into the dock's top padding, so the row's taller tap area isn't clipped */}
+          <div className="-mt-1.5 min-h-0 overflow-hidden pt-1.5">
             <ConnectionDockRow status={connection} onOpen={() => setWaitingOpen(true)} />
           </div>
         </div>
@@ -296,25 +299,18 @@ const FADE_HEIGHT: Record<string, string> = {
 };
 
 /**
- * Whether the connection row shows in the dock: not while the add field is in use. A row folding
- * away while it has focus hands focus to the add field, or the tab you're on. Before paint: once the
+ * A row folding away while it has focus hands focus on (lib/dock-focus.ts). Before paint: once the
  * row is inert the browser would drop focus to the page.
  */
-function useDockRow(
-  connectionShown: boolean,
-  addFocused: boolean,
-  addRef: RefObject<HTMLDivElement | null>,
-) {
-  const shown = connectionShown && !addFocused;
+function useFocusAfterFold(shown: boolean) {
   const rowRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (shown || !rowRef.current?.contains(document.activeElement)) return;
-    const next =
-      addRef.current?.querySelector<HTMLInputElement>("input") ??
-      document.querySelector<HTMLElement>('[data-bottom-nav] a[data-status="active"]');
-    next?.focus({ preventScroll: true });
-  }, [shown, addRef]);
-  return [shown, rowRef] as const;
+    const row = rowRef.current;
+    const dock = row?.closest<HTMLElement>("[data-bottom-nav]");
+    if (shown || !dock || !row?.contains(document.activeElement)) return;
+    focusAfterRowFolds(dock)?.focus({ preventScroll: true });
+  }, [shown]);
+  return rowRef;
 }
 
 /** Who's signed in and their household, at the foot of the sidebar */

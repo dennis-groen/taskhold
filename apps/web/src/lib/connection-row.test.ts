@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   announcement,
   createRowStore,
+  dockRowShown,
   FRESH_MS,
   isFresh,
   isShown,
@@ -234,5 +235,37 @@ describe("the connection row's store", () => {
     expect(pending()).toBe(1);
     store.stop();
     expect(pending()).toBe(0);
+  });
+});
+
+describe("the dock's connection row", () => {
+  it("folds away while the add field is in use, and only then", () => {
+    expect(dockRowShown(true, false)).toBe(true);
+    expect(dockRowShown(true, true)).toBe(false);
+    expect(dockRowShown(false, false)).toBe(false);
+  });
+});
+
+describe("saying the same thing twice", () => {
+  it("still changes what screen readers hear when a state comes round again", () => {
+    const { clock, advance } = fakeClock();
+    const store = createRowStore(false, 0, clock);
+    /** Back online with nothing waiting, so it folds away without a word, then offline again */
+    function backAndOfflineAgain() {
+      store.update(true, 0);
+      advance(MIN_SHOWN_MS);
+      expect(store.getSnapshot().row.phase).toBe("hidden");
+      store.update(false, 0);
+      advance(SHOW_AFTER_MS);
+      return store.getSnapshot().said;
+    }
+    advance(SHOW_AFTER_MS);
+    const first = store.getSnapshot().said;
+    expect(first).toBe("Offline. Changes will wait on this phone");
+
+    const again = backAndOfflineAgain();
+    expect(again.trim()).toBe(first);
+    expect(again).not.toBe(first);
+    expect(backAndOfflineAgain()).not.toBe(again);
   });
 });

@@ -66,7 +66,16 @@ export function retryRow(row: ConnectionRow, now: number): ConnectionRow {
 }
 
 export function isShown(row: ConnectionRow): boolean {
-  return row.phase !== "hidden" && row.phase !== "pending";
+  return phaseShows(row.phase);
+}
+
+function phaseShows(phase: RowPhase): boolean {
+  return phase !== "hidden" && phase !== "pending";
+}
+
+/** The dock shows the row unless the add field is in use, to leave room above the keyboard */
+export function dockRowShown(rowShown: boolean, addFieldInUse: boolean): boolean {
+  return rowShown && !addFieldInUse;
 }
 
 /** The first stretch offline, shown in the stronger tint */
@@ -93,7 +102,7 @@ export function nextDeadline(row: ConnectionRow, now: number): number | null {
 }
 
 function enter(row: ConnectionRow, phase: RowPhase, now: number): ConnectionRow {
-  const shown = phase !== "hidden" && phase !== "pending";
+  const shown = phaseShows(phase);
   return { ...row, phase, since: now, shownAt: shown ? (row.shownAt ?? now) : null };
 }
 
@@ -232,8 +241,20 @@ function snapshot(previous: RowSnapshot | null, row: ConnectionRow, now: number)
     row,
     now,
     text: rowText(row) ?? previous?.text ?? null,
-    said: (previous && announcement(previous.row, row)) ?? previous?.said ?? "",
+    said: spoken(previous, row),
   };
+}
+
+/**
+ * What the live region holds after this change. Saying the same sentence again (offline, back,
+ * offline again) wouldn't change the region, so nothing would be read: a no-break space added or
+ * taken away makes it a change.
+ */
+function spoken(previous: RowSnapshot | null, row: ConnectionRow): string {
+  const said = previous?.said ?? "";
+  const next = previous && announcement(previous.row, row);
+  if (!next) return said;
+  return said.trimEnd() === next && !said.endsWith("\u00a0") ? `${next}\u00a0` : next;
 }
 
 export type RowClock = {

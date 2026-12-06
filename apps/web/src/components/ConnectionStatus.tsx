@@ -93,7 +93,7 @@ export function ConnectionDockRow({ status, onOpen }: { status: Status; onOpen: 
       aria-label={text.label}
       className={cn(
         // Reaches up into the dock's padding, so the tap target is 46px though the row looks 40px
-        "relative mb-1.5 flex min-h-10 w-full items-center gap-1 rounded-[22px] py-1.5 pr-3.5 text-left text-[0.9375rem] leading-tight outline-none transition-[background-color,scale] duration-[600ms,150ms] ease-(--ease-out) before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.98] motion-reduce:transition-none",
+        "relative mb-1.5 flex min-h-10 w-full items-center gap-1 rounded-[22px] py-1.5 pr-3.5 text-left text-[0.9375rem] leading-tight outline-none transition-[background-color,scale] duration-[600ms,150ms] ease-(--ease-out) before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:scale-[0.98] motion-reduce:transition-none",
         tone(status),
       )}
     >
@@ -171,18 +171,15 @@ export function ConnectionStatus({
 }) {
   const since = useOfflineSince(status.online);
   const { waiting } = status;
-  const stuck = status.online && waiting.length > 0;
+  // Only once the row says so: while sending normally, they're simply on their way
+  const stuck = status.phase === "stuck";
   return (
     <>
       <output className="sr-only">{status.said}</output>
       <Drawer open={open} onOpenChange={onOpenChange}>
         <SheetContent>
-          <SheetEyebrow icon={status.online ? ArrowsClockwiseIcon : CloudSlashIcon}>
-            {status.online
-              ? stuck
-                ? "Online"
-                : "Back online"
-              : `Offline${since ? ` since ${clock(since)}` : ""}`}
+          <SheetEyebrow icon={CloudSlashIcon}>
+            {status.online ? "Back online" : `Offline${since ? ` since ${clock(since)}` : ""}`}
           </SheetEyebrow>
           <div className={cn(SHEET_BODY, "pt-1")}>
             <WaitingSummary count={waiting.length} stuck={stuck} />
