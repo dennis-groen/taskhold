@@ -92,7 +92,7 @@ With `DEMO_MODE=true`, the sign-in page offers **Try the demo**. `POST /api/demo
 - **Sealed:** a demo account can't start, join or leave a household or turn on notifications, and nobody can join a demo household with its code. _End the demo_ (Household or Account) deletes it at once; otherwise the API deletes demos after 24 hours (`demo.scheduler.ts`, every 10 minutes).
 - **Separate:** each demo is its own household with its own housemates, so the usual household scoping keeps demos apart; a test checks that one demo can't see or change another's.
 - **Limits**, counted in Postgres so they hold across instances:
-  - five demos at once per client IP (an IPv6 address by its /64), counted by household so signing out doesn't free one (`TOO_MANY_DEMOS`, 429);
+  - five demos at once per client IP (an IPv6 address by its /64), counted by household so signing out doesn't free one (`TOO_MANY_DEMOS`, 429; not counted when `NODE_ENV` is development);
   - 500 demo households at once (`DEMO_FULL`, 503). Both are checked before anything is written, and again under a Postgres advisory lock while seeding, so a burst of requests can't slip past them;
   - 1,000 changes per demo (`DEMO_BUDGET_SPENT`, 429), on top of the usual caps. Every change writes at most a couple of rows and no endpoint takes a batch, so one demo stays at a few thousand rows however it's driven. Reading and ending a demo aren't counted.
 

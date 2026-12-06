@@ -28,7 +28,8 @@ export const DEMO_LASTS = Temporal.Duration.from({ hours: 24 });
 const MAX_DEMOS = 500;
 
 // Demos one IP address may have at once (until each ends or is deleted). With MAX_DEMOS, filling
-// the demo up takes a hundred addresses rather than a handful.
+// the demo up takes a hundred addresses rather than a handful. Not counted in development, where
+// every demo comes from localhost and checking a change in a browser starts a new one each time.
 const DEMOS_PER_IP = 5;
 
 /**
@@ -83,7 +84,7 @@ async function refuseIfFull(ip: string, executor?: Executor): Promise<void> {
   if ((await demoRepo.countDemoHouseholds(executor)) >= MAX_DEMOS) throw demoFull();
   const running = await demoRepo.countDemoHouseholdsFrom(ip, executor);
   annotate("demo", { running_from_ip: running });
-  if (running >= DEMOS_PER_IP) throw tooManyDemos();
+  if (running >= DEMOS_PER_IP && env.NODE_ENV !== "development") throw tooManyDemos();
 }
 
 /**
