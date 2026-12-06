@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/Wordmark.tsx";
 import { cn } from "cn";
 
 import { GoogleSignInButton } from "./GoogleSignInButton.tsx";
+import { m } from "@/paraglide/messages.js";
 
 const routeApi = getRouteApi("/");
 
@@ -31,8 +32,8 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
               index={0}
               className="top-0 -rotate-2 bg-(--shop-slab)"
               icon={BasketIcon}
-              label="Groceries · Noor ticked it"
-              title="Oat milk, 2"
+              label={m.auth_card_shopping_label()}
+              title={m.auth_card_shopping_title()}
             >
               <span
                 className={cn(
@@ -58,8 +59,8 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
               index={1}
               className="top-[100px] rotate-[1.5deg] bg-(--cho-slab)"
               icon={RepeatIcon}
-              label="Every week · Sam"
-              title="Take out the bins"
+              label={m.auth_card_chores_label()}
+              title={m.auth_card_chores_title()}
             >
               <span className="size-[26px] rounded-full border-2 border-white/90" />
             </AreaCard>
@@ -67,8 +68,8 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
               index={2}
               className="top-[200px] -rotate-1 bg-(--todo-slab) dark:bg-[#33363c]"
               icon={LockIcon}
-              label="Only you"
-              title="Book the dentist"
+              label={m.auth_card_todos_label()}
+              title={m.auth_card_todos_title()}
             >
               <span className="size-[26px] rounded-[7px] border-2 border-white/90" />
             </AreaCard>
@@ -76,27 +77,23 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
         </div>
 
         <h1 className="text-[2.125rem] leading-[1.02] font-[830] tracking-[-0.03em] text-balance [font-stretch:125%]">
-          {joining ? "Sign in to join your household" : "Who's getting the milk?"}
+          {joining ? m.auth_join_heading() : m.auth_heading()}
         </h1>
         <p className="mt-3 text-[1.0625rem] leading-[1.4] text-pretty text-muted-foreground">
-          {joining
-            ? "After signing in you'll see the household and who's in it, and can join with one tap."
-            : "Shared shopping lists and chores for everyone you live with, plus to-dos only you can see."}
+          {joining ? m.auth_join_intro() : m.auth_intro()}
         </p>
 
         {/* Back to the page that asked for sign-in, e.g. an invite link */}
         <GoogleSignInButton callbackURL={redirect ?? "/lists"} className="mt-7" />
         <p className="mt-3 mb-4 text-center text-[0.8125rem] text-muted-foreground">
-          {joining
-            ? "New here? Signing in creates your account."
-            : "Next, you'll join a household or start one."}
+          {joining ? m.auth_join_new_here() : m.auth_next()}
         </p>
         {/* Trying it without an account; the route passes it in when the server offers it */}
         {demo && !joining && (
           <div className="mb-4">
             {demo}
             <p className="mt-3 text-center text-[0.8125rem] text-muted-foreground">
-              No account needed: a household of your own, with housemates, deleted after a day.
+              {m.auth_demo_note()}
             </p>
           </div>
         )}

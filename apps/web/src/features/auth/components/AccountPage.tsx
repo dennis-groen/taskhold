@@ -8,6 +8,7 @@ import { DeleteAccountButton, type HouseholdSummary } from "./DeleteAccountButto
 import { GoogleSignInButton } from "./GoogleSignInButton.tsx";
 import { SignOutButton } from "./SignOutButton.tsx";
 import { SignOutElsewhereButton } from "./SignOutElsewhereButton.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Who's signed in, signing out (here or everywhere else), and deleting the account. Deleting sits
@@ -28,7 +29,7 @@ export function AccountPage({
   demo?: ReactNode;
 }) {
   return (
-    <SettingsPage title="Account">
+    <SettingsPage title={m.auth_account()}>
       <div className="flex items-center gap-4 px-1 pt-2 pb-2">
         <UserAvatar
           name={user.name}
@@ -41,10 +42,10 @@ export function AccountPage({
             {user.name}
           </p>
           <p className="text-[0.9375rem] [overflow-wrap:anywhere] text-muted-foreground">
-            {demo ? "Demo visitor" : user.email}
+            {demo ? m.auth_demo_visitor() : user.email}
           </p>
           <p className="text-[0.8125rem] text-muted-foreground">
-            {demo ? "No account: this demo is deleted after a day" : "Signed in with Google"}
+            {demo ? m.auth_demo_no_account() : m.auth_signed_in_google()}
           </p>
         </div>
       </div>
@@ -53,7 +54,7 @@ export function AccountPage({
         (demo ? (
           <>
             <p className="mt-6 px-1 text-[0.9375rem] text-pretty text-muted-foreground">
-              Like it? Sign in with Google to start a household of your own. The demo stays behind.
+              {m.auth_demo_like_it()}
             </p>
             <GoogleSignInButton callbackURL="/onboarding" className="mt-4" />
             <Group className="mt-10">

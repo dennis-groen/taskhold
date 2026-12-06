@@ -84,6 +84,8 @@ function isExempt(node) {
         break;
       case "CallExpression": {
         const callee = current.callee;
+        // An Error subclass's constructor passing its message on
+        if (callee.type === "Super") return true;
         const name =
           callee.type === "Identifier"
             ? callee.name

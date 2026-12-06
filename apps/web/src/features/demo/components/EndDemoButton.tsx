@@ -6,6 +6,7 @@ import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { notify } from "@/lib/feedback.ts";
 
 import { endDemo } from "../demo.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** In place of Leave and Delete account in the demo: deletes it now and goes back to sign-in */
 export function EndDemoButton() {
@@ -16,18 +17,18 @@ export function EndDemoButton() {
         <SettingButton
           icon={SignOutIcon}
           tone="danger"
-          title="End the demo"
-          sub="Deletes this demo household now"
+          title={m.demo_end()}
+          sub={m.demo_end_sub()}
         />
       }
-      title="End the demo?"
-      description="The demo household, its lists, chores and to-dos are deleted now. You can start a fresh one from the sign-in page."
-      confirmLabel="End demo"
+      title={m.demo_end_title()}
+      description={m.demo_end_description()}
+      confirmLabel={m.demo_end_confirm()}
       destructive
       onConfirm={async () => {
         await endDemo();
         await navigate({ to: "/" });
-        notify("Demo ended", "Thanks for trying taskhold.");
+        notify(m.demo_ended(), m.demo_thanks());
       }}
     />
   );

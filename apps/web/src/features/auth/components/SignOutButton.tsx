@@ -8,6 +8,7 @@ import { forgetOfflineCache } from "@/lib/offline-cache.ts";
 import { forgetPushDevice } from "@/lib/push-device.ts";
 
 import { authClient } from "../auth-client.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** A settings row: signs out here, and forgets this person's data on the device */
 export function SignOutButton() {
@@ -34,8 +35,8 @@ export function SignOutButton() {
     <SettingButton
       icon={SignOutIcon}
       tone="plain"
-      title="Sign out"
-      sub={signingOut ? "Signing out…" : "Just this device"}
+      title={m.auth_sign_out()}
+      sub={signingOut ? m.auth_signing_out() : m.auth_just_this_device()}
       disabled={signingOut}
       onClick={() => void signOut()}
     />

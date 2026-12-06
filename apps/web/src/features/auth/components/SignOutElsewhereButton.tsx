@@ -4,6 +4,7 @@ import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { notify } from "@/lib/feedback.ts";
 
 import { signOutElsewhere } from "../auth.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** For a lost phone: ends every session of the person except this one */
 export function SignOutElsewhereButton() {
@@ -13,19 +14,19 @@ export function SignOutElsewhereButton() {
         <SettingButton
           icon={DevicesIcon}
           tone="plain"
-          title="Sign out of other devices"
-          sub="For a lost or old phone. This one stays signed in."
+          title={m.auth_sign_out_elsewhere()}
+          sub={m.auth_sign_out_elsewhere_sub()}
         />
       }
-      title="Sign out of your other devices?"
-      description="Every other phone, tablet and browser signed in as you is signed out. This one stays signed in."
-      confirmLabel="Sign out the others"
+      title={m.auth_sign_out_elsewhere_title()}
+      description={m.auth_sign_out_elsewhere_description()}
+      confirmLabel={m.auth_sign_out_elsewhere_confirm()}
       onConfirm={async () => {
         const ended = await signOutElsewhere();
         notify(
           ended === 0
-            ? "You weren't signed in anywhere else"
-            : `Signed out of ${ended === 1 ? "1 other device" : `${ended} other devices`}`,
+            ? m.auth_signed_in_nowhere_else()
+            : m.auth_signed_out_elsewhere({ count: ended }),
         );
       }}
     />

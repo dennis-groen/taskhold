@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 
 import { authClient } from "../auth-client.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** Starts Google sign-in; after it, the browser lands on `callbackURL` */
 export function GoogleSignInButton({
@@ -23,7 +24,7 @@ export function GoogleSignInButton({
     const result = await authClient.signIn.social({ provider: "google", callbackURL });
     // On success the browser is already on its way to Google, so only failures land here
     if (result.error) {
-      setError("Couldn't reach Google. Check your connection and try again.");
+      setError(m.auth_google_unreachable());
       setPending(false);
     }
   }
@@ -43,7 +44,7 @@ export function GoogleSignInButton({
         <span className="grid size-[26px] place-items-center rounded-full bg-white">
           {pending ? <Spinner className="text-[#18191c]" /> : <GoogleLogo />}
         </span>
-        Continue with Google
+        {m.auth_continue_google()}
       </Button>
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
