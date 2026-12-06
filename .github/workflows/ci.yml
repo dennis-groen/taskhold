@@ -143,6 +143,8 @@ jobs:
         env:
           CI: true
           E2E_BASE_URL: http://localhost:3000
+      # A focus ring is drawn outside its control, so a container that clips cuts it off
+      - run: pnpm screenshots --focus-rings --base-url http://localhost:3000
 
       - name: Server logs
         if: failure()
