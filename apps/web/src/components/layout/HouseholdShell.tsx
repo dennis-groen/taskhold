@@ -1,8 +1,19 @@
 import { Link, useLocation, type LinkProps } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 
-import { ConnectionStatus } from "@/components/ConnectionStatus.tsx";
+import {
+  ConnectionDockRow,
+  ConnectionRailCard,
+  ConnectionStatus,
+} from "@/components/ConnectionStatus.tsx";
 import {
   BasketIcon,
   BroomIcon,
@@ -16,6 +27,9 @@ import {
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Wordmark } from "@/components/Wordmark.tsx";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
+import { dockRowShown } from "@/lib/connection-row.ts";
+import { focusAfterRowFolds } from "@/lib/dock-focus.ts";
+import { useConnectionStatus } from "@/lib/use-connection-status.ts";
 import { useScrollCollapse } from "@/lib/use-scroll-collapse.ts";
 import { cn } from "cn";
 
@@ -64,6 +78,11 @@ const NAV: NavItem[] = [
  * With `foldAddOnScroll`, scrolling down folds the phone dock's add field into a + beside the tabs,
  * so more of the page shows; scrolling back up, reaching either end, or tapping + brings it back.
  * It never folds while the add field has focus or holds text not added yet.
+ *
+ * While offline, a row above the add field says so and counts the changes waiting
+ * (ConnectionStatus.tsx); on wide screens it's a card at the foot of the sidebar. It's part of the
+ * dock, never over the page, and the page's foot, the fade and toasts make room for it. It folds
+ * away while the add field is in use, to leave room above the keyboard.
  */
 export function HouseholdShell({
   area,
@@ -100,6 +119,13 @@ export function HouseholdShell({
   // which mustn't keep the dock from folding.
   const [addHeld, setAddHeld] = useState(false);
   const [folded, expand] = useScrollCollapse(Boolean(addButton) && foldAddOnScroll && !addHeld);
+  const [addFocused, setAddFocused] = useState(false);
+
+  const connection = useConnectionStatus();
+  const [waitingOpen, setWaitingOpen] = useState(false);
+  // Folded away while the add field is in use, for room above the keyboard
+  const rowShown = dockRowShown(connection.shown, addFocused);
+  const rowRef = useFocusAfterFold(rowShown);
 
   function unfold() {
     // Committed before focusing: the field is inert while folded, and iOS only raises the keyboard
@@ -110,7 +136,7 @@ export function HouseholdShell({
 
   return (
     <div className="min-h-dvh bg-canvas">
-      <ConnectionStatus />
+      <ConnectionStatus status={connection} open={waitingOpen} onOpenChange={setWaitingOpen} />
       <nav
         aria-label="Main"
         className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar px-3 pt-7 pb-5 lg:flex"
@@ -139,19 +165,19 @@ export function HouseholdShell({
             </li>
           ))}
         </ul>
-        {rail && (
-          <div className="mt-auto flex items-center gap-3 px-3 pt-4">
-            <UserAvatar name={rail.viewer.name} image={rail.viewer.image} size="sm" />
-            <span className="min-w-0 text-sm leading-tight">
-              <b className="block truncate font-[700]">{rail.viewer.name}</b>
-              <span className="block truncate text-muted-foreground">{rail.householdName}</span>
-            </span>
-          </div>
-        )}
+        <div className="mt-auto pt-4">
+          <ConnectionRailCard status={connection} onOpen={() => setWaitingOpen(true)} />
+          <RailViewer rail={rail} />
+        </div>
       </nav>
 
       <div className="lg:pl-64">
-        <main className="mx-auto max-w-[680px] px-4 pb-[calc(12.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-8 lg:pb-40">
+        <main
+          className={cn(
+            "mx-auto max-w-[680px] px-4 sm:px-6 lg:px-8 lg:pt-8 lg:pb-40",
+            PAGE_FOOT[String(rowShown)],
+          )}
+        >
           {banner}
           {children}
         </main>
@@ -173,16 +199,28 @@ export function HouseholdShell({
         aria-hidden
         className={cn(
           "pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-linear-to-t from-canvas from-55% to-canvas/0 transition-[height] duration-240 ease-(--ease-in-out) motion-reduce:transition-none lg:hidden",
-          folded
-            ? "h-[calc(5.5rem+env(safe-area-inset-bottom))]"
-            : "h-[calc(9.5rem+env(safe-area-inset-bottom))]",
+          FADE_HEIGHT[`${folded}/${rowShown}`],
         )}
       />
       <div
         data-bottom-nav
         data-folded={folded || undefined}
+        data-connection={rowShown || undefined}
         className="fixed inset-x-2 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.75rem))] z-30 mx-auto max-w-[560px] rounded-[1.75rem] bg-dock p-1.5 shadow-[0_0_0_1px_var(--dock-line),var(--dock-shadow)] backdrop-blur-[22px] backdrop-saturate-[1.6] lg:hidden"
       >
+        <div
+          ref={rowRef}
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-240 ease-(--ease-in-out) motion-reduce:transition-[opacity]",
+            rowShown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+          inert={!rowShown}
+        >
+          {/* Reaches into the dock's top padding, so the row's taller tap area isn't clipped */}
+          <div className="-mt-1.5 min-h-0 overflow-hidden pt-1.5">
+            <ConnectionDockRow status={connection} onOpen={() => setWaitingOpen(true)} />
+          </div>
+        </div>
         {addButton && (
           <div
             className={cn(
@@ -194,10 +232,14 @@ export function HouseholdShell({
               ref={addRef}
               className="min-h-0 overflow-hidden"
               inert={folded}
-              onFocus={() => setAddHeld(true)}
+              onFocus={() => {
+                setAddHeld(true);
+                setAddFocused(true);
+              }}
               onBlur={(event: FocusEvent<HTMLDivElement>) => {
                 const wrapper = event.currentTarget;
                 if (wrapper.contains(event.relatedTarget)) return;
+                setAddFocused(false);
                 const unsent = [...wrapper.querySelectorAll("input")].some((input) => input.value);
                 setAddHeld(unsent);
               }}
@@ -239,6 +281,48 @@ export function HouseholdShell({
           </ul>
         </nav>
       </div>
+    </div>
+  );
+}
+
+// The connection row adds its 2.5rem and its 0.375rem gap to the dock: the page's foot and the fade
+// over the rows grow with it (toasts in styles/globals.css)
+const PAGE_FOOT: Record<string, string> = {
+  true: "pb-[calc(15.375rem+env(safe-area-inset-bottom))]",
+  false: "pb-[calc(12.5rem+env(safe-area-inset-bottom))]",
+};
+const FADE_HEIGHT: Record<string, string> = {
+  "false/false": "h-[calc(9.5rem+env(safe-area-inset-bottom))]",
+  "false/true": "h-[calc(12.375rem+env(safe-area-inset-bottom))]",
+  "true/false": "h-[calc(5.5rem+env(safe-area-inset-bottom))]",
+  "true/true": "h-[calc(8.375rem+env(safe-area-inset-bottom))]",
+};
+
+/**
+ * A row folding away while it has focus hands focus on (lib/dock-focus.ts). Before paint: once the
+ * row is inert the browser would drop focus to the page.
+ */
+function useFocusAfterFold(shown: boolean) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const dock = row?.closest<HTMLElement>("[data-bottom-nav]");
+    if (shown || !dock || !row?.contains(document.activeElement)) return;
+    focusAfterRowFolds(dock)?.focus({ preventScroll: true });
+  }, [shown]);
+  return rowRef;
+}
+
+/** Who's signed in and their household, at the foot of the sidebar */
+function RailViewer({ rail }: { rail: RailInfo | undefined }) {
+  if (!rail) return null;
+  return (
+    <div className="flex items-center gap-3 px-3">
+      <UserAvatar name={rail.viewer.name} image={rail.viewer.image} size="sm" />
+      <span className="min-w-0 text-sm leading-tight">
+        <b className="block truncate font-[700]">{rail.viewer.name}</b>
+        <span className="block truncate text-muted-foreground">{rail.householdName}</span>
+      </span>
     </div>
   );
 }

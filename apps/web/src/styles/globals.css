@@ -463,6 +463,14 @@
   :root:has([data-bottom-nav][data-folded]) {
     --toast-bottom: calc(5rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
   }
+  /* The offline row (ConnectionStatus.tsx) adds its 2.5rem and its 0.375rem gap to the dock */
+  :root:has([data-connection]) {
+    --toast-bottom: calc(11.375rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+  }
+  /* Kept to the specificity of the rules around it, so an open sheet's offset still wins */
+  :root:has([data-connection][data-folded]) {
+    --toast-bottom: calc(7.875rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+  }
 }
 /* A toast glides with the dock when it folds on scroll, rather than jumping */
 [data-sonner-toaster][data-y-position="bottom"] {

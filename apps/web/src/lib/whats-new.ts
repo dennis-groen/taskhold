@@ -43,6 +43,12 @@ export function whatsNewToastText(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "offline-row-in-dock",
+    date: "2026-12-05",
+    title: "Offline, without covering anything",
+    body: "When you lose your connection, a row above the add field now says so and counts what's waiting, instead of a pill over the top of the page. Ticks still waiting to sync show a small clock, on chores and to-dos too. When you're back online it shows them going out, then gets out of the way.",
+  },
+  {
     id: "meals",
     date: "2026-12-03",
     title: "Meals",

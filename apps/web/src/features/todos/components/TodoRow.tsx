@@ -1,6 +1,7 @@
 import { useId } from "react";
 
 import { CalendarBlankIcon } from "@/components/icons.ts";
+import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
@@ -15,6 +16,7 @@ export function TodoRow({
   todo,
   today,
   settling = false,
+  unsynced = false,
   onDone,
   onOpen,
 }: {
@@ -22,6 +24,8 @@ export function TodoRow({
   today: string;
   /** Just ticked or unticked here, and held in place for a moment (lib/use-settling-items.ts) */
   settling?: boolean;
+  /** Ticked or unticked on this phone and still waiting to sync: its box says so */
+  unsynced?: boolean;
   onDone: (done: boolean) => void;
   onOpen: () => void;
 }) {
@@ -51,10 +55,11 @@ export function TodoRow({
           <span className="tick-label" data-done={todo.done || undefined}>
             {todo.name}
           </span>
+          {unsynced && <span className="sr-only">, not synced yet</span>}
         </span>
         <TodoDetail id={detailId} note={note} due={due} overdue={overdue} />
       </button>
-      <span className={cn("grid size-11 shrink-0 place-items-center", !oneLine && "mt-1")}>
+      <span className={cn("relative grid size-11 shrink-0 place-items-center", !oneLine && "mt-1")}>
         <Checkbox
           aria-labelledby={nameId}
           aria-describedby={oneLine ? undefined : detailId}
@@ -62,6 +67,7 @@ export function TodoRow({
           onCheckedChange={(checked) => onDone(checked)}
           variant="square"
         />
+        {unsynced && <MemberMark waiting />}
       </span>
     </li>
   );
