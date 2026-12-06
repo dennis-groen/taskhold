@@ -1,6 +1,7 @@
 // Phone-sized screenshots of the app as it is in this checkout, in light and dark, for UI reviews
 // that can't run a dev server of their own:
 //   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop] [--offline]
+//   pnpm screenshots --focus-rings [path ...] [--base-url <url>]
 //
 // Without --base-url, it builds the web app into a temp folder, starts the API from source on a
 // free port to serve that build (as the Docker image does), against a fresh database of its own,
@@ -11,6 +12,9 @@
 // --offline loads every page online first, then cuts the API off and tells the app the device went
 // offline, and captures the pages without reloading: the offline row shows in the dock and the
 // pages come from the offline cache. A reload would need the network for the app itself in dev.
+//
+// --focus-rings saves no screenshots: it checks that no container clips a focus ring, and fails if
+// one does (focus-rings.ts).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -19,6 +23,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { chromium, devices, type BrowserContext, type Page } from "@playwright/test";
+
+import { checkFocusRings } from "./focus-rings.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const API = path.join(ROOT, "apps/api");
@@ -45,6 +51,7 @@ type Options = {
   baseUrl?: string;
   desktop: boolean;
   offline: boolean;
+  focusRings: boolean;
 };
 
 function options(): Options {
@@ -55,6 +62,7 @@ function options(): Options {
       "base-url": { type: "string" },
       desktop: { type: "boolean", default: false },
       offline: { type: "boolean", default: false },
+      "focus-rings": { type: "boolean", default: false },
     },
   });
   const stamp = Temporal.Now.instant().toString({ smallestUnit: "second" }).replaceAll(":", "-");
@@ -67,6 +75,7 @@ function options(): Options {
     baseUrl: values["base-url"],
     desktop: values.desktop,
     offline: values.offline,
+    focusRings: values["focus-rings"],
   };
 }
 
@@ -270,13 +279,39 @@ async function screenshots(
   }
 }
 
+/** Fails, listing each ring, if a container clips any focus ring */
+async function focusRings(baseURL: string, { paths }: Options) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const clipped = await checkFocusRings(
+      browser,
+      baseURL,
+      paths.length > 0 ? paths : DEFAULT_PATHS,
+      startDemo,
+    );
+    if (clipped.length > 0) {
+      throw new Error(
+        `A container clips these focus rings; give each room as apps/web/DESIGN.md (Focus) says:\n${clipped.join("\n")}`,
+      );
+    }
+    console.log("No focus ring is clipped.");
+  } finally {
+    await browser.close();
+  }
+}
+
+async function shoot(baseURL: string, opts: Options) {
+  if (opts.focusRings) return focusRings(baseURL, opts);
+  console.log(`Taking screenshots against ${baseURL}…`);
+  const files = await screenshots(baseURL, opts);
+  console.log(`Saved ${files.length} screenshots:\n${files.join("\n")}`);
+}
+
 async function main() {
   const opts = options();
-  mkdirSync(opts.out, { recursive: true });
+  if (!opts.focusRings) mkdirSync(opts.out, { recursive: true });
   if (opts.baseUrl) {
-    console.log(`Taking screenshots against ${opts.baseUrl}…`);
-    const files = await screenshots(opts.baseUrl, opts);
-    console.log(`Saved ${files.length} screenshots:\n${files.join("\n")}`);
+    await shoot(opts.baseUrl, opts);
     return;
   }
   const port = await freePort();
@@ -295,9 +330,7 @@ async function main() {
     run(path.join(API, "node_modules/.bin/tsx"), ["src/db/migrate.ts"], API, env);
     api = await startApi(port, env);
 
-    console.log("Taking screenshots…");
-    const files = await screenshots(`http://localhost:${port}`, opts);
-    console.log(`Saved ${files.length} screenshots:\n${files.join("\n")}`);
+    await shoot(`http://localhost:${port}`, opts);
   } finally {
     api?.kill("SIGTERM");
     // Waits for the API to let go of the database, so it can be dropped

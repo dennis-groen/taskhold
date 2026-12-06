@@ -17,7 +17,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:web` and `pnpm test:api`; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
-- `pnpm screenshots [path ...]`: phone-sized screenshots of the demo household in light and dark, saved under `test-results/screenshots/` (needs `pnpm db:up`). Runs on its own free port and database, next to `pnpm dev`. Give them to UI reviewers so they see the screens instead of only reading code. `--offline` captures the pages offline, with the offline row showing; `--base-url http://localhost:5173` captures a running `pnpm dev`. Use it rather than writing your own Playwright script
+- `pnpm screenshots [path ...]`: phone-sized screenshots of the demo household in light and dark, saved under `test-results/screenshots/` (needs `pnpm db:up`). Runs on its own free port and database, next to `pnpm dev`. Give them to UI reviewers so they see the screens instead of only reading code. `--offline` captures the pages offline, with the offline row showing; `--base-url http://localhost:5173` captures a running `pnpm dev`; `--focus-rings` saves nothing and fails if a container clips a focus ring (CI runs it). Use it rather than writing your own Playwright script
 - `pnpm icons`: redraws favicon.svg, the PWA icons and the push badge in `apps/web/public` from `LogoMark`, after changing the mark or its slab colours
 - `pnpm format`: formats the repo with oxfmt (`pnpm format:check` is what `pnpm check` runs)
 - `pnpm knip`: dead-code and unused dependency check (also run by `pnpm check`)
@@ -26,7 +26,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 
 ## Cloud sessions
 
-The cloud environment's setup script installs Node 26 and pnpm, starts Postgres without Docker (so skip `pnpm db:up`), writes `apps/api/.env` with `DEMO_MODE=true`, and sets `CHROMIUM_PATH` for the browser tests and `pnpm screenshots`. Docker isn't there, so `pnpm test:e2e` can't run. In development a demo isn't limited per address, so start as many as checking a change needs
+The cloud environment's setup script installs Node 26, pnpm and Postgres (without Docker, so skip `pnpm db:up`) and writes `apps/api/.env` with `DEMO_MODE=true`. The SessionStart hook (`.claude/hooks/session-start.sh`) puts Node 26 on `PATH`, sets `CHROMIUM_PATH` for the browser tests and `pnpm screenshots`, and starts Postgres if it isn't running. Docker isn't there, so `pnpm test:e2e` can't run. In development a demo isn't limited per address, so start as many as checking a change needs
 
 ## Layout
 
