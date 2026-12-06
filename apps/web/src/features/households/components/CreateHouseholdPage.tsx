@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/api.ts";
 
 import { createHousehold } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 const routeApi = getRouteApi("/onboarding/create");
 
@@ -25,7 +26,7 @@ export function CreateHouseholdPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      setError("Give your household a name.");
+      setError(m.households_name_missing());
       return;
     }
 
@@ -35,7 +36,7 @@ export function CreateHouseholdPage() {
       await createHousehold(name);
       await navigate({ to: "/invite", search: { created: true } });
     } catch (err) {
-      setError(errorMessage(err, "Couldn't create the household. Try again."));
+      setError(errorMessage(err, m.households_create_failed()));
       setCreating(false);
     }
   }
@@ -43,11 +44,11 @@ export function CreateHouseholdPage() {
   return (
     <>
       <BackLink to="/onboarding" />
-      <PageHeading title="Name your household">Everyone who joins sees this name.</PageHeading>
+      <PageHeading title={m.households_name_heading()}>{m.households_name_intro()}</PageHeading>
 
       <form onSubmit={(event) => void submit(event)} noValidate className="mt-8">
         <Field data-invalid={error ? true : undefined}>
-          <FieldLabel htmlFor="household-name">Household name</FieldLabel>
+          <FieldLabel htmlFor="household-name">{m.households_name_label()}</FieldLabel>
           <Input
             id="household-name"
             value={name}
@@ -55,7 +56,11 @@ export function CreateHouseholdPage() {
               setName(event.target.value);
               setError(null);
             }}
-            placeholder={lastName ? `${lastName} household` : "Our household"}
+            placeholder={
+              lastName
+                ? m.households_name_placeholder_family({ lastName })
+                : m.households_name_placeholder()
+            }
             maxLength={60}
             autoComplete="off"
             aria-invalid={error ? true : undefined}
@@ -64,13 +69,13 @@ export function CreateHouseholdPage() {
           {error ? (
             <FieldError>{error}</FieldError>
           ) : (
-            <FieldDescription>A family name or your street works well.</FieldDescription>
+            <FieldDescription>{m.households_name_hint()}</FieldDescription>
           )}
         </Field>
 
         <Button type="submit" size="lg" disabled={creating} className="mt-6">
           {creating && <Spinner />}
-          Create household
+          {m.households_create()}
         </Button>
       </form>
     </>

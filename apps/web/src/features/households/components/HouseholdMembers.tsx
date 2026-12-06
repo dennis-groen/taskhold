@@ -4,6 +4,7 @@ import { CrownSimpleIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 
 import type { HouseholdMember } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** Member rows, for inside a Group: a face in their colour, their name, and whether they own it */
 export function HouseholdMembers({
@@ -26,7 +27,7 @@ export function HouseholdMembers({
               <span className="truncate">{member.name}</span>
               {member.id === currentUserId && (
                 <span className="shrink-0 rounded-md bg-muted px-[7px] py-0.5 text-xs font-bold text-muted-foreground">
-                  You
+                  {m.households_you()}
                 </span>
               )}
             </span>
@@ -34,7 +35,7 @@ export function HouseholdMembers({
               {member.role === "owner" && (
                 <CrownSimpleIcon aria-hidden weight="fill" className="size-3.5 text-area-fg" />
               )}
-              {member.role === "owner" ? "Owner" : "Member"}
+              {member.role === "owner" ? m.households_owner() : m.households_member()}
             </span>
           </span>
           {renderAction?.(member)}

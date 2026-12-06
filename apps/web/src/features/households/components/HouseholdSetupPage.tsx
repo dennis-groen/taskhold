@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { CaretRightIcon, HouseLineIcon, KeyIcon, type Icon } from "@/components/icons.ts";
 import { PageHeading } from "@/components/layout/PageHeading.tsx";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 const routeApi = getRouteApi("/onboarding/");
 
@@ -14,9 +15,8 @@ export function HouseholdSetupPage({ accountAction }: { accountAction?: ReactNod
 
   return (
     <>
-      <PageHeading title="Set up your household">
-        Hi {firstName}. Everyone in a household shares one shopping list and one set of chores. Your
-        personal to-dos stay private.
+      <PageHeading title={m.households_setup_heading()}>
+        {m.households_setup_intro({ name: firstName })}
       </PageHeading>
 
       <ul className="mt-8 flex flex-col gap-3">
@@ -24,8 +24,8 @@ export function HouseholdSetupPage({ accountAction }: { accountAction?: ReactNod
           <Choice
             to="/onboarding/join"
             icon={KeyIcon}
-            title="Join a household"
-            description="Use the code someone in your home shared."
+            title={m.households_join_title()}
+            description={m.households_join_description()}
             primary
           />
         </li>
@@ -33,8 +33,8 @@ export function HouseholdSetupPage({ accountAction }: { accountAction?: ReactNod
           <Choice
             to="/onboarding/create"
             icon={HouseLineIcon}
-            title="Start a new one"
-            description="Then invite the people you live with."
+            title={m.households_start_title()}
+            description={m.households_start_description()}
           />
         </li>
       </ul>

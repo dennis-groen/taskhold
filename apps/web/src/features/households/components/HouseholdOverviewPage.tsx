@@ -11,6 +11,7 @@ import { HouseholdMembers } from "./HouseholdMembers.tsx";
 import { LeaveHouseholdButton } from "./LeaveHouseholdButton.tsx";
 import { RemoveMemberButton } from "./RemoveMemberButton.tsx";
 import { isSavedHousehold, type Household, type SavedHousehold } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -41,12 +42,12 @@ export function HouseholdOverviewPage({
         title={household.name}
         meta={
           <Count value={household.members.length}>
-            {household.members.length === 1 ? "person" : "people"}
+            {m.households_count_people({ count: household.members.length })}
           </Count>
         }
       />
 
-      <GroupHeading>People</GroupHeading>
+      <GroupHeading>{m.households_people()}</GroupHeading>
       {isSavedHousehold(household) ? (
         <Offline household={household} />
       ) : (
@@ -57,7 +58,7 @@ export function HouseholdOverviewPage({
 
       {settings && (
         <>
-          <GroupHeading>Settings</GroupHeading>
+          <GroupHeading>{m.households_settings()}</GroupHeading>
           <Group>{settings}</Group>
         </>
       )}
@@ -102,11 +103,11 @@ function People({
           to="/invite"
           icon={UserPlusIcon}
           tone="accent"
-          title="Invite someone"
+          title={m.households_invite_someone()}
           sub={
             household.members.length === 1
-              ? "It's just you so far. Share a code to get started."
-              : "Share a code with people you live with"
+              ? m.households_invite_alone()
+              : m.households_invite_share()
           }
         />
       )}
@@ -118,7 +119,7 @@ function People({
 function Offline({ household }: { household: SavedHousehold }) {
   return (
     <OfflineNote className="mt-2">
-      You're offline, so {household.name}'s people and invite code show once you're connected.
+      {m.households_offline({ household: household.name })}
     </OfflineNote>
   );
 }

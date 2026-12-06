@@ -11,6 +11,7 @@ import { HouseholdMembers } from "./HouseholdMembers.tsx";
 import { InviteCodeCard } from "./InviteCodeCard.tsx";
 import { NeedsConnection } from "./NeedsConnection.tsx";
 import { isSavedHousehold, type Household } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 const householdRoute = getRouteApi("/_household");
 const routeApi = getRouteApi("/_household/invite");
@@ -19,7 +20,7 @@ export function InviteMembersPage() {
   const household = householdRoute.useLoaderData();
   // The invite code is never kept on the device
   if (isSavedHousehold(household)) {
-    return <NeedsConnection title="Invite people" householdName={household.name} />;
+    return <NeedsConnection title={m.households_invite_people()} householdName={household.name} />;
   }
   return <Invite household={household} />;
 }
@@ -29,11 +30,15 @@ function Invite({ household }: { household: Household }) {
   const { created } = routeApi.useSearch();
   return (
     <>
-      {!created && <BackLink to="/household" label="Household" />}
+      {!created && <BackLink to="/household" label={m.nav_household()} />}
       <PageHeading
-        title={created ? `${household.name} is ready` : `Invite people to ${household.name}`}
+        title={
+          created
+            ? m.households_is_ready({ household: household.name })
+            : m.households_invite_people_to({ household: household.name })
+        }
       >
-        Share this code with the people you live with. They enter it after signing in to taskhold.
+        {m.households_invite_intro()}
       </PageHeading>
 
       <div className="mt-8">
@@ -46,13 +51,13 @@ function Invite({ household }: { household: Household }) {
           to="/lists"
           className={cn(buttonVariants({ variant: "soft", size: "xl" }), "mt-8 w-full sm:w-auto")}
         >
-          Start your first list
+          {m.households_first_list()}
           <ArrowRightIcon />
         </Link>
       )}
 
       <section className="mt-6">
-        <GroupHeading>Already in {household.name}</GroupHeading>
+        <GroupHeading>{m.households_already_in({ household: household.name })}</GroupHeading>
         <Group>
           <HouseholdMembers members={household.members} currentUserId={user.id} />
         </Group>

@@ -1,4 +1,5 @@
 import { api, errorMessage, parseResponse, pathParam, type InferResponseType } from "@/lib/api.ts";
+import { m } from "@/paraglide/messages.js";
 
 const households = api.households;
 
@@ -68,7 +69,7 @@ export async function lookUpInvite(code: string): Promise<InviteLookup> {
     );
     return { status: "found", invite };
   } catch (err) {
-    return { status: "error", message: errorMessage(err, "Couldn't check this code. Try again.") };
+    return { status: "error", message: errorMessage(err, m.households_check_failed()) };
   }
 }
 

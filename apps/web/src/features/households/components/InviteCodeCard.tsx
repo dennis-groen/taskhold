@@ -8,6 +8,7 @@ import type { Household } from "../households.api.ts";
 import { formatInviteCode, inviteLink } from "../invite-code.ts";
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
 import { NewInviteCodeButton } from "./NewInviteCodeButton.tsx";
+import { m } from "@/paraglide/messages.js";
 
 // Phones get the system share sheet; desktops copy, which is what people do there
 const canShare =
@@ -39,8 +40,8 @@ export function InviteCodeCard({
   async function share() {
     try {
       await navigator.share({
-        title: `Join ${household.name} on taskhold`,
-        text: `Join ${household.name} on taskhold. Invite code: ${code}`,
+        title: m.households_share_title({ household: household.name }),
+        text: m.households_share_text({ household: household.name, code }),
         url: link,
       });
     } catch {
@@ -52,7 +53,7 @@ export function InviteCodeCard({
     <div className="rounded-[1.375rem] bg-card p-4 shadow-card">
       <div className="flex items-center justify-between gap-2 pb-3">
         <h3 className="text-sm font-[750]">
-          <label htmlFor="invite-code">Invite code</label>
+          <label htmlFor="invite-code">{m.households_invite_code()}</label>
         </h3>
         {isOwner && (
           <NewInviteCodeButton
@@ -79,29 +80,29 @@ export function InviteCodeCard({
             onClick={() => void share()}
           >
             <ShareNetworkIcon />
-            Share link
+            {m.households_share_link()}
           </Button>
         ) : (
           <CopyButton
-            what="link"
+            copies="link"
             copied={copied === "link"}
             className="bg-foreground text-background hover:bg-foreground/90"
             onCopy={() => void copy("link")}
           />
         )}
         <CopyButton
-          what="code"
+          copies="code"
           copied={copied === "code"}
           variant="secondary"
           onCopy={() => void copy("code")}
         />
       </div>
       <span className="sr-only" aria-live="polite">
-        {copied ? `${copied === "link" ? "Link" : "Code"} copied` : ""}
+        {copied && copiedLabel(copied)}
       </span>
       {copyBlocked && (
         <output className="mt-3 block text-sm">
-          Your browser blocked copying. Copy the selected link with Ctrl+C or ⌘C:
+          {m.households_copy_blocked()}
           <span ref={linkRef} className="mt-1 block font-mono text-[0.8125rem] break-all">
             {link}
           </span>
@@ -109,14 +110,19 @@ export function InviteCodeCard({
       )}
       <p className="mt-3 text-[0.8125rem] text-muted-foreground">
         {isOwner
-          ? "Anyone with this code can join, so only share it with people you live with."
-          : `Only ${owner ? firstName(owner.name) : "the owner"}, the owner, can make a new code or remove people.`}
+          ? m.households_code_hint_owner()
+          : owner
+            ? m.households_code_hint_member({ owner: firstName(owner.name) })
+            : m.households_code_hint_no_owner()}
       </p>
     </div>
   );
 }
 
 type Copyable = "link" | "code";
+
+const copiedLabel = (what: Copyable) =>
+  what === "link" ? m.households_link_copied() : m.households_code_copied();
 
 /**
  * Copies the link or the code, and says so for two seconds. When the browser blocks the
@@ -153,23 +159,27 @@ function useCopyInvite(link: string, code: string) {
 }
 
 function CopyButton({
-  what,
+  copies,
   copied,
   variant,
   className,
   onCopy,
 }: {
-  what: Copyable;
+  copies: Copyable;
   copied: boolean;
   variant?: "secondary";
   className?: string;
   onCopy: () => void;
 }) {
-  const Icon = what === "link" ? LinkIcon : CopyIcon;
+  const Icon = copies === "link" ? LinkIcon : CopyIcon;
   return (
     <Button size="xl" variant={variant} className={className} onClick={onCopy}>
       {copied ? <CheckIcon /> : <Icon />}
-      {copied ? `${what === "link" ? "Link" : "Code"} copied` : `Copy ${what}`}
+      {copied
+        ? copiedLabel(copies)
+        : copies === "link"
+          ? m.households_copy_link()
+          : m.households_copy_code()}
     </Button>
   );
 }

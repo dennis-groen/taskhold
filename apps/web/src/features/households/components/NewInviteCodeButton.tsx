@@ -5,6 +5,7 @@ import { ArrowsClockwiseIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
 import { regenerateInviteCode } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 export function NewInviteCodeButton({ onReplaced }: { onReplaced: () => void }) {
   const router = useRouter();
@@ -18,12 +19,12 @@ export function NewInviteCodeButton({ onReplaced }: { onReplaced: () => void }) 
           className="-my-2 -mr-2 min-h-11 font-[750] text-area-fg hover:text-area-fg"
         >
           <ArrowsClockwiseIcon weight="bold" />
-          New code
+          {m.households_new_code()}
         </Button>
       }
-      title="Get a new invite code?"
-      description="The current code and link stop working right away. Anyone who hasn't joined yet needs the new one."
-      confirmLabel="Get new code"
+      title={m.households_new_code_title()}
+      description={m.households_new_code_description()}
+      confirmLabel={m.households_new_code_confirm()}
       onConfirm={async () => {
         await regenerateInviteCode();
         await router.invalidate();

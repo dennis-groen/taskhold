@@ -7,6 +7,7 @@ import { notify } from "@/lib/feedback.ts";
 import { firstName } from "@/lib/shared-with.ts";
 
 import { leaveHousehold, type Household } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** The Household page's last row: asks, then takes the person out and back to onboarding */
 export function LeaveHouseholdButton({
@@ -23,22 +24,22 @@ export function LeaveHouseholdButton({
 
   const copy = !successor
     ? {
-        title: `Leave and delete ${household.name}?`,
-        description: `You're the only one here, so leaving deletes ${household.name} and its invite code. This can't be undone.`,
-        confirmLabel: "Leave and delete",
-        sub: "You're the only one here, so this deletes it",
+        title: m.households_leave_delete_title({ household: household.name }),
+        description: m.households_leave_delete_description({ household: household.name }),
+        confirmLabel: m.households_leave_delete_confirm(),
+        sub: m.households_leave_delete_sub(),
       }
     : {
-        title: `Leave ${household.name}?`,
+        title: m.households_leave_title({ household: household.name }),
         description:
           me?.role === "owner"
-            ? `${successor.name} becomes the owner. You can only come back with an invite code.`
-            : "You can only come back with an invite code.",
-        confirmLabel: "Leave household",
+            ? m.households_leave_owner_description({ name: successor.name })
+            : m.households_leave_description(),
+        confirmLabel: m.households_leave_confirm(),
         sub:
           me?.role === "owner"
-            ? `${firstName(successor.name)} becomes the owner`
-            : "You can come back with an invite code",
+            ? m.households_leave_owner_sub({ name: firstName(successor.name) })
+            : m.households_leave_sub(),
       };
 
   return (
@@ -47,7 +48,7 @@ export function LeaveHouseholdButton({
         <SettingButton
           icon={DoorOpenIcon}
           tone="danger"
-          title={`Leave ${household.name}`}
+          title={m.households_leave({ household: household.name })}
           sub={copy.sub}
         />
       }
@@ -58,7 +59,11 @@ export function LeaveHouseholdButton({
       onConfirm={async () => {
         await leaveHousehold();
         await navigate({ to: "/onboarding" });
-        notify(successor ? `You left ${household.name}` : `${household.name} deleted`);
+        notify(
+          successor
+            ? m.households_left({ household: household.name })
+            : m.households_deleted({ household: household.name }),
+        );
       }}
     />
   );

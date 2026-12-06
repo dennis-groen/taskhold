@@ -7,6 +7,7 @@ import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { notify } from "@/lib/feedback.ts";
 
 import { removeMember, type HouseholdMember } from "../households.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** A member's ⋯ menu, for the owner: Remove asks first, then takes them out of the household */
 export function RemoveMemberButton({
@@ -23,12 +24,12 @@ export function RemoveMemberButton({
   return (
     <>
       <MoreMenu
-        label={`More for ${member.name}`}
+        label={m.households_more_for({ name: member.name })}
         className="-mr-1"
         items={[
           {
             group: "danger",
-            label: `Remove ${firstName}`,
+            label: m.households_remove({ name: firstName }),
             icon: UserMinusIcon,
             opensDialog: true,
             onSelect: () => setAsking(true),
@@ -38,14 +39,14 @@ export function RemoveMemberButton({
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={`Remove ${member.name}?`}
-        description={`${firstName} loses access to ${householdName} right away. The invite code changes too, so they can't use it to rejoin.`}
-        confirmLabel={`Remove ${firstName}`}
+        title={m.households_remove_title({ name: member.name })}
+        description={m.households_remove_description({ name: firstName, household: householdName })}
+        confirmLabel={m.households_remove({ name: firstName })}
         destructive
         onConfirm={async () => {
           await removeMember(member.id);
           await router.invalidate();
-          notify(`${firstName} removed`, "Your household has a new invite code.");
+          notify(m.households_removed({ name: firstName }), m.households_removed_detail());
         }}
       />
     </>

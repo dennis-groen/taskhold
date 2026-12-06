@@ -1,5 +1,6 @@
 import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
 import { PageHeading } from "@/components/layout/PageHeading.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * In place of a household page that needs the server (members' roles, the invite code)
@@ -15,10 +16,7 @@ export function NeedsConnection({
   return (
     <>
       <PageHeading title={title}>{householdName}</PageHeading>
-      <OfflineNote className="mt-8">
-        You're offline. This page comes back as soon as you're connected. Your lists, chores and
-        to-dos work in the meantime.
-      </OfflineNote>
+      <OfflineNote className="mt-8">{m.households_needs_connection()}</OfflineNote>
     </>
   );
 }

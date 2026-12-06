@@ -13,6 +13,7 @@ import { notify } from "@/lib/feedback.ts";
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
 import { acceptInvite, lookUpInvite, type InvitePreview } from "../households.api.ts";
 import { INVITE_CODE_LENGTH, extractInviteCode } from "../invite-code.ts";
+import { m } from "@/paraglide/messages.js";
 
 const routeApi = getRouteApi("/onboarding/join");
 
@@ -48,9 +49,9 @@ export function JoinHouseholdPage() {
     try {
       await acceptInvite(code);
       await navigate({ to: "/lists" });
-      if (invite) notify(`Welcome to ${invite.householdName}`);
+      if (invite) notify(m.households_welcome({ household: invite.householdName }));
     } catch (err) {
-      setJoinError(errorMessage(err, "Couldn't join the household. Try again."));
+      setJoinError(errorMessage(err, m.households_join_failed()));
       setJoining(false);
     }
   }
@@ -72,15 +73,13 @@ export function JoinHouseholdPage() {
       <BackLink to="/onboarding" />
       <header className="mt-2 rounded-[1.75rem] bg-(--home-slab) px-5 pt-5 pb-6 text-(--home-on)">
         <h1 className="text-[2rem] leading-none font-[850] tracking-[-0.02em] [font-stretch:125%]">
-          Your household
+          {m.households_your_household()}
         </h1>
-        <p className="mt-2 text-[0.9375rem] text-pretty opacity-85">
-          Join with a code from someone you live with, or start a new one.
-        </p>
+        <p className="mt-2 text-[0.9375rem] text-pretty opacity-85">{m.households_join_intro()}</p>
       </header>
 
       <Field className="mt-6" data-invalid={lookup.status === "error" ? true : undefined}>
-        <FieldLabel htmlFor="invite-code">Invite code</FieldLabel>
+        <FieldLabel htmlFor="invite-code">{m.households_invite_code()}</FieldLabel>
         <InviteCodeSlots
           id="invite-code"
           value={code}
@@ -93,22 +92,22 @@ export function JoinHouseholdPage() {
             <div className="flex gap-2">
               <Button variant="secondary" size="lg" onClick={() => void changeCode("")}>
                 <PencilSimpleIcon />
-                Edit code
+                {m.households_edit_code()}
               </Button>
               <Button variant="secondary" size="lg" onClick={() => void paste()}>
                 <ClipboardTextIcon />
-                Paste
+                {m.households_paste()}
               </Button>
             </div>
           </>
         )}
         {lookup.status === "idle" && (
-          <FieldDescription>It's on the Household tab of anyone already in it.</FieldDescription>
+          <FieldDescription>{m.households_code_where()}</FieldDescription>
         )}
         {lookup.status === "loading" && (
           <FieldDescription className="flex items-center gap-2">
             <Spinner className="size-3.5" />
-            Looking up this code…
+            {m.households_looking_up()}
           </FieldDescription>
         )}
       </Field>
@@ -140,7 +139,9 @@ export function JoinHouseholdPage() {
       >
         {joining && <Spinner />}
         <span className="truncate">
-          {invite ? `Join ${invite.householdName}` : "Join household"}
+          {invite
+            ? m.households_join_named({ household: invite.householdName })
+            : m.households_join()}
         </span>
       </Button>
       {joinError && (
@@ -152,7 +153,7 @@ export function JoinHouseholdPage() {
         to="/onboarding/create"
         className="mt-3 flex min-h-11 items-center justify-center rounded-xl text-[0.9375rem] font-[650] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
       >
-        Start a new household instead
+        {m.households_start_instead()}
       </Link>
     </>
   );
@@ -164,11 +165,9 @@ function firstName(name: string) {
 
 function whoIsHere(members: InvitePreview["members"]) {
   const [first, second] = members;
-  if (!first) return "Nobody has joined yet.";
-  if (!second) return `${first.name} is already here.`;
-  if (members.length === 2) {
-    return `${firstName(first.name)} and ${firstName(second.name)} are already here.`;
-  }
-  const others = members.length - 2;
-  return `${firstName(first.name)}, ${firstName(second.name)} and ${others} ${others === 1 ? "other" : "others"} are already here.`;
+  if (!first) return m.households_here_nobody();
+  if (!second) return m.households_here_one({ name: first.name });
+  const names = { first: firstName(first.name), second: firstName(second.name) };
+  if (members.length === 2) return m.households_here_two(names);
+  return m.households_here_more({ ...names, others: members.length - 2 });
 }
