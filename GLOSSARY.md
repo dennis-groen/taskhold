@@ -20,6 +20,10 @@ _Avoid_: revert, restore, cancel
 Someone in a household. Only its members see or change its shopping lists, chores and House info, and someone stops being one the moment they leave or are removed.
 _Avoid_: user, housemate
 
+**Language**:
+The language a person sees the app's own words in: English (British), Brazilian Portuguese, Dutch or Polish. Each person has their own, starting as their phone's language when they first sign in, so members of one household can see different languages. What people type is never translated.
+_Avoid_: locale, translation
+
 **Demo**:
 A household a visitor gets without signing in, with made-up housemates, deleted after a day. Sealed: nobody joins it and its visitor can't leave it.
 _Avoid_: sandbox, guest mode
@@ -140,7 +144,7 @@ Taking a meal out of Cook again. The meal and the days it was planned stay; plan
 _Avoid_: delete, remove, archive
 
 **Week**:
-Monday to Sunday, the span the meals area shows at once.
+Monday to Sunday, the span the meals area shows at once. It starts on Monday for every member, whatever their **Language**.
 _Avoid_: strip, sprint
 
 **Ingredient**:
