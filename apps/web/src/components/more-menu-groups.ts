@@ -1,4 +1,5 @@
 import type { Icon } from "@/components/icons.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Semantic groups for menu actions, in their fixed display order. Non-empty groups are separated
@@ -43,5 +44,5 @@ export function groupMenuItems(items: readonly MoreMenuItem[]): {
 /** Appends a typographic ellipsis ("…") when an action opens a dialog before acting. */
 export function formatMenuLabel(label: string, opensDialog?: boolean): string {
   if (!opensDialog || label.endsWith("…")) return label;
-  return `${label}…`;
+  return m.menu_opens_dialog({ label });
 }

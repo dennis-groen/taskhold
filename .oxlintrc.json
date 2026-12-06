@@ -13,7 +13,7 @@
   "env": {
     "es2024": true
   },
-  "ignorePatterns": ["**/routeTree.gen.ts"],
+  "ignorePatterns": ["**/routeTree.gen.ts", "apps/web/src/paraglide/**"],
   "rules": {
     // Every lint-disable or TS-suppression directive must be registered with a reason
     "local/allowed-directives": ["error", { "allowlist": "lint/allowed-directives.json" }],
@@ -420,6 +420,25 @@
       ],
       "rules": {
         "local/frontend-state": "off"
+      }
+    },
+    {
+      // Words people see come from messages/*.json, so every language has them (ARCHITECTURE.md)
+      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
+      "rules": {
+        "local/no-hardcoded-text": "error"
+      }
+    },
+    {
+      // Generated primitives, tests, and data that isn't words on screen
+      "files": [
+        "apps/web/src/components/ui/**",
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx",
+        "apps/web/src/features/shopping/grocery-words.ts"
+      ],
+      "rules": {
+        "local/no-hardcoded-text": "off"
       }
     },
 

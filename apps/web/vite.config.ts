@@ -3,6 +3,7 @@ import path from "node:path";
 import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
@@ -25,6 +26,13 @@ export default defineConfig({
     tanstackRouter({
       target: "react",
       autoCodeSplitting: true,
+    }),
+    // The app's words (messages/*.json) compiled to typed functions in src/paraglide. The same
+    // options as the `messages` script in package.json, which compiles them before typecheck and tests
+    paraglideVitePlugin({
+      project: "./project.inlang",
+      outdir: "./src/paraglide",
+      strategy: ["baseLocale"],
     }),
     react(),
     tailwindcss(),

@@ -19,6 +19,7 @@ import { BuyAgainCatalog } from "./BuyAgainCatalog.tsx";
 import { BuyAgainFooter } from "./BuyAgainFooter.tsx";
 import { BuyAgainQuickAddCard } from "./BuyAgainQuickAddCard.tsx";
 import { BuyAgainSearchBar } from "./BuyAgainSearchBar.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Full "Buy again" restock sheet: "Running low" regulars and basket-paired items at the top,
@@ -251,17 +252,16 @@ function BuyAgainSheetContent({
                 view.editing ? "bg-area-tint text-area-fg" : "text-muted-foreground",
               )}
             >
-              {view.editing ? "Done" : "Edit"}
+              {view.editing ? m.common_done() : m.common_edit()}
             </Button>
           )
         }
       >
-        Buy again · {listName}
+        {m.buy_again_eyebrow({ list: listName })}
       </SheetEyebrow>
-      <DrawerTitle className="sr-only">Buy again for {listName}</DrawerTitle>
+      <DrawerTitle className="sr-only">{m.buy_again_sheet_title({ list: listName })}</DrawerTitle>
       <DrawerDescription className="sr-only">
-        Tap past buys to put them on {listName}, adjust amounts, or tap Edit to hide items you no
-        longer buy.
+        {m.buy_again_sheet_description({ list: listName })}
       </DrawerDescription>
 
       <BuyAgainSearchBar

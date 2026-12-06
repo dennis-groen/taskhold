@@ -93,5 +93,10 @@
     "file": "test/repo-invariants.test.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- manifest.webmanifest schema",
     "reason": "Parses manifest.webmanifest to verify icons and shortcuts match the app."
+  },
+  {
+    "file": "apps/web/src/lib/message-parts.tsx",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- has a mark for every key of parts, and values",
+    "reason": "The marks are built from the keys of parts, which TypeScript can't follow through Object.entries."
   }
 ]

@@ -7,6 +7,7 @@ import { rowDueLabel, shortDate } from "@/lib/dates.ts";
 
 import type { Chore } from "./chores.api.ts";
 import { scheduleOf } from "./chore-dates.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** What each action would do if tapped on `today`; null where it isn't offered */
 export type ChoreActions = {
@@ -48,22 +49,25 @@ export function actionToast(
     if (!done) return null;
     // A one-off chore is done for good, so there's no next time to mention
     const detail = chore.repeat && done.dueOn ? nextDue(done.dueOn, today) : undefined;
-    return { message: `${chore.name} is done`, detail };
+    return { message: m.chores_done_toast({ name: chore.name }), detail };
   }
   if (action === "skip") {
     const skipped = actions.skip;
     if (!skipped) return null;
-    return { message: `${chore.name} skipped`, detail: nextDue(skipped.dueOn, today) };
+    return {
+      message: m.chores_skipped_toast({ name: chore.name }),
+      detail: nextDue(skipped.dueOn, today),
+    };
   }
-  return actions.putOff && { message: `${chore.name} moved to tomorrow` };
+  return actions.putOff && { message: m.chores_moved_toast({ name: chore.name }) };
 }
 
 /** "Next due tomorrow, Fri 20 Nov", or "Next due Sat 21 Nov" when the day says it all */
 function nextDue(dueOn: string, today: string): string {
   const when = rowDueLabel(dueOn, today);
   return when && when !== shortDate(dueOn)
-    ? `Next due ${when.toLowerCase()}, ${shortDate(dueOn)}`
-    : `Next due ${shortDate(dueOn)}`;
+    ? m.chores_next_due_when({ when: when.toLowerCase(), date: shortDate(dueOn) })
+    : m.chores_next_due({ date: shortDate(dueOn) });
 }
 
 /** How long the newest entry in a chore's history can be taken back; after that it stands */

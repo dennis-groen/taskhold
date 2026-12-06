@@ -11,6 +11,7 @@ import { buyAgainFor } from "./buy-again.ts";
 import { parseEntry } from "./item-entry.ts";
 import { listEntry, offerUndoAll, type Outcome, type PutOptions } from "./list-entry.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type BuyAgainChip = {
   name: string;
@@ -75,7 +76,7 @@ export function buyAgainChips(
 
   return {
     chips,
-    label: isTyping ? "Bought before" : "Buy again",
+    label: isTyping ? m.buy_again_bought_before() : m.buy_again_title(),
     toggles: !isTyping,
 
     tap: (name) =>
@@ -87,7 +88,7 @@ export function buyAgainChips(
 
     addAll: () => {
       const { outcomes } = entry.putAll(toAdd);
-      offerUndoAll(entry, outcomes, list?.name ?? "the list");
+      offerUndoAll(entry, outcomes, list?.name ?? m.shopping_the_list());
       return outcomes;
     },
   };

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Asks before doing something that's hard to undo. Stays open while `onConfirm` runs and
@@ -58,7 +59,7 @@ export function ConfirmDialog({
     setError(null);
     await onConfirm()
       .then(() => setOpen(false))
-      .catch((err: unknown) => setError(errorMessage(err, "Something went wrong. Try again.")))
+      .catch((err: unknown) => setError(errorMessage(err, m.common_something_went_wrong())))
       .finally(() => setPending(false));
   }
 
@@ -76,7 +77,7 @@ export function ConfirmDialog({
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{m.common_cancel()}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             disabled={pending}

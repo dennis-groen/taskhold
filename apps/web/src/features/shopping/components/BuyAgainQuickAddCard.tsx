@@ -1,9 +1,10 @@
 import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
-import { categorize } from "../categories.ts";
+import { categorize, categoryName } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { EnterKeyHint } from "./BuyAgainCatalogRow.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * "Add what I typed" as a card: for something never bought before, or when no past buy has that
@@ -69,18 +70,25 @@ function quickAddWords(
 ): { title: string; sub: string } {
   if (!existing) {
     return {
-      title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`,
-      sub: categorize(name),
+      title: quantity
+        ? m.buy_again_quick_add_amount({ quantity, name, list: listName })
+        : m.buy_again_quick_add({ name, list: listName }),
+      sub: categoryName(categorize(name)),
     };
   }
   if (existing.checked) {
-    return { title: `Untick "${existing.name}"`, sub: "Ticked · tap to get again" };
+    return {
+      title: m.buy_again_quick_untick({ name: existing.name }),
+      sub: m.buy_again_ticked_tap(),
+    };
   }
   return {
     title:
       quantity && quantity !== existing.quantity
-        ? `Update "${existing.name}" to ${quantity}`
-        : `"${existing.name}" is already on ${listName}`,
-    sub: existing.quantity ? `Waiting, ${existing.quantity}` : "Already waiting on this list",
+        ? m.buy_again_quick_update({ name: existing.name, quantity })
+        : m.buy_again_quick_already_on({ name: existing.name, list: listName }),
+    sub: existing.quantity
+      ? m.shopping_waiting_amount({ quantity: existing.quantity })
+      : m.buy_again_already_waiting(),
   };
 }

@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 // What the connection row in the dock says, and when (components/ConnectionStatus.tsx). A plain
 // state machine, judged at an explicit `now`, so its timing is tested without a browser.
 //
@@ -153,11 +154,6 @@ function step1(row: ConnectionRow, now: number): ConnectionRow {
   return STEPS[row.phase](row, now);
 }
 
-/** "1 change", "3 changes" */
-export function changesLabel(count: number): string {
-  return count === 1 ? "1 change" : `${count} changes`;
-}
-
 /**
  * What the row says: a bold title, the detail after it, and the whole of it as one sentence for
  * its accessible name. `null` while it's hidden.
@@ -165,37 +161,37 @@ export function changesLabel(count: number): string {
 export function rowText(
   row: ConnectionRow,
 ): { title: string; detail: string; label: string } | null {
-  const waiting = changesLabel(row.waiting);
+  const count = row.waiting;
   switch (row.phase) {
     case "offline":
       return row.waiting === 0
         ? {
-            title: "Offline",
-            detail: "changes will wait on this phone",
-            label: "Offline. Changes will wait on this phone",
+            title: m.connection_offline(),
+            detail: m.connection_offline_detail_empty(),
+            label: m.connection_offline_label_empty(),
           }
         : {
-            title: "Offline",
-            detail: `${waiting} waiting`,
-            label: `Offline, ${waiting} waiting to sync`,
+            title: m.connection_offline(),
+            detail: m.connection_changes_waiting({ count }),
+            label: m.connection_offline_label({ count }),
           };
     case "sending":
       return {
-        title: "Back online",
-        detail: `sending ${changesLabel(Math.max(row.waiting, 1))}…`,
-        label: `Back online, sending ${changesLabel(Math.max(row.waiting, 1))}`,
+        title: m.connection_back_online(),
+        detail: m.connection_sending_detail({ count: Math.max(count, 1) }),
+        label: m.connection_sending_label({ count: Math.max(count, 1) }),
       };
     case "synced":
       return {
-        title: "All synced",
-        detail: `${changesLabel(row.sending)} sent`,
-        label: `All synced, ${changesLabel(row.sending)} sent`,
+        title: m.connection_all_synced(),
+        detail: m.connection_sent_detail({ count: row.sending }),
+        label: m.connection_synced_label({ count: row.sending }),
       };
     case "stuck":
       return {
-        title: "Online",
-        detail: `${waiting} waiting`,
-        label: `Online, ${waiting} still waiting to sync`,
+        title: m.connection_online(),
+        detail: m.connection_changes_waiting({ count }),
+        label: m.connection_stuck_label({ count }),
       };
     case "hidden":
     case "pending":
@@ -212,14 +208,14 @@ export function announcement(before: ConnectionRow, after: ConnectionRow): strin
   switch (after.phase) {
     case "offline":
       return after.waiting === 0
-        ? "Offline. Changes will wait on this phone"
-        : `Offline. ${changesLabel(after.waiting)} waiting`;
+        ? m.connection_offline_label_empty()
+        : m.connection_offline_said({ count: after.waiting });
     case "sending":
-      return `Back online, sending ${changesLabel(Math.max(after.waiting, 1))}`;
+      return m.connection_sending_label({ count: Math.max(after.waiting, 1) });
     case "synced":
-      return "All synced";
+      return m.connection_all_synced();
     case "stuck":
-      return `${changesLabel(after.waiting)} still waiting to sync`;
+      return m.connection_stuck_said({ count: after.waiting });
     case "hidden":
     case "pending":
       return null;

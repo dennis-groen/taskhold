@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { ArrowClockwiseIcon, CloudSlashIcon, WarningCircleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark.tsx";
+import { m } from "@/paraglide/messages.js";
 
 const AUTO_RETRY = Temporal.Duration.from({ seconds: 10 });
 
@@ -41,14 +42,14 @@ export function RootError({ unreachable }: { unreachable: boolean }) {
           <Icon className="size-6" weight="duotone" />
         </span>
         <h1 className="mt-5 text-title">
-          {unreachable ? "Can't reach taskhold" : "Something went wrong"}
+          {unreachable ? m.root_error_unreachable_title() : m.root_error_title()}
         </h1>
         <p className="mt-2 text-pretty text-muted-foreground">
           {unreachable
             ? navigator.onLine
-              ? "The server isn't answering. Try again in a moment."
-              : "You're offline. Your lists will load again as soon as you're connected."
-            : "This page couldn't load. Reloading usually fixes it."}
+              ? m.root_error_server_down()
+              : m.root_error_offline()
+            : m.root_error_detail()}
         </p>
         <Button
           size="lg"
@@ -56,7 +57,7 @@ export function RootError({ unreachable }: { unreachable: boolean }) {
           onClick={() => (unreachable ? void router.invalidate() : window.location.reload())}
         >
           <ArrowClockwiseIcon />
-          {unreachable ? "Try again" : "Reload"}
+          {unreachable ? m.common_try_again() : m.root_error_reload()}
         </Button>
       </main>
     </div>

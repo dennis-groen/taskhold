@@ -13,6 +13,7 @@ import { fixedDueOn, weeklyAround } from "../chore-dates.ts";
 import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
 import { FixedDayChoices } from "./FixedDayChoices.tsx";
 import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
+import { m } from "@/paraglide/messages.js";
 
 export type Member = { id: string; name: string; image: string | null };
 
@@ -20,11 +21,11 @@ type RepeatChoice = "once" | "daily" | "weekly" | "custom" | "fixed";
 type RollingUnit = "day" | "week";
 
 const REPEAT_CHOICES: { choice: RepeatChoice; label: string }[] = [
-  { choice: "once", label: "Once" },
-  { choice: "daily", label: "Daily" },
-  { choice: "weekly", label: "Weekly" },
-  { choice: "custom", label: "Custom" },
-  { choice: "fixed", label: "On set days" },
+  { choice: "once", label: m.chores_repeat_once() },
+  { choice: "daily", label: m.chores_repeat_daily() },
+  { choice: "weekly", label: m.chores_repeat_weekly() },
+  { choice: "custom", label: m.chores_repeat_custom() },
+  { choice: "fixed", label: m.chores_repeat_fixed() },
 ];
 
 function choiceFor(repeat: RepeatInput | null): RepeatChoice {
@@ -128,11 +129,11 @@ export function ChoreForm({
       className="flex flex-col gap-6 outline-none"
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.name}>Chore</Label>
+        <Label htmlFor={ids.name}>{m.chores_chore_label()}</Label>
         <Input
           id={ids.name}
           name="name"
-          placeholder="Take out the bins"
+          placeholder={m.chores_name_placeholder()}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
@@ -147,7 +148,7 @@ export function ChoreForm({
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold">Repeats</legend>
+        <legend className="mb-2 text-sm font-semibold">{m.chores_repeats_legend()}</legend>
         <Chips>
           {REPEAT_CHOICES.map((option) => (
             <Chip
@@ -162,7 +163,7 @@ export function ChoreForm({
         {choice === "custom" && (
           <div className="mt-2 flex items-center gap-2">
             <Label htmlFor={ids.every} className="font-normal">
-              Every
+              {m.chores_every_label()}
             </Label>
             <Input
               id={ids.every}
@@ -181,10 +182,10 @@ export function ChoreForm({
             />
             <Chips>
               <Chip active={unit === "day"} onClick={() => setUnit("day")}>
-                days
+                {m.chores_unit_days()}
               </Chip>
               <Chip active={unit === "week"} onClick={() => setUnit("week")}>
-                weeks
+                {m.chores_unit_weeks()}
               </Chip>
             </Chips>
           </div>
@@ -209,7 +210,7 @@ export function ChoreForm({
       />
 
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold">Assigned to</legend>
+        <legend className="mb-2 text-sm font-semibold">{m.chores_assigned_to()}</legend>
         <Chips>
           {members.map((member) => (
             <Chip
@@ -222,7 +223,7 @@ export function ChoreForm({
             </Chip>
           ))}
           <Chip active={assigneeId === null} onClick={() => setAssigneeId(null)}>
-            Anyone
+            {m.chores_anyone()}
           </Chip>
         </Chips>
       </fieldset>
@@ -262,10 +263,13 @@ function whatsMissing(
   repeat: RepeatInput | null,
   dueOn: string,
 ): FieldProblem<ChoreField> | null {
-  if (!name.trim()) return { field: "name", message: "Give the chore a name." };
-  if (repeat && !dueOn) return { field: "due", message: "Pick when it's next due." };
+  if (!name.trim()) return { field: "name", message: m.chores_name_missing() };
+  if (repeat && !dueOn) return { field: "due", message: m.chores_due_missing() };
   if (repeat && repeat.kind !== "fixed" && !(Number.isInteger(repeat.every) && repeat.every >= 1)) {
-    return { field: "every", message: `Repeat at least every 1 ${repeat.unit}.` };
+    return {
+      field: "every",
+      message: repeat.unit === "week" ? m.chores_every_min_week() : m.chores_every_min_day(),
+    };
   }
   return null;
 }
@@ -290,18 +294,16 @@ function DueField({
   if (repeat?.kind === "fixed") {
     return (
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold">Next due</legend>
+        <legend className="mb-2 text-sm font-semibold">{m.chores_next_due_label()}</legend>
         <FixedDayChoices rule={repeat} value={dueOn || null} today={today()} onChange={onChange} />
         <FieldError error={errors.messageFor("due")} />
-        <p className="text-sm text-muted-foreground">
-          It stays on its days. Done early, it counts for the day it was due.
-        </p>
+        <p className="text-sm text-muted-foreground">{m.chores_fixed_hint()}</p>
       </fieldset>
     );
   }
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{repeat ? "Next due" : "Due"}</Label>
+      <Label htmlFor={id}>{repeat ? m.chores_next_due_label() : m.chores_due_label()}</Label>
       <div className="flex gap-2">
         <Input
           id={id}
@@ -315,23 +317,20 @@ function DueField({
         />
         {!repeat && dueOn && (
           <Button type="button" variant="ghost" size="xl" onClick={() => onChange("")}>
-            No date
+            {m.chores_no_date()}
           </Button>
         )}
       </div>
       <FieldError error={errors.messageFor("due")} />
       {repeat && (
         <p className="text-sm text-muted-foreground">
-          After it's done, it's due again {repeatAfter(repeat)} from that day.
+          {repeat.unit === "week"
+            ? m.chores_rolling_hint_week({ count: repeat.every })
+            : m.chores_rolling_hint_day({ count: repeat.every })}
         </p>
       )}
     </div>
   );
-}
-
-function repeatAfter({ every, unit }: { every: number; unit: RollingUnit }): string {
-  if (every === 1) return `a ${unit}`;
-  return `${every} ${unit}s`;
 }
 
 function Chips({ children }: { children: ReactNode }) {

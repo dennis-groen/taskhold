@@ -1,8 +1,9 @@
+import { m } from "@/paraglide/messages.js";
 /** Shown while a page's data loads (the router's pending component): its shape, breathing */
 export function PageSkeleton() {
   return (
     <output
-      aria-label="Loading"
+      aria-label={m.common_loading()}
       className="block motion-safe:animate-[skeleton-breathe_1.6s_ease-in-out_infinite]"
     >
       <div className="h-8 w-40 rounded-lg bg-foreground/8" />

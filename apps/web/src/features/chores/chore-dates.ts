@@ -10,6 +10,7 @@ import {
 import { today } from "@/lib/dates.ts";
 
 import type { Chore, FixedRepeatInput, Repeat, RepeatInput } from "./chores.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** A chore as the schedule rules see it: its dates as calendar days instead of the API's text */
 export function scheduleOf({
@@ -51,34 +52,36 @@ export function anchored(repeat: RepeatInput | null, dueOn: string | null): Repe
 export function repeatLabel(repeat: RepeatInput): string {
   if (repeat.kind === "fixed") return fixedLabel(repeat);
   const { every, unit } = repeat;
-  if (every === 1) return unit === "week" ? "Every week" : "Every day";
-  return `Every ${every} ${unit}s`;
+  if (every === 1) return unit === "week" ? m.chores_every_week() : m.chores_every_day();
+  return unit === "week"
+    ? m.chores_every_n_weeks({ count: every })
+    : m.chores_every_n_days({ count: every });
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// A Monday, so day 1 to 7 of its week are Monday to Sunday as ISO numbers them
+const A_MONDAY = Temporal.PlainDate.from("2024-01-01");
 
-/** "Mon", for an ISO weekday (1 is Monday) */
-export function weekdayName(day: number): string {
-  return WEEKDAYS[day - 1] ?? "";
+/** "Mon" (or "Monday" when `long`), for an ISO weekday (1 is Monday) */
+export function weekdayName(day: number, width: "short" | "long" = "short"): string {
+  return A_MONDAY.add({ days: day - 1 }).toLocaleString("en-GB", { weekday: width });
 }
 
 function fixedLabel(repeat: FixedRepeatInput): string {
-  if (repeat.unit === "month") return `Monthly on the ${monthDayName(repeat.days[0])}`;
+  if (repeat.unit === "month") return m.chores_monthly_on({ day: monthDayName(repeat.days[0]) });
   const { every, days } = repeat;
-  if (every === 1 && days.length === 7) return "Every day";
-  const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(days.map(weekdayName));
-  if (every === 1) return `Every ${names}`;
-  if (every === 2) return `Every other ${names}`;
-  return `Every ${every} weeks on ${names}`;
+  if (every === 1 && days.length === 7) return m.chores_every_day();
+  const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(
+    days.map((day) => weekdayName(day)),
+  );
+  if (every === 1) return m.chores_every_weekdays({ days: names });
+  if (every === 2) return m.chores_every_other_weekdays({ days: names });
+  return m.chores_every_n_weeks_on({ count: every, days: names });
 }
 
 /** "1st", "22nd", "last day", for a monthly rule's day */
 export function monthDayName(day: number): string {
-  if (day === LAST_DAY) return "last day";
-  const tens = day % 100;
-  const suffix =
-    tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] ?? "th");
-  return `${day}${suffix}`;
+  if (day === LAST_DAY) return m.chores_last_day();
+  return m.chores_month_day({ day });
 }
 
 /**

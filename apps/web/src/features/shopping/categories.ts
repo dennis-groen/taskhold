@@ -1,6 +1,7 @@
 // Sorts shopping items into supermarket categories by their name, using the word list in
 // grocery-words.ts. Works out the category each time, so nothing is stored and it works offline.
 import { GROCERY_WORDS } from "./grocery-words.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** In the order you'd walk past them in a typical supermarket */
 export const CATEGORIES = [
@@ -18,6 +19,25 @@ export const CATEGORIES = [
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number];
+
+const CATEGORY_NAMES: Record<Category, () => string> = {
+  Produce: m.category_produce,
+  Bakery: m.category_bakery,
+  "Meat & Fish": m.category_meat_fish,
+  "Dairy & Eggs": m.category_dairy_eggs,
+  Pantry: m.category_pantry,
+  Frozen: m.category_frozen,
+  "Snacks & Sweets": m.category_snacks_sweets,
+  Drinks: m.category_drinks,
+  Household: m.category_household,
+  "Personal care": m.category_personal_care,
+  Other: m.category_other,
+};
+
+/** What a category is called on screen. `Category` itself is an id, the same in every language */
+export function categoryName(category: Category): string {
+  return CATEGORY_NAMES[category]();
+}
 
 // Words that put an item in a category whatever else its name says
 const OVERRIDES = new Map<string, Category>([

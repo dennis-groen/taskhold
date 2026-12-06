@@ -9,6 +9,7 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { itemKey, parseEntry, type Entry } from "./item-entry.ts";
 import { listEntry } from "./list-entry.ts";
 import { listQuery } from "./shopping.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type SendLines = {
   listId: string;
@@ -33,11 +34,11 @@ export async function sendLines(
   const { count, undo } = listEntry(queryClient, listId, viewer).putAll(entries);
   const already = entries.length - count;
   if (count === 0) {
-    inform(`Everything's on ${listName} already`);
+    inform(m.shopping_everything_on_already({ list: listName }));
     return;
   }
-  offerUndo(`Added ${count} to ${listName}`, () => void undo(), {
-    detail: already > 0 ? `${already} already there` : undefined,
+  offerUndo(m.shopping_added_count_to({ count, list: listName }), () => void undo(), {
+    detail: already > 0 ? m.shopping_already_there({ count: already }) : undefined,
   });
 }
 

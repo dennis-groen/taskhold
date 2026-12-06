@@ -17,36 +17,34 @@ import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListPicker } from "./ListPicker.tsx";
+import { m } from "@/paraglide/messages.js";
+import { messageParts } from "@/lib/message-parts.tsx";
 
 const householdRoute = getRouteApi("/_household");
 
 /** Lists most households keep, offered while there are none yet */
 const STARTERS = [
-  { name: "Groceries", hint: "The weekly shop" },
-  { name: "Hardware store", hint: "Screws, bulbs, batteries" },
-  { name: "Pharmacy", hint: "Plasters, paracetamol" },
-  { name: "Market", hint: "Fruit, veg, flowers" },
-  { name: "Corner shop", hint: "When something runs out" },
-  { name: "Party", hint: "For the next birthday" },
+  { name: m.shopping_starter_groceries(), hint: m.shopping_starter_groceries_hint() },
+  { name: m.shopping_starter_hardware(), hint: m.shopping_starter_hardware_hint() },
+  { name: m.shopping_starter_pharmacy(), hint: m.shopping_starter_pharmacy_hint() },
+  { name: m.shopping_starter_market(), hint: m.shopping_starter_market_hint() },
+  { name: m.shopping_starter_corner_shop(), hint: m.shopping_starter_corner_shop_hint() },
+  { name: m.shopping_starter_party(), hint: m.shopping_starter_party_hint() },
 ];
 
 /** "4 ticked of 11 items", with the numbers in bold */
 function Progress({ itemCount, openCount }: { itemCount: number; openCount: number }) {
-  if (itemCount === 0) return <>No items yet</>;
-  if (openCount === 0) return <>All in the basket</>;
+  if (itemCount === 0) return <>{m.shopping_no_items_yet()}</>;
+  if (openCount === 0) return <>{m.shopping_all_in_the_basket()}</>;
   const ticked = itemCount - openCount;
-  const items = (
-    <>
-      <b className="font-[750] text-foreground">{itemCount}</b> {itemCount === 1 ? "item" : "items"}
-    </>
-  );
-  return ticked === 0 ? (
-    <>None ticked of {items}</>
-  ) : (
-    <>
-      <b className="font-[750] text-foreground">{ticked}</b> ticked of {items}
-    </>
-  );
+  const number = <b className="font-[750] text-foreground">{itemCount}</b>;
+  return ticked === 0
+    ? messageParts(m.shopping_none_ticked_of, { number }, { count: itemCount })
+    : messageParts(
+        m.shopping_ticked_of,
+        { ticked: <b className="font-[750] text-foreground">{ticked}</b>, number },
+        { count: itemCount },
+      );
 }
 
 /** All of the household's shopping lists, and the regulars to put back on one */
@@ -57,18 +55,18 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
   return (
     <>
       <AreaHeader
-        title="Shopping"
+        title={m.shopping_title()}
         right={<SharedWithLine otherMembers={otherMembers} onSlab />}
         meta={
           lists.length === 0 ? (
             <>
-              <Count value={0}>lists</Count>
-              <span>Nothing to get yet</span>
+              <Count value={0}>{m.shopping_count_lists({ count: 0 })}</Count>
+              <span>{m.shopping_nothing_to_get_yet()}</span>
             </>
           ) : (
             <>
-              <Count value={lists.length}>{lists.length === 1 ? "list" : "lists"}</Count>
-              <Count value={toGet}>to get</Count>
+              <Count value={lists.length}>{m.shopping_count_lists({ count: lists.length })}</Count>
+              <Count value={toGet}>{m.shopping_count_to_get({ count: toGet })}</Count>
             </>
           )
         }
@@ -119,7 +117,9 @@ function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean })
           >
             {list.openCount}
           </b>
-          <span className="text-xs font-[650] text-muted-foreground">to get</span>
+          <span className="text-xs font-[650] text-muted-foreground">
+            {m.shopping_count_to_get({ count: list.openCount })}
+          </span>
         </span>
         {empty ? (
           <span
@@ -175,7 +175,7 @@ function BuyAgainForList({
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           <h2 id="buy-again-heading" className="text-sm font-[750]">
-            Buy again
+            {m.buy_again_title()}
           </h2>
           <Button
             type="button"
@@ -184,7 +184,7 @@ function BuyAgainForList({
             onClick={() => setRestockOpen(true)}
             className="h-9 gap-0.5 rounded-full px-2.5 text-xs font-[700] text-area-fg after:-inset-y-1"
           >
-            <span>See all</span>
+            <span>{m.shopping_see_all()}</span>
             <CaretRightIcon aria-hidden weight="bold" className="size-3" />
           </Button>
         </div>
@@ -202,13 +202,13 @@ function BuyAgainForList({
         />
       ) : (
         <p className="text-sm text-muted-foreground">
-          Nothing running low for {target.name} right now.{" "}
+          {m.shopping_nothing_running_low({ list: target.name })}{" "}
           <button
             type="button"
             onClick={() => setRestockOpen(true)}
             className="font-semibold text-area-fg underline-offset-4 hover:underline"
           >
-            Browse past buys
+            {m.shopping_browse_past_buys()}
           </button>
         </p>
       )}
@@ -231,11 +231,9 @@ function Starters() {
   return (
     <section aria-labelledby="starters-heading" className="mt-6">
       <h2 id="starters-heading" className="text-[1.375rem] font-[800] tracking-[-0.01em]">
-        Start your first list
+        {m.shopping_start_first_list()}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Pick one to begin, or type a name in the field below.
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{m.shopping_start_first_list_hint()}</p>
       <ul className="mt-3 -mx-4 sm:-mx-6 lg:mx-0">
         {STARTERS.map((starter, index) => (
           <li key={starter.name} className="relative">

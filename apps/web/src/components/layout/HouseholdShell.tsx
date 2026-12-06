@@ -32,6 +32,7 @@ import { focusAfterRowFolds } from "@/lib/dock-focus.ts";
 import { useConnectionStatus } from "@/lib/use-connection-status.ts";
 import { useScrollCollapse } from "@/lib/use-scroll-collapse.ts";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 type NavItem = {
   to: LinkProps["to"];
@@ -63,11 +64,17 @@ export type RailInfo = {
 };
 
 const NAV: NavItem[] = [
-  { to: "/lists", label: "Shopping", icon: BasketIcon, area: "shop" },
-  { to: "/chores", label: "Chores", icon: BroomIcon, area: "chores" },
-  { to: "/meals", label: "Meals", icon: ForkKnifeIcon, area: "meals" },
-  { to: "/personal", label: "To-dos", icon: ListChecksIcon, area: "todos", private: true },
-  { to: "/household", label: "Household", icon: HouseIcon, area: "home", alsoOn: ["/invite"] },
+  { to: "/lists", label: m.nav_shopping(), icon: BasketIcon, area: "shop" },
+  { to: "/chores", label: m.nav_chores(), icon: BroomIcon, area: "chores" },
+  { to: "/meals", label: m.nav_meals(), icon: ForkKnifeIcon, area: "meals" },
+  { to: "/personal", label: m.nav_todos(), icon: ListChecksIcon, area: "todos", private: true },
+  {
+    to: "/household",
+    label: m.nav_household(),
+    icon: HouseIcon,
+    area: "home",
+    alsoOn: ["/invite"],
+  },
 ];
 
 /**
@@ -138,7 +145,7 @@ export function HouseholdShell({
     <div className="min-h-dvh bg-canvas">
       <ConnectionStatus status={connection} open={waitingOpen} onOpenChange={setWaitingOpen} />
       <nav
-        aria-label="Main"
+        aria-label={m.nav_main()}
         className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar px-3 pt-7 pb-5 lg:flex"
       >
         <Wordmark className="px-3" />
@@ -250,7 +257,7 @@ export function HouseholdShell({
             </div>
           </div>
         )}
-        <nav aria-label="Main">
+        <nav aria-label={m.nav_main()}>
           <ul
             className={cn(
               "grid h-14 transition-[grid-template-columns,margin] duration-240 ease-(--ease-in-out) motion-reduce:transition-none",
@@ -273,7 +280,7 @@ export function HouseholdShell({
             >
               <button
                 type="button"
-                aria-label="Add an item"
+                aria-label={m.nav_add_item()}
                 onClick={unfold}
                 className={cn(
                   "grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground outline-none transition-[scale,opacity] duration-200 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] motion-reduce:transition-none motion-reduce:active:scale-100",
@@ -351,7 +358,11 @@ function NavLink({
     <Link
       to={to}
       aria-current={onRelatedPage ? "page" : undefined}
-      aria-label={[label, isPrivate && "only you", badge > 0 && `${badge} overdue`]
+      aria-label={[
+        label,
+        isPrivate && m.nav_only_you(),
+        badge > 0 && m.nav_overdue({ count: badge }),
+      ]
         .filter(Boolean)
         .join(", ")}
       className={cn(
@@ -416,7 +427,7 @@ function RailLink({
       // Lit on the overview only; an open list lights its own row below
       activeOptions={{ exact: area === "shop" }}
       aria-current={onRelatedPage ? "page" : undefined}
-      aria-label={[label, isPrivate && "only you", count?.text].filter(Boolean).join(", ")}
+      aria-label={[label, isPrivate && m.nav_only_you(), count?.text].filter(Boolean).join(", ")}
       className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-[650] text-foreground outline-none hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/80 aria-[current=page]:bg-area-tint aria-[current=page]:text-area-fg data-[status=active]:bg-area-tint data-[status=active]:text-area-fg"
     >
       <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", AREA_DOT[area])} />

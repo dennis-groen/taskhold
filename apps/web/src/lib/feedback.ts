@@ -4,6 +4,7 @@
 import { toast } from "sonner";
 
 import { errorMessage } from "./api.ts";
+import { m } from "@/paraglide/messages.js";
 
 type ToastKind = "notice" | "action" | "failure";
 
@@ -178,7 +179,7 @@ export function offerUndo(
   };
   show("action", message, detail, {
     action: {
-      label: "Undo",
+      label: m.common_undo(),
       onClick: () => {
         if (settled) return;
         settled = true;

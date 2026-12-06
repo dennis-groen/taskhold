@@ -5,6 +5,7 @@ import { SettingRow } from "@/components/layout/SettingRow.tsx";
 import { Switch } from "@/components/ui/switch";
 import { useTickSide } from "@/lib/tick-side.ts";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * "Left-handed layout": moves the round button in every row to the left edge, on this phone only.
@@ -18,8 +19,8 @@ export function LeftHandedRow() {
     <div>
       <SettingRow
         icon={HandPointingIcon}
-        title="Left-handed layout"
-        sub="Moves the round button to the left, for your left thumb. This phone only."
+        title={m.left_handed_title()}
+        sub={m.left_handed_sub()}
         htmlFor={id}
         end={
           <Switch
@@ -54,7 +55,7 @@ function SampleRow({ left }: { left: boolean }) {
             left && "translate-x-9",
           )}
         >
-          Milk
+          {m.left_handed_sample_item()}
         </span>
         <span
           className={cn(

@@ -40,6 +40,8 @@ import { ListMenu } from "./ListMenu.tsx";
 import { ListNotFound } from "./ListNotFound.tsx";
 import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
+import { m } from "@/paraglide/messages.js";
+import { messageParts } from "@/lib/message-parts.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
 
@@ -105,7 +107,7 @@ export function ShoppingListPage() {
   return (
     <>
       <CompactHeader
-        back={<BackLink to="/lists" label="Lists" onSlab />}
+        back={<BackLink to="/lists" label={m.shopping_lists_back()} onSlab />}
         title={list.name}
         right={
           <ListMenu
@@ -119,10 +121,18 @@ export function ShoppingListPage() {
         meta={
           <>
             <span>
-              <b className="text-count mr-[3px] text-base">{left}</b> to get
+              {messageParts(
+                m.shopping_meta_to_get,
+                { number: <b className="text-count mr-[3px] text-base">{left}</b> },
+                { count: left },
+              )}
             </span>
             <span>
-              <b className="text-count mr-[3px] text-base">{ticked.length}</b> ticked
+              {messageParts(
+                m.shopping_meta_ticked,
+                { number: <b className="text-count mr-[3px] text-base">{ticked.length}</b> },
+                { count: ticked.length },
+              )}
             </span>
           </>
         }
@@ -172,7 +182,7 @@ export function ShoppingListPage() {
         </div>
       ) : finished || historyCount === 0 ? (
         <EmptyState className="mt-6" icon={finished ? ConfettiIcon : BasketIcon}>
-          {finished ? "Shopping done. Nice one." : "Nothing to get. Add the first item below."}
+          {finished ? m.shopping_done_nice() : m.shopping_nothing_to_get()}
         </EmptyState>
       ) : null}
 
@@ -301,16 +311,18 @@ function ClearTicked({
       {allTicked && (
         <p className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
-          Everything's in the basket
+          {m.shopping_all_in_basket()}
         </p>
       )}
       <div className="mt-6">
         <Button size="xl" variant="secondary" className="w-full" onClick={onClear}>
-          Clear {ticked.length} ticked
+          {m.shopping_clear_ticked({ count: ticked.length })}
         </Button>
         <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
-          Takes {namesOf(ticked.map((item) => item.name))} off {listName} for everyone. Buy again
-          still remembers them.
+          {m.shopping_clear_ticked_detail({
+            names: namesOf(ticked.map((item) => item.name)),
+            list: listName,
+          })}
         </p>
       </div>
     </>
@@ -353,12 +365,12 @@ function EmptyListRestock({
               id="empty-restock-heading"
               className="truncate text-[0.9375rem] font-[780] tracking-[-0.01em] [font-stretch:112%]"
             >
-              {chips.length > 0 ? "Buy again" : "Ready to restock?"}
+              {chips.length > 0 ? m.buy_again_title() : m.shopping_ready_to_restock()}
             </h2>
             <p className="truncate text-xs text-muted-foreground">
               {chips.length > 0
-                ? `Tap to add to ${listName}, or type below.`
-                : "Browse what you've bought before, or type below."}
+                ? m.shopping_restock_tap({ list: listName })
+                : m.shopping_restock_browse()}
             </p>
           </div>
         </div>
@@ -370,7 +382,7 @@ function EmptyListRestock({
             onClick={onBrowseAll}
             className="h-9 gap-1 rounded-full px-3 text-area-fg after:-inset-y-1"
           >
-            <span>Browse all</span>
+            <span>{m.shopping_browse_all()}</span>
             <CaretRightIcon aria-hidden weight="bold" className="size-3.5" />
           </Button>
           {hasItems && (
@@ -381,7 +393,7 @@ function EmptyListRestock({
               onClick={onDismiss}
               className="h-9 rounded-full px-3.5 font-[700] after:-inset-y-1"
             >
-              Done
+              {m.common_done()}
             </Button>
           )}
         </div>
@@ -391,7 +403,7 @@ function EmptyListRestock({
         <>
           <BuyAgainChips
             chips={chips}
-            label="Past buys to add"
+            label={m.shopping_past_buys_to_add()}
             onTap={(name) => {
               chipRow.tap(name);
             }}
@@ -410,7 +422,7 @@ function EmptyListRestock({
               }}
               className="mt-4 w-full rounded-2xl"
             >
-              Add these {chipRow.addable}
+              {m.shopping_add_these({ count: chipRow.addable })}
             </Button>
           )}
         </>

@@ -1,6 +1,7 @@
 // What's new: short notes about changes people can see, shown once per device after it switches to
 // the new version that has them. Glossary: "What's new".
 import { readStorage, writeStorage } from "./device-storage.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** The newest entry this device has seen, "" if it saw the list while it was empty */
 const STORAGE_KEY = "taskhold-whats-new-seen";
@@ -36,8 +37,8 @@ export function whatsNewToastText(
 ): { message: string; detail?: string } | null {
   const [only, ...more] = unseen;
   if (!only) return null;
-  if (more.length === 0) return { message: "New in taskhold", detail: only.title };
-  return { message: `${unseen.length} new things in taskhold` };
+  if (more.length === 0) return { message: m.whats_new_toast_one(), detail: only.title };
+  return { message: m.whats_new_toast_many({ count: unseen.length }) };
 }
 
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
@@ -45,38 +46,38 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
     id: "offline-row-in-dock",
     date: "2026-12-05",
-    title: "Offline, without covering anything",
-    body: "When you lose your connection, a row above the add field now says so and counts what's waiting, instead of a pill over the top of the page. Ticks still waiting to sync show a small clock, on chores and to-dos too. When you're back online it shows them going out, then gets out of the way.",
+    title: m.whats_new_offline_row_in_dock_title(),
+    body: m.whats_new_offline_row_in_dock_body(),
   },
   {
     id: "meals",
     date: "2026-12-03",
-    title: "Meals",
-    body: "Plan the week's lunches together in the new Meals tab: what you're eating, who's cooking, and the ingredients. Send to list puts them on a shopping list, leaving out what's on it already, and meals you've had come back as Cook again.",
+    title: m.whats_new_meals_title(),
+    body: m.whats_new_meals_body(),
   },
   {
     id: "new-app-icon",
     date: "2026-12-03",
-    title: "A new app icon",
-    body: "The home screen icon is now the same three-colour house you see in the app. On Android, press and hold it to jump straight to Shopping, Chores, To-dos or Household. On iPhone, remove taskhold from your home screen and add it again to get the new icon.",
+    title: m.whats_new_new_app_icon_title(),
+    body: m.whats_new_new_app_icon_body(),
   },
   {
     id: "quiet-new-versions",
     date: "2026-12-03",
-    title: "No more reload prompts",
-    body: "taskhold now moves to its newest version by itself while it's in the background. When something new arrives, it's listed here.",
+    title: m.whats_new_quiet_new_versions_title(),
+    body: m.whats_new_quiet_new_versions_body(),
   },
   {
     id: "house-info",
     date: "2026-12-03",
-    title: "House info",
-    body: "The Wi-Fi password, door codes and who to call, kept in one place under Household. Lines can stay hidden until you tap their eye.",
+    title: m.whats_new_house_info_title(),
+    body: m.whats_new_house_info_body(),
   },
   {
     id: "set-days",
     date: "2026-11-28",
-    title: "Chores can repeat on set days",
-    body: "Pick the days a chore comes back on, like every Monday and Thursday, instead of counting from when it was last done.",
+    title: m.whats_new_set_days_title(),
+    body: m.whats_new_set_days_body(),
   },
 ];
 

@@ -14,6 +14,7 @@ import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { useManageLists } from "../shopping.hooks.ts";
+import { m } from "@/paraglide/messages.js";
 
 type ListInfo = { id: string; name: string; itemCount: number };
 
@@ -45,19 +46,19 @@ export function ListMenu({
   return (
     <>
       <MoreMenu
-        label={`More for ${list.name}`}
+        label={m.shopping_list_more({ name: list.name })}
         onSlab={onSlab}
         className={className}
         items={[
           {
             group: "edit",
-            label: "Rename list",
+            label: m.shopping_rename_list(),
             icon: PencilSimpleIcon,
             onSelect: () => setRenaming(true),
           },
           {
             group: "danger",
-            label: "Delete list",
+            label: m.shopping_delete_list(),
             icon: TrashIcon,
             opensDialog: true,
             onSelect: () => setDeleting(true),
@@ -72,8 +73,8 @@ export function ListMenu({
           }
         >
           <SheetHeader>
-            <DrawerTitle>Rename list</DrawerTitle>
-            <DrawerDescription>Everyone in your household sees the new name.</DrawerDescription>
+            <DrawerTitle>{m.shopping_rename_list()}</DrawerTitle>
+            <DrawerDescription>{m.shopping_rename_list_description()}</DrawerDescription>
           </SheetHeader>
           {/* Mounted only while open, so it starts from the current name each time */}
           {renaming && (
@@ -85,13 +86,11 @@ export function ListMenu({
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${list.name}?`}
+        title={m.shopping_delete_list_title({ name: list.name })}
         description={
-          count === 0
-            ? "The list goes away for everyone in your household."
-            : `The list and its ${count === 1 ? "item" : `${count} items`} go away for everyone in your household.`
+          count === 0 ? m.shopping_delete_list_empty() : m.shopping_delete_list_items({ count })
         }
-        confirmLabel="Delete list"
+        confirmLabel={m.shopping_delete_list()}
         destructive
         onConfirm={async () => {
           await leaveList?.();
@@ -122,7 +121,7 @@ function RenameForm({
     const trimmed = name.trim();
     if (!trimmed) {
       errors.show(
-        { field: "name", message: "Give the list a name." },
+        { field: "name", message: m.shopping_list_name_missing() },
         event.currentTarget.querySelector('[name="name"]'),
       );
       return;
@@ -141,7 +140,7 @@ function RenameForm({
       className={cn("flex flex-col gap-6 outline-none", SHEET_BODY)}
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor={nameId}>Name</Label>
+        <Label htmlFor={nameId}>{m.common_name()}</Label>
         <Input
           id={nameId}
           name="name"
@@ -159,7 +158,7 @@ function RenameForm({
         <FieldError error={errors.messageFor("name")} />
       </div>
       <Button type="submit" size="xl">
-        Save name
+        {m.shopping_save_name()}
       </Button>
     </form>
   );

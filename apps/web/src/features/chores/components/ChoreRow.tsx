@@ -10,6 +10,7 @@ import { cn } from "cn";
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * One chore: whose it is on the left, the ring on the right marks it done, and tapping the rest
@@ -67,11 +68,19 @@ export function ChoreRow({
           </span>
           {sub.length > 0 && <SubLine id={subId} parts={sub} />}
         </span>
-        {chore.assignee && <span className="sr-only">Assigned to {chore.assignee.name}</span>}
+        {chore.assignee && (
+          <span className="sr-only">
+            {m.chores_assigned_to_name({ name: chore.assignee.name })}
+          </span>
+        )}
       </button>
       <span className="relative grid size-11 shrink-0 place-items-center">
         <Checkbox
-          aria-label={`Mark ${chore.name} done${unsynced ? ", not synced yet" : ""}`}
+          aria-label={
+            unsynced
+              ? m.chores_mark_done_named_unsynced({ name: chore.name })
+              : m.chores_mark_done_named({ name: chore.name })
+          }
           aria-describedby={sub.length > 0 ? subId : undefined}
           checked={chore.done || Boolean(justDone)}
           onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
@@ -122,9 +131,11 @@ function choreSubParts(
     // Ticked here a moment ago: who did it, and when it comes round again
     return [
       <span key="done" className="truncate font-[650] text-area-fg">
-        Done by you
-        {justDone.dueOn &&
-          ` · next due ${midSentence(rowDueLabel(justDone.dueOn, today) ?? "today")}`}
+        {justDone.dueOn
+          ? m.chores_done_by_you_next({
+              when: midSentence(rowDueLabel(justDone.dueOn, today) ?? m.past_today()),
+            })
+          : m.chores_done_by_you()}
       </span>,
     ];
   }
@@ -132,8 +143,8 @@ function choreSubParts(
     return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
   }
   const sub: ReactNode[] = [...duePart(chore, today)];
-  if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
-  if (!chore.repeat) sub.push(<span key="once">Once</span>);
+  if (!chore.assignee) sub.push(<span key="anyone">{m.chores_anyone()}</span>);
+  if (!chore.repeat) sub.push(<span key="once">{m.chores_repeat_once()}</span>);
   return [...sub, ...repeatPart(chore)];
 }
 
@@ -142,8 +153,12 @@ function donePart(chore: Chore, today: string, viewerId: string): ReactNode[] {
   const doneBy = chore.lastCompletion.completedBy;
   return [
     <span key="done" className="truncate">
-      Done {doneBy && `by ${youOrFirstName(doneBy, viewerId, { midSentence: true })}`}{" "}
-      {pastDateLabel(chore.lastCompletion.completedOn, today)}
+      {doneBy
+        ? m.chores_done_by_when({
+            name: youOrFirstName(doneBy, viewerId, { midSentence: true }),
+            when: pastDateLabel(chore.lastCompletion.completedOn, today),
+          })
+        : m.chores_done_when({ when: pastDateLabel(chore.lastCompletion.completedOn, today) })}
     </span>,
   ];
 }
@@ -194,5 +209,6 @@ function SubLine({ id, parts }: { id: string; parts: ReactNode[] }) {
 
 /** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */
 function midSentence(label: string): string {
-  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label;
+  const relative: string[] = [m.due_group_today(), m.row_due_tomorrow(), m.row_due_yesterday()];
+  return relative.includes(label) ? label.toLowerCase() : label;
 }

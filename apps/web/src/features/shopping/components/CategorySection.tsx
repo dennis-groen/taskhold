@@ -3,8 +3,9 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { CaretDownIcon, CheckCircleIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
-import type { Category } from "../categories.ts";
+import { categoryName, type Category } from "../categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * One supermarket category as its own card on the warm canvas, so aisles separate at a glance.
@@ -43,7 +44,10 @@ export function CategorySection({
 
   if (category === null) {
     return (
-      <section aria-label="To buy" className="overflow-clip rounded-[20px] bg-card shadow-card">
+      <section
+        aria-label={m.shopping_to_buy()}
+        className="overflow-clip rounded-[20px] bg-card shadow-card"
+      >
         <ul>{children}</ul>
       </section>
     );
@@ -71,13 +75,13 @@ export function CategorySection({
             muted && "text-muted-foreground",
           )}
         >
-          {category}
+          {categoryName(category)}
         </span>
       </span>
       {done ? (
         <span className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
-          <span>{total} ticked</span>
+          <span>{m.shopping_category_ticked({ count: total })}</span>
           {canFold && (
             <CaretDownIcon
               aria-hidden
@@ -91,7 +95,7 @@ export function CategorySection({
         </span>
       ) : (
         <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-          {left} left
+          {m.shopping_category_left({ count: left })}
         </span>
       )}
     </>

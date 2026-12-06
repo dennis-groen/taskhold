@@ -2,11 +2,12 @@ import { CATEGORIES, categorize, type Category } from "./categories.ts";
 import { firstName } from "@/lib/shared-with.ts";
 
 import type { ShoppingItem } from "./shopping.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** "Added by Noor", when someone other than the viewer added it */
 export function addedByOther(item: Pick<ShoppingItem, "addedBy">, viewerId: string): string | null {
   if (!item.addedBy || item.addedBy.id === viewerId) return null;
-  return `Added by ${firstName(item.addedBy.name)}`;
+  return m.shopping_added_by({ name: firstName(item.addedBy.name) });
 }
 
 /** Latest first. The API's timestamps vary in precision, so compare them as instants, not text. */

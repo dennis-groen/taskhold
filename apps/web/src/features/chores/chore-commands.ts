@@ -12,6 +12,7 @@ import { actionToast, choreActions, type ChoreAction } from "./chore-actions.ts"
 import { sameRepeat } from "./chore-dates.ts";
 import { deleteAfterUndo } from "./chore-delete-hold.ts";
 import { choreChanges, markedDone } from "./chores.changes.ts";
+import { m } from "@/paraglide/messages.js";
 
 type Assignee = NonNullable<Chore["assignee"]>;
 
@@ -123,13 +124,14 @@ export function manageChoreCommands(
         assignee: assigneeOf(input.assigneeId),
       });
     },
-    remove: (chore) => deleteAfterUndo([chore.id], `${chore.name} deleted`, () => remove(chore.id)),
+    remove: (chore) =>
+      deleteAfterUndo([chore.id], m.chores_deleted_toast({ name: chore.name }), () =>
+        remove(chore.id),
+      ),
     clearDone: (done) => {
       const ids = done.map((chore) => chore.id);
-      deleteAfterUndo(
-        ids,
-        done.length === 1 ? "1 chore cleared" : `${done.length} chores cleared`,
-        () => Promise.all(ids.map(remove)),
+      deleteAfterUndo(ids, m.chores_cleared_toast({ count: done.length }), () =>
+        Promise.all(ids.map(remove)),
       );
     },
   };

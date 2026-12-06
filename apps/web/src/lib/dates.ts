@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 // Calendar-day helpers shared by features that have due dates. Dates arrive from the API as
 // "YYYY-MM-DD" strings and are worked on as Temporal.PlainDates: no time or time zone.
 // "Today" is the date on this device, which is what the API expects too.
@@ -25,11 +26,11 @@ export function formatDate(date: string, from: string): string {
 export type DueGroup = "overdue" | "today" | "week" | "later" | "anytime";
 
 export const DUE_GROUPS: { group: DueGroup; label: string }[] = [
-  { group: "overdue", label: "Overdue" },
-  { group: "today", label: "Today" },
-  { group: "week", label: "This week" },
-  { group: "later", label: "Later" },
-  { group: "anytime", label: "No date" },
+  { group: "overdue", label: m.due_group_overdue() },
+  { group: "today", label: m.due_group_today() },
+  { group: "week", label: m.due_group_week() },
+  { group: "later", label: m.due_group_later() },
+  { group: "anytime", label: m.due_group_anytime() },
 ];
 
 export function dueGroup(dueOn: string | null, on: string): DueGroup {
@@ -43,18 +44,18 @@ export function dueGroup(dueOn: string | null, on: string): DueGroup {
 /** "Due today", "2 days overdue", "Due Friday", "Due Nov 14" */
 export function dueLabel(dueOn: string, on: string): string {
   const days = daysBetween(on, dueOn);
-  if (days < 0) return days === -1 ? "1 day overdue" : `${-days} days overdue`;
-  if (days === 0) return "Due today";
-  if (days === 1) return "Due tomorrow";
-  return `Due ${formatDate(dueOn, on)}`;
+  if (days < 0) return m.due_overdue({ count: -days });
+  if (days === 0) return m.due_today();
+  if (days === 1) return m.due_tomorrow();
+  return m.due_on({ date: formatDate(dueOn, on) });
 }
 
 /** "today", "yesterday", "3 days ago", "Oct 14" */
 export function pastDateLabel(date: string, on: string): string {
   const days = daysBetween(date, on);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return m.past_today();
+  if (days === 1) return m.past_yesterday();
+  if (days < 7) return m.past_days_ago({ count: days });
   return Temporal.PlainDate.from(date).toLocaleString("en", { day: "numeric", month: "short" });
 }
 
@@ -73,10 +74,10 @@ export function shortDate(date: string): string {
  */
 export function rowDueLabel(dueOn: string, on: string): string | null {
   const days = daysBetween(on, dueOn);
-  if (days === -1) return "Yesterday";
-  if (days < 0) return `${-days} days late`;
+  if (days === -1) return m.row_due_yesterday();
+  if (days < 0) return m.row_due_late({ count: -days });
   if (days === 0) return null;
-  if (days === 1) return "Tomorrow";
+  if (days === 1) return m.row_due_tomorrow();
   return shortDate(dueOn);
 }
 
@@ -94,14 +95,17 @@ export function localDate(instant: string): string {
  */
 export function pastDayPhrase(date: string, on: string): string {
   const days = daysBetween(date, on);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
+  if (days <= 0) return m.past_today();
+  if (days === 1) return m.past_yesterday();
   const day = Temporal.PlainDate.from(date);
-  return days < 7
-    ? `on ${day.toLocaleString("en", { weekday: "long" })}`
-    : `on ${day.toLocaleString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: day.year === Temporal.PlainDate.from(on).year ? undefined : "numeric",
-      })}`;
+  return m.past_on_day({
+    day:
+      days < 7
+        ? day.toLocaleString("en", { weekday: "long" })
+        : day.toLocaleString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: day.year === Temporal.PlainDate.from(on).year ? undefined : "numeric",
+          }),
+  });
 }

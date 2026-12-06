@@ -1,6 +1,7 @@
 import { isUnreachable } from "@/lib/api.ts";
 
 import type { ShoppingItem, ShoppingTrip } from "./shopping.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** How many items other people added after the trip started */
 export function addedSince(
@@ -21,7 +22,7 @@ export function leftAgo(trip: Pick<ShoppingTrip, "startedAt">, now: Temporal.Ins
   const minutes = Math.floor(
     now.since(Temporal.Instant.from(trip.startedAt), { largestUnit: "minute" }).minutes,
   );
-  return minutes < 1 ? "left just now" : `left ${minutes} min ago`;
+  return minutes < 1 ? m.shopping_left_just_now() : m.shopping_left_min_ago({ count: minutes });
 }
 
 /**
@@ -29,7 +30,5 @@ export function leftAgo(trip: Pick<ShoppingTrip, "startedAt">, now: Temporal.Ins
  * shop, so a request that never got through says so, rather than sounding like the push failed.
  */
 export function tripStartFailure(error: unknown): string {
-  return isUnreachable(error)
-    ? "No connection, so nobody was told. Check your signal and try again."
-    : "Couldn't start your trip, so nobody was told. Try again.";
+  return isUnreachable(error) ? m.shopping_trip_no_connection() : m.shopping_trip_failed();
 }

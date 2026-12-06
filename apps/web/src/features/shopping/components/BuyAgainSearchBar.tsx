@@ -2,6 +2,7 @@ import type { FormEvent, KeyboardEvent, RefObject } from "react";
 
 import { MagnifyingGlassIcon, XIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Filter input and list-scope chips at the top of the Buy again sheet. Pressing Enter submits the
@@ -54,8 +55,8 @@ export function BuyAgainSearchBar({
         <input
           ref={searchRef}
           type="search"
-          aria-label="Filter past buys"
-          placeholder="Filter past buys"
+          aria-label={m.buy_again_filter()}
+          placeholder={m.buy_again_filter()}
           value={query}
           onFocus={onFocus}
           onBlur={onBlur}
@@ -68,7 +69,7 @@ export function BuyAgainSearchBar({
         {query && (
           <button
             type="button"
-            aria-label="Clear filter"
+            aria-label={m.buy_again_clear_filter()}
             onMouseDown={(event) => event.preventDefault()}
             onClick={onClearQuery}
             className="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-transform duration-150 ease-(--ease-out) hover:bg-muted hover:text-foreground active:scale-[0.92] motion-reduce:active:scale-100"
@@ -92,11 +93,11 @@ export function BuyAgainSearchBar({
         <div className="mt-2.5 flex min-h-11 items-center">
           {trimmedQuery ? (
             <p className="px-1 text-[0.8125rem] font-medium text-muted-foreground">
-              Searching all lists
+              {m.buy_again_searching_all()}
             </p>
           ) : (
             <fieldset className="flex min-w-0 flex-1 gap-2">
-              <legend className="sr-only">Which past buys to show</legend>
+              <legend className="sr-only">{m.buy_again_which_to_show()}</legend>
               <Button
                 type="button"
                 variant="chip"
@@ -113,7 +114,7 @@ export function BuyAgainSearchBar({
                 onClick={() => onSelectScope(true)}
                 className="aria-pressed:font-medium"
               >
-                All lists
+                {m.buy_again_all_lists()}
               </Button>
             </fieldset>
           )}

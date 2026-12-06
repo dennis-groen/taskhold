@@ -3,6 +3,7 @@ import { shortDate } from "@/lib/dates.ts";
 
 import { fixedDayChoices } from "../chore-dates.ts";
 import type { FixedRepeatInput } from "../chores.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * The next few days a fixed chore could be due, to pick its next due date from. Picking one also
@@ -27,7 +28,7 @@ export function FixedDayChoices({
 
   return (
     <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">Next due</legend>
+      <legend className="sr-only">{m.chores_next_due_label()}</legend>
       {shown.map((day) => (
         <Button
           key={day}
@@ -36,7 +37,7 @@ export function FixedDayChoices({
           aria-pressed={day === value}
           onClick={() => onChange(day)}
         >
-          {day === today ? "Today" : shortDate(day)}
+          {day === today ? m.chores_today() : shortDate(day)}
         </Button>
       ))}
     </fieldset>

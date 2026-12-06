@@ -12,6 +12,7 @@ import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
 import { namesOf } from "./shopping-items.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** An item's fields as the edit sheet has them */
 export type ItemInput = { name: string; quantity: string | null };
@@ -81,7 +82,7 @@ function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
 }
 
 function cleared(count: number): string {
-  return count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
+  return m.shopping_cleared_ticked({ count });
 }
 
 export type ManageListCommands = {

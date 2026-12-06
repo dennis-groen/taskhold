@@ -14,6 +14,7 @@ import { stepQuantity } from "./item-quantity.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** What putting something on the list did, or, for a clash, what it could do */
 export type Outcome =
@@ -368,12 +369,12 @@ export function offerUndoAll(
 ): void {
   const still = entry.undoable(outcomes);
   if (still.length === 0) return;
-  offerUndo(`Added ${still.length} to ${listName}`, () => {
+  offerUndo(m.shopping_added_count_to({ count: still.length, list: listName }), () => {
     const taken = entry.undo(still);
     if (taken < still.length) {
       inform(
-        `Took ${taken} of ${still.length} back off ${listName}`,
-        "Someone changed the others since.",
+        m.shopping_took_back_some_detail({ taken, count: still.length, list: listName }),
+        m.shopping_someone_changed_others(),
       );
     }
   });

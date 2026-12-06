@@ -19,6 +19,7 @@ import { categorize } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
 import type { ItemInput } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard),
@@ -107,7 +108,7 @@ function EditItemForm({
     event.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      errors.show({ field: "name", message: "Type what you need." }, nameRef.current);
+      errors.show({ field: "name", message: m.shopping_item_name_missing() }, nameRef.current);
       return;
     }
     const trimmedQuantity = quantity.trim() || null;
@@ -119,9 +120,11 @@ function EditItemForm({
       <SheetEyebrow icon={BasketIcon}>
         {listName} · {categorize(item.name)}
       </SheetEyebrow>
-      <DrawerTitle className="sr-only">Edit {item.name}</DrawerTitle>
+      <DrawerTitle className="sr-only">
+        {m.shopping_edit_item_title({ name: item.name })}
+      </DrawerTitle>
       <DrawerDescription className="sr-only">
-        Everyone in your household sees the change.
+        {m.shopping_edit_item_description()}
       </DrawerDescription>
 
       <form
@@ -134,7 +137,7 @@ function EditItemForm({
         )}
       >
         <div className="flex flex-col gap-2">
-          <Label htmlFor={ids.name}>Item</Label>
+          <Label htmlFor={ids.name}>{m.shopping_item_label()}</Label>
           <Input
             id={ids.name}
             ref={nameRef}
@@ -153,13 +156,13 @@ function EditItemForm({
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor={ids.quantity}>Amount</Label>
+          <Label htmlFor={ids.quantity}>{m.shopping_amount_label()}</Label>
           <div className="flex gap-2">
             <Button
               type="button"
               variant="outline"
               size="icon-xl"
-              aria-label="One fewer"
+              aria-label={m.shopping_one_fewer()}
               className="size-14 rounded-2xl"
               aria-controls={ids.quantity}
               disabled={fewer === null}
@@ -169,7 +172,7 @@ function EditItemForm({
             </Button>
             <Input
               id={ids.quantity}
-              placeholder="2, 500 g, a few"
+              placeholder={m.shopping_amount_placeholder()}
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
               maxLength={20}
@@ -181,7 +184,7 @@ function EditItemForm({
               type="button"
               variant="outline"
               size="icon-xl"
-              aria-label="One more"
+              aria-label={m.shopping_one_more()}
               className="size-14 rounded-2xl"
               aria-controls={ids.quantity}
               disabled={more === null}
@@ -190,25 +193,25 @@ function EditItemForm({
               <PlusIcon weight="bold" />
             </Button>
           </div>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            Optional. Anything goes: 2, 500 g, a few.
-          </p>
+          <p className="text-[0.8125rem] text-muted-foreground">{m.shopping_amount_hint()}</p>
         </div>
 
         {item.addedBy && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserAvatar name={item.addedBy.name} image={null} size="sm" />
-            {youOrFirstName(item.addedBy, viewerId)} added it{" "}
-            {pastDayPhrase(localDate(item.createdAt), today())}
+            {m.shopping_added_it({
+              name: youOrFirstName(item.addedBy, viewerId),
+              when: pastDayPhrase(localDate(item.createdAt), today()),
+            })}
           </p>
         )}
 
         <div className="flex flex-col gap-2">
           <Button type="submit" size="xl">
-            Save
+            {m.common_save()}
           </Button>
           <Button type="button" variant="secondary" size="xl" onClick={onRemove}>
-            Delete item
+            {m.shopping_delete_item()}
           </Button>
         </div>
       </form>

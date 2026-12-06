@@ -2,6 +2,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 
 import { CaretLeftIcon } from "@/components/icons.ts";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Back to where this page came from. On a compact bar (`onSlab`) it's a pill in the slab's own
@@ -9,7 +10,7 @@ import { cn } from "cn";
  */
 export function BackLink({
   to,
-  label = "Back",
+  label = m.common_back(),
   onSlab = false,
 }: {
   to: LinkProps["to"];

@@ -7,6 +7,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
+import { messageParts } from "@/lib/message-parts.tsx";
 
 /** "Adds to Groceries ▾": which list a tap on a chip adds to */
 export function ListPicker({
@@ -24,7 +26,9 @@ export function ListPicker({
   if (lists.length < 2)
     return (
       <span className={cn("text-[0.8125rem] text-muted-foreground", className)}>
-        Adds to <b className="font-[750] text-foreground">{current?.name}</b>
+        {messageParts(m.shopping_adds_to, {
+          list: <b className="font-[750] text-foreground">{current?.name}</b>,
+        })}
       </span>
     );
 
@@ -36,7 +40,9 @@ export function ListPicker({
           className,
         )}
       >
-        Adds to <b className="truncate font-[750] text-foreground">{current?.name}</b>
+        {messageParts(m.shopping_adds_to, {
+          list: <b className="truncate font-[750] text-foreground">{current?.name}</b>,
+        })}
         <CaretDownIcon aria-hidden weight="bold" className="size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent

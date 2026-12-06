@@ -11,11 +11,12 @@ import { cn } from "cn";
 
 import type { BuyAgainCatalog as CatalogData, BuyAgainCatalogItem } from "../buy-again.ts";
 import type { BulkUndo } from "../buy-again-sheet.ts";
-import type { Category } from "../categories.ts";
+import { categoryName, type Category } from "../categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 import { itemKey } from "../item-entry.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { BuyAgainCatalogRow } from "./BuyAgainCatalogRow.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * A card in the sheet. Its border is drawn inside it, over the rows (`after:`), so it lines up to the
@@ -196,7 +197,7 @@ export function BuyAgainCatalog({
 
 function CatalogSkeleton() {
   return (
-    <div className="space-y-3 pt-1" aria-label="Loading list">
+    <div className="space-y-3 pt-1" aria-label={m.buy_again_loading_list()}>
       <div className="overflow-clip rounded-[20px] bg-card shadow-card">
         {[0, 1, 2, 3].map((row) => (
           <div
@@ -233,7 +234,7 @@ function CatalogEmpty({
     return (
       <div className="space-y-3 pt-3">
         <p className="px-1 text-sm text-muted-foreground">
-          Nothing bought before matching &ldquo;{trimmedQuery}&rdquo;.
+          {m.buy_again_nothing_matching({ query: trimmedQuery })}
         </p>
         {addTypedCard}
       </div>
@@ -242,13 +243,13 @@ function CatalogEmpty({
   if (trimmedQuery) {
     return (
       <p className="py-10 text-center text-sm text-muted-foreground">
-        Nothing bought before matching &ldquo;{trimmedQuery}&rdquo;.
+        {m.buy_again_nothing_matching({ query: trimmedQuery })}
       </p>
     );
   }
   return (
     <p className="py-10 text-center text-sm text-muted-foreground">
-      Nothing from {listName} yet.
+      {m.buy_again_nothing_from({ list: listName })}
       {offerAllLists && (
         <>
           {" "}
@@ -257,7 +258,7 @@ function CatalogEmpty({
             onClick={onShowAllLists}
             className="font-semibold text-area-fg underline-offset-4 hover:underline"
           >
-            Show all lists
+            {m.buy_again_show_all_lists()}
           </button>
         </>
       )}
@@ -294,16 +295,14 @@ function RunningLowFolded({
             id="buy-again-running-low-heading"
             className="truncate text-[0.9375rem] font-[780] tracking-[-0.01em] [font-stretch:112%]"
           >
-            Running low
+            {m.buy_again_running_low()}
           </h3>
           <span className="block truncate text-xs text-muted-foreground">
-            {count === 1
-              ? `It's already on ${listName}`
-              : `All ${count} are already on ${listName}`}
+            {m.buy_again_all_already_on({ count, list: listName })}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-muted-foreground">
-          Show
+          {m.common_show()}
           <CaretDownIcon aria-hidden weight="bold" className="size-3.5" />
         </span>
       </button>
@@ -327,7 +326,7 @@ function RunningLowCard({ action, children }: { action: ReactNode; children: Rea
             >
               <ClockIcon weight="bold" className="size-4" />
             </span>
-            <span className="truncate">Running low</span>
+            <span className="truncate">{m.buy_again_running_low()}</span>
           </h3>
           {action}
         </div>
@@ -362,17 +361,19 @@ function AddAllRunningLow({
       variant="soft"
       size="sm"
       data-add-running-low
-      aria-label={undoing ? `Undo adding ${bulkUndo.count} to ${listName}` : undefined}
+      aria-label={
+        undoing ? m.buy_again_undo_adding({ count: bulkUndo.count, list: listName }) : undefined
+      }
       onClick={undoing ? bulkUndo.undo : onAddAll}
       className="h-9 gap-1.5 rounded-full px-3.5 font-[700] tabular-nums after:-inset-y-1"
     >
       {bulkUndoActive ? (
         <>
           <ArrowCounterClockwiseIcon aria-hidden weight="bold" className="size-4" />
-          Undo
+          {m.common_undo()}
         </>
       ) : (
-        `Add all ${Math.max(toAdd, bulkUndo?.count ?? 0)}`
+        m.buy_again_add_all({ count: Math.max(toAdd, bulkUndo?.count ?? 0) })
       )}
     </Button>
   );
@@ -401,7 +402,7 @@ function AisleCard({
               <CategoryIcon weight="bold" className="size-4" />
             </span>
             <span className="truncate text-[0.9375rem] font-[780] tracking-[-0.01em] [font-stretch:112%]">
-              {category}
+              {categoryName(category)}
             </span>
           </span>
           <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">

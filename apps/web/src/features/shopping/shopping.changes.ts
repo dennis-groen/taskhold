@@ -19,6 +19,7 @@ import {
   type ShoppingListSummary,
 } from "./shopping.api.ts";
 import { historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
 export type ItemChanges = { name?: string; quantity?: string | null };
@@ -117,7 +118,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ id, name }: NewList) => createList({ id, name }),
     target: theLists,
-    describe: ({ name }) => `Made ${name}`,
+    describe: ({ name }) => m.shopping_change_made_list({ name }),
     apply: (current: ShoppingListSummary[], { id, name }) => [
       ...current,
       { id, name, itemCount: 0, openCount: 0 },
@@ -137,7 +138,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ listId, name }: RenameList) => renameList(listId, name),
     target: onList,
-    describe: ({ name }) => `Renamed a list to ${name}`,
+    describe: ({ name }) => m.shopping_change_renamed_list({ name }),
     apply: (current, { name }) => ({ ...current, name }),
     also: (update) => [
       update(theLists, (lists, { listId, name }) =>
@@ -153,7 +154,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ listId }: { listId: string }) => deleteList(listId),
     target: theLists,
-    describe: () => "Deleted a list",
+    describe: () => m.shopping_change_deleted_list(),
     apply: (current, { listId }) => current.filter((list) => list.id !== listId),
     also: (update) => [update(onList, () => undefined)],
   }),
@@ -164,8 +165,10 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ listId, itemId, checked }: ToggleItem) => updateItem(listId, itemId, { checked }),
     target: onList,
-    describe: ({ itemId, checked }, list) =>
-      `${checked ? "Ticked" : "Unticked"} ${list?.items.find((item) => item.id === itemId)?.name ?? "an item"}`,
+    describe: ({ itemId, checked }, list) => {
+      const name = list?.items.find((item) => item.id === itemId)?.name ?? m.shopping_an_item();
+      return checked ? m.shopping_change_ticked({ name }) : m.shopping_change_unticked({ name });
+    },
     apply: onItems((current, { itemId, checked, by }) =>
       current.map((item) =>
         item.id === itemId
@@ -189,7 +192,9 @@ export const shoppingChanges = {
     send: ({ listId, itemId, changes }: EditItem) => updateItem(listId, itemId, changes),
     target: onList,
     describe: ({ itemId }, list) =>
-      `Changed ${list?.items.find((item) => item.id === itemId)?.name ?? "an item"}`,
+      m.shopping_change_changed({
+        name: list?.items.find((item) => item.id === itemId)?.name ?? m.shopping_an_item(),
+      }),
     apply: onItems((current, { itemId, changes }) =>
       current.map((item) => (item.id === itemId ? { ...item, ...changes } : item)),
     ),
@@ -202,7 +207,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ listId, id, name, quantity }: NewItem) => addItem(listId, { id, name, quantity }),
     target: onList,
-    describe: ({ name }) => `Added ${name}`,
+    describe: ({ name }) => m.shopping_change_added({ name }),
     apply: onItems((current, { id, name, quantity, by }) => [
       {
         id,
@@ -225,7 +230,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ listId, itemId }: ItemRef) => deleteItem(listId, itemId),
     target: onList,
-    describe: () => "Removed an item",
+    describe: () => m.shopping_change_removed(),
     apply: onItems((current, { itemId }) => current.filter((item) => item.id !== itemId)),
     also: (update) => [update(theLists, withListCounts({ itemCount: -1, openCount: -1 }))],
     undo: {
@@ -242,7 +247,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ listId }: { listId: string }) => clearCheckedItems(listId),
     target: onList,
-    describe: () => "Cleared ticked items",
+    describe: () => m.shopping_change_cleared(),
     apply: onItems((current) => current.filter((item) => !item.checked)),
     also: (update) => [update(theLists, withListCounts())],
     undo: {
@@ -259,7 +264,7 @@ export const shoppingChanges = {
     ordered: true,
     send: ({ names }: { names: string[] }) => forgetHistory(names),
     target: () => historyQuery().queryKey,
-    describe: ({ names }) => `Hid ${names[0] ?? "an item"} from Buy again`,
+    describe: ({ names }) => m.shopping_change_hid({ name: names[0] ?? m.shopping_an_item() }),
     apply: (current, { names }) => {
       const forgotten = new Set(names.map(itemKey));
       return current.filter((item) => !forgotten.has(itemKey(item.name)));

@@ -24,6 +24,7 @@ import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** How long the Undo in place of "Add all", and the "Added x · Undo" bar, stay */
 export const UNDO_MS = 6_000;
@@ -316,7 +317,7 @@ export function openBuyAgainSheet(
   /** The row was on the list before this visit: light it up and say so, rather than delete it */
   function alreadyThere(key: string, itemName: string) {
     emit({ kind: "flash", key });
-    announce(`${itemName} is already on ${name()}`);
+    announce(m.shopping_already_on({ name: itemName, list: name() }));
   }
 
   function tapWith(pastBuy: BuyAgainCatalogItem, typedQuantity: string | null) {
@@ -349,8 +350,8 @@ export function openBuyAgainSheet(
         undo: () => {
           announce(
             entry.undo([outcome]) > 0
-              ? `Took ${outcome.name} off ${name()}`
-              : `${outcome.name} stays on ${name()}. Someone changed it since`,
+              ? m.shopping_took_off({ name: outcome.name, list: name() })
+              : m.shopping_stays_on({ name: outcome.name, list: name() }),
           );
           hideUndoBar();
         },
@@ -377,8 +378,8 @@ export function openBuyAgainSheet(
       emit({ kind: "blur-search" });
       addTyped();
     } else {
-      announce(`${target.count} past buys fit. Keep typing to pick one`);
-      emit({ kind: "typing-hint", message: `${target.count} fit · keep typing` });
+      announce(m.buy_again_past_buys_fit({ count: target.count }));
+      emit({ kind: "typing-hint", message: m.buy_again_fit_hint({ count: target.count }) });
     }
   }
 
@@ -402,8 +403,8 @@ export function openBuyAgainSheet(
           const from = name();
           announce(
             taken === all.count
-              ? `Took ${taken} back off ${from}`
-              : `Took ${taken} of ${all.count} back off ${from}. Someone changed the others since`,
+              ? m.shopping_took_back_all({ count: taken, list: from })
+              : m.shopping_took_back_some({ taken, count: all.count, list: from }),
           );
           // The items come back a moment later; until then the button stays, showing "Add all N",
           // so it never unmounts under the focus that pressed it
@@ -418,7 +419,7 @@ export function openBuyAgainSheet(
         },
       },
     });
-    announce(`Added ${all.count} to ${name()}. Press the same button again to undo`);
+    announce(m.buy_again_added_all({ count: all.count, list: name() }));
     bulkTimer = setTimeout(() => {
       set({ bulkUndo: null });
       // If nothing's left to add, the button goes with it
@@ -453,10 +454,10 @@ export function openBuyAgainSheet(
     if (event?.kind === "folding") emit({ kind: "rescue-focus", from: { row: event.key } });
     set(rows);
     if (event?.kind === "hidden") {
-      announce(`${event.name} hidden from Buy again. Undo is there for a few seconds`);
+      announce(m.buy_again_hidden({ name: event.name }));
       emit({ kind: "focus-row", key: event.key, control: "undo" });
     } else if (event?.kind === "back") {
-      announce(`${event.name} is back in Buy again`);
+      announce(m.buy_again_back({ name: event.name }));
       emit({ kind: "focus-row", key: event.key, control: "hide" });
     }
   }
@@ -578,17 +579,23 @@ function enterChoices(
 function announcementFor(outcome: Outcome, listName: string): string | null {
   switch (outcome.kind) {
     case "added":
-      return `Added ${outcome.quantity ? `${outcome.quantity} ` : ""}${outcome.name} to ${listName}`;
+      return outcome.quantity
+        ? m.shopping_added_amount_to({
+            quantity: outcome.quantity,
+            name: outcome.name,
+            list: listName,
+          })
+        : m.shopping_added_to({ name: outcome.name, list: listName });
     case "unticked":
-      return `${outcome.item.name} is back on ${listName}`;
+      return m.shopping_back_on({ name: outcome.item.name, list: listName });
     case "amount-set":
-      return `${outcome.item.name} set to ${outcome.amount}`;
+      return m.shopping_set_to({ name: outcome.item.name, amount: outcome.amount });
     case "already-there":
-      return `${outcome.item.name} is already on ${listName}`;
+      return m.shopping_already_on({ name: outcome.item.name, list: listName });
     case "taken-off":
-      return `Took ${outcome.name} off ${listName}`;
+      return m.shopping_took_off({ name: outcome.name, list: listName });
     case "ticked-again":
-      return `${outcome.item.name} ticked off again`;
+      return m.shopping_ticked_again({ name: outcome.item.name });
     case "clash":
       return null;
   }

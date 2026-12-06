@@ -18,25 +18,26 @@ import {
 import type { Member } from "./ChoreForm.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
+import { m } from "@/paraglide/messages.js";
 
 type Filter = "all" | "mine";
 
 /** Chores look a week ahead less than to-dos do: what isn't late or today is just upcoming */
-const CHORE_GROUPS: { label: string; groups: DueGroup[] }[] = [
-  { label: "Overdue", groups: ["overdue"] },
-  { label: "Today", groups: ["today"] },
-  { label: "Upcoming", groups: ["week", "later"] },
-  { label: "No date", groups: ["anytime"] },
+const CHORE_GROUPS: { id: string; label: string; groups: DueGroup[] }[] = [
+  { id: "overdue", label: m.due_group_overdue(), groups: ["overdue"] },
+  { id: "today", label: m.due_group_today(), groups: ["today"] },
+  { id: "upcoming", label: m.chores_group_upcoming(), groups: ["week", "later"] },
+  { id: "anytime", label: m.due_group_anytime(), groups: ["anytime"] },
 ];
 
 /** What most households share, offered while there are no chores yet */
 const STARTERS = [
-  { name: "Take out the bins", repeat: { every: 1, unit: "week" as const } },
-  { name: "Clean the bathroom", repeat: { every: 1, unit: "week" as const } },
-  { name: "Hoover", repeat: { every: 1, unit: "week" as const } },
-  { name: "Water the plants", repeat: { every: 3, unit: "day" as const } },
-  { name: "Change the sheets", repeat: { every: 2, unit: "week" as const } },
-  { name: "Feed the cat", repeat: { every: 1, unit: "day" as const } },
+  { name: m.chores_starter_bins(), repeat: { every: 1, unit: "week" as const } },
+  { name: m.chores_starter_bathroom(), repeat: { every: 1, unit: "week" as const } },
+  { name: m.chores_starter_hoover(), repeat: { every: 1, unit: "week" as const } },
+  { name: m.chores_starter_plants(), repeat: { every: 3, unit: "day" as const } },
+  { name: m.chores_starter_sheets(), repeat: { every: 2, unit: "week" as const } },
+  { name: m.chores_starter_cat(), repeat: { every: 1, unit: "day" as const } },
 ];
 
 /**
@@ -116,16 +117,16 @@ export function ChoresPage({
   return (
     <>
       <AreaHeader
-        title="Chores"
+        title={m.chores_title()}
         right={
           members.length > 1 && (
             <Segments
-              label="Show"
+              label={m.chores_filter_show()}
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "all", label: "All" },
-                { value: "mine", label: "Mine", count: mine },
+                { value: "all", label: m.chores_filter_all() },
+                { value: "mine", label: m.chores_filter_mine(), count: mine },
               ]}
             />
           )
@@ -134,14 +135,18 @@ export function ChoresPage({
           <>
             {chores.length === 0 ? (
               <>
-                <Count value={0}>chores</Count>
-                <span>Nothing due</span>
+                <Count value={0}>{m.chores_count_chores({ count: 0 })}</Count>
+                <span>{m.chores_nothing_due()}</span>
               </>
             ) : (
               <>
-                {overdue > 0 && <Count value={overdue}>overdue</Count>}
-                <Count value={dueToday}>today</Count>
-                <Count value={due.length - overdue - dueToday}>upcoming</Count>
+                {overdue > 0 && (
+                  <Count value={overdue}>{m.chores_count_overdue({ count: overdue })}</Count>
+                )}
+                <Count value={dueToday}>{m.chores_count_today({ count: dueToday })}</Count>
+                <Count value={due.length - overdue - dueToday}>
+                  {m.chores_count_upcoming({ count: due.length - overdue - dueToday })}
+                </Count>
               </>
             )}
           </>
@@ -153,33 +158,35 @@ export function ChoresPage({
       ) : (
         open.length === 0 && (
           <EmptyState className="mt-6" icon={CheckCircleIcon}>
-            {filter === "mine" ? "Nothing assigned to you right now." : "Nothing to do right now."}
+            {filter === "mine" ? m.chores_nothing_assigned() : m.chores_nothing_to_do()}
           </EmptyState>
         )
       )}
 
       <div ref={listRef} className="-mx-4 pt-1 sm:-mx-6 lg:mx-0">
-        {CHORE_GROUPS.map(({ label, groups }) => {
+        {CHORE_GROUPS.map(({ id, label, groups }) => {
           const inGroup = open.filter((chore) => groups.includes(dueGroup(chore.dueOn, today)));
           if (inGroup.length === 0) return null;
           const left = inGroup.filter((chore) => !settling.has(chore.id)).length;
           return (
-            <section key={label} aria-label={label} data-settle-group className="overflow-hidden">
+            <section key={id} aria-label={label} data-settle-group className="overflow-hidden">
               <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
-                <span
-                  className={cn("text-sm font-[750]", label === "Overdue" && "text-destructive")}
-                >
+                <span className={cn("text-sm font-[750]", id === "overdue" && "text-destructive")}>
                   {label}
                 </span>
                 <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-                  {label === "Today" ? (left === 0 ? "All done" : `${left} left`) : inGroup.length}
+                  {id === "today"
+                    ? left === 0
+                      ? m.chores_all_done()
+                      : m.chores_left({ count: left })
+                    : inGroup.length}
                 </span>
               </h2>
               <ul>
                 {inGroup.map((chore) => (
                   <ChoreRow
                     key={chore.id}
-                    soon={label === "Upcoming" || label === "No date"}
+                    soon={id === "upcoming" || id === "anytime"}
                     {...rowProps(chore)}
                   />
                 ))}
@@ -192,14 +199,14 @@ export function ChoresPage({
       {done.length > 0 && (
         <section aria-labelledby="chores-done" className="-mx-4 mt-2 sm:-mx-6 lg:mx-0">
           <h2 id="chores-done" className="flex items-center justify-between px-5 pt-4 pb-1">
-            <span className="text-sm font-[750]">Done</span>
+            <span className="text-sm font-[750]">{m.chores_done_heading()}</span>
             {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
             <button
               type="button"
               onClick={() => clearDone(chores.filter((chore) => chore.done))}
               className="-my-3 -mr-2 min-h-11 rounded-lg px-2 text-sm font-[750] text-area-fg outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
             >
-              Clear done
+              {m.chores_clear_done()}
             </button>
           </h2>
           <ul>
@@ -208,7 +215,7 @@ export function ChoresPage({
             ))}
           </ul>
           <p className="px-5 pt-2 text-[0.8125rem] text-muted-foreground">
-            Clearing deletes them for everyone, after a moment to undo.
+            {m.chores_clear_done_hint()}
           </p>
         </section>
       )}
@@ -231,11 +238,9 @@ function Starters({ onPick }: { onPick: (starter: (typeof STARTERS)[number]) => 
   return (
     <section aria-labelledby="chore-starters" className="mt-6">
       <h2 id="chore-starters" className="text-[1.375rem] font-[800] tracking-[-0.01em]">
-        Share the first chore
+        {m.chores_first_chore()}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Tap one to add it for anyone, or type your own in the field below.
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{m.chores_first_chore_hint()}</p>
       <ul className="mt-3 -mx-4 sm:-mx-6 lg:mx-0">
         {STARTERS.map((starter, index) => (
           <li key={starter.name} className="relative">

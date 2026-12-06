@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { BackLink } from "@/components/BackLink.tsx";
 
 import { CompactHeader } from "./AreaHeader.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * A page behind a row on the Household page (Account, Notifications, Appearance): the compact
@@ -20,7 +21,7 @@ export function SettingsPage({
   return (
     <>
       <CompactHeader
-        back={<BackLink to="/household" label="Household" onSlab />}
+        back={<BackLink to="/household" label={m.nav_household()} onSlab />}
         title={title}
         right={right}
       />

@@ -7,12 +7,13 @@ import { GroupNote, SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { shortDate } from "@/lib/dates.ts";
 import { BUILT_AT, checkForNewVersion, type NewVersionCheck } from "@/lib/new-version.ts";
 import { WHATS_NEW } from "@/lib/whats-new.ts";
+import { m } from "@/paraglide/messages.js";
 
-const CHECK_RESULT: Record<NewVersionCheck | "checking", string> = {
-  checking: "Checking…",
-  switching: "Found one. Switching to it now…",
-  latest: "You have the newest version.",
-  failed: "Couldn't reach taskhold. Try again when you're online.",
+const CHECK_RESULT: Record<NewVersionCheck | "checking", () => string> = {
+  checking: m.whats_new_checking,
+  switching: m.whats_new_switching,
+  latest: m.whats_new_latest,
+  failed: m.whats_new_failed,
 };
 
 /**
@@ -27,18 +28,18 @@ export function WhatsNewPage() {
   };
 
   return (
-    <SettingsPage title="What's new">
+    <SettingsPage title={m.whats_new_title()}>
       <Group>
         <SettingButton
           icon={ArrowsClockwiseIcon}
-          title="Check for a new version"
-          sub={check ? CHECK_RESULT[check] : builtLine()}
+          title={m.whats_new_check()}
+          sub={check ? CHECK_RESULT[check]() : builtLine()}
           liveSub
           disabled={check === "checking" || check === "switching"}
           onClick={() => void runCheck()}
         />
       </Group>
-      <GroupNote>taskhold moves to a new version by itself while it's in the background.</GroupNote>
+      <GroupNote>{m.whats_new_note()}</GroupNote>
 
       {WHATS_NEW.map((entry) => (
         <section key={entry.id} aria-labelledby={`whats-new-${entry.id}`}>
@@ -57,5 +58,8 @@ export function WhatsNewPage() {
 function builtLine(): string | undefined {
   if (!BUILT_AT) return undefined;
   const built = Temporal.Instant.from(BUILT_AT).toZonedDateTimeISO(Temporal.Now.timeZoneId());
-  return `This version: ${shortDate(built.toPlainDate().toString())}, ${built.toPlainTime().toString({ smallestUnit: "minute" })}`;
+  return m.whats_new_built({
+    date: shortDate(built.toPlainDate().toString()),
+    time: built.toPlainTime().toString({ smallestUnit: "minute" }),
+  });
 }

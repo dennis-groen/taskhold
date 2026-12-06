@@ -15,6 +15,7 @@ import type { Topic } from "@taskhold/api/live-topics";
 
 import { isUnreachable } from "./api.ts";
 import { changeFailed, offerUndo } from "./feedback.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * The parts of the app whose data is fetched, refetched and kept on the device as a whole. Each is
@@ -38,7 +39,7 @@ export type Area = (typeof AREAS)[number];
  */
 export type ChangeMeta = { idempotent: boolean };
 
-const DEFAULT_FAILURE = "Couldn't save that change. Check your connection and try again.";
+const DEFAULT_FAILURE = m.change_failed();
 
 // The pauses between attempts while the API gives no answer: 1 s, 2 s, 4 s … up to 30 s
 const SEND_AGAIN_AFTER_MS = (attempt: number) => Math.min(1_000 * 2 ** attempt, 30_000);
@@ -261,11 +262,11 @@ export function registerChanges(
 const registered = new Map<string, Change<never>>();
 
 const AREA_NAMES: Record<Area, string> = {
-  shopping: "Shopping",
-  chores: "Chores",
-  todos: "To-dos",
-  "house-info": "House info",
-  meals: "Meals",
+  shopping: m.area_shopping(),
+  chores: m.area_chores(),
+  todos: m.area_todos(),
+  "house-info": m.area_house_info(),
+  meals: m.area_meals(),
 };
 
 function isArea(value: unknown): value is Area {
@@ -294,7 +295,8 @@ export function useWaitingChanges(): WaitingChange[] {
       return {
         id: mutation.mutationId,
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved by this change
-        what: change?.describe(queryClient, mutation.state.variables as never) ?? "A change",
+        what:
+          change?.describe(queryClient, mutation.state.variables as never) ?? m.change_unnamed(),
         area: isArea(area) ? AREA_NAMES[area] : "taskhold",
         at: mutation.state.submittedAt,
       };

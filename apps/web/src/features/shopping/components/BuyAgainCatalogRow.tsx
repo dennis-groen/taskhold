@@ -9,6 +9,7 @@ import { itemKey } from "../item-entry.ts";
 import { stepQuantity } from "../item-quantity.ts";
 import { addedByOther } from "../shopping-items.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** A small Return key on whatever Enter in the filter would act on */
 export function EnterKeyHint() {
@@ -163,18 +164,19 @@ function rowCue({
   untickedHere: boolean;
   viewerId: string;
 }): ReactNode {
-  if (entry.checked) return "Ticked · tap to get again";
-  if (untickedHere) return "Back on list";
+  if (entry.checked) return m.buy_again_ticked_tap();
+  if (untickedHere) return m.buy_again_back_on_list();
   if (!listItem) {
     if (!entry.paired) return lastBought;
     return (
       <>
-        <span className="font-semibold text-area-fg">Goes with your list</span> · {lastBought}
+        <span className="font-semibold text-area-fg">{m.buy_again_goes_with_list()}</span> ·{" "}
+        {lastBought}
       </>
     );
   }
   if (addedHere) return lastBought;
-  return addedByOther(listItem, viewerId) ?? "Already on list";
+  return addedByOther(listItem, viewerId) ?? m.buy_again_already_on_list();
 }
 
 /** The past buy itself: tapping it adds it to the list, or takes it off again */
@@ -227,7 +229,9 @@ function PastBuyButton({
 function HiddenStrip({ name, onUndo }: { name: string; onUndo: () => void }) {
   return (
     <div className="flex min-h-14 items-center justify-between gap-3 bg-muted/50 pr-2 pl-4 transition-opacity duration-180 ease-(--ease-out) starting:opacity-0 motion-reduce:transition-none">
-      <span className="min-w-0 truncate text-sm text-muted-foreground">{name} hidden</span>
+      <span className="min-w-0 truncate text-sm text-muted-foreground">
+        {m.buy_again_hidden_row({ name })}
+      </span>
       <Button
         type="button"
         variant="ghost"
@@ -235,7 +239,7 @@ function HiddenStrip({ name, onUndo }: { name: string; onUndo: () => void }) {
         onClick={onUndo}
         className="h-11 shrink-0 rounded-xl px-3.5 text-sm font-[750] text-area-fg"
       >
-        Undo
+        {m.common_undo()}
       </Button>
     </div>
   );
@@ -255,7 +259,7 @@ function HideRow({
     <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4">
       <button
         type="button"
-        aria-label={`Hide ${name} from Buy again`}
+        aria-label={m.buy_again_hide({ name })}
         onClick={onHide}
         className="relative grid size-7 shrink-0 place-items-center rounded-full text-destructive outline-none transition-[transform,opacity] duration-180 ease-(--ease-out) after:absolute after:-inset-2 focus-visible:ring-3 focus-visible:ring-destructive/40 active:scale-[0.9] starting:scale-90 starting:opacity-0 motion-reduce:transition-none motion-reduce:active:scale-100"
       >
@@ -330,7 +334,7 @@ function Stepper({
         <>
           <button
             type="button"
-            aria-label={`One fewer ${name}`}
+            aria-label={m.shopping_one_fewer_named({ name })}
             disabled={!fewer}
             onClick={() => onStep(listItem, -1)}
             className="relative grid size-9 place-items-center rounded-full bg-muted text-foreground outline-none transition-[background-color,scale,opacity] duration-150 ease-(--ease-out) after:absolute after:-inset-1 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/80 active:scale-[0.92] disabled:opacity-35 motion-reduce:active:scale-100"
@@ -345,7 +349,7 @@ function Stepper({
           </span>
           <button
             type="button"
-            aria-label={`One more ${name}`}
+            aria-label={m.shopping_one_more_named({ name })}
             onClick={() => onStep(listItem, 1)}
             className="relative grid size-9 place-items-center rounded-full bg-muted text-foreground outline-none transition-[background-color,scale,opacity] duration-150 ease-(--ease-out) after:absolute after:-inset-1 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring/80 active:scale-[0.92] motion-reduce:active:scale-100"
           >

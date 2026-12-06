@@ -12,10 +12,11 @@ import {
 import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { changesLabel, type RowPhase } from "@/lib/connection-row.ts";
+import type { RowPhase } from "@/lib/connection-row.ts";
 import type { WaitingChange } from "@/lib/offline-changes.ts";
 import type { ConnectionStatus as Status } from "@/lib/use-connection-status.ts";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 // When the connection went, for "Offline since 9:31". Kept outside React so it survives pages.
 let offlineSince: number | null = null;
@@ -179,7 +180,11 @@ export function ConnectionStatus({
       <Drawer open={open} onOpenChange={onOpenChange}>
         <SheetContent>
           <SheetEyebrow icon={CloudSlashIcon}>
-            {status.online ? "Back online" : `Offline${since ? ` since ${clock(since)}` : ""}`}
+            {status.online
+              ? m.connection_back_online()
+              : since
+                ? m.connection_offline_since({ time: clock(since) })
+                : m.connection_offline()}
           </SheetEyebrow>
           <div className={cn(SHEET_BODY, "pt-1")}>
             <WaitingSummary count={waiting.length} stuck={stuck} />
@@ -209,18 +214,17 @@ function useOfflineSince(online: boolean): number | null {
 
 /** The sheet's title and the line under it: how many changes wait, and that they sync by themselves */
 function WaitingSummary({ count, stuck }: { count: number; stuck: boolean }) {
-  const one = count === 1;
   return (
     <>
       <DrawerTitle className="text-[1.75rem] leading-[1.1] font-[850] tracking-[-0.02em] [font-stretch:118%]">
-        {count === 0 ? "Nothing waiting" : `${changesLabel(count)} waiting`}
+        {count === 0 ? m.connection_nothing_waiting() : m.connection_changes_waiting({ count })}
       </DrawerTitle>
       <DrawerDescription className="mt-2 text-[0.9375rem] text-pretty text-muted-foreground">
         {count === 0
-          ? "Everything you've done is saved. Changes you make offline wait on this phone and sync on their own."
+          ? m.connection_nothing_waiting_detail()
           : stuck
-            ? `Couldn't send ${one ? "it" : "them"} yet. ${one ? "It" : "They"} will retry on ${one ? "its" : "their"} own.`
-            : `${one ? "It's" : "They're"} saved on this phone and ${one ? "syncs" : "sync"} on ${one ? "its" : "their"} own when you're back online. You don't need to do anything.`}
+            ? m.connection_stuck_detail({ count })
+            : m.connection_waiting_detail({ count })}
       </DrawerDescription>
     </>
   );
@@ -243,7 +247,9 @@ function WaitingList({ waiting }: { waiting: WaitingChange[] }) {
               {change.area} · {clock(change.at)}
             </span>
           </span>
-          <span className="text-[0.8125rem] font-[650] text-muted-foreground">Waiting</span>
+          <span className="text-[0.8125rem] font-[650] text-muted-foreground">
+            {m.connection_waiting_tag()}
+          </span>
         </li>
       ))}
     </ul>
@@ -255,7 +261,7 @@ function TryNow({ onTry }: { onTry: () => void }) {
   return (
     <Button variant="secondary" size="xl" className="mt-4 w-full rounded-2xl" onClick={onTry}>
       <ArrowClockwiseIcon />
-      Try now
+      {m.connection_try_now()}
     </Button>
   );
 }

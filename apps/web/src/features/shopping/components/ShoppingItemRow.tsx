@@ -7,6 +7,7 @@ import { cn } from "cn";
 
 import type { ShoppingItem } from "../shopping.api.ts";
 import { addedByOther } from "../shopping-items.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * One item. The round tick on the right, under the thumb, ticks it off; tapping the name or the
@@ -47,7 +48,11 @@ export function ShoppingItemRow({
         type="button"
         onClick={onEdit}
         aria-haspopup="dialog"
-        aria-label={`Edit ${item.name}${item.quantity ? `, ${item.quantity}` : ""}`}
+        aria-label={
+          item.quantity
+            ? m.shopping_edit_row_amount({ name: item.name, quantity: item.quantity })
+            : m.shopping_edit_row({ name: item.name })
+        }
         className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2.5 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
         <span className="min-w-0 flex-1">
@@ -114,7 +119,9 @@ function whoDidIt(
     if (!item.checkedBy) return { tickedBy: null, addedBy: null, byline: null };
     const tickedBy = youOrFirstName(item.checkedBy, viewerId);
     const by = youOrFirstName(item.checkedBy, viewerId, { midSentence: true });
-    const byline = `Ticked by ${by}${unsynced ? ", not synced yet" : ""}`;
+    const byline = unsynced
+      ? m.shopping_ticked_by_unsynced({ name: by })
+      : m.shopping_ticked_by({ name: by });
     return { tickedBy, addedBy: null, byline };
   }
   const addedBy = addedByOther(item, viewerId);

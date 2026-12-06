@@ -25,6 +25,7 @@ import {
   type ChoreInput,
 } from "./chores.api.ts";
 import { choresQuery } from "./chores.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type CompleteChore = { choreId: string; on: string; by: PersonSummary };
 /** `by` is only for showing the skip before the API answers; changes saved before it lack it */
@@ -44,8 +45,13 @@ export type EditChore = {
 
 const theChores = () => choresQuery().queryKey;
 
-const MOVE_FAILED = "Couldn't move that. Check your connection and try again.";
-const UNDO_FAILED = "Couldn't undo that. Try again.";
+/** What a waiting change calls the chore: its name, or "a chore" once it's gone */
+function choreName(chores: Chore[] | undefined, choreId: string): string {
+  return chores?.find((chore) => chore.id === choreId)?.name ?? m.chores_a_chore();
+}
+
+const MOVE_FAILED = m.chores_move_failed();
+const UNDO_FAILED = m.chores_undo_failed();
 
 /** Puts a chore as the API returned it in the list, without its history */
 function withDetail(list: Chore[], detail: ChoreDetail): Chore[] {
@@ -86,10 +92,10 @@ export const choreChanges = {
     send: ({ choreId, on }: CompleteChore) => completeChore(choreId, on),
     target: theChores,
     describe: ({ choreId }, chores) =>
-      `Marked ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"} done`,
+      m.chores_change_marked_done({ name: choreName(chores, choreId) }),
     apply: (list, { choreId, on, by }) =>
       list.map((item) => (item.id === choreId ? markedDone(item, by, on) : item)),
-    failure: "Couldn't mark that done. Check your connection and try again.",
+    failure: m.chores_mark_failed(),
     undo: {
       by: undo,
       // Already done: the tap changed nothing, so Undo would take back the earlier time
@@ -109,7 +115,7 @@ export const choreChanges = {
     send: ({ choreId, today }: SkipChore) => skipChore(choreId, today),
     target: theChores,
     describe: ({ choreId }, chores) =>
-      `Skipped ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"}`,
+      m.chores_change_skipped({ name: choreName(chores, choreId) }),
     apply: (list, { choreId, today, by }) =>
       list.map((item) => (item.id === choreId ? skipped(item, by, today) : item)),
     settle: withDetail,
@@ -124,7 +130,7 @@ export const choreChanges = {
     send: ({ choreId, dueOn }: MoveChore) => updateChore(choreId, { dueOn }),
     target: theChores,
     describe: ({ choreId }, chores) =>
-      `Put off ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"}`,
+      m.chores_change_put_off({ name: choreName(chores, choreId) }),
     apply: withDueOn,
     failure: MOVE_FAILED,
     undo: {
@@ -145,7 +151,7 @@ export const choreChanges = {
     send: ({ id, name, repeat, dueOn, assigneeId }: NewChore) =>
       createChore({ id, name, repeat, dueOn, assigneeId }),
     target: theChores,
-    describe: ({ name }) => `Added ${name}`,
+    describe: ({ name }) => m.chores_change_added({ name }),
     apply: (list, { id, name, repeat, dueOn, assignee }) => [
       ...list,
       {
@@ -168,11 +174,11 @@ export const choreChanges = {
     send: ({ choreId, changes }: EditChore) => updateChore(choreId, changes),
     target: theChores,
     describe: ({ choreId }, chores) =>
-      `Changed ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"}`,
+      m.chores_change_changed({ name: choreName(chores, choreId) }),
     apply: (list, edit) =>
       list.map((item) => (item.id === edit.choreId ? edited(item, edit) : item)),
     settle: withDetail,
-    failure: "Couldn't save the chore. Check your connection and try again.",
+    failure: m.chores_save_failed(),
   }),
 
   // A second delete does the same as the first, so this is kept across a restart
@@ -181,7 +187,7 @@ export const choreChanges = {
     ordered: true,
     send: (choreId: string) => deleteChore(choreId),
     target: theChores,
-    describe: () => "Deleted a chore",
+    describe: () => m.chores_change_deleted(),
     apply: (list, choreId) => list.filter((item) => item.id !== choreId),
   }),
 
@@ -192,7 +198,7 @@ export const choreChanges = {
     ordered: true,
     send: (_vars: null) => clearDoneChores(),
     target: theChores,
-    describe: () => "Cleared done chores",
+    describe: () => m.chores_change_cleared(),
     apply: (list) => list.filter((item) => !item.done),
   }),
 };

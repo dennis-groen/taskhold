@@ -4,12 +4,13 @@ import { BroomIcon, LockIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 import { DrawerClose } from "@/components/ui/drawer";
 import { cn } from "cn";
+import { m } from "@/paraglide/messages.js";
 
 export type AddKind = "chore" | "todo";
 
 const KINDS: { kind: AddKind; label: string; icon: Icon }[] = [
-  { kind: "chore", label: "Chore", icon: BroomIcon },
-  { kind: "todo", label: "To-do", icon: LockIcon },
+  { kind: "chore", label: m.add_kind_chore(), icon: BroomIcon },
+  { kind: "todo", label: m.add_kind_todo(), icon: LockIcon },
 ];
 
 /**
@@ -21,7 +22,7 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
     <div className="flex items-center gap-2 pt-3 pr-3 pl-5">
       {onKind ? (
         <fieldset className="flex flex-1 rounded-[16px] bg-muted p-1">
-          <legend className="sr-only">Add a</legend>
+          <legend className="sr-only">{m.add_kind_legend()}</legend>
           {KINDS.map(({ kind: option, label, icon: KindIcon }) => (
             <button
               key={option}
@@ -47,7 +48,7 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
       ) : (
         <span className="flex-1" />
       )}
-      <DrawerClose aria-label="Close" className={SHEET_ICON_BUTTON}>
+      <DrawerClose aria-label={m.common_close()} className={SHEET_ICON_BUTTON}>
         <XIcon weight="bold" className="size-6" />
       </DrawerClose>
     </div>

@@ -17,6 +17,7 @@ import { listCommands, manageListCommands, type ManageListCommands } from "./sho
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
 import { historyQuery, isListGone, listQuery } from "./shopping.queries.ts";
 import { sendLines, type SendLines } from "./send-lines.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * A list plus the changes people make to it (shopping-commands.ts decides what each sends and
@@ -67,8 +68,8 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
           setTrip(started);
           if (started.shopper && started.shopper.id !== viewer.id) {
             inform(
-              `${firstName(started.shopper.name)} is already out shopping`,
-              "They'll tick things off as they go.",
+              m.shopping_already_out({ name: firstName(started.shopper.name) }),
+              m.shopping_already_out_detail(),
             );
           }
         })
@@ -81,7 +82,7 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
         await endTrip(listId);
       } catch (err) {
         await queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
-        changeFailed(err, "Couldn't end your trip. Try again.");
+        changeFailed(err, m.shopping_trip_end_failed());
       }
     },
   };
@@ -142,7 +143,7 @@ export function useSendLines(viewer: PersonSummary) {
   const queryClient = useQueryClient();
   return (send: Omit<SendLines, "viewer">) => {
     sendLines(queryClient, { ...send, viewer }).catch((err: unknown) =>
-      changeFailed(err, "Couldn't open that list. Check your connection and try again."),
+      changeFailed(err, m.shopping_list_open_failed()),
     );
   };
 }

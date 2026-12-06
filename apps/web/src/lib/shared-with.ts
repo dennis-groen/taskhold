@@ -1,3 +1,4 @@
+import { m } from "@/paraglide/messages.js";
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
@@ -12,7 +13,7 @@ export function youOrFirstName(
   { midSentence = false }: { midSentence?: boolean } = {},
 ): string {
   if (person.id !== viewerId) return firstName(person.name);
-  return midSentence ? "you" : "You";
+  return midSentence ? m.person_you_mid() : m.person_you();
 }
 
 /** Minimal person identity carried in rows and offline changes */
@@ -39,12 +40,14 @@ export function otherHousemates(people: Housemate[], viewerId: string): Housemat
 /** "Noor", "Noor and Alex", "Noor, Alex and Jules", "Noor, Alex and 3 others" */
 export function namesList(names: string[]): string {
   // Past three names the line stops being readable at a glance
-  if (names.length > 3) return `${names.slice(0, 2).join(", ")} and ${names.length - 2} others`;
+  if (names.length > 3) {
+    return m.names_and_others({ names: names.slice(0, 2).join(", "), count: names.length - 2 });
+  }
   return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 }
 
 /** "Shared with Sam" / "Shared with Sam and Bo" / "Just you so far", for headings of shared things */
 export function sharedWith(otherNames: string[]): string {
-  if (otherNames.length === 0) return "Just you so far";
-  return `Shared with ${namesList(otherNames)}`;
+  if (otherNames.length === 0) return m.shared_with_nobody();
+  return m.shared_with({ names: namesList(otherNames) });
 }

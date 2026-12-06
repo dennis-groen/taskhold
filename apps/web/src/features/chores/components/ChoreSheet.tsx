@@ -25,6 +25,7 @@ import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 import { ChoreForm, type Member } from "./ChoreForm.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * A chore, read first: when it's due, how it repeats, whose it is and when it was last done, with
@@ -99,7 +100,7 @@ function SheetBody({
           !editing && (
             <button
               type="button"
-              aria-label={`Change ${chore.name}`}
+              aria-label={m.chores_change_named({ name: chore.name })}
               onClick={(event) => {
                 // The pencil goes away, so focus moves into the form that takes its place
                 const openedBy = openedByOf(event);
@@ -113,15 +114,15 @@ function SheetBody({
           )
         }
       >
-        {editing ? "Change chore" : "Chore · shared"}
+        {editing ? m.chores_change_chore() : m.chores_eyebrow()}
       </SheetEyebrow>
 
       {editing ? (
         <div className={cn("overflow-y-auto", SHEET_BODY)}>
-          <DrawerTitle className="sr-only">Change {chore.name}</DrawerTitle>
-          <DrawerDescription className="sr-only">
-            Everyone in the household sees the change.
-          </DrawerDescription>
+          <DrawerTitle className="sr-only">
+            {m.chores_change_named({ name: chore.name })}
+          </DrawerTitle>
+          <DrawerDescription className="sr-only">{m.chores_change_description()}</DrawerDescription>
           <ChoreForm
             initial={{
               name: chore.name,
@@ -131,7 +132,7 @@ function SheetBody({
             }}
             members={members}
             viewerId={viewer.id}
-            submitLabel="Save changes"
+            submitLabel={m.chores_save_changes()}
             formRef={formRef}
             onSubmit={(input) => {
               save(chore, input);
@@ -147,7 +148,7 @@ function SheetBody({
                   onClose();
                 }}
               >
-                Delete chore
+                {m.chores_delete_chore()}
               </Button>
             }
           />
@@ -184,9 +185,7 @@ function ReadView({
   return (
     <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
       <DrawerTitle className="text-[2rem] leading-[1.05] break-words">{chore.name}</DrawerTitle>
-      <DrawerDescription className="sr-only">
-        When it's due, who it's for, and who did it lately.
-      </DrawerDescription>
+      <DrawerDescription className="sr-only">{m.chores_sheet_description()}</DrawerDescription>
       <ChoreFacts chore={chore} viewerId={viewer.id} today={today} />
       <ChoreActionButtons
         chore={chore}
@@ -202,7 +201,7 @@ function ReadView({
 
 /** "You", a first name, or "Someone who left" */
 function who(person: PersonSummary | null | undefined, viewerId: string): string {
-  return person ? youOrFirstName(person, viewerId) : "Someone who left";
+  return person ? youOrFirstName(person, viewerId) : m.chores_someone_who_left();
 }
 
 /** Due, repeat, who it's for and when it was last done, in four tiles */
@@ -212,19 +211,21 @@ function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string
   const last = chore.lastCompletion;
   return (
     <dl className="mt-5 grid grid-cols-2 gap-2">
-      <Fact label="Due">
+      <Fact label={m.chores_due_label()}>
         {chore.done ? (
-          "Done"
+          m.common_done()
         ) : due ? (
           <span className={cn(late && "text-destructive")}>
-            {rowDueLabel(due, today) ?? "Today"}
+            {rowDueLabel(due, today) ?? m.chores_today()}
           </span>
         ) : (
-          "No date"
+          m.chores_no_date()
         )}
       </Fact>
-      <Fact label="Repeat">{chore.repeat ? repeatLabel(chore.repeat) : "Once"}</Fact>
-      <Fact label="Assigned to">
+      <Fact label={m.chores_fact_repeat()}>
+        {chore.repeat ? repeatLabel(chore.repeat) : m.chores_repeat_once()}
+      </Fact>
+      <Fact label={m.chores_assigned_to()}>
         {chore.assignee ? (
           <span className="flex items-center gap-2">
             <UserAvatar
@@ -236,14 +237,14 @@ function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string
             <span className="truncate">{who(chore.assignee, viewerId)}</span>
           </span>
         ) : (
-          "Anyone"
+          m.chores_anyone()
         )}
       </Fact>
-      <Fact label="Last done">
+      <Fact label={m.chores_fact_last_done()}>
         {last && !last.skipped ? (
           <span className="first-letter:uppercase">{pastDateLabel(last.completedOn, today)}</span>
         ) : (
-          "Not yet"
+          m.chores_not_yet()
         )}
       </Fact>
     </dl>
@@ -279,11 +280,11 @@ function ChoreActionButtons({
         >
           <span className="flex items-center gap-2 text-[1.0625rem] font-[750]">
             <CheckIcon weight="bold" aria-hidden className="size-5" />
-            Mark done
+            {m.chores_mark_done()}
           </span>
           {marking.dueOn && (
             <span className="text-[0.8125rem] font-medium opacity-80">
-              Next due {shortDate(marking.dueOn)}
+              {m.chores_next_due({ date: shortDate(marking.dueOn) })}
             </span>
           )}
         </Button>
@@ -291,11 +292,9 @@ function ChoreActionButtons({
         <div className="flex min-h-16 flex-col items-center justify-center rounded-2xl bg-area-tint px-4 py-2.5 text-center">
           <span className="flex items-center gap-2 font-[750] text-area-fg">
             <CheckIcon weight="bold" aria-hidden className="size-5" />
-            Done today
+            {m.chores_done_today()}
           </span>
-          <span className="text-[0.8125rem] text-muted-foreground">
-            Marking it again changes nothing
-          </span>
+          <span className="text-[0.8125rem] text-muted-foreground">{m.chores_marking_again()}</span>
         </div>
       )}
 
@@ -304,8 +303,8 @@ function ChoreActionButtons({
           <div className="mt-2 grid grid-cols-2 gap-2">
             {skipping && (
               <TwoLineButton
-                title="Skip this time"
-                sub={`Next due ${shortDate(skipping.dueOn)}`}
+                title={m.chores_skip_this_time()}
+                sub={m.chores_next_due({ date: shortDate(skipping.dueOn) })}
                 onClick={() => {
                   actions.skip(chore, today);
                   onClose();
@@ -314,8 +313,8 @@ function ChoreActionButtons({
             )}
             {puttingOff && (
               <TwoLineButton
-                title="Put off"
-                sub="Due tomorrow"
+                title={m.chores_put_off()}
+                sub={m.due_tomorrow()}
                 onClick={() => {
                   actions.putOff(chore, today);
                   onClose();
@@ -324,8 +323,9 @@ function ChoreActionButtons({
             )}
           </div>
           <p className="mt-2 px-1 text-[0.8125rem] text-muted-foreground">
-            {skipping && "Skipping goes in the history, so nobody has to tick it. "}
-            {puttingOff && "Putting off only moves the date."}
+            {[skipping && m.chores_skip_hint(), puttingOff && m.chores_put_off_hint()]
+              .filter(Boolean)
+              .join(" ")}
           </p>
         </>
       )}
@@ -352,10 +352,10 @@ function ChoreHistory({
     <section className="mt-7" aria-labelledby="chore-history">
       <div className="flex items-baseline justify-between">
         <h3 id="chore-history" className="text-sm font-[750]">
-          History
+          {m.chores_history()}
         </h3>
         {history.length > 1 && (
-          <span className="text-[0.8125rem] text-muted-foreground">Newest first</span>
+          <span className="text-[0.8125rem] text-muted-foreground">{m.chores_newest_first()}</span>
         )}
       </div>
       {isPending ? (
@@ -363,7 +363,7 @@ function ChoreHistory({
           <Spinner />
         </div>
       ) : history.length === 0 ? (
-        <p className="py-3 text-sm text-muted-foreground">Not done yet.</p>
+        <p className="py-3 text-sm text-muted-foreground">{m.chores_not_done_yet()}</p>
       ) : (
         <ul className="mt-1">
           {history.map((completion, index) => {
@@ -381,8 +381,9 @@ function ChoreHistory({
                 />
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block font-[650]">
-                    {who(completion.completedBy, viewerId)}{" "}
-                    {completion.skipped ? "skipped it." : "marked it done."}
+                    {completion.skipped
+                      ? m.chores_history_skipped({ name: who(completion.completedBy, viewerId) })
+                      : m.chores_history_done({ name: who(completion.completedBy, viewerId) })}
                   </span>
                   <span className="block text-[0.8125rem] text-muted-foreground">
                     {whenDone(at, completion.completedOn, today)}
@@ -390,7 +391,7 @@ function ChoreHistory({
                 </span>
                 {undoable && (
                   <Button variant="secondary" size="sm" onClick={onUndo}>
-                    Undo
+                    {m.common_undo()}
                   </Button>
                 )}
               </li>
@@ -438,6 +439,7 @@ function whenDone(at: Temporal.Instant, completedOn: string, today: string): str
     .toZonedDateTimeISO(Temporal.Now.timeZoneId())
     .toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const days = daysBetween(completedOn, today);
-  const date = days <= 0 ? "Today" : days === 1 ? "Yesterday" : shortDate(completedOn);
-  return `${date}, ${time}`;
+  const date =
+    days <= 0 ? m.chores_today() : days === 1 ? m.row_due_yesterday() : shortDate(completedOn);
+  return m.chores_when_done({ date, time });
 }

@@ -7,18 +7,10 @@ import { LAST_DAY } from "@taskhold/api/chore-schedule";
 
 import { monthDayName, monthlyAround, weekdayName, weeklyAround } from "../chore-dates.ts";
 import type { FixedRepeatInput } from "../chores.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** Monday first, as ISO numbers them */
 const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
-const WEEKDAY_NAMES = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
 const EVERY_WEEKS = [1, 2, 3, 4];
 const MONTH_DAYS = [...Array.from({ length: 28 }, (_, index) => index + 1), LAST_DAY];
 
@@ -54,25 +46,25 @@ export function FixedRepeatPicker({
   return (
     <div className="flex flex-col gap-3">
       <Choices
-        label="How often"
+        label={m.chores_how_often()}
         value={rule.unit}
         options={[
-          { value: "week", label: "Weekly" },
-          { value: "month", label: "Monthly" },
+          { value: "week", label: m.chores_repeat_weekly() },
+          { value: "month", label: m.chores_monthly() },
         ]}
         onChange={pickUnit}
       />
       {rule.unit === "week" ? (
         <>
           <fieldset className="grid grid-cols-7 gap-1">
-            <legend className="sr-only">On</legend>
+            <legend className="sr-only">{m.chores_on()}</legend>
             {ISO_WEEKDAYS.map((day) => (
               <Button
                 key={day}
                 type="button"
                 variant="chip"
                 aria-pressed={rule.days.includes(day)}
-                aria-label={WEEKDAY_NAMES[day - 1]}
+                aria-label={weekdayName(day, "long")}
                 onClick={() => toggleWeekday(day)}
                 className="px-0"
               >
@@ -81,11 +73,16 @@ export function FixedRepeatPicker({
             ))}
           </fieldset>
           <Choices
-            label="Every"
+            label={m.chores_every_label()}
             value={String(rule.every)}
             options={EVERY_WEEKS.map((every) => ({
               value: String(every),
-              label: every === 1 ? "Every week" : every === 2 ? "Every other" : `Every ${every}`,
+              label:
+                every === 1
+                  ? m.chores_every_week()
+                  : every === 2
+                    ? m.chores_every_other()
+                    : m.chores_every_n({ count: every }),
             }))}
             onChange={(every) => onChange({ ...rule, every: Number(every) })}
           />
@@ -95,7 +92,7 @@ export function FixedRepeatPicker({
           htmlFor={dayId}
           className="flex items-center gap-3 text-sm font-[650] text-muted-foreground"
         >
-          On the
+          {m.chores_on_the()}
           <select
             id={dayId}
             value={String(rule.days[0])}

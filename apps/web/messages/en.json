@@ -1,0 +1,821 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "whats_new_toast_one": "New in taskhold",
+  "whats_new_toast_many": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} new thing in taskhold",
+        "countPlural=*": "{count} new things in taskhold"
+      }
+    }
+  ],
+  "whats_new_offline_row_in_dock_title": "Offline, without covering anything",
+  "whats_new_offline_row_in_dock_body": "When you lose your connection, a row above the add field now says so and counts what's waiting, instead of a pill over the top of the page. Ticks still waiting to sync show a small clock, on chores and to-dos too. When you're back online it shows them going out, then gets out of the way.",
+  "whats_new_meals_title": "Meals",
+  "whats_new_meals_body": "Plan the week's lunches together in the new Meals tab: what you're eating, who's cooking, and the ingredients. Send to list puts them on a shopping list, leaving out what's on it already, and meals you've had come back as Cook again.",
+  "whats_new_new_app_icon_title": "A new app icon",
+  "whats_new_new_app_icon_body": "The home screen icon is now the same three-colour house you see in the app. On Android, press and hold it to jump straight to Shopping, Chores, To-dos or Household. On iPhone, remove taskhold from your home screen and add it again to get the new icon.",
+  "whats_new_quiet_new_versions_title": "No more reload prompts",
+  "whats_new_quiet_new_versions_body": "taskhold now moves to its newest version by itself while it's in the background. When something new arrives, it's listed here.",
+  "whats_new_house_info_title": "House info",
+  "whats_new_house_info_body": "The Wi-Fi password, door codes and who to call, kept in one place under Household. Lines can stay hidden until you tap their eye.",
+  "whats_new_set_days_title": "Chores can repeat on set days",
+  "whats_new_set_days_body": "Pick the days a chore comes back on, like every Monday and Thursday, instead of counting from when it was last done.",
+  "connection_offline": "Offline",
+  "connection_offline_since": "Offline since {time}",
+  "connection_back_online": "Back online",
+  "connection_all_synced": "All synced",
+  "connection_online": "Online",
+  "connection_offline_detail_empty": "changes will wait on this phone",
+  "connection_offline_label_empty": "Offline. Changes will wait on this phone",
+  "connection_changes_waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} change waiting",
+        "countPlural=*": "{count} changes waiting"
+      }
+    }
+  ],
+  "connection_offline_label": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Offline, {count} change waiting to sync",
+        "countPlural=*": "Offline, {count} changes waiting to sync"
+      }
+    }
+  ],
+  "connection_sending_detail": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "sending {count} change…",
+        "countPlural=*": "sending {count} changes…"
+      }
+    }
+  ],
+  "connection_sending_label": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Back online, sending {count} change",
+        "countPlural=*": "Back online, sending {count} changes"
+      }
+    }
+  ],
+  "connection_sent_detail": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} change sent",
+        "countPlural=*": "{count} changes sent"
+      }
+    }
+  ],
+  "connection_synced_label": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "All synced, {count} change sent",
+        "countPlural=*": "All synced, {count} changes sent"
+      }
+    }
+  ],
+  "connection_stuck_label": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Online, {count} change still waiting to sync",
+        "countPlural=*": "Online, {count} changes still waiting to sync"
+      }
+    }
+  ],
+  "connection_offline_said": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Offline. {count} change waiting",
+        "countPlural=*": "Offline. {count} changes waiting"
+      }
+    }
+  ],
+  "connection_stuck_said": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} change still waiting to sync",
+        "countPlural=*": "{count} changes still waiting to sync"
+      }
+    }
+  ],
+  "connection_nothing_waiting": "Nothing waiting",
+  "connection_nothing_waiting_detail": "Everything you've done is saved. Changes you make offline wait on this phone and sync on their own.",
+  "connection_stuck_detail": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Couldn't send it yet. It will retry on its own.",
+        "countPlural=*": "Couldn't send them yet. They will retry on their own."
+      }
+    }
+  ],
+  "connection_waiting_detail": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "It's saved on this phone and syncs on its own when you're back online. You don't need to do anything.",
+        "countPlural=*": "They're saved on this phone and sync on their own when you're back online. You don't need to do anything."
+      }
+    }
+  ],
+  "connection_waiting_tag": "Waiting",
+  "connection_try_now": "Try now",
+  "whats_new_see": "See what's new",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "theme_auto": "Auto",
+  "theme_legend": "Theme",
+  "common_loading": "Loading",
+  "root_error_unreachable_title": "Can't reach taskhold",
+  "root_error_title": "Something went wrong",
+  "root_error_server_down": "The server isn't answering. Try again in a moment.",
+  "root_error_offline": "You're offline. Your lists will load again as soon as you're connected.",
+  "root_error_detail": "This page couldn't load. Reloading usually fixes it.",
+  "common_try_again": "Try again",
+  "root_error_reload": "Reload",
+  "common_something_went_wrong": "Something went wrong. Try again.",
+  "common_cancel": "Cancel",
+  "left_handed_title": "Left-handed layout",
+  "left_handed_sub": "Moves the round button to the left, for your left thumb. This phone only.",
+  "left_handed_sample_item": "Milk",
+  "whats_new_checking": "Checking…",
+  "whats_new_switching": "Found one. Switching to it now…",
+  "whats_new_latest": "You have the newest version.",
+  "whats_new_failed": "Couldn't reach taskhold. Try again when you're online.",
+  "whats_new_title": "What's new",
+  "whats_new_check": "Check for a new version",
+  "whats_new_note": "taskhold moves to a new version by itself while it's in the background.",
+  "whats_new_built": "This version: {date}, {time}",
+  "common_back": "Back",
+  "menu_opens_dialog": "{label}…",
+  "add_kind_chore": "Chore",
+  "add_kind_todo": "To-do",
+  "add_kind_legend": "Add a",
+  "common_close": "Close",
+  "nav_shopping": "Shopping",
+  "nav_chores": "Chores",
+  "nav_meals": "Meals",
+  "nav_todos": "To-dos",
+  "nav_household": "Household",
+  "nav_main": "Main",
+  "nav_add_item": "Add an item",
+  "nav_only_you": "only you",
+  "nav_overdue": "{count} overdue",
+  "due_group_overdue": "Overdue",
+  "due_group_today": "Today",
+  "due_group_week": "This week",
+  "due_group_later": "Later",
+  "due_group_anytime": "No date",
+  "due_overdue": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day overdue",
+        "countPlural=*": "{count} days overdue"
+      }
+    }
+  ],
+  "due_today": "Due today",
+  "due_tomorrow": "Due tomorrow",
+  "due_on": "Due {date}",
+  "past_today": "today",
+  "past_yesterday": "yesterday",
+  "past_days_ago": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day ago",
+        "countPlural=*": "{count} days ago"
+      }
+    }
+  ],
+  "row_due_yesterday": "Yesterday",
+  "row_due_late": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} day late",
+        "countPlural=*": "{count} days late"
+      }
+    }
+  ],
+  "row_due_tomorrow": "Tomorrow",
+  "past_on_day": "on {day}",
+  "person_you": "You",
+  "person_you_mid": "you",
+  "names_and_others": [
+    {
+      "declarations": ["input count", "input names", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{names} and {count} other",
+        "countPlural=*": "{names} and {count} others"
+      }
+    }
+  ],
+  "shared_with_nobody": "Just you so far",
+  "shared_with": "Shared with {names}",
+  "area_shopping": "Shopping",
+  "area_chores": "Chores",
+  "area_todos": "To-dos",
+  "area_house_info": "House info",
+  "area_meals": "Meals",
+  "change_unnamed": "A change",
+  "change_failed": "Couldn't save that change. Check your connection and try again.",
+  "common_undo": "Undo",
+  "push_unsupported": "This browser can't get notifications.",
+  "buy_again_bought_before": "Bought before",
+  "buy_again_title": "Buy again",
+  "shopping_the_list": "the list",
+  "shopping_already_on": "{name} is already on {list}",
+  "shopping_took_off": "Took {name} off {list}",
+  "shopping_stays_on": "{name} stays on {list}. Someone changed it since",
+  "buy_again_past_buys_fit": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} past buy fits. Keep typing to pick one",
+        "countPlural=*": "{count} past buys fit. Keep typing to pick one"
+      }
+    }
+  ],
+  "buy_again_fit_hint": "{count} fit · keep typing",
+  "shopping_took_back_all": "Took {count} back off {list}",
+  "shopping_took_back_some": "Took {taken} of {count} back off {list}. Someone changed the others since",
+  "buy_again_added_all": "Added {count} to {list}. Press the same button again to undo",
+  "buy_again_hidden": "{name} hidden from Buy again. Undo is there for a few seconds",
+  "buy_again_back": "{name} is back in Buy again",
+  "shopping_added_to": "Added {name} to {list}",
+  "shopping_added_amount_to": "Added {quantity} {name} to {list}",
+  "shopping_back_on": "{name} is back on {list}",
+  "shopping_set_to": "{name} set to {amount}",
+  "shopping_ticked_again": "{name} ticked off again",
+  "buy_again_bought_today": "Bought today",
+  "buy_again_bought_yesterday": "Bought yesterday",
+  "buy_again_bought_days_ago": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Bought {count} day ago",
+        "countPlural=*": "Bought {count} days ago"
+      }
+    }
+  ],
+  "buy_again_bought_weeks_ago": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Bought {count} week ago",
+        "countPlural=*": "Bought {count} weeks ago"
+      }
+    }
+  ],
+  "buy_again_last_bought_in": "Last bought in {month}",
+  "buy_again_age_cycle": "{age} · {cycle}",
+  "buy_again_weekly": "weekly",
+  "buy_again_every_2_weeks": "every 2 weeks",
+  "buy_again_every_3_weeks": "every 3 weeks",
+  "buy_again_monthly": "monthly",
+  "buy_again_every_days": "every {count} days",
+  "shopping_added_count_to": "Added {count} to {list}",
+  "shopping_took_back_some_detail": "Took {taken} of {count} back off {list}",
+  "shopping_someone_changed_others": "Someone changed the others since.",
+  "shopping_everything_on_already": "Everything's on {list} already",
+  "shopping_already_there": "{count} already there",
+  "shopping_cleared_ticked": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Cleared {count} ticked item",
+        "countPlural=*": "Cleared {count} ticked items"
+      }
+    }
+  ],
+  "shopping_added_by": "Added by {name}",
+  "shopping_left_just_now": "left just now",
+  "shopping_left_min_ago": "left {count} min ago",
+  "shopping_trip_no_connection": "No connection, so nobody was told. Check your signal and try again.",
+  "shopping_trip_failed": "Couldn't start your trip, so nobody was told. Try again.",
+  "shopping_change_made_list": "Made {name}",
+  "shopping_change_renamed_list": "Renamed a list to {name}",
+  "shopping_change_deleted_list": "Deleted a list",
+  "shopping_change_ticked": "Ticked {name}",
+  "shopping_change_unticked": "Unticked {name}",
+  "shopping_an_item": "an item",
+  "shopping_change_changed": "Changed {name}",
+  "shopping_change_added": "Added {name}",
+  "shopping_change_removed": "Removed an item",
+  "shopping_change_cleared": "Cleared ticked items",
+  "shopping_change_hid": "Hid {name} from Buy again",
+  "shopping_already_out": "{name} is already out shopping",
+  "shopping_already_out_detail": "They'll tick things off as they go.",
+  "shopping_trip_end_failed": "Couldn't end your trip. Try again.",
+  "shopping_list_open_failed": "Couldn't open that list. Check your connection and try again.",
+  "category_produce": "Produce",
+  "category_bakery": "Bakery",
+  "category_meat_fish": "Meat & Fish",
+  "category_dairy_eggs": "Dairy & Eggs",
+  "category_pantry": "Pantry",
+  "category_frozen": "Frozen",
+  "category_snacks_sweets": "Snacks & Sweets",
+  "category_drinks": "Drinks",
+  "category_household": "Household",
+  "category_personal_care": "Personal care",
+  "category_other": "Other",
+  "buy_again_loading_list": "Loading list",
+  "buy_again_nothing_matching": "Nothing bought before matching “{query}”.",
+  "buy_again_nothing_from": "Nothing from {list} yet.",
+  "buy_again_show_all_lists": "Show all lists",
+  "buy_again_running_low": "Running low",
+  "buy_again_all_already_on": [
+    {
+      "declarations": ["input list", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "It's already on {list}",
+        "countPlural=*": "All {count} are already on {list}"
+      }
+    }
+  ],
+  "common_show": "Show",
+  "buy_again_undo_adding": "Undo adding {count} to {list}",
+  "buy_again_add_all": "Add all {count}",
+  "buy_again_ticked_tap": "Ticked · tap to get again",
+  "buy_again_back_on_list": "Back on list",
+  "buy_again_goes_with_list": "Goes with your list",
+  "buy_again_already_on_list": "Already on list",
+  "buy_again_hidden_row": "{name} hidden",
+  "buy_again_hide": "Hide {name} from Buy again",
+  "shopping_one_fewer_named": "One fewer {name}",
+  "shopping_one_more_named": "One more {name}",
+  "common_done": "Done",
+  "buy_again_done_prefix": "Done ·",
+  "buy_again_done_on": "on {list}",
+  "buy_again_quick_add": "Add “{name}” to {list}",
+  "buy_again_quick_add_amount": "Add {quantity} “{name}” to {list}",
+  "buy_again_quick_untick": "Untick “{name}”",
+  "buy_again_quick_update": "Update “{name}” to {quantity}",
+  "buy_again_quick_already_on": "“{name}” is already on {list}",
+  "shopping_waiting_amount": "Waiting, {quantity}",
+  "buy_again_already_waiting": "Already waiting on this list",
+  "buy_again_filter": "Filter past buys",
+  "buy_again_clear_filter": "Clear filter",
+  "buy_again_searching_all": "Searching all lists",
+  "buy_again_which_to_show": "Which past buys to show",
+  "buy_again_all_lists": "All lists",
+  "common_edit": "Edit",
+  "buy_again_eyebrow": "Buy again · {list}",
+  "buy_again_sheet_title": "Buy again for {list}",
+  "buy_again_sheet_description": "Tap past buys to put them on {list}, adjust amounts, or tap Edit to hide items you no longer buy.",
+  "shopping_to_buy": "To buy",
+  "shopping_category_ticked": "{count} ticked",
+  "shopping_category_left": "{count} left",
+  "shopping_item_name_missing": "Type what you need.",
+  "shopping_edit_item_title": "Edit {name}",
+  "shopping_edit_item_description": "Everyone in your household sees the change.",
+  "shopping_item_label": "Item",
+  "shopping_amount_label": "Amount",
+  "shopping_one_fewer": "One fewer",
+  "shopping_one_more": "One more",
+  "shopping_amount_placeholder": "2, 500 g, a few",
+  "shopping_amount_hint": "Optional. Anything goes: 2, 500 g, a few.",
+  "shopping_added_it": "{name} added it {when}",
+  "common_save": "Save",
+  "shopping_delete_item": "Delete item",
+  "shopping_list_more": "More for {name}",
+  "shopping_rename_list": "Rename list",
+  "shopping_delete_list": "Delete list",
+  "shopping_rename_list_description": "Everyone in your household sees the new name.",
+  "shopping_delete_list_title": "Delete {name}?",
+  "shopping_delete_list_empty": "The list goes away for everyone in your household.",
+  "shopping_delete_list_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The list and its item go away for everyone in your household.",
+        "countPlural=*": "The list and its {count} items go away for everyone in your household."
+      }
+    }
+  ],
+  "shopping_list_name_missing": "Give the list a name.",
+  "common_name": "Name",
+  "shopping_save_name": "Save name",
+  "shopping_list_gone_title": "This list isn't here anymore",
+  "shopping_list_gone_detail": "Someone in your household may have deleted it.",
+  "shopping_back_to_lists": "Back to your lists",
+  "shopping_adds_to": "Adds to {list}",
+  "shopping_make_list": "Make list",
+  "shopping_new_list": "New list",
+  "shopping_add_to": "Add to {list}",
+  "shopping_add_to_placeholder": "Add to {list}, e.g. “2 milk”",
+  "shopping_buy_again_running_low": "Buy again, {count} running low",
+  "shopping_preview": "Adds {name} to {category}",
+  "shopping_preview_amount": "Adds {name} · {quantity} to {category}",
+  "shopping_someone": "Someone",
+  "shopping_clash_title": "{name} is already on the list",
+  "shopping_clash_ticked": "{name} ticked it. Untick it to get it again.",
+  "shopping_clash_waiting_amount": "Waiting, {quantity}.",
+  "shopping_clash_waiting": "Still waiting to be bought.",
+  "shopping_untick": "Untick {name}",
+  "shopping_make_it": "Make it {quantity}",
+  "shopping_add_new_row": "Add a new row",
+  "shopping_edit_row": "Edit {name}",
+  "shopping_edit_row_amount": "Edit {name}, {quantity}",
+  "shopping_ticked_by": "Ticked by {name}",
+  "shopping_ticked_by_unsynced": "Ticked by {name}, not synced yet",
+  "shopping_going_shopping": "I'm going shopping",
+  "shopping_connect_to_tell": "Connect to let everyone know",
+  "shopping_youre_out": "You're out shopping",
+  "shopping_added_since": "· {count} added since you left",
+  "shopping_im_done": "I'm done",
+  "shopping_out_shopping": "{name} is out shopping · {when}",
+  "shopping_lists_back": "Lists",
+  "shopping_meta_to_get": [
+    {
+      "declarations": ["input number", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{number} to get",
+        "countPlural=*": "{number} to get"
+      }
+    }
+  ],
+  "shopping_meta_ticked": [
+    {
+      "declarations": ["input number", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{number} ticked",
+        "countPlural=*": "{number} ticked"
+      }
+    }
+  ],
+  "shopping_done_nice": "Shopping done. Nice one.",
+  "shopping_nothing_to_get": "Nothing to get. Add the first item below.",
+  "shopping_all_in_basket": "Everything's in the basket",
+  "shopping_clear_ticked": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Clear {count} ticked",
+        "countPlural=*": "Clear {count} ticked"
+      }
+    }
+  ],
+  "shopping_clear_ticked_detail": "Takes {names} off {list} for everyone. Buy again still remembers them.",
+  "shopping_ready_to_restock": "Ready to restock?",
+  "shopping_restock_tap": "Tap to add to {list}, or type below.",
+  "shopping_restock_browse": "Browse what you've bought before, or type below.",
+  "shopping_browse_all": "Browse all",
+  "shopping_past_buys_to_add": "Past buys to add",
+  "shopping_add_these": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Add this {count}",
+        "countPlural=*": "Add these {count}"
+      }
+    }
+  ],
+  "shopping_starter_groceries": "Groceries",
+  "shopping_starter_groceries_hint": "The weekly shop",
+  "shopping_starter_hardware": "Hardware store",
+  "shopping_starter_hardware_hint": "Screws, bulbs, batteries",
+  "shopping_starter_pharmacy": "Pharmacy",
+  "shopping_starter_pharmacy_hint": "Plasters, paracetamol",
+  "shopping_starter_market": "Market",
+  "shopping_starter_market_hint": "Fruit, veg, flowers",
+  "shopping_starter_corner_shop": "Corner shop",
+  "shopping_starter_corner_shop_hint": "When something runs out",
+  "shopping_starter_party": "Party",
+  "shopping_starter_party_hint": "For the next birthday",
+  "shopping_no_items_yet": "No items yet",
+  "shopping_all_in_the_basket": "All in the basket",
+  "shopping_none_ticked_of": [
+    {
+      "declarations": ["input number", "input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "None ticked of {number} item",
+        "countPlural=*": "None ticked of {number} items"
+      }
+    }
+  ],
+  "shopping_ticked_of": [
+    {
+      "declarations": [
+        "input ticked",
+        "input number",
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{ticked} ticked of {number} item",
+        "countPlural=*": "{ticked} ticked of {number} items"
+      }
+    }
+  ],
+  "shopping_title": "Shopping",
+  "shopping_count_lists": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "list",
+        "countPlural=*": "lists"
+      }
+    }
+  ],
+  "shopping_nothing_to_get_yet": "Nothing to get yet",
+  "shopping_count_to_get": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "to get",
+        "countPlural=*": "to get"
+      }
+    }
+  ],
+  "shopping_see_all": "See all",
+  "shopping_nothing_running_low": "Nothing running low for {list} right now.",
+  "shopping_browse_past_buys": "Browse past buys",
+  "shopping_start_first_list": "Start your first list",
+  "shopping_start_first_list_hint": "Pick one to begin, or type a name in the field below.",
+  "chores_done_toast": "{name} is done",
+  "chores_skipped_toast": "{name} skipped",
+  "chores_moved_toast": "{name} moved to tomorrow",
+  "chores_next_due_when": "Next due {when}, {date}",
+  "chores_next_due": "Next due {date}",
+  "chores_deleted_toast": "{name} deleted",
+  "chores_cleared_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} chore cleared",
+        "countPlural=*": "{count} chores cleared"
+      }
+    }
+  ],
+  "chores_every_week": "Every week",
+  "chores_every_day": "Every day",
+  "chores_every_n_days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Every {count} day",
+        "countPlural=*": "Every {count} days"
+      }
+    }
+  ],
+  "chores_every_n_weeks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Every {count} week",
+        "countPlural=*": "Every {count} weeks"
+      }
+    }
+  ],
+  "chores_monthly_on": "Monthly on the {day}",
+  "chores_every_weekdays": "Every {days}",
+  "chores_every_other_weekdays": "Every other {days}",
+  "chores_every_n_weeks_on": "Every {count} weeks on {days}",
+  "chores_last_day": "last day",
+  "chores_move_failed": "Couldn't move that. Check your connection and try again.",
+  "chores_undo_failed": "Couldn't undo that. Try again.",
+  "chores_a_chore": "a chore",
+  "chores_change_marked_done": "Marked {name} done",
+  "chores_mark_failed": "Couldn't mark that done. Check your connection and try again.",
+  "chores_change_skipped": "Skipped {name}",
+  "chores_change_put_off": "Put off {name}",
+  "chores_change_added": "Added {name}",
+  "chores_change_changed": "Changed {name}",
+  "chores_save_failed": "Couldn't save the chore. Check your connection and try again.",
+  "chores_change_deleted": "Deleted a chore",
+  "chores_change_cleared": "Cleared done chores",
+  "chores_month_day": [
+    {
+      "declarations": ["input day", "local dayOrdinal = day: plural type=ordinal"],
+      "selectors": ["dayOrdinal"],
+      "match": {
+        "dayOrdinal=one": "{day}st",
+        "dayOrdinal=two": "{day}nd",
+        "dayOrdinal=few": "{day}rd",
+        "dayOrdinal=*": "{day}th"
+      }
+    }
+  ],
+  "chores_repeat_once": "Once",
+  "chores_repeat_daily": "Daily",
+  "chores_repeat_weekly": "Weekly",
+  "chores_repeat_custom": "Custom",
+  "chores_repeat_fixed": "On set days",
+  "chores_chore_label": "Chore",
+  "chores_name_placeholder": "Take out the bins",
+  "chores_repeats_legend": "Repeats",
+  "chores_every_label": "Every",
+  "chores_unit_days": "days",
+  "chores_unit_weeks": "weeks",
+  "chores_assigned_to": "Assigned to",
+  "chores_anyone": "Anyone",
+  "chores_name_missing": "Give the chore a name.",
+  "chores_due_missing": "Pick when it's next due.",
+  "chores_every_min_day": "Repeat at least every 1 day.",
+  "chores_every_min_week": "Repeat at least every 1 week.",
+  "chores_next_due_label": "Next due",
+  "chores_fixed_hint": "It stays on its days. Done early, it counts for the day it was due.",
+  "chores_due_label": "Due",
+  "chores_no_date": "No date",
+  "chores_assigned_to_name": "Assigned to {name}",
+  "chores_mark_done_named": "Mark {name} done",
+  "chores_mark_done_named_unsynced": "Mark {name} done, not synced yet",
+  "chores_done_by_you": "Done by you",
+  "chores_done_by_you_next": "Done by you · next due {when}",
+  "chores_done_by_when": "Done by {name} {when}",
+  "chores_done_when": "Done {when}",
+  "chores_change_named": "Change {name}",
+  "chores_change_chore": "Change chore",
+  "chores_eyebrow": "Chore · shared",
+  "chores_change_description": "Everyone in the household sees the change.",
+  "chores_save_changes": "Save changes",
+  "chores_delete_chore": "Delete chore",
+  "chores_sheet_description": "When it's due, who it's for, and who did it lately.",
+  "chores_someone_who_left": "Someone who left",
+  "chores_fact_repeat": "Repeat",
+  "chores_fact_last_done": "Last done",
+  "chores_not_yet": "Not yet",
+  "chores_mark_done": "Mark done",
+  "chores_done_today": "Done today",
+  "chores_marking_again": "Marking it again changes nothing",
+  "chores_skip_this_time": "Skip this time",
+  "chores_put_off": "Put off",
+  "chores_skip_hint": "Skipping goes in the history, so nobody has to tick it.",
+  "chores_put_off_hint": "Putting off only moves the date.",
+  "chores_history": "History",
+  "chores_newest_first": "Newest first",
+  "chores_not_done_yet": "Not done yet.",
+  "chores_history_skipped": "{name} skipped it.",
+  "chores_history_done": "{name} marked it done.",
+  "chores_when_done": "{date}, {time}",
+  "chores_group_upcoming": "Upcoming",
+  "chores_starter_bins": "Take out the bins",
+  "chores_starter_bathroom": "Clean the bathroom",
+  "chores_starter_hoover": "Hoover",
+  "chores_starter_plants": "Water the plants",
+  "chores_starter_sheets": "Change the sheets",
+  "chores_starter_cat": "Feed the cat",
+  "chores_title": "Chores",
+  "chores_filter_show": "Show",
+  "chores_filter_all": "All",
+  "chores_filter_mine": "Mine",
+  "chores_count_chores": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "chore",
+        "countPlural=*": "chores"
+      }
+    }
+  ],
+  "chores_nothing_due": "Nothing due",
+  "chores_count_overdue": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "overdue",
+        "countPlural=*": "overdue"
+      }
+    }
+  ],
+  "chores_count_today": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "today",
+        "countPlural=*": "today"
+      }
+    }
+  ],
+  "chores_count_upcoming": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "upcoming",
+        "countPlural=*": "upcoming"
+      }
+    }
+  ],
+  "chores_nothing_assigned": "Nothing assigned to you right now.",
+  "chores_nothing_to_do": "Nothing to do right now.",
+  "chores_all_done": "All done",
+  "chores_left": "{count} left",
+  "chores_done_heading": "Done",
+  "chores_clear_done": "Clear done",
+  "chores_clear_done_hint": "Clearing deletes them for everyone, after a moment to undo.",
+  "chores_first_chore": "Share the first chore",
+  "chores_first_chore_hint": "Tap one to add it for anyone, or type your own in the field below.",
+  "chores_how_often": "How often",
+  "chores_monthly": "Monthly",
+  "chores_on": "On",
+  "chores_every_other": "Every other",
+  "chores_every_n": "Every {count}",
+  "chores_on_the": "On the",
+  "chores_who": "Who",
+  "chores_today": "Today",
+  "chores_tomorrow": "Tomorrow",
+  "chores_add_chore": "Add chore",
+  "chores_or_on": "Or on",
+  "chores_first_due": "First due {date}.",
+  "chores_first_due_today": "First due today, {date}.",
+  "chores_every_ellipsis": "Every…",
+  "chores_fixed_summary": "{rule}, whenever it's done. {firstDue}",
+  "chores_rolling_summary": "{rule}, counted from the day it's marked done. {firstDue}",
+  "chores_fewer": "Fewer",
+  "chores_more": "More",
+  "chores_unit": "Unit",
+  "chores_unit_day": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "day",
+        "countPlural=*": "days"
+      }
+    }
+  ],
+  "chores_unit_week": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "week",
+        "countPlural=*": "weeks"
+      }
+    }
+  ],
+  "chores_will_see_it": "{names} will see it",
+  "chores_everyone_who_joins": "Everyone who joins will see it",
+  "chores_rolling_hint_day": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "After it's done, it's due again a day from that day.",
+        "countPlural=*": "After it's done, it's due again {count} days from that day."
+      }
+    }
+  ],
+  "chores_rolling_hint_week": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "After it's done, it's due again a week from that day.",
+        "countPlural=*": "After it's done, it's due again {count} weeks from that day."
+      }
+    }
+  ]
+}

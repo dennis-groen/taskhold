@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import { CaretLeftIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { DrawerClose, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
+import { m } from "@/paraglide/messages.js";
 
 /** A bottom sheet as wide as a page at most, centred on wide screens */
 export function SheetContent({ className, ...props }: ComponentProps<typeof DrawerContent>) {
@@ -41,7 +42,7 @@ export function SheetEyebrow({
   return (
     <div className={cn("flex items-center gap-1 pt-3 pr-3", back ? "pl-2" : "pl-5")}>
       {back && (
-        <DrawerClose aria-label="Back" className={SHEET_ICON_BUTTON}>
+        <DrawerClose aria-label={m.common_back()} className={SHEET_ICON_BUTTON}>
           <CaretLeftIcon weight="bold" className="size-5" />
         </DrawerClose>
       )}
@@ -51,7 +52,7 @@ export function SheetEyebrow({
       </p>
       {actions}
       {!back && (
-        <DrawerClose aria-label="Close" className={SHEET_ICON_BUTTON}>
+        <DrawerClose aria-label={m.common_close()} className={SHEET_ICON_BUTTON}>
           <XIcon weight="bold" className="size-5" />
         </DrawerClose>
       )}

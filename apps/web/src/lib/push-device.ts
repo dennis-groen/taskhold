@@ -1,6 +1,7 @@
 // This browser's Web Push subscription, which chore reminders use. Shared, so signing out can
 // remove it: whoever signs in next on this device shouldn't get someone else's reminders.
 import { api, parseResponse } from "./api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * What the reminders feature needs from a device's push: whether it can get notifications at all,
@@ -29,7 +30,7 @@ export const browserPushDevice: PushDevice = {
   subscription: currentPushSubscription,
   async subscribe(publicKey) {
     const registration = await pushRegistration();
-    if (!registration) throw new Error("This browser can't get notifications.");
+    if (!registration) throw new Error(m.push_unsupported());
     return registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: base64UrlToBytes(publicKey),

@@ -5,6 +5,7 @@ import { DrawerClose } from "@/components/ui/drawer";
 import { cn } from "cn";
 
 import type { UndoBar } from "../buy-again-sheet.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Bottom controls of the Buy again sheet: the transient "Added x · Undo" bar after quick-adding
@@ -46,7 +47,7 @@ export function BuyAgainFooter({
                 onClick={lastUndoBar.undo}
                 className="h-10 shrink-0 rounded-xl px-3 text-sm font-[750] text-[var(--toast-act)] outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-ring/80 active:scale-[0.95] motion-reduce:active:scale-100"
               >
-                Undo
+                {m.common_undo()}
               </button>
             </div>
           )}
@@ -70,7 +71,7 @@ export function BuyAgainFooter({
                   {openCount > 0 ? (
                     <>
                       <span className="shrink-0">
-                        Done ·{" "}
+                        {m.buy_again_done_prefix()}{" "}
                         <span
                           key={openCount}
                           className={cn(
@@ -81,10 +82,12 @@ export function BuyAgainFooter({
                           {openCount}
                         </span>
                       </span>
-                      <span className="min-w-0 truncate">on {listName}</span>
+                      <span className="min-w-0 truncate">
+                        {m.buy_again_done_on({ list: listName })}
+                      </span>
                     </>
                   ) : (
-                    "Done"
+                    m.common_done()
                   )}
                 </Button>
               }

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { categorize } from "../categories.ts";
+import { categorize, categoryName } from "../categories.ts";
 import { parseEntry, type Entry } from "../item-entry.ts";
 import { nextAmount, type Clash, type ClashChoice, type Outcome } from "../list-entry.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
@@ -23,6 +23,8 @@ import {
 import { listQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
+import { m } from "@/paraglide/messages.js";
+import { messageParts } from "@/lib/message-parts.tsx";
 
 /**
  * Shopping's part of the dock. On a list: Buy again chips over a field that adds straight to it,
@@ -84,10 +86,10 @@ function NewListField() {
   }
 
   return (
-    <DockForm onSubmit={submit} canSubmit={name.trim() !== ""} submitLabel="Make list">
+    <DockForm onSubmit={submit} canSubmit={name.trim() !== ""} submitLabel={m.shopping_make_list()}>
       <input
-        aria-label="New list"
-        placeholder="New list"
+        aria-label={m.shopping_new_list()}
+        placeholder={m.shopping_new_list()}
         value={name}
         onChange={(event) => setName(event.target.value)}
         maxLength={60}
@@ -190,12 +192,12 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
         <DockForm
           onSubmit={submit}
           canSubmit={Boolean(entry?.name)}
-          submitLabel={`Add to ${list.name}`}
+          submitLabel={m.shopping_add_to({ list: list.name })}
         >
           <input
             ref={inputRef}
-            aria-label={`Add to ${list.name}`}
-            placeholder={`Add to ${list.name}, e.g. "2 milk"`}
+            aria-label={m.shopping_add_to({ list: list.name })}
+            placeholder={m.shopping_add_to_placeholder({ list: list.name })}
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);
@@ -271,7 +273,11 @@ function BuyAgainButton({
   return (
     <button
       type="button"
-      aria-label={runningLowCount > 0 ? `Buy again, ${runningLowCount} running low` : "Buy again"}
+      aria-label={
+        runningLowCount > 0
+          ? m.shopping_buy_again_running_low({ count: runningLowCount })
+          : m.buy_again_title()
+      }
       onMouseDown={keepFocus}
       onClick={onOpen}
       className="flex h-10 shrink-0 items-center gap-1 rounded-[14px] px-2.5 text-sm font-[750] text-area-fg outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-area-tint/70 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.94] motion-reduce:active:scale-100"
@@ -299,13 +305,16 @@ function Preview({ entry }: { entry: Entry }) {
       aria-live="polite"
       className={cn(CARD, "flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground")}
     >
-      Adds <Tag>{entry.name}</Tag>
-      {entry.quantity && (
-        <>
-          · <Tag>{entry.quantity}</Tag>
-        </>
-      )}
-      to <Tag>{categorize(entry.name)}</Tag>
+      {entry.quantity
+        ? messageParts(m.shopping_preview_amount, {
+            name: <Tag>{entry.name}</Tag>,
+            quantity: <Tag>{entry.quantity}</Tag>,
+            category: <Tag>{categoryName(categorize(entry.name))}</Tag>,
+          })
+        : messageParts(m.shopping_preview, {
+            name: <Tag>{entry.name}</Tag>,
+            category: <Tag>{categoryName(categorize(entry.name))}</Tag>,
+          })}
     </p>
   );
 }
@@ -333,22 +342,22 @@ function ClashCard({
 }) {
   const ticker = item.checkedBy
     ? item.checkedBy.id === viewerId
-      ? "You"
+      ? m.person_you()
       : firstName(item.checkedBy.name)
-    : "Someone";
+    : m.shopping_someone();
 
   return (
     <output className={cn(CARD, "block")}>
       <p className="flex items-start gap-2">
         <InfoIcon aria-hidden weight="bold" className="mt-0.5 size-4 shrink-0 text-area-fg" />
         <span className="min-w-0">
-          <b className="font-[700]">{item.name} is already on the list</b>
+          <b className="font-[700]">{m.shopping_clash_title({ name: item.name })}</b>
           <span className="block text-[0.8125rem] text-muted-foreground">
             {item.checked
-              ? `${ticker} ticked it. Untick it to get it again.`
+              ? m.shopping_clash_ticked({ name: ticker })
               : item.quantity
-                ? `Waiting, ${item.quantity}.`
-                : "Still waiting to be bought."}
+                ? m.shopping_clash_waiting_amount({ quantity: item.quantity })
+                : m.shopping_clash_waiting()}
           </span>
         </span>
       </p>
@@ -360,7 +369,7 @@ function ClashCard({
             onClick={() => onSettle("untick")}
             className="h-9 flex-1"
           >
-            Untick {item.name}
+            {m.shopping_untick({ name: item.name })}
           </Button>
         ) : (
           nextQuantity && (
@@ -370,7 +379,7 @@ function ClashCard({
               onClick={() => onSettle("set-amount")}
               className="h-9 flex-1"
             >
-              Make it {nextQuantity}
+              {m.shopping_make_it({ quantity: nextQuantity })}
             </Button>
           )
         )}
@@ -381,7 +390,7 @@ function ClashCard({
           onClick={() => onSettle("add-another")}
           className="h-9 flex-1"
         >
-          Add a new row
+          {m.shopping_add_new_row()}
         </Button>
       </div>
     </output>
