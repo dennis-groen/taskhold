@@ -142,7 +142,7 @@ export function HouseholdShell({
         className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar px-3 pt-7 pb-5 lg:flex"
       >
         <Wordmark className="px-3" />
-        {/* Padded out into the rail's own padding, so the scroller doesn't clip focus rings */}
+        {/* Padded so the scroller doesn't clip focus rings: sideways into the rail's padding, above out of mt */}
         <ul className="-mx-1 mt-5 flex flex-col gap-0.5 overflow-y-auto px-1 py-1">
           {NAV.map((item) => (
             <li key={item.label}>

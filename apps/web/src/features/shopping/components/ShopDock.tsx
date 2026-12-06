@@ -176,14 +176,14 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
           }}
         />
 
-        {/* The chip row's room for focus rings must stay inside the Fold, which clips */}
+        {/* Takes back the chip row's py-1 from the spacing, keeping its rings inside the Fold, which clips */}
         <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "-mt-1 mb-0.5")}>
           <BuyAgainChips
             chips={chipRow.chips}
             label={chipRow.label}
             onTap={tapChip}
             toggles={chipRow.toggles}
-            className="my-0 px-1"
+            className="px-1"
           />
         </Fold>
 
