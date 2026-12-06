@@ -26,7 +26,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 
 ## Cloud sessions
 
-The cloud environment's setup script installs Node 26 and pnpm, starts Postgres without Docker (so skip `pnpm db:up`), writes `apps/api/.env` with `DEMO_MODE=true`, and sets `CHROMIUM_PATH` for the browser tests and `pnpm screenshots`. Docker isn't there, so `pnpm test:e2e` can't run. In development a demo isn't limited per address, so start as many as checking a change needs
+The cloud environment's setup script installs Node 26, pnpm and Postgres (without Docker, so skip `pnpm db:up`) and writes `apps/api/.env` with `DEMO_MODE=true`. The SessionStart hook (`.claude/hooks/session-start.sh`) puts Node 26 on `PATH`, sets `CHROMIUM_PATH` for the browser tests and `pnpm screenshots`, and starts Postgres if it isn't running. Docker isn't there, so `pnpm test:e2e` can't run. In development a demo isn't limited per address, so start as many as checking a change needs
 
 ## Layout
 
