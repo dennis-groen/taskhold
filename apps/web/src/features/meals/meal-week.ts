@@ -1,6 +1,7 @@
 // The week the meals page shows: Monday to Sunday, whatever the device's region. Days are
 // "YYYY-MM-DD" strings, as the API sends them.
 import { shortDate } from "@/lib/dates.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** The Monday of the week `day` is in */
 export function weekOf(day: string): string {
@@ -39,11 +40,13 @@ export function shownWeek(
  * week, "Plan lunch for Mon 7 Dec" in another, and "Change …" when the day has a meal
  */
 export function planLabel(day: string, today: string, planned: boolean): string {
-  const verb = planned ? "Change" : "Plan";
-  if (day === today) return `${verb} today's lunch`;
-  if (weekOf(day) !== weekOf(today)) return `${verb} lunch for ${shortDate(day)}`;
+  if (day === today) return planned ? m.meals_change_today() : m.meals_plan_today();
+  if (weekOf(day) !== weekOf(today)) {
+    const date = shortDate(day);
+    return planned ? m.meals_change_for({ date }) : m.meals_plan_for({ date });
+  }
   const weekday = Temporal.PlainDate.from(day).toLocaleString("en-GB", { weekday: "long" });
-  return `${verb} ${weekday}'s lunch`;
+  return planned ? m.meals_change_weekday({ weekday }) : m.meals_plan_weekday({ weekday });
 }
 
 /** How far either side of today lunches are kept and can be planned (the API's limit too) */

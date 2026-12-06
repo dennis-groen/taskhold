@@ -4,6 +4,7 @@ import { firstName } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import type { Cook, Meal } from "../meals.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * One day's lunch in the week: the day, what's planned, and who's cooking. Tapping it opens the
@@ -63,13 +64,13 @@ export function DayRow({
               {meal.name}
             </span>
           ) : (
-            <span className="block text-[0.9375rem] text-muted-foreground">Nothing planned</span>
+            <span className="block text-[0.9375rem] text-muted-foreground">
+              {m.meals_nothing_planned()}
+            </span>
           )}
           {meal && meal.ingredients.length > 0 && (
             <span className="block truncate text-[0.8125rem] text-muted-foreground">
-              {meal.ingredients.length === 1
-                ? "1 ingredient"
-                : `${meal.ingredients.length} ingredients`}
+              {m.meals_ingredient_count({ count: meal.ingredients.length })}
             </span>
           )}
         </span>
@@ -105,9 +106,15 @@ function dayLabel({
     month: "long",
   });
   const count = meal?.ingredients.length ?? 0;
-  const ingredients = count === 0 ? "" : count === 1 ? ", 1 ingredient" : `, ${count} ingredients`;
-  const what = meal ? `${meal.name}${ingredients}` : "nothing planned";
-  return `${date}${past ? ", past" : ""}: ${what}${cook ? `, ${cook.name} cooking` : ""}`;
+  const what = !meal
+    ? m.meals_label_nothing()
+    : count === 0
+      ? meal.name
+      : m.meals_label_ingredients({ name: meal.name, count });
+  const when = past ? m.meals_label_past({ date }) : date;
+  return cook
+    ? m.meals_label_cooking({ day: when, what, cook: cook.name })
+    : m.meals_label({ day: when, what });
 }
 
 /** The weekday over the date's number, with today's number in a circle */

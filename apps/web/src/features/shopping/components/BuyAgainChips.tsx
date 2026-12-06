@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 import type { BuyAgainChip } from "../buy-again-chips.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * Past buys as 44px chips, in one scrolling row or wrapped. What a tap does is the caller's (see
@@ -99,7 +100,11 @@ export function BuyAgainChips({
             variant="chip"
             // One fixed name; "pressed" alone says it's been added (a changing name would contradict it)
             aria-pressed={toggles ? added : undefined}
-            aria-label={quantity ? `Add ${quantity} ${name}` : `Add ${name}`}
+            aria-label={
+              quantity
+                ? m.buy_again_add_amount_named({ quantity, name })
+                : m.buy_again_add_named({ name })
+            }
             onMouseDown={(event) => event.preventDefault()}
             // Focus alone doesn't scroll a half-hidden chip in; scroll-px-4 keeps it clear of the fade
             onFocus={(event) =>

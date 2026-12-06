@@ -817,5 +817,205 @@
         "countPlural=*": "After it's done, it's due again {count} weeks from that day."
       }
     }
-  ]
+  ],
+  "meals_instead_of": "{name} instead of {replaced}",
+  "meals_lunch": "Lunch",
+  "meals_moved_to": "{name} moved to {day}",
+  "meals_day_cleared": "{day} cleared",
+  "meals_forgotten": "{name} forgotten",
+  "meals_forgotten_detail": "It's out of Cook again. Planning it again brings it back.",
+  "meals_name_missing": "Write what you're eating.",
+  "meals_name_too_long": "Keep it under 60 characters.",
+  "meals_name_taken": "There's already a meal called {name}.",
+  "meals_too_many_ingredients": "Keep it to {count} ingredients.",
+  "meals_ingredient_too_long": "Keep each ingredient under 100 characters.",
+  "meals_note_too_long": "Keep the note under 500 characters.",
+  "meals_plan_today": "Plan today's lunch",
+  "meals_change_today": "Change today's lunch",
+  "meals_plan_for": "Plan lunch for {date}",
+  "meals_change_for": "Change lunch for {date}",
+  "meals_plan_weekday": "Plan {weekday}'s lunch",
+  "meals_change_weekday": "Change {weekday}'s lunch",
+  "meals_a_meal": "a meal",
+  "meals_change_moved": "Moved {name}",
+  "meals_change_planned": "Planned {name}",
+  "meals_change_cook": "Made {name} the cook",
+  "meals_change_no_cook": "Took off the cook",
+  "meals_change_cleared": "Cleared a day",
+  "meals_change_changed": "Changed {name}",
+  "meals_change_forgot": "Forgot {name}",
+  "meals_nothing_planned": "Nothing planned",
+  "meals_change_named": "Change {name}",
+  "meals_change_meal": "Change meal",
+  "meals_eyebrow": "Lunch · {day}",
+  "meals_today": "Today",
+  "meals_change_description": "Changes show on every day it's planned.",
+  "meals_lunch_on": "Lunch on {date}",
+  "meals_whos_cooking": "Who's cooking",
+  "meals_nobody_yet": "Nobody yet",
+  "meals_ingredients": "Ingredients",
+  "meals_no_ingredients": "No ingredients yet. Add them to send them to a shopping list in one tap.",
+  "meals_add_ingredients": "Add ingredients",
+  "meals_send_to_list": "Send to list",
+  "meals_which_list": "Which list?",
+  "meals_make_list_first": "Make a shopping list first to send these to it.",
+  "meals_note": "Note",
+  "meals_move_to": "Move to",
+  "meals_move_to_prefix": "Move to ",
+  "meals_planned_here": ", planned here",
+  "meals_swapping_with": ", swapping with {name}",
+  "meals_dot_hint": "Days with a dot have a meal. Moving there swaps the two.",
+  "meals_clear_day": "Clear {day}",
+  "meals_forget": "Forget {name}",
+  "meals_forget_hint": "Takes it out of Cook again. The days it's planned stay.",
+  "meals_opens_new_tab": " (opens in a new tab)",
+  "meals_meal_label": "Meal",
+  "meals_ingredients_label": "Ingredients, one per line",
+  "meals_ingredients_placeholder": "2 onions\n500 g minced beef\nLasagne sheets",
+  "meals_note_label": "Note or link",
+  "meals_note_placeholder": "Grandma's recipe, or a link to one",
+  "meals_changes_every_day": "Changes show on every day {name} is planned.",
+  "meals_save_changes": "Save changes",
+  "meals_title": "Meals",
+  "meals_planned_of_7": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "of 7 lunches planned",
+        "countPlural=*": "of 7 lunches planned"
+      }
+    }
+  ],
+  "meals_weeks": "Weeks",
+  "meals_week_before": "Week before",
+  "meals_back_to_this_week": "Back to this week",
+  "meals_week_after": "Week after",
+  "meals_lunches": "Lunches",
+  "meals_nothing_planned_yet": "Nothing planned yet. Tap a day to plan its lunch.",
+  "meals_this_week": "This week",
+  "meals_next_week": "Next week",
+  "meals_last_week": "Last week",
+  "meals_cook_again": "Cook again",
+  "meals_type_to_find": "Type to find the others.",
+  "meals_cook_again_hint": "Meals you plan come back here as Cook again, to plan them with one tap.",
+  "meals_or_write_new": "Or write a new one",
+  "meals_write_meal": "Write a meal",
+  "meals_plan": "Plan",
+  "shopping_item_removed": "{name} removed",
+  "meals_ingredient_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 ingredient",
+        "countPlural=*": "{count} ingredients"
+      }
+    }
+  ],
+  "meals_replacing": "Instead of {name}, which is planned now.",
+  "meals_pick_or_write": "Pick a meal you've had, or write a new one.",
+  "todos_name_missing": "Write what you need to do.",
+  "todos_todo": "To-do",
+  "todos_name_placeholder": "Call the dentist",
+  "todos_due": "Due",
+  "todos_notes": "Notes",
+  "todos_none": "None",
+  "todos_or_on": "Or on",
+  "todos_notes_placeholder": "A phone number, an address, what to ask",
+  "todos_only_you_will_see": "Only you will see it",
+  "todos_add": "Add to-do",
+  "todos_not_synced": ", not synced yet",
+  "todos_change_named": "Change {name}",
+  "todos_change_todo": "Change to-do",
+  "todos_eyebrow": "To-do · only you",
+  "todos_only_you_can_see": "Only you can see this.",
+  "todos_save_changes": "Save changes",
+  "todos_mark_not_done": "Mark not done",
+  "todos_mark_done": "Mark done",
+  "todos_move_to_chores": "Move to chores",
+  "todos_move_hint": "It becomes a one-off chore for anyone in the household.",
+  "todos_move_hint_notes": " Notes aren't shared: they're deleted with the to-do.",
+  "todos_delete": "Delete to-do",
+  "todos_due_today": "Due today",
+  "todos_was_due_yesterday": "Was due yesterday",
+  "todos_due_tomorrow": "Due tomorrow",
+  "todos_due_on": "Due {date}",
+  "todos_title": "To-dos",
+  "todos_only_you": "Only you",
+  "todos_count_open": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "open",
+        "countPlural=*": "open"
+      }
+    }
+  ],
+  "todos_count_overdue": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "overdue",
+        "countPlural=*": "overdue"
+      }
+    }
+  ],
+  "todos_count_done": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "done",
+        "countPlural=*": "done"
+      }
+    }
+  ],
+  "todos_nothing_left": "Nothing left to do.",
+  "todos_nothing_yet": "Nothing here yet. Jot down something you need to do, like Renew passport.",
+  "todos_clear_done": "Clear done",
+  "todos_clear_hint": "Clearing deletes them for good, after a moment to undo.",
+  "todos_deleted": "{name} deleted",
+  "todos_moved_to_chores": "Moved to Chores",
+  "todos_view": "View",
+  "todos_shared_now": "{name} is shared with everyone now.",
+  "todos_shared_now_notes": "{name} is shared with everyone now. Its notes were deleted.",
+  "todos_a_todo": "a to-do",
+  "todos_change_changed": "Changed {name}",
+  "todos_change_ticked": "Ticked {name}",
+  "todos_change_unticked": "Unticked {name}",
+  "todos_change_added": "Added {name}",
+  "todos_save_failed": "Couldn't save the to-do. Check your connection and try again.",
+  "todos_change_deleted": "Deleted a to-do",
+  "todos_change_moved": "Moved {name} to Chores",
+  "todos_move_failed": "Couldn't move it to chores. Try again.",
+  "todos_change_cleared": "Cleared done to-dos",
+  "meals_label_past": "{date}, past",
+  "meals_label_ingredients": [
+    {
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name}, 1 ingredient",
+        "countPlural=*": "{name}, {count} ingredients"
+      }
+    }
+  ],
+  "meals_label_nothing": "nothing planned",
+  "meals_label": "{day}: {what}",
+  "meals_label_cooking": "{day}: {what}, {cook} cooking",
+  "todos_cleared": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 to-do cleared",
+        "countPlural=*": "{count} to-dos cleared"
+      }
+    }
+  ],
+  "buy_again_add_named": "Add {name}",
+  "buy_again_add_amount_named": "Add {quantity} {name}"
 }

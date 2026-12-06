@@ -13,6 +13,7 @@ import {
   type TodoInput,
 } from "./todos.api.ts";
 import { todosQuery } from "./todos.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type TodoChanges = Partial<TodoInput> & { id: string; done?: boolean };
 
@@ -25,8 +26,9 @@ const update = {
   send: ({ id, ...changes }: TodoChanges) => updateTodo(id, changes),
   target: theTodos,
   describe: ({ id, done }: TodoChanges, todos: Todo[] | undefined) => {
-    const name = todos?.find((todo) => todo.id === id)?.name ?? "a to-do";
-    return done === undefined ? `Changed ${name}` : `${done ? "Ticked" : "Unticked"} ${name}`;
+    const name = todos?.find((todo) => todo.id === id)?.name ?? m.todos_a_todo();
+    if (done === undefined) return m.todos_change_changed({ name });
+    return done ? m.todos_change_ticked({ name }) : m.todos_change_unticked({ name });
   },
   apply: (list: Todo[], { id, ...changes }: TodoChanges) =>
     list.map((todo) =>
@@ -63,7 +65,7 @@ export const todoChanges = {
     ordered: true,
     send: (input: TodoInput & { id: string }) => createTodo(input),
     target: theTodos,
-    describe: ({ name }) => `Added ${name}`,
+    describe: ({ name }) => m.todos_change_added({ name }),
     apply: (list, input) => [
       ...list,
       { ...input, done: false, doneAt: null, createdAt: Temporal.Now.instant().toString() },
@@ -75,7 +77,7 @@ export const todoChanges = {
   // notice; the key is kept, as phones may still have edits waiting under it.
   edit: defineChange("todos", "edit", {
     ...update,
-    failure: "Couldn't save the to-do. Check your connection and try again.",
+    failure: m.todos_save_failed(),
   }),
 
   // A second delete fails, as the to-do is gone
@@ -84,7 +86,7 @@ export const todoChanges = {
     ordered: true,
     send: (id: string) => deleteTodo(id),
     target: theTodos,
-    describe: () => "Deleted a to-do",
+    describe: () => m.todos_change_deleted(),
     apply: (list, id) => list.filter((todo) => todo.id !== id),
     undo: {
       by: restore,
@@ -103,9 +105,11 @@ export const todoChanges = {
     send: (id: string) => moveToChores(id),
     target: theTodos,
     describe: (id, todos) =>
-      `Moved ${todos?.find((todo) => todo.id === id)?.name ?? "a to-do"} to Chores`,
+      m.todos_change_moved({
+        name: todos?.find((todo) => todo.id === id)?.name ?? m.todos_a_todo(),
+      }),
     apply: (list, id) => list.filter((todo) => todo.id !== id),
-    failure: "Couldn't move it to chores. Try again.",
+    failure: m.todos_move_failed(),
   }),
 
   clearDone: defineChange("todos", "clear-done", {
@@ -113,7 +117,7 @@ export const todoChanges = {
     ordered: true,
     send: (_vars: null) => clearDoneTodos(),
     target: theTodos,
-    describe: () => "Cleared done to-dos",
+    describe: () => m.todos_change_cleared(),
     apply: (list) => list.filter((todo) => !todo.done),
     undo: {
       by: restore,

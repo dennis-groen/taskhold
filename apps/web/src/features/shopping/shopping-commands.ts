@@ -57,7 +57,7 @@ export function listCommands(
         queryClient,
         shoppingChanges.remove,
         { listId, itemId },
-        { message: `${item.name} removed` },
+        { message: m.shopping_item_removed({ name: item.name }) },
       );
     },
     clearChecked: () => {

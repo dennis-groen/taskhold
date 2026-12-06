@@ -11,6 +11,7 @@ import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { useTodos } from "../todos.hooks.ts";
+import { m } from "@/paraglide/messages.js";
 
 type Open = "due" | "notes" | null;
 
@@ -42,7 +43,7 @@ export function NewTodoForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      errors.show({ field: "name", message: "Write what you need to do." }, nameRef.current);
+      errors.show({ field: "name", message: m.todos_name_missing() }, nameRef.current);
       return;
     }
     // Shows in the list straight away; a failure shows as a notice
@@ -54,8 +55,8 @@ export function NewTodoForm({
     <form noValidate onSubmit={submit} className={cn(SHEET_BODY, "pt-3")}>
       <BigTitleInput
         ref={nameRef}
-        aria-label="To-do"
-        placeholder="Call the dentist"
+        aria-label={m.todos_todo()}
+        placeholder={m.todos_name_placeholder()}
         value={name}
         onChange={(event) => {
           onNameChange(event.target.value);
@@ -69,16 +70,16 @@ export function NewTodoForm({
       <div className="mt-4 flex gap-2">
         <Tile
           icon={<CalendarBlankIcon aria-hidden weight="bold" className="size-4" />}
-          label="Due"
-          value={dueOn ? (rowDueLabel(dueOn, today) ?? "Today") : "No date"}
+          label={m.todos_due()}
+          value={dueOn ? (rowDueLabel(dueOn, today) ?? m.due_group_today()) : m.due_group_anytime()}
           open={open === "due"}
           onClick={() => setOpen((current) => (current === "due" ? null : "due"))}
           controls={ids.due}
         />
         <Tile
           icon={<NoteIcon aria-hidden weight="bold" className="size-4" />}
-          label="Notes"
-          value={notes.trim() ? notes.trim() : "None"}
+          label={m.todos_notes()}
+          value={notes.trim() ? notes.trim() : m.todos_none()}
           open={open === "notes"}
           onClick={() => setOpen((current) => (current === "notes" ? null : "notes"))}
           controls={ids.notes}
@@ -88,14 +89,14 @@ export function NewTodoForm({
       {open === "due" && (
         <div id={ids.due} className="mt-3 border-t border-border pt-4">
           <Choices
-            label="Due"
+            label={m.todos_due()}
             value={
               dueOn === today ? "today" : dueOn === tomorrow ? "tomorrow" : dueOn ? "on" : "none"
             }
             options={[
-              { value: "none", label: "No date" },
-              { value: "today", label: "Today" },
-              { value: "tomorrow", label: "Tomorrow" },
+              { value: "none", label: m.due_group_anytime() },
+              { value: "today", label: m.due_group_today() },
+              { value: "tomorrow", label: m.row_due_tomorrow() },
             ]}
             onChange={(choice) => {
               setDueOn(choice === "today" ? today : choice === "tomorrow" ? tomorrow : null);
@@ -103,7 +104,7 @@ export function NewTodoForm({
             }}
           />
           <label className="mt-3 flex items-center gap-3 text-sm font-[650] text-muted-foreground">
-            Or on
+            {m.todos_or_on()}
             <input
               type="date"
               value={dueOn ?? ""}
@@ -117,8 +118,8 @@ export function NewTodoForm({
       {open === "notes" && (
         <div id={ids.notes} className="mt-3 border-t border-border pt-4">
           <Textarea
-            aria-label="Notes"
-            placeholder="A phone number, an address, what to ask"
+            aria-label={m.todos_notes()}
+            placeholder={m.todos_notes_placeholder()}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             maxLength={1000}
@@ -131,14 +132,14 @@ export function NewTodoForm({
       <div className="mt-5 flex items-center gap-3">
         <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-[600] text-muted-foreground">
           <LockIcon aria-hidden weight="bold" className="size-4 shrink-0" />
-          Only you will see it
+          {m.todos_only_you_will_see()}
         </span>
         <Button
           type="submit"
           size="xl"
           className="shrink-0 rounded-2xl bg-foreground px-6 text-background hover:bg-foreground/90"
         >
-          Add to-do
+          {m.todos_add()}
         </Button>
       </div>
     </form>

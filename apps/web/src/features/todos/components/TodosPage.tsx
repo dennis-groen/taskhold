@@ -12,6 +12,7 @@ import { TodoRow } from "./TodoRow.tsx";
 import { TodoSheet } from "./TodoSheet.tsx";
 import { usePendingTickIds, useTodos } from "../todos.hooks.ts";
 import type { Todo } from "../todos.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * The viewer's private to-dos, grouped by when they're due. Square ticks and the "Only you" pill
@@ -31,6 +32,7 @@ export function TodosPage() {
   const overdue = todos.filter(
     (todo) => !todo.done && dueGroup(todo.dueOn, today) === "overdue",
   ).length;
+  const waiting = todos.filter((todo) => !todo.done).length;
 
   const row = (todo: Todo) => (
     <TodoRow
@@ -50,27 +52,29 @@ export function TodosPage() {
   return (
     <>
       <AreaHeader
-        title="To-dos"
+        title={m.todos_title()}
         right={
           <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white pr-3 pl-[9px] text-[0.8125rem] font-[650] whitespace-nowrap text-[#18191c] dark:bg-background dark:text-foreground">
             <LockIcon aria-hidden weight="bold" className="size-4" />
-            Only you
+            {m.todos_only_you()}
           </span>
         }
         meta={
           <>
-            <Count value={todos.filter((todo) => !todo.done).length}>open</Count>
-            {overdue > 0 && <Count value={overdue}>overdue</Count>}
-            <Count value={todos.length - todos.filter((todo) => !todo.done).length}>done</Count>
+            <Count value={waiting}>{m.todos_count_open({ count: waiting })}</Count>
+            {overdue > 0 && (
+              <Count value={overdue}>{m.todos_count_overdue({ count: overdue })}</Count>
+            )}
+            <Count value={todos.length - waiting}>
+              {m.todos_count_done({ count: todos.length - waiting })}
+            </Count>
           </>
         }
       />
 
       {open.length === 0 && (
         <EmptyState className="mt-6" icon={done.length > 0 ? CheckCircleIcon : NotePencilIcon}>
-          {done.length > 0
-            ? "Nothing left to do."
-            : "Nothing here yet. Jot down something you need to do, like Renew passport."}
+          {done.length > 0 ? m.todos_nothing_left() : m.todos_nothing_yet()}
         </EmptyState>
       )}
 
@@ -99,19 +103,17 @@ export function TodosPage() {
       {done.length > 0 && (
         <section aria-labelledby="todos-done" className="-mx-4 mt-2 sm:-mx-6 lg:mx-0">
           <h2 id="todos-done" className="flex items-center justify-between px-5 pt-4 pb-1">
-            <span className="text-sm font-[750]">Done</span>
+            <span className="text-sm font-[750]">{m.common_done()}</span>
             <button
               type="button"
               onClick={clearDone}
               className="-my-3 -mr-2 min-h-11 rounded-lg px-2 text-sm font-[750] text-area-fg outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
             >
-              Clear done
+              {m.todos_clear_done()}
             </button>
           </h2>
           <ul>{done.map(row)}</ul>
-          <p className="px-5 pt-2 text-[0.8125rem] text-muted-foreground">
-            Clearing deletes them for good, after a moment to undo.
-          </p>
+          <p className="px-5 pt-2 text-[0.8125rem] text-muted-foreground">{m.todos_clear_hint()}</p>
         </section>
       )}
 

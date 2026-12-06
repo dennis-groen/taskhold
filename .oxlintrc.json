@@ -435,7 +435,9 @@
         "apps/web/src/components/ui/**",
         "apps/web/src/**/*.test.ts",
         "apps/web/src/**/*.test.tsx",
-        "apps/web/src/features/shopping/grocery-words.ts"
+        "apps/web/src/features/shopping/grocery-words.ts",
+        // Category ids, stored as they are; categoryName() gives the words
+        "apps/web/src/features/shopping/categories.ts"
       ],
       "rules": {
         "local/no-hardcoded-text": "off"

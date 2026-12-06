@@ -9,6 +9,7 @@ import { shortDate } from "@/lib/dates.ts";
 
 import { usePlanning } from "../meals.hooks.ts";
 import { planLabel, weekOf } from "../meal-week.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** Most Cook again chips shown at once */
 const MAX_CHIPS = 8;
@@ -58,20 +59,18 @@ export function PlanSheet({
       {/* With Cook again to tap, the keyboard would only push the chips away */}
       <SheetContent initialFocus={shown.length > 0 ? undefined : nameRef}>
         <SheetEyebrow icon={ForkKnifeIcon}>
-          Lunch · {day === today ? "Today" : shortDate(day)}
+          {m.meals_eyebrow({ day: day === today ? m.meals_today() : shortDate(day) })}
         </SheetEyebrow>
         <div className={SHEET_BODY}>
           <DrawerTitle className="sr-only">{planLabel(day, today, replacing !== null)}</DrawerTitle>
           <DrawerDescription
             className={replacing ? "mb-3 text-sm text-muted-foreground" : "sr-only"}
           >
-            {replacing
-              ? `Instead of ${replacing}, which is planned now.`
-              : "Pick a meal you've had, or write a new one."}
+            {replacing ? m.meals_replacing({ name: replacing }) : m.meals_pick_or_write()}
           </DrawerDescription>
           {shown.length > 0 ? (
             <fieldset className="mb-3">
-              <legend className="mb-2 text-sm font-[750]">Cook again</legend>
+              <legend className="mb-2 text-sm font-[750]">{m.meals_cook_again()}</legend>
               <div className="flex flex-wrap gap-2">
                 {shown.map((meal) => (
                   <Button key={meal.id} variant="chip" onClick={() => planWith(meal.name)}>
@@ -81,14 +80,14 @@ export function PlanSheet({
               </div>
               {suggestions.length > shown.length && (
                 <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-                  Type to find the others.
+                  {m.meals_type_to_find()}
                 </p>
               )}
             </fieldset>
           ) : (
             !typed && (
               <p className="mb-3 text-[0.8125rem] text-muted-foreground">
-                Meals you plan come back here as Cook again, to plan them with one tap.
+                {m.meals_cook_again_hint()}
               </p>
             )
           )}
@@ -102,8 +101,8 @@ export function PlanSheet({
           >
             <Input
               ref={nameRef}
-              aria-label="Meal"
-              placeholder={shown.length > 0 ? "Or write a new one" : "Write a meal"}
+              aria-label={m.meals_meal_label()}
+              placeholder={shown.length > 0 ? m.meals_or_write_new() : m.meals_write_meal()}
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               maxLength={60}
@@ -112,7 +111,7 @@ export function PlanSheet({
               className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base md:text-base"
             />
             <Button type="submit" size="xl" disabled={!typed.trim()}>
-              Plan
+              {m.meals_plan()}
             </Button>
           </form>
         </div>

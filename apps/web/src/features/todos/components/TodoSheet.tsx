@@ -17,6 +17,7 @@ import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 
 import type { Todo, TodoInput } from "../todos.api.ts";
 import { TodoForm } from "./TodoForm.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * A to-do, read first: its title and notes, Mark done under the thumb, then moving it to the
@@ -92,7 +93,7 @@ function SheetBody({
           !editing && (
             <button
               type="button"
-              aria-label={`Change ${todo.name}`}
+              aria-label={m.todos_change_named({ name: todo.name })}
               onClick={(event) => {
                 // The pencil goes away, so focus moves into the form that takes its place
                 const openedBy = openedByOf(event);
@@ -106,16 +107,16 @@ function SheetBody({
           )
         }
       >
-        {editing ? "Change to-do" : "To-do · only you"}
+        {editing ? m.todos_change_todo() : m.todos_eyebrow()}
       </SheetEyebrow>
 
       {editing ? (
         <div className={cn("overflow-y-auto", SHEET_BODY)}>
-          <DrawerTitle className="sr-only">Change {todo.name}</DrawerTitle>
-          <DrawerDescription className="sr-only">Only you can see this.</DrawerDescription>
+          <DrawerTitle className="sr-only">{m.todos_change_named({ name: todo.name })}</DrawerTitle>
+          <DrawerDescription className="sr-only">{m.todos_only_you_can_see()}</DrawerDescription>
           <TodoForm
             initial={{ name: todo.name, notes: todo.notes, dueOn: todo.dueOn }}
-            submitLabel="Save changes"
+            submitLabel={m.todos_save_changes()}
             formRef={formRef}
             onSubmit={(input) => {
               onSave(input);
@@ -134,7 +135,7 @@ function SheetBody({
                 {dueLine(todo.dueOn, today)}
               </span>
             ) : (
-              "Only you can see this."
+              m.todos_only_you_can_see()
             )}
           </DrawerDescription>
           {todo.notes && (
@@ -152,7 +153,7 @@ function SheetBody({
             }}
           >
             <CheckIcon weight="bold" aria-hidden className="size-5" />
-            {todo.done ? "Mark not done" : "Mark done"}
+            {todo.done ? m.todos_mark_not_done() : m.todos_mark_done()}
           </Button>
 
           <Button
@@ -166,11 +167,11 @@ function SheetBody({
             }}
           >
             <BroomIcon aria-hidden />
-            Move to chores
+            {m.todos_move_to_chores()}
           </Button>
           <p className="mt-2 px-1 text-[0.8125rem] text-pretty text-muted-foreground">
-            It becomes a one-off chore for anyone in the household.
-            {todo.notes && " Notes aren't shared: they're deleted with the to-do."}
+            {m.todos_move_hint()}
+            {todo.notes && m.todos_move_hint_notes()}
           </p>
 
           <Button
@@ -182,7 +183,7 @@ function SheetBody({
               onClose();
             }}
           >
-            Delete to-do
+            {m.todos_delete()}
           </Button>
         </div>
       )}
@@ -193,8 +194,9 @@ function SheetBody({
 /** "Due today", "Due tomorrow", "Due Sat 21 Nov", "Was due yesterday", "3 days late" */
 function dueLine(dueOn: string, today: string): string {
   const label = rowDueLabel(dueOn, today);
-  if (label === null) return "Due today";
-  if (label === "Yesterday") return "Was due yesterday";
-  if (label === "Tomorrow") return "Due tomorrow";
-  return daysBetween(today, dueOn) < 0 ? label : `Due ${label}`;
+  if (label === null) return m.todos_due_today();
+  const days = daysBetween(today, dueOn);
+  if (days === -1) return m.todos_was_due_yesterday();
+  if (days === 1) return m.todos_due_tomorrow();
+  return days < 0 ? label : m.todos_due_on({ date: label });
 }

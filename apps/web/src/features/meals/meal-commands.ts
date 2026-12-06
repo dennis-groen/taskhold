@@ -12,6 +12,7 @@ import { ingredientLines, type MealInput } from "./meal-input.ts";
 import type { Cook, MealChanges, MealsData } from "./meals.api.ts";
 import { mealChanges } from "./meals.changes.ts";
 import { mealsQuery } from "./meals.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type MealCommands = {
   /**
@@ -58,7 +59,7 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
         mealChanges.plan,
         vars,
         replaced && {
-          message: `${vars.meal.name} instead of ${replaced.name}`,
+          message: m.meals_instead_of({ name: vars.meal.name, replaced: replaced.name }),
           detail: weekday(day),
         },
       );
@@ -74,8 +75,11 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
         mealChanges.move,
         { id: plannedMealId, day },
         {
-          message: `${meal(moving.mealId)?.name ?? "Lunch"} moved to ${weekday(day)}`,
-          detail: other && `${other.name} moved to ${weekday(moving.day)}`,
+          message: m.meals_moved_to({
+            name: meal(moving.mealId)?.name ?? m.meals_lunch(),
+            day: weekday(day),
+          }),
+          detail: other && m.meals_moved_to({ name: other.name, day: weekday(moving.day) }),
         },
       );
     },
@@ -90,7 +94,7 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
       const current = planned(plannedMealId);
       if (!current) return;
       startChange(queryClient, mealChanges.clear, plannedMealId, {
-        message: `${weekday(current.day)} cleared`,
+        message: m.meals_day_cleared({ day: weekday(current.day) }),
         detail: meal(current.mealId)?.name,
       });
     },
@@ -107,8 +111,8 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
       const current = meal(mealId);
       if (!current || current.forgotten) return;
       startChange(queryClient, mealChanges.forget, mealId, {
-        message: `${current.name} forgotten`,
-        detail: "It's out of Cook again. Planning it again brings it back.",
+        message: m.meals_forgotten({ name: current.name }),
+        detail: m.meals_forgotten_detail(),
       });
     },
   };

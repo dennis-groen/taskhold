@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
 import type { TodoInput } from "../todos.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 const EMPTY: TodoInput = { name: "", notes: null, dueOn: null };
 
@@ -40,7 +41,7 @@ export function TodoForm({
     event.preventDefault();
     if (!name.trim()) {
       errors.show(
-        { field: "name", message: "Write what you need to do." },
+        { field: "name", message: m.todos_name_missing() },
         event.currentTarget.querySelector('[name="name"]'),
       );
       return;
@@ -58,11 +59,11 @@ export function TodoForm({
       className="flex flex-col gap-6 outline-none"
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.name}>To-do</Label>
+        <Label htmlFor={ids.name}>{m.todos_todo()}</Label>
         <Input
           id={ids.name}
           name="name"
-          placeholder="Call the dentist"
+          placeholder={m.todos_name_placeholder()}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
@@ -77,7 +78,7 @@ export function TodoForm({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.due}>Due</Label>
+        <Label htmlFor={ids.due}>{m.todos_due()}</Label>
         <div className="flex gap-2">
           <Input
             id={ids.due}
@@ -88,17 +89,17 @@ export function TodoForm({
           />
           {dueOn && (
             <Button type="button" variant="ghost" size="xl" onClick={() => setDueOn("")}>
-              No date
+              {m.due_group_anytime()}
             </Button>
           )}
         </div>
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.notes}>Notes</Label>
+        <Label htmlFor={ids.notes}>{m.todos_notes()}</Label>
         <Textarea
           id={ids.notes}
-          placeholder="A phone number, an address, what to ask"
+          placeholder={m.todos_notes_placeholder()}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           maxLength={1000}

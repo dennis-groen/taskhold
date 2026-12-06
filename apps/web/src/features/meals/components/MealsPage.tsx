@@ -10,6 +10,7 @@ import { canShowWeek, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * The household's lunches for one week, Monday to Sunday. Tapping an empty day plans it; tapping
@@ -55,17 +56,17 @@ export function MealsPage({
   return (
     <>
       <AreaHeader
-        title="Meals"
+        title={m.meals_title()}
         meta={
           <>
-            <Count value={plannedCount}>of 7 lunches planned</Count>
+            <Count value={plannedCount}>{m.meals_planned_of_7({ count: plannedCount })}</Count>
           </>
         }
       />
 
-      <nav aria-label="Weeks" className="mt-3 flex items-center justify-between gap-2">
+      <nav aria-label={m.meals_weeks()} className="mt-3 flex items-center justify-between gap-2">
         <WeekButton
-          label="Week before"
+          label={m.meals_week_before()}
           disabled={!canShowWeek(shiftWeek(week, -1), today)}
           onClick={() => goToWeek(-1)}
         >
@@ -81,7 +82,9 @@ export function MealsPage({
             <span aria-hidden className="text-[0.9375rem] font-[750]">
               {weekLabel(week, today)}
             </span>
-            <span className="text-[0.75rem] font-[650] text-area-fg">Back to this week</span>
+            <span className="text-[0.75rem] font-[650] text-area-fg">
+              {m.meals_back_to_this_week()}
+            </span>
           </button>
         ) : (
           <p aria-hidden className="text-[0.9375rem] font-[750]">
@@ -93,7 +96,7 @@ export function MealsPage({
           {weekLabel(week, today)}
         </p>
         <WeekButton
-          label="Week after"
+          label={m.meals_week_after()}
           disabled={!canShowWeek(shiftWeek(week, 1), today)}
           onClick={() => goToWeek(1)}
         >
@@ -101,7 +104,7 @@ export function MealsPage({
         </WeekButton>
       </nav>
 
-      <ul aria-label="Lunches" className="-mx-4 mt-1 sm:-mx-6 lg:mx-0">
+      <ul aria-label={m.meals_lunches()} className="-mx-4 mt-1 sm:-mx-6 lg:mx-0">
         {days.map((date) => {
           const planned = plannedOn(date);
           return (
@@ -123,7 +126,7 @@ export function MealsPage({
       </ul>
       {plannedCount === 0 && days.some((date) => date >= today) && (
         <p className="mt-4 px-1 text-[0.9375rem] text-pretty text-muted-foreground">
-          Nothing planned yet. Tap a day to plan its lunch.
+          {m.meals_nothing_planned_yet()}
         </p>
       )}
 
@@ -182,9 +185,9 @@ function WeekButton({
 /** "This week", "Next week", "Last week", or "7–13 Dec" */
 function weekLabel(week: string, today: string): string {
   const weeks = weeksFrom(today, week);
-  if (weeks === 0) return "This week";
-  if (weeks === 1) return "Next week";
-  if (weeks === -1) return "Last week";
+  if (weeks === 0) return m.meals_this_week();
+  if (weeks === 1) return m.meals_next_week();
+  if (weeks === -1) return m.meals_last_week();
   const monday = Temporal.PlainDate.from(week);
   const sunday = monday.add({ days: 6 });
   // "16–22 Nov", or "30 Nov – 6 Dec" across two months

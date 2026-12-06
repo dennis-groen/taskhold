@@ -4,6 +4,7 @@
 import { mealKey } from "@taskhold/api/meal-name";
 
 import type { FieldProblem } from "@/lib/use-field-errors.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** A meal's fields as its form has them: ingredients one per line */
 export type MealInput = { name: string; ingredients: string; note: string };
@@ -29,21 +30,24 @@ export function mealInputProblem(
   { mealId, meals }: { mealId: string; meals: readonly { id: string; name: string }[] },
 ): FieldProblem<MealField> | null {
   const name = input.name.trim();
-  if (!name) return { field: "name", message: "Write what you're eating." };
-  if (name.length > MAX_NAME) return { field: "name", message: "Keep it under 60 characters." };
+  if (!name) return { field: "name", message: m.meals_name_missing() };
+  if (name.length > MAX_NAME) return { field: "name", message: m.meals_name_too_long() };
   const sameName = meals.find((meal) => meal.id !== mealId && mealKey(meal.name) === mealKey(name));
   if (sameName) {
-    return { field: "name", message: `There's already a meal called ${sameName.name}.` };
+    return { field: "name", message: m.meals_name_taken({ name: sameName.name }) };
   }
   const lines = ingredientLines(input.ingredients);
   if (lines.length > MAX_INGREDIENTS) {
-    return { field: "ingredients", message: `Keep it to ${MAX_INGREDIENTS} ingredients.` };
+    return {
+      field: "ingredients",
+      message: m.meals_too_many_ingredients({ count: MAX_INGREDIENTS }),
+    };
   }
   if (lines.some((line) => line.length > MAX_INGREDIENT_LENGTH)) {
-    return { field: "ingredients", message: "Keep each ingredient under 100 characters." };
+    return { field: "ingredients", message: m.meals_ingredient_too_long() };
   }
   if (input.note.trim().length > MAX_NOTE) {
-    return { field: "note", message: "Keep the note under 500 characters." };
+    return { field: "note", message: m.meals_note_too_long() };
   }
   return null;
 }

@@ -25,6 +25,7 @@ import { lastListFirst, rememberList } from "../last-list.ts";
 import type { MealCommands } from "../meal-commands.ts";
 import { mealInputProblem, type MealField, type MealInput } from "../meal-input.ts";
 import type { Cook, Meal, PlannedMeal } from "../meals.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 type ShoppingList = { id: string; name: string };
 
@@ -134,7 +135,7 @@ function SheetBody({
             <button
               ref={pencilRef}
               type="button"
-              aria-label={`Change ${meal.name}`}
+              aria-label={m.meals_change_named({ name: meal.name })}
               onClick={(event) => startEditing(openedByOf(event))}
               className={SHEET_ICON_BUTTON}
             >
@@ -144,16 +145,20 @@ function SheetBody({
         }
       >
         {editing
-          ? "Change meal"
-          : `Lunch · ${planned.day === today ? "Today" : shortDate(planned.day)}`}
+          ? m.meals_change_meal()
+          : m.meals_eyebrow({
+              day: planned.day === today ? m.meals_today() : shortDate(planned.day),
+            })}
       </SheetEyebrow>
 
       <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
         {editing ? (
           <>
-            <DrawerTitle className="sr-only">Change {meal.name}</DrawerTitle>
+            <DrawerTitle className="sr-only">
+              {m.meals_change_named({ name: meal.name })}
+            </DrawerTitle>
             <DrawerDescription className="sr-only">
-              Changes show on every day it's planned.
+              {m.meals_change_description()}
             </DrawerDescription>
             <MealForm
               meal={meal}
@@ -172,21 +177,23 @@ function SheetBody({
               {meal.name}
             </DrawerTitle>
             <DrawerDescription className="sr-only">
-              {`Lunch on ${Temporal.PlainDate.from(planned.day).toLocaleString("en-GB", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-              })}`}
+              {m.meals_lunch_on({
+                date: Temporal.PlainDate.from(planned.day).toLocaleString("en-GB", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                }),
+              })}
             </DrawerDescription>
 
-            <Choices title="Who's cooking">
+            <Choices title={m.meals_whos_cooking()}>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="chip"
                   aria-pressed={planned.cook === null}
                   onClick={() => commands.setCook(planned.id, null)}
                 >
-                  Nobody yet
+                  {m.meals_nobody_yet()}
                 </Button>
                 {members.map((member) => (
                   <Button
@@ -204,7 +211,7 @@ function SheetBody({
             </Choices>
 
             <section className="mt-6">
-              <h3 className="mb-2 text-sm font-[750]">Ingredients</h3>
+              <h3 className="mb-2 text-sm font-[750]">{m.meals_ingredients()}</h3>
               {meal.ingredients.length > 0 ? (
                 <ul className="rounded-2xl bg-muted px-4 py-3 text-[0.9375rem] leading-7">
                   {meal.ingredients.map((line, index) => (
@@ -215,7 +222,7 @@ function SheetBody({
               ) : (
                 <>
                   <p className="text-[0.9375rem] text-muted-foreground">
-                    No ingredients yet. Add them to send them to a shopping list in one tap.
+                    {m.meals_no_ingredients()}
                   </p>
                   <Button
                     variant="soft"
@@ -224,7 +231,7 @@ function SheetBody({
                     onClick={(event) => startEditing(openedByOf(event), "ingredients")}
                   >
                     <PlusIcon aria-hidden weight="bold" />
-                    Add ingredients
+                    {m.meals_add_ingredients()}
                   </Button>
                 </>
               )}
@@ -245,12 +252,12 @@ function SheetBody({
                   }}
                 >
                   <BasketIcon aria-hidden weight="bold" />
-                  Send to list
+                  {m.meals_send_to_list()}
                 </Button>
               )}
               {choosingList && (
                 <fieldset className="mt-4">
-                  <legend className="mb-2 text-sm font-[750]">Which list?</legend>
+                  <legend className="mb-2 text-sm font-[750]">{m.meals_which_list()}</legend>
                   <div ref={listsRef} className="flex flex-wrap gap-2">
                     {lastListFirst(sendToList.lists).map((list) => (
                       <Button key={list.id} variant="chip" onClick={() => send(list)}>
@@ -262,19 +269,19 @@ function SheetBody({
               )}
               {meal.ingredients.length > 0 && sendToList.lists.length === 0 && (
                 <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-                  Make a shopping list first to send these to it.
+                  {m.meals_make_list_first()}
                 </p>
               )}
             </section>
 
             {meal.note && (
               <section className="mt-6">
-                <h3 className="mb-2 text-sm font-[750]">Note</h3>
+                <h3 className="mb-2 text-sm font-[750]">{m.meals_note()}</h3>
                 <Note text={meal.note} />
               </section>
             )}
 
-            <Choices title="Move to">
+            <Choices title={m.meals_move_to()}>
               <div className="grid grid-cols-7 gap-1">
                 {weekDays.map((date) => {
                   const here = date === planned.day;
@@ -297,14 +304,18 @@ function SheetBody({
                       )}
                     >
                       {/* Read as "Move to Mon 30, swapping with Lasagne": the name holds what shows */}
-                      {!here && <span className="sr-only">Move to </span>}
+                      {!here && <span className="sr-only">{m.meals_move_to_prefix()}</span>}
                       <span>
                         {day.toLocaleString("en-GB", { weekday: "short" })}
                         <span className="sr-only"> </span>
                       </span>
                       <span className="text-[0.9375rem] font-[750] tabular-nums">{day.day}</span>
                       <span className="sr-only">
-                        {here ? ", planned here" : other ? `, swapping with ${other}` : ""}
+                        {here
+                          ? m.meals_planned_here()
+                          : other
+                            ? m.meals_swapping_with({ name: other })
+                            : ""}
                       </span>
                       <span
                         aria-hidden
@@ -317,9 +328,7 @@ function SheetBody({
                   );
                 })}
               </div>
-              <p className="mt-2 text-[0.8125rem] text-muted-foreground">
-                Days with a dot have a meal. Moving there swaps the two.
-              </p>
+              <p className="mt-2 text-[0.8125rem] text-muted-foreground">{m.meals_dot_hint()}</p>
             </Choices>
 
             <div className="mt-6 border-t border-border pt-4">
@@ -332,7 +341,7 @@ function SheetBody({
                   onClose();
                 }}
               >
-                Clear {dayName}
+                {m.meals_clear_day({ day: dayName })}
               </Button>
               {!meal.forgotten && (
                 <>
@@ -346,13 +355,13 @@ function SheetBody({
                       onClose();
                     }}
                   >
-                    Forget {meal.name}
+                    {m.meals_forget({ name: meal.name })}
                   </Button>
                   <p
                     id={`${planned.id}-forget`}
                     className="mt-1 text-center text-[0.8125rem] text-muted-foreground"
                   >
-                    Takes it out of Cook again. The days it's planned stay.
+                    {m.meals_forget_hint()}
                   </p>
                 </>
               )}
@@ -395,7 +404,7 @@ function Note({ text }: { text: string }) {
             className="font-[650] text-area-fg underline underline-offset-2"
           >
             {part}
-            <span className="sr-only"> (opens in a new tab)</span>
+            <span className="sr-only">{m.meals_opens_new_tab()}</span>
           </a>
         ) : (
           part
@@ -447,7 +456,7 @@ function MealForm({
       className="flex flex-col gap-6 outline-none"
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.name}>Meal</Label>
+        <Label htmlFor={ids.name}>{m.meals_meal_label()}</Label>
         <Input
           id={ids.name}
           name="name"
@@ -464,11 +473,11 @@ function MealForm({
         <FieldError error={errors.messageFor("name")} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.ingredients}>Ingredients, one per line</Label>
+        <Label htmlFor={ids.ingredients}>{m.meals_ingredients_label()}</Label>
         <Textarea
           id={ids.ingredients}
           name="ingredients"
-          placeholder={"2 onions\n500 g minced beef\nLasagne sheets"}
+          placeholder={m.meals_ingredients_placeholder()}
           value={ingredients}
           onChange={(event) => {
             setIngredients(event.target.value);
@@ -481,11 +490,11 @@ function MealForm({
         <FieldError error={errors.messageFor("ingredients")} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.note}>Note or link</Label>
+        <Label htmlFor={ids.note}>{m.meals_note_label()}</Label>
         <Textarea
           id={ids.note}
           name="note"
-          placeholder="Grandma's recipe, or a link to one"
+          placeholder={m.meals_note_placeholder()}
           value={note}
           onChange={(event) => {
             setNote(event.target.value);
@@ -499,14 +508,14 @@ function MealForm({
         <FieldError error={errors.messageFor("note")} />
       </div>
       <p className="-mt-3 text-[0.8125rem] text-muted-foreground">
-        Changes show on every day {meal.name} is planned.
+        {m.meals_changes_every_day({ name: meal.name })}
       </p>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" size="xl" className="flex-1" onClick={onCancel}>
-          Cancel
+          {m.common_cancel()}
         </Button>
         <Button type="submit" size="xl" className="flex-[2]">
-          Save changes
+          {m.meals_save_changes()}
         </Button>
       </div>
     </form>

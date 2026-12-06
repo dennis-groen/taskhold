@@ -34,9 +34,13 @@ const TEXT_NAMES = new Set([
 // The app's name is the same in every language
 const BRAND = "taskhold";
 
-/** A list of CSS classes, "text-area-fg md:px-2", not words */
+/** A list of CSS classes, "text-area-fg md:px-2", not words: at least one is a utility class */
+const UTILITY =
+  /^(-?(bg|text|border|ring|outline|fill|stroke|p[xytrbl]?|m[xytrbl]?|gap|space|size|[wh]|min|max|rounded|font|leading|tracking|items|justify|self|place|content|shadow|opacity|z|top|left|right|bottom|inset|translate|scale|rotate|grid|col|row|flex|basis|grow|shrink|order|overflow|whitespace|truncate|line|decoration|underline|transition|duration|ease|animate|cursor|select|pointer|sr|not|in|data|aria|group|peer)-|[\w-]*:)/;
 const looksLikeClasses = (text) =>
-  /^[\w:[\]()/.%#-]+( [\w:[\]()/.%#-]+)*$/.test(text) && /[-:]/.test(text);
+  !/\p{Lu}/u.test(text) &&
+  /^[\w:[\]()/.%#-]+( [\w:[\]()/.%#-]+)*$/.test(text) &&
+  text.split(" ").some((name) => UTILITY.test(name));
 
 /** Letters a person would read: at least two in a row */
 const hasWords = (text) =>
@@ -62,11 +66,11 @@ function textOf(node) {
 
 /** Strings inside these are for developers or the machine, never shown */
 function isExempt(node) {
+  // `export … from "./x.ts"`
+  if (node.parent?.source === node) return true;
   for (let current = node.parent; current; current = current.parent) {
     switch (current.type) {
       case "ImportDeclaration":
-      case "ExportNamedDeclaration":
-      case "ExportAllDeclaration":
       case "ImportExpression":
       case "TSLiteralType":
       case "TSTypeAnnotation":
@@ -113,8 +117,11 @@ function propertyName(node) {
   return null;
 }
 
-/** Shown as an element's child: `{done ? "Done" : date}`, `{label ?? "Today"}` */
-function rendersAsChild(node) {
+/**
+ * The expression a string stands for once its choices are made: `a ? "Done" : "Open"` and
+ * `label ?? "Today"` stand where the string would. Null when the string is only a condition.
+ */
+function outermost(node) {
   let current = node;
   while (
     current.parent &&
@@ -123,11 +130,16 @@ function rendersAsChild(node) {
       current.parent.type === "ParenthesizedExpression")
   ) {
     if (current.parent.type === "ConditionalExpression" && current.parent.test === current) {
-      return false;
+      return null;
     }
     current = current.parent;
   }
-  const container = current.parent;
+  return current;
+}
+
+/** Shown as an element's child: `{done ? "Done" : date}`, `{label ?? "Today"}` */
+function rendersAsChild(node) {
+  const container = outermost(node)?.parent;
   return (
     container?.type === "JSXExpressionContainer" &&
     (container.parent?.type === "JSXElement" || container.parent?.type === "JSXFragment")
@@ -139,7 +151,9 @@ function rendersAsChild(node) {
  * false for a prop, which decides it; null when it isn't in one
  */
 function isTextSlot(node) {
-  const parent = node.parent;
+  const value = outermost(node);
+  if (!value) return null;
+  const parent = value.parent;
   const attribute =
     parent?.type === "JSXAttribute"
       ? parent
@@ -147,7 +161,7 @@ function isTextSlot(node) {
         ? parent.parent
         : null;
   if (attribute) return TEXT_NAMES.has(attribute.name.name);
-  const field = propertyName(node);
+  const field = propertyName(value);
   return field && TEXT_NAMES.has(field) ? true : null;
 }
 

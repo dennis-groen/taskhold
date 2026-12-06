@@ -9,6 +9,7 @@ import { refetchArea, runChange, startChange } from "@/lib/offline-changes.ts";
 import type { Todo, TodoInput } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
 import { todosQuery } from "./todos.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type TodoCommands = {
   add: (input: TodoInput) => void;
@@ -47,13 +48,15 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
     remove: (id) => {
       const todo = find(id);
       if (!todo) return;
-      startChange(queryClient, todoChanges.remove, id, { message: `${todo.name} deleted` });
+      startChange(queryClient, todoChanges.remove, id, {
+        message: m.todos_deleted({ name: todo.name }),
+      });
     },
     clearDone: () => {
       const count = todos().filter((todo) => todo.done).length;
       if (count === 0) return;
       startChange(queryClient, todoChanges.clearDone, null, {
-        message: count === 1 ? "1 to-do cleared" : `${count} to-dos cleared`,
+        message: m.todos_cleared({ count }),
       });
     },
     moveToChores: (id, onView) => {
@@ -65,11 +68,11 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
         // A failure brings it back and says so by itself
         .catch(() => {});
       notifyAction(
-        "Moved to Chores",
-        { label: "View", onClick: onView },
+        m.todos_moved_to_chores(),
+        { label: m.todos_view(), onClick: onView },
         todo.notes
-          ? `${todo.name} is shared with everyone now. Its notes were deleted.`
-          : `${todo.name} is shared with everyone now.`,
+          ? m.todos_shared_now_notes({ name: todo.name })
+          : m.todos_shared_now({ name: todo.name }),
       );
     },
   };

@@ -7,6 +7,7 @@ import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
 
 import type { Todo } from "../todos.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * One to-do: the square box on the right ticks it off (square, as it's yours alone); tapping the
@@ -55,7 +56,7 @@ export function TodoRow({
           <span className="tick-label" data-done={todo.done || undefined}>
             {todo.name}
           </span>
-          {unsynced && <span className="sr-only">, not synced yet</span>}
+          {unsynced && <span className="sr-only">{m.todos_not_synced()}</span>}
         </span>
         <TodoDetail id={detailId} note={note} due={due} overdue={overdue} />
       </button>

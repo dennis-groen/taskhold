@@ -18,6 +18,7 @@ import {
   type PlannedMeal,
 } from "./meals.api.ts";
 import { mealsQuery } from "./meals.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** Planning a day, with the cook as the screen shows them */
 export type PlanDay = PlanInput & { cook: Cook | null };
@@ -30,7 +31,7 @@ export type RestoreDay = { day: string; clearId: string | null; was: PlanDay | n
 const theMeals = () => mealsQuery().queryKey;
 
 const nameOf = (data: MealsData | undefined, mealId: string) =>
-  data?.meals.find((meal) => meal.id === mealId)?.name ?? "a meal";
+  data?.meals.find((meal) => meal.id === mealId)?.name ?? m.meals_a_meal();
 
 /** What the data looks like with `plan` on its day, and its meal brought back to Cook again */
 function withPlan(data: MealsData, { id, day, meal, cook }: PlanDay): MealsData {
@@ -110,7 +111,9 @@ const moveSpec = {
   send: ({ id, day }: MoveMeal) => updatePlannedMeal(id, { day }),
   target: theMeals,
   describe: ({ id }: MoveMeal, data: MealsData | undefined) =>
-    `Moved ${nameOf(data, data?.plannedMeals.find((planned) => planned.id === id)?.mealId ?? "")}`,
+    m.meals_change_moved({
+      name: nameOf(data, data?.plannedMeals.find((planned) => planned.id === id)?.mealId ?? ""),
+    }),
   apply: (data: MealsData, { id, day }: MoveMeal): MealsData => {
     const moving = data.plannedMeals.find((planned) => planned.id === id);
     if (!moving || moving.day === day) return data;
@@ -138,7 +141,7 @@ export const mealChanges = {
     ordered: true,
     send,
     target: theMeals,
-    describe: ({ meal }) => `Planned ${meal.name}`,
+    describe: ({ meal }) => m.meals_change_planned({ name: meal.name }),
     apply: withPlan,
     undo: {
       by: restoreDay,
@@ -166,7 +169,8 @@ export const mealChanges = {
     ordered: true,
     send: ({ id, cook }: SetCook) => updatePlannedMeal(id, { cookId: cook?.id ?? null }),
     target: theMeals,
-    describe: ({ cook }) => (cook ? `Made ${cook.name} the cook` : "Took off the cook"),
+    describe: ({ cook }) =>
+      cook ? m.meals_change_cook({ name: cook.name }) : m.meals_change_no_cook(),
     apply: (data, { id, cook }) => ({
       ...data,
       plannedMeals: data.plannedMeals.map((planned) =>
@@ -181,7 +185,7 @@ export const mealChanges = {
     ordered: true,
     send: (id: string) => deletePlannedMeal(id),
     target: theMeals,
-    describe: () => "Cleared a day",
+    describe: () => m.meals_change_cleared(),
     apply: (data, id) => ({
       ...data,
       plannedMeals: data.plannedMeals.filter((planned) => planned.id !== id),
@@ -201,7 +205,7 @@ export const mealChanges = {
     ordered: true,
     send: ({ id, ...changes }: EditMeal) => updateMeal(id, changes),
     target: theMeals,
-    describe: ({ id }, data) => `Changed ${nameOf(data, id)}`,
+    describe: ({ id }, data) => m.meals_change_changed({ name: nameOf(data, id) }),
     apply: (data, { id, ...changes }) => ({
       ...data,
       meals: data.meals.map((meal) => (meal.id === id ? { ...meal, ...changes } : meal)),
@@ -213,7 +217,7 @@ export const mealChanges = {
     ordered: true,
     send: (mealId: string) => updateMeal(mealId, { forgotten: true }),
     target: theMeals,
-    describe: (mealId, data) => `Forgot ${nameOf(data, mealId)}`,
+    describe: (mealId, data) => m.meals_change_forgot({ name: nameOf(data, mealId) }),
     apply: (data, mealId) => ({
       ...data,
       meals: data.meals.map((meal) => (meal.id === mealId ? { ...meal, forgotten: true } : meal)),
