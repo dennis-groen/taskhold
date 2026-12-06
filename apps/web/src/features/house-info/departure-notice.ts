@@ -2,6 +2,7 @@
 // say which hidden entries they knew, so the rest can change any that matter. An entry stops
 // counting once it's changed after they left; "Leave as is" ends the notice.
 import type { Entry, HouseInfo } from "./house-info.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** `count`: how many hidden entries it names */
 export type DepartureNotice = { text: string; count: number; leftAt: string };
@@ -16,7 +17,7 @@ export function departureNotice(info: HouseInfo): DepartureNotice | null {
     .map(secretOf);
   if (known.length === 0) return null;
   return {
-    text: `${listOf(departure.names)} left. They knew ${listOf(known)}.`,
+    text: m.house_info_left({ names: listOf(departure.names), secrets: listOf(known) }),
     count: known.length,
     leftAt: departure.leftAt,
   };
@@ -31,11 +32,11 @@ const hasHiddenLine = (entry: Entry) => entry.lines.some((line) => line.sensitiv
 function secretOf(entry: Entry): string {
   switch (entry.kind) {
     case "wifi":
-      return `the ${entry.title} Wi-Fi password`;
+      return m.house_info_secret_wifi({ title: entry.title });
     case "code":
-      return `the ${entry.title} code`;
+      return m.house_info_secret_code({ title: entry.title });
     case "note":
-      return `the note “${entry.title}”`;
+      return m.house_info_secret_note({ title: entry.title });
     case "contact":
       return entry.title;
   }

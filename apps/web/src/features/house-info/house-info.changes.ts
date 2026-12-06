@@ -15,6 +15,7 @@ import {
   type HouseInfo,
 } from "./house-info.api.ts";
 import { houseInfoQuery } from "./house-info.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** An entry as the app writes it: its id, what it says, and who wrote it */
 export type EntryWrite = { id: string; content: EntryContent; by: string };
@@ -49,7 +50,7 @@ export function contentOf(entry: EntryContent): EntryContent {
 }
 
 const titleOf = (id: string, info: HouseInfo | undefined) =>
-  info?.entries.find((entry) => entry.id === id)?.title ?? "an entry";
+  info?.entries.find((entry) => entry.id === id)?.title ?? m.house_info_an_entry();
 
 // Brings deleted entries back with the same ids
 const restore = defineChange("house-info", "restore", {
@@ -69,7 +70,7 @@ export const houseInfoChanges = {
     ordered: true,
     send: ({ id, content }: EntryWrite) => createEntry({ id, ...content }),
     target: theHouseInfo,
-    describe: (write) => `Added ${written(write).title}`,
+    describe: (write) => m.house_info_change_added({ title: written(write).title }),
     apply: (info, write) => ({ ...info, entries: [...info.entries, written(write)] }),
   }),
 
@@ -79,14 +80,14 @@ export const houseInfoChanges = {
     ordered: true,
     send: ({ id, content }: EntryWrite) => updateEntry(id, content),
     target: theHouseInfo,
-    describe: (write) => `Changed ${written(write).title}`,
+    describe: (write) => m.house_info_change_changed({ title: written(write).title }),
     apply: (info, write) => ({
       ...info,
       entries: info.entries.map((entry) =>
         entry.id === write.id ? written(write, entry.createdAt) : entry,
       ),
     }),
-    failure: "Couldn't save the entry. Check your connection and try again.",
+    failure: m.house_info_save_failed(),
   }),
 
   // Deleting one that's gone already does nothing, so it's safe to send twice
@@ -95,7 +96,7 @@ export const houseInfoChanges = {
     ordered: true,
     send: (id: string) => deleteEntry(id),
     target: theHouseInfo,
-    describe: (id, info) => `Deleted ${titleOf(id, info)}`,
+    describe: (id, info) => m.house_info_change_deleted({ title: titleOf(id, info) }),
     apply: (info, id) => ({ ...info, entries: info.entries.filter((entry) => entry.id !== id) }),
     undo: {
       by: restore,
@@ -112,7 +113,7 @@ export const houseInfoChanges = {
     ordered: true,
     send: ({ leftAt }: { leftAt: string }) => acknowledgeDeparture(leftAt),
     target: theHouseInfo,
-    describe: () => "Left the codes as they are",
+    describe: () => m.house_info_change_left_as_is(),
     apply: (info, { leftAt }) =>
       info.departure?.leftAt === leftAt ? { ...info, departure: null } : info,
   }),

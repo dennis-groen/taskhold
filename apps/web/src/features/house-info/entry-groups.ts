@@ -1,6 +1,7 @@
 // How House info is laid out: one group per kind in a fixed order, A to Z within each, with kinds
 // this build doesn't know (added in a later version) at the end, shown read-only from their lines.
 import type { Entry, EntryKind } from "./house-info.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 export const KIND_ORDER = [
   "wifi",
@@ -9,11 +10,11 @@ export const KIND_ORDER = [
   "note",
 ] as const satisfies readonly EntryKind[];
 
-const HEADINGS: Record<EntryKind, string> = {
-  wifi: "Wi-Fi",
-  code: "Codes",
-  contact: "Contacts",
-  note: "Notes",
+const HEADINGS: Record<EntryKind, () => string> = {
+  wifi: m.house_info_group_wifi,
+  code: m.house_info_group_codes,
+  contact: m.house_info_group_contacts,
+  note: m.house_info_group_notes,
 };
 
 export type EntryGroup = {
@@ -33,12 +34,12 @@ const byTitle = new Intl.Collator(undefined, { sensitivity: "base", numeric: tru
 export function groupEntries(entries: readonly Entry[]): EntryGroup[] {
   const sorted = entries.toSorted((a, b) => byTitle.compare(a.title, b.title));
   const groups: EntryGroup[] = KIND_ORDER.map((kind) => ({
-    heading: HEADINGS[kind],
+    heading: HEADINGS[kind](),
     known: true,
     entries: sorted.filter((entry) => entry.kind === kind),
   }));
   groups.push({
-    heading: "Other",
+    heading: m.house_info_group_other(),
     known: false,
     entries: sorted.filter((entry) => !isKnownKind(entry.kind)),
   });

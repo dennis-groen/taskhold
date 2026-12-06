@@ -18,6 +18,7 @@ import { useHouseInfo } from "../house-info.hooks.ts";
 import { EntryCard } from "./EntryCard.tsx";
 import { EntrySheet, type EntrySheetFor } from "./EntrySheet.tsx";
 import { WifiQrSheet } from "./WifiQrSheet.tsx";
+import { m } from "@/paraglide/messages.js";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -39,14 +40,14 @@ export function HouseInfoPage() {
   // "Changed by Sam on 14 Nov", or just "Changed yesterday" for the viewer's own
   const changed = (entry: Entry) => {
     const when = pastDayPhrase(localDate(entry.updatedAt), on);
-    if (entry.updatedBy === user.id) return `Changed ${when}`;
-    const who = names.get(entry.updatedBy ?? "")?.split(" ")[0] ?? "someone";
-    return `Changed by ${who} ${when}`;
+    if (entry.updatedBy === user.id) return m.house_info_changed_by_you({ when });
+    const who = names.get(entry.updatedBy ?? "")?.split(" ")[0] ?? m.house_info_someone();
+    return m.house_info_changed_by({ name: who, when });
   };
   const addButton = entries.length > 0 && (
     <button
       type="button"
-      aria-label="Add to House info"
+      aria-label={m.house_info_add_to()}
       onClick={() => setSheet({ choosing: null })}
       className="grid size-11 shrink-0 place-items-center rounded-[14px] text-area-on outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-area-on/12 focus-visible:ring-3 focus-visible:ring-area-on/70 active:scale-[0.94] active:bg-area-on/15 motion-reduce:active:scale-100"
     >
@@ -55,7 +56,7 @@ export function HouseInfoPage() {
   );
 
   return (
-    <SettingsPage title="House info" right={addButton}>
+    <SettingsPage title={m.house_info_title()} right={addButton}>
       {notice && (
         <Departure notice={notice} householdName={household.name} onLeaveAsIs={leaveAsIs} />
       )}
@@ -83,17 +84,16 @@ export function HouseInfoPage() {
           <Group className="mt-6">
             <SettingButton
               icon={PlusIcon}
-              title="Add to House info"
-              sub="Wi-Fi, a code, a contact or a note"
+              title={m.house_info_add_to()}
+              sub={m.house_info_add_sub()}
               onClick={() => setSheet({ choosing: null })}
             />
           </Group>
         </>
       )}
       <GroupNote>
-        Everyone in {household.name} can see and change this.
-        {entries.length > 0 &&
-          " Tap a line to copy it; longer ones have a copy button. Lines shown as dots stay hidden until you tap the eye; they're hidden from view, not from the household."}
+        {m.house_info_note({ household: household.name })}
+        {entries.length > 0 && m.house_info_note_lines()}
       </GroupNote>
 
       <EntrySheet open={sheet} onOpen={setSheet} onAdd={add} onSave={save} onDelete={remove} />
@@ -120,7 +120,7 @@ function Departure({
 }) {
   return (
     <section
-      aria-label="Someone left"
+      aria-label={m.house_info_someone_left()}
       className="mt-2 flex flex-col gap-2 rounded-2xl bg-(--warn-tint) px-4 py-3.5 text-foreground"
     >
       <p className="flex items-start gap-3 text-pretty">
@@ -130,21 +130,18 @@ function Departure({
           className="mt-0.5 size-5 shrink-0 text-(--warn)"
         />
         <span className="min-w-0 break-words">
-          {notice.text}{" "}
-          {notice.count === 1
-            ? "Change it if it matters; it changes for everyone."
-            : "Change any that matter; they change for everyone."}
+          {notice.text} {notice.count === 1 ? m.house_info_change_it() : m.house_info_change_any()}
         </span>
       </p>
       <ConfirmDialog
         trigger={
           <Button variant="outline" size="sm" className="self-end active:bg-foreground/10">
-            Leave as is
+            {m.house_info_leave_as_is()}
           </Button>
         }
-        title={notice.count === 1 ? "Leave it as it is?" : "Leave them as they are?"}
-        description={`The notice goes away for everyone in ${householdName}.`}
-        confirmLabel="Leave as is"
+        title={notice.count === 1 ? m.house_info_leave_it() : m.house_info_leave_them()}
+        description={m.house_info_notice_goes({ household: householdName })}
+        confirmLabel={m.house_info_leave_as_is()}
         onConfirm={async () => onLeaveAsIs()}
       />
     </section>
@@ -154,10 +151,7 @@ function Departure({
 function Empty({ onAdd }: { onAdd: (kind: Entry["kind"]) => void }) {
   return (
     <>
-      <EmptyState icon={HouseIcon}>
-        The Wi-Fi, the door code, who to call when the boiler stops. Write it down once for
-        everyone.
-      </EmptyState>
+      <EmptyState icon={HouseIcon}>{m.house_info_empty()}</EmptyState>
       <Group>
         {ENTRY_KINDS.map(({ kind, add, hint, icon }) => (
           <SettingButton

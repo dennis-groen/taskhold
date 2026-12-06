@@ -28,6 +28,7 @@ import {
 } from "../entry-draft.ts";
 import { ENTRY_KINDS } from "../entry-kinds.ts";
 import type { Entry, EntryContent, EntryKind } from "../house-info.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * What the sheet is open for: choosing a kind to add (with the form for the one picked stacked on
@@ -151,11 +152,11 @@ function sameForm(a: FormFor, b: FormFor | null): boolean {
 function ChooseKind({ onKind }: { onKind: (kind: EntryKind) => void }) {
   return (
     <>
-      <SheetEyebrow icon={PlusIcon}>House info</SheetEyebrow>
+      <SheetEyebrow icon={PlusIcon}>{m.house_info_title()}</SheetEyebrow>
       <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
-        <DrawerTitle className="font-heading text-2xl">What would you like to add?</DrawerTitle>
+        <DrawerTitle className="font-heading text-2xl">{m.house_info_what_to_add()}</DrawerTitle>
         <DrawerDescription className="mt-1 text-sm text-muted-foreground">
-          Everyone in the household can see it.
+          {m.house_info_everyone_sees()}
         </DrawerDescription>
         <div className="-mx-2 mt-3 divide-y divide-border">
           {ENTRY_KINDS.map(({ kind, name, hint, icon: KindIcon }) => (
@@ -185,11 +186,12 @@ function ChooseKind({ onKind }: { onKind: (kind: EntryKind) => void }) {
   );
 }
 
-/** What hiding hides, by kind (a contact has nothing to hide) */
-const HIDES: Partial<Record<EntryKind, string>> = {
-  wifi: "the password",
-  code: "the code",
-  note: "the note",
+/** What hiding says, by kind (a contact has nothing to hide): before there's anything, and after */
+type Hides = { empty: () => string; hides: () => string };
+const HIDES: Partial<Record<EntryKind, Hides>> = {
+  wifi: { empty: m.house_info_dots_empty_password, hides: m.house_info_dots_password },
+  code: { empty: m.house_info_dots_empty_code, hides: m.house_info_dots_code },
+  note: { empty: m.house_info_dots_empty_note, hides: m.house_info_dots_note },
 };
 
 function EntryForm({
@@ -236,7 +238,7 @@ function EntryForm({
   return (
     <>
       <SheetEyebrow icon={meta.icon} back={stacked}>
-        {entry ? `Change ${meta.noun}` : "House info"}
+        {entry ? meta.change : m.house_info_title()}
       </SheetEyebrow>
       <form
         ref={formRef}
@@ -249,7 +251,7 @@ function EntryForm({
             {entry ? entry.title : meta.add}
           </DrawerTitle>
           <DrawerDescription className="mt-1 text-sm text-muted-foreground">
-            {entry ? "Everyone in the household sees the change." : meta.hint}
+            {entry ? m.house_info_everyone_sees_change() : meta.hint}
           </DrawerDescription>
         </div>
 
@@ -260,16 +262,16 @@ function EntryForm({
             checked={draft.sensitive && !emptyNote}
             disabled={emptyNote}
             onChange={(sensitive) => set({ sensitive })}
-            what={hides}
+            words={hides}
           />
         )}
 
         <Button type="submit" size="xl">
-          {entry ? "Save changes" : "Add"}
+          {entry ? m.house_info_save_changes() : m.house_info_add()}
         </Button>
         {onDelete && (
           <Button type="button" variant="destructive-ghost" size="xl" onClick={onDelete}>
-            Delete {meta.noun}
+            {meta.remove}
           </Button>
         )}
       </form>
@@ -307,12 +309,12 @@ function KindFields({
       return (
         <>
           <TextField
-            label="Network name"
+            label={m.house_info_network_name()}
             value={draft.network}
             onChange={(network) => set({ network })}
             {...field("network")}
             maxLength={60}
-            placeholder="Fernhill-5G"
+            placeholder={m.house_info_network_placeholder()}
             keep
           />
           {/* Before the password, so what it shows or hides sits below it and nothing jumps */}
@@ -325,7 +327,7 @@ function KindFields({
           />
           {draft.security !== "nopass" && (
             <TextField
-              label="Password"
+              label={m.house_info_password()}
               value={draft.password}
               onChange={(password) => set({ password })}
               {...field("password")}
@@ -340,15 +342,15 @@ function KindFields({
       return (
         <>
           <TextField
-            label="What it's for"
+            label={m.house_info_what_for()}
             value={draft.label}
             onChange={(label) => set({ label })}
             {...field("label")}
             maxLength={60}
-            placeholder="Front door"
+            placeholder={m.house_info_code_placeholder()}
           />
           <TextField
-            label="Code"
+            label={m.house_info_code()}
             value={draft.code}
             onChange={(code) => set({ code })}
             {...field("code")}
@@ -363,23 +365,23 @@ function KindFields({
       return (
         <>
           <TextField
-            label="Name"
+            label={m.house_info_name()}
             value={draft.name}
             onChange={(name) => set({ name })}
             {...field("name")}
             maxLength={60}
-            placeholder="Pat Jones"
+            placeholder={m.house_info_name_placeholder()}
           />
           <TextField
-            label="Who they are"
+            label={m.house_info_who()}
             value={draft.role}
             onChange={(role) => set({ role })}
             {...field("role")}
             maxLength={60}
-            placeholder="Landlord"
+            placeholder={m.house_info_who_placeholder()}
           />
           <TextField
-            label="Phone"
+            label={m.house_info_phone()}
             value={draft.phone}
             onChange={(phone) => set({ phone })}
             {...field("phone")}
@@ -392,15 +394,15 @@ function KindFields({
       return (
         <>
           <TextField
-            label="Title"
+            label={m.house_info_note_title()}
             value={draft.title}
             onChange={(title) => set({ title })}
             {...field("title")}
             maxLength={60}
-            placeholder="Topping up the boiler"
+            placeholder={m.house_info_note_title_placeholder()}
           />
           <TextField
-            label="Note"
+            label={m.house_info_note_text()}
             value={draft.text}
             onChange={(text) => set({ text })}
             {...field("text")}
@@ -543,7 +545,7 @@ function RevealButton({
   return (
     <button
       type="button"
-      aria-label={`Show ${what}`}
+      aria-label={m.house_info_show_field({ field: what })}
       aria-pressed={revealed}
       onClick={onReveal}
       className={cn("absolute top-0.5 right-0.5", SHEET_ICON_BUTTON)}
@@ -567,9 +569,9 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 }
 
 const SECURITY: { value: WifiSecurity; name: string }[] = [
-  { value: "WPA", name: "WPA (most networks)" },
+  { value: "WPA", name: m.house_info_wpa() },
   { value: "WEP", name: "WEP" },
-  { value: "nopass", name: "No password" },
+  { value: "nopass", name: m.house_info_no_password() },
 ];
 
 function SecurityPicker({
@@ -581,7 +583,7 @@ function SecurityPicker({
 }) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="pb-2 text-sm font-medium">Security</legend>
+      <legend className="pb-2 text-sm font-medium">{m.house_info_security()}</legend>
       <div className="flex flex-wrap gap-2">
         {SECURITY.map((option) => (
           <Button
@@ -603,22 +605,20 @@ function HiddenSwitch({
   checked,
   disabled,
   onChange,
-  what,
+  words,
 }: {
   checked: boolean;
   disabled: boolean;
   onChange: (checked: boolean) => void;
-  what: string;
+  words: Hides;
 }) {
   const id = useId();
   return (
     <div className="flex items-center gap-4">
       <label htmlFor={id} className={cn("min-w-0 flex-1", disabled && "opacity-60")}>
-        <span className="block text-base font-[650]">Show as dots</span>
+        <span className="block text-base font-[650]">{m.house_info_show_as_dots()}</span>
         <span className="block text-sm text-pretty text-muted-foreground">
-          {disabled
-            ? `Write ${what} above to hide it as dots.`
-            : `Hides ${what} until someone taps the eye, so it isn't read over their shoulder.`}
+          {disabled ? words.empty() : words.hides()}
         </span>
       </label>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />

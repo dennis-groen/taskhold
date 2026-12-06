@@ -8,13 +8,16 @@ import {
 } from "@/components/icons.ts";
 
 import type { EntryKind } from "./house-info.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 /** How each kind of entry is named and drawn, in the order House info lists them */
 export const ENTRY_KINDS: {
   kind: EntryKind;
   name: string;
-  /** In a sentence: "Delete code" */
-  noun: string;
+  /** The sheet's eyebrow when changing one */
+  change: string;
+  /** Its delete button */
+  remove: string;
   add: string;
   /** What it's for, under its name when choosing one */
   hint: string;
@@ -22,34 +25,38 @@ export const ENTRY_KINDS: {
 }[] = [
   {
     kind: "wifi",
-    name: "Wi-Fi",
-    noun: "Wi-Fi",
-    add: "Add Wi-Fi",
-    hint: "Guests can join from its QR code.",
+    name: m.house_info_kind_wifi(),
+    change: m.house_info_change_wifi(),
+    remove: m.house_info_delete_wifi(),
+    add: m.house_info_add_wifi(),
+    hint: m.house_info_hint_wifi(),
     icon: WifiHighIcon,
   },
   {
     kind: "code",
-    name: "Code",
-    noun: "code",
-    add: "Add a code",
-    hint: "Door, alarm, bike shed: anything with a code.",
+    name: m.house_info_kind_code(),
+    change: m.house_info_change_code(),
+    remove: m.house_info_delete_code(),
+    add: m.house_info_add_code(),
+    hint: m.house_info_hint_code(),
     icon: PasswordIcon,
   },
   {
     kind: "contact",
-    name: "Contact",
-    noun: "contact",
-    add: "Add a contact",
-    hint: "The landlord, the plumber, a neighbour with a key.",
+    name: m.house_info_kind_contact(),
+    change: m.house_info_change_contact(),
+    remove: m.house_info_delete_contact(),
+    add: m.house_info_add_contact(),
+    hint: m.house_info_hint_contact(),
     icon: AddressBookIcon,
   },
   {
     kind: "note",
-    name: "Note",
-    noun: "note",
-    add: "Add a note",
-    hint: "How to top up the boiler, where the fuse box is.",
+    name: m.house_info_kind_note(),
+    change: m.house_info_change_note(),
+    remove: m.house_info_delete_note(),
+    add: m.house_info_add_note(),
+    hint: m.house_info_hint_note(),
     icon: NoteIcon,
   },
 ];

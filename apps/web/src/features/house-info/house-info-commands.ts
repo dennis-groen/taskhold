@@ -8,6 +8,7 @@ import { startChange } from "@/lib/offline-changes.ts";
 import type { Entry, EntryContent, HouseInfo } from "./house-info.api.ts";
 import { houseInfoChanges } from "./house-info.changes.ts";
 import { houseInfoQuery } from "./house-info.queries.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type HouseInfoCommands = {
   add: (content: EntryContent) => void;
@@ -38,7 +39,9 @@ export function houseInfoCommands(queryClient: QueryClient, viewerId: string): H
     remove: (id) => {
       const entry = find(id);
       if (!entry) return;
-      startChange(queryClient, houseInfoChanges.remove, id, { message: `${entry.title} deleted` });
+      startChange(queryClient, houseInfoChanges.remove, id, {
+        message: m.house_info_deleted({ title: entry.title }),
+      });
     },
     leaveAsIs: () => {
       const departure = info()?.departure;

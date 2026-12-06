@@ -6,6 +6,7 @@ import { CopyIcon, EyeIcon, EyeSlashIcon, PhoneIcon } from "@/components/icons.t
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 
 import type { Entry } from "../house-info.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 type Line = Entry["lines"][number];
 
@@ -69,7 +70,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
       <span aria-hidden className="block text-base tracking-[0.2em]">
         ••••••••
       </span>
-      <span className="sr-only">hidden</span>
+      <span className="sr-only">{m.house_info_hidden()}</span>
     </>
   ) : (
     <span className="block text-base break-words whitespace-pre-wrap">{line.value}</span>
@@ -86,7 +87,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
       {line.sensitive && (
         <button
           type="button"
-          aria-label={`Show ${line.label}`}
+          aria-label={m.house_info_show_line({ label: line.label })}
           aria-pressed={shown}
           onClick={() => setShown(!shown)}
           className={SHEET_ICON_BUTTON}
@@ -101,7 +102,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
       {long && (
         <button
           type="button"
-          aria-label={`Copy ${line.label}`}
+          aria-label={m.house_info_copy_line({ label: line.label })}
           onClick={() => void copy()}
           className={SHEET_ICON_BUTTON}
         >
@@ -111,7 +112,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
       {call && (
         <a href={`tel:${call.replaceAll(/[^0-9+*#]/g, "")}`} className={SHEET_ICON_BUTTON}>
           <PhoneIcon weight="bold" aria-hidden className="size-5" />
-          <span className="sr-only">Call {call}</span>
+          <span className="sr-only">{m.house_info_call({ number: call })}</span>
         </a>
       )}
     </>
@@ -142,7 +143,7 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
         className="-ml-2 min-h-11 min-w-0 flex-1 rounded-lg px-2 py-1 text-left outline-none transition-[background-color] duration-150 hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/80 active:bg-muted"
       >
         {/* A name that stays put while the label says "Copied" */}
-        <span className="sr-only">Copy {line.label}: </span>
+        <span className="sr-only">{m.house_info_copy_line_prefix({ label: line.label })}</span>
         <span aria-hidden className="block">
           {label}
         </span>
@@ -156,10 +157,14 @@ export function CopyLine({ line, call }: { line: Line; call?: string }) {
 
 /** What a line says in its label's place after a copy, and to a screen reader */
 const COPY_STATUS = {
-  copied: { shown: "Copied", tone: "text-area-fg", said: (label: string) => `${label} copied` },
+  copied: {
+    shown: m.house_info_copied(),
+    tone: "text-area-fg",
+    said: (label: string) => m.house_info_label_copied({ label }),
+  },
   failed: {
-    shown: "Couldn't copy",
+    shown: m.house_info_copy_failed(),
     tone: "text-destructive",
-    said: (label: string) => `Couldn't copy ${label}`,
+    said: (label: string) => m.house_info_label_copy_failed({ label }),
   },
 };

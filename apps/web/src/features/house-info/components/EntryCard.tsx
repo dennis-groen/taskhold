@@ -8,6 +8,7 @@ import { isKnownKind } from "../entry-groups.ts";
 import { KIND_ICONS, OTHER_KIND_ICON } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { CopyLine } from "./CopyLine.tsx";
+import { m } from "@/paraglide/messages.js";
 
 /**
  * One entry on the House info page: its title, then its lines to copy. A kind from a newer version
@@ -44,7 +45,7 @@ export function EntryCard({
           {entry.kind === "wifi" && (
             <button
               type="button"
-              aria-label={`Show a QR code for ${entry.title}`}
+              aria-label={m.house_info_show_qr({ title: entry.title })}
               onClick={onShowQr}
               className={SHEET_ICON_BUTTON}
             >
@@ -54,7 +55,7 @@ export function EntryCard({
           {known && (
             <button
               type="button"
-              aria-label={`Change ${entry.title}`}
+              aria-label={m.house_info_change_named({ title: entry.title })}
               onClick={onEdit}
               className={SHEET_ICON_BUTTON}
             >
@@ -73,7 +74,7 @@ export function EntryCard({
           />
         ))}
         <p className="pt-0.5 pr-2 pb-1 text-[0.8125rem] text-muted-foreground">
-          {known ? changed : "Update taskhold to edit this."}
+          {known ? changed : m.house_info_update_app()}
         </p>
       </div>
     </article>

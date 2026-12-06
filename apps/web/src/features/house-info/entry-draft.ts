@@ -4,6 +4,7 @@
 import { PHONE_CHARACTERS } from "@taskhold/api/entry-lines";
 
 import type { EntryContent, EntryKind } from "./house-info.api.ts";
+import { m } from "@/paraglide/messages.js";
 
 export type WifiSecurity = "WPA" | "WEP" | "nopass";
 
@@ -62,13 +63,13 @@ export function contentFrom(
 ): { content: EntryContent } | DraftError {
   switch (kind) {
     case "wifi": {
-      if (!t(draft.network)) return { error: "Write the network's name.", field: "network" };
+      if (!t(draft.network)) return { error: m.house_info_error_network(), field: "network" };
       // A network without a password has nothing to keep or hide
       const open = draft.security === "nopass";
       // Or its QR code would offer to join and fail. Only here: the API still takes one without,
       // as older apps send it.
       if (!open && draft.password === "") {
-        return { error: "Write the password, or pick No password.", field: "password" };
+        return { error: m.house_info_error_password(), field: "password" };
       }
       return {
         content: {
@@ -83,8 +84,8 @@ export function contentFrom(
       };
     }
     case "code":
-      if (!t(draft.label)) return { error: "Write what the code is for.", field: "label" };
-      if (!t(draft.code)) return { error: "Write the code.", field: "code" };
+      if (!t(draft.label)) return { error: m.house_info_error_label(), field: "label" };
+      if (!t(draft.code)) return { error: m.house_info_error_code(), field: "code" };
       return {
         content: {
           kind,
@@ -93,17 +94,17 @@ export function contentFrom(
         },
       };
     case "contact":
-      if (!t(draft.name)) return { error: "Write who it is.", field: "name" };
+      if (!t(draft.name)) return { error: m.house_info_error_name(), field: "name" };
       if (!PHONE_CHARACTERS.test(draft.phone)) {
         return {
-          error: "Use only digits, spaces and + ( ) - . * # in the phone number.",
+          error: m.house_info_error_phone_characters(),
           field: "phone",
         };
       }
       // Or its call button rings nothing. Only here, like the Wi-Fi password: older apps may
       // have sent one without digits
       if (t(draft.phone) && !canRing(draft.phone)) {
-        return { error: "Write a phone number with digits in it.", field: "phone" };
+        return { error: m.house_info_error_phone_digits(), field: "phone" };
       }
       return {
         content: {
@@ -113,7 +114,7 @@ export function contentFrom(
         },
       };
     case "note": {
-      if (!t(draft.title)) return { error: "Give it a title.", field: "title" };
+      if (!t(draft.title)) return { error: m.house_info_error_title(), field: "title" };
       const text = t(draft.text);
       return {
         content: {
