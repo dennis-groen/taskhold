@@ -1,11 +1,16 @@
 // Phone-sized screenshots of the app as it is in this checkout, in light and dark, for UI reviews
 // that can't run a dev server of their own:
-//   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop]
+//   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop] [--offline]
 //
 // Without --base-url, it builds the web app into a temp folder, starts the API from source on a
 // free port to serve that build (as the Docker image does), against a fresh database of its own,
 // starts the demo, and saves each page. With --base-url (e.g. http://localhost:5173), it reuses
-// an already-running dev server instead. Needs Postgres: `pnpm db:up`.
+// an already-running dev server instead. Needs Postgres: `pnpm db:up`, or without Docker (cloud
+// sessions) one on localhost:5432 with the taskhold role.
+//
+// --offline loads every page online first, then cuts the API off and tells the app the device went
+// offline, and captures the pages without reloading: the offline row shows in the dock and the
+// pages come from the offline cache. A reload would need the network for the app itself in dev.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -34,7 +39,13 @@ const DEFAULT_PATHS = [
 ];
 const SCHEMES = ["light", "dark"] as const;
 
-type Options = { paths: string[]; out: string; baseUrl?: string; desktop: boolean };
+type Options = {
+  paths: string[];
+  out: string;
+  baseUrl?: string;
+  desktop: boolean;
+  offline: boolean;
+};
 
 function options(): Options {
   const { values, positionals } = parseArgs({
@@ -43,6 +54,7 @@ function options(): Options {
       out: { type: "string" },
       "base-url": { type: "string" },
       desktop: { type: "boolean", default: false },
+      offline: { type: "boolean", default: false },
     },
   });
   const stamp = Temporal.Now.instant().toString({ smallestUnit: "second" }).replaceAll(":", "-");
@@ -54,6 +66,7 @@ function options(): Options {
     out: path.resolve(values.out ?? path.join(ROOT, "test-results/screenshots", stamp)),
     baseUrl: values["base-url"],
     desktop: values.desktop,
+    offline: values.offline,
   };
 }
 
@@ -80,9 +93,25 @@ function run(command: string, args: string[], cwd: string, env?: NodeJS.ProcessE
   }
 }
 
-/** The Postgres from docker-compose.yml, as `pnpm db:up` starts it */
-function postgres(args: string[]) {
-  run("docker", ["compose", "exec", "-T", "postgres", ...args, "--username", "taskhold"], ROOT);
+/**
+ * Runs a Postgres client command (createdb, dropdb) against the Postgres from compose.yaml when
+ * `pnpm db:up` started it, or else against one on localhost:5432, as in cloud sessions without Docker
+ */
+function postgres([command, ...args]: [string, ...string[]]) {
+  const docker = spawnSync("docker", ["compose", "ps", "--quiet", "postgres"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  if (docker.status === 0 && docker.stdout.trim()) {
+    run(
+      "docker",
+      ["compose", "exec", "-T", "postgres", command, ...args, "--username", "taskhold"],
+      ROOT,
+    );
+  } else {
+    const env = { ...process.env, PGPASSWORD: "taskhold" };
+    run(command, [...args, "--host", "localhost", "--username", "taskhold"], ROOT, env);
+  }
 }
 
 /** What the API needs to run, with throwaway values for what the demo doesn't use */
@@ -154,13 +183,37 @@ async function hideDemoBanner(context: BrowserContext) {
 }
 
 /**
+ * Cuts the app off from the API and tells it the device is offline, as on a flight. The app's own
+ * files still load, which Vite's dev server needs; the window's offline event is what the app
+ * listens to. Lasts until the page reloads, so capture() moves between pages without reloading.
+ */
+async function goOffline(page: Page) {
+  await page.route("**/api/**", (route) => route.abort("internetdisconnected"));
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+    window.dispatchEvent(new Event("offline"));
+  });
+  // The offline row shows after 2s offline (lib/connection-row.ts)
+  await page.waitForTimeout(2500);
+}
+
+/** Moves to a path inside the app without loading a new page, as tapping a link does */
+async function navigateInApp(page: Page, pagePath: string) {
+  await page.evaluate((to) => {
+    history.pushState(null, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, pagePath);
+}
+
+/**
  * Opens a path, waits for it to settle (content, fonts, entrance animations), and saves the whole
  * page. The window is made as tall as the page first: a full-page screenshot of a phone-height
  * window leaves fixed bars (the nav, the dock) partway down a long page, over its content.
  */
-async function capture(page: Page, pagePath: string, file: string) {
+async function capture(page: Page, pagePath: string, file: string, inApp = false) {
   const phone = page.viewportSize() ?? { width: 412, height: 839 };
-  await page.goto(pagePath);
+  if (inApp) await navigateInApp(page, pagePath);
+  else await page.goto(pagePath);
   await page.getByRole("main").waitFor();
   await page.evaluate(() => document.fonts.ready);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -177,8 +230,12 @@ const slug = (pagePath: string) =>
     .replaceAll(/^\/+|\/+$/g, "")
     .replaceAll(/[^a-zA-Z0-9]+/g, "-") || "home";
 
-async function screenshots(baseURL: string, { paths, out, desktop }: Options): Promise<string[]> {
-  const browser = await chromium.launch();
+async function screenshots(
+  baseURL: string,
+  { paths, out, desktop, offline }: Options,
+): Promise<string[]> {
+  // CHROMIUM_PATH: a Chromium installed outside Playwright, as in cloud sessions
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     const contextOptions = desktop
       ? { viewport: { width: 1280, height: 800 }, baseURL }
@@ -189,17 +246,24 @@ async function screenshots(baseURL: string, { paths, out, desktop }: Options): P
     const firstList = await startDemo(page);
     await hideDemoBanner(context);
     const pages = paths.length > 0 ? paths : [...DEFAULT_PATHS, ...(firstList ? [firstList] : [])];
+    if (offline) {
+      for (const pagePath of pages)
+        await page.goto(pagePath).then(() => page.getByRole("main").waitFor());
+      await goOffline(page);
+    }
     const files: string[] = [];
     for (const colorScheme of SCHEMES) {
       await page.emulateMedia({ colorScheme });
       for (const pagePath of pages) {
-        const suffix = desktop ? `${colorScheme}.desktop` : colorScheme;
-        const file = path.join(out, `${slug(pagePath)}.${suffix}.png`);
-        await capture(page, pagePath, file);
+        const suffix = [colorScheme, desktop && "desktop", offline && "offline"].filter(Boolean);
+        const file = path.join(out, `${slug(pagePath)}.${suffix.join(".")}.png`);
+        await capture(page, pagePath, file, offline);
         files.push(file);
       }
     }
-    if (errors.length > 0) throw new Error(`The page logged errors:\n${errors.join("\n")}`);
+    // Offline, the app logs each API call it couldn't make
+    if (errors.length > 0 && !offline)
+      throw new Error(`The page logged errors:\n${errors.join("\n")}`);
     return files;
   } finally {
     await browser.close();
