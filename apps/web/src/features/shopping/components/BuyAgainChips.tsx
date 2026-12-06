@@ -82,7 +82,9 @@ export function BuyAgainChips({
         "flex gap-2",
         wrap
           ? "flex-wrap"
-          : "overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          : // py-1 is room for a chip's focus ring, which the scroller would clip (callers take it
+            // back from their spacing)
+            "overflow-x-auto overscroll-x-contain scroll-px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         maskClass,
         className,
       )}
@@ -99,6 +101,10 @@ export function BuyAgainChips({
             aria-pressed={toggles ? added : undefined}
             aria-label={quantity ? `Add ${quantity} ${name}` : `Add ${name}`}
             onMouseDown={(event) => event.preventDefault()}
+            // Focus alone doesn't scroll a half-hidden chip in; scroll-px-4 keeps it clear of the fade
+            onFocus={(event) =>
+              event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
+            }
             onClick={() => onTap(name)}
             className="max-w-60 gap-1.5 pr-4 pl-3 aria-pressed:font-medium active:scale-[0.96] motion-reduce:active:scale-100"
           >

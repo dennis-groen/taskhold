@@ -176,7 +176,8 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
           }}
         />
 
-        <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "mb-1.5")}>
+        {/* Takes back the chip row's py-1 from the spacing, keeping its rings inside the Fold, which clips */}
+        <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "-mt-1 mb-0.5")}>
           <BuyAgainChips
             chips={chipRow.chips}
             label={chipRow.label}
