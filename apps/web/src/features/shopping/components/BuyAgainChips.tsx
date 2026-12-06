@@ -82,7 +82,8 @@ export function BuyAgainChips({
         "flex gap-2",
         wrap
           ? "flex-wrap"
-          : "overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          : // Room above and below, so the scroller doesn't clip a chip's focus ring
+            "-my-1 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         maskClass,
         className,
       )}

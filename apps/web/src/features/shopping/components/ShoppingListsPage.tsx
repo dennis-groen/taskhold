@@ -198,7 +198,7 @@ function BuyAgainForList({
             chipRow.tap(name);
           }}
           toggles={chipRow.toggles}
-          className="-mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+          className="-mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-1 lg:px-1"
         />
       ) : (
         <p className="text-sm text-muted-foreground">

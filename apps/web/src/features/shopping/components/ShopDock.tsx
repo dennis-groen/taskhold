@@ -176,13 +176,14 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
           }}
         />
 
-        <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "mb-1.5")}>
+        {/* The chip row's room for focus rings must stay inside the Fold, which clips */}
+        <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "-mt-1 mb-0.5")}>
           <BuyAgainChips
             chips={chipRow.chips}
             label={chipRow.label}
             onTap={tapChip}
             toggles={chipRow.toggles}
-            className="px-1"
+            className="my-0 px-1"
           />
         </Fold>
 

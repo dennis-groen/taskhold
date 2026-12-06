@@ -142,7 +142,8 @@ export function HouseholdShell({
         className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar px-3 pt-7 pb-5 lg:flex"
       >
         <Wordmark className="px-3" />
-        <ul className="mt-6 flex flex-col gap-0.5 overflow-y-auto">
+        {/* Padded out into the rail's own padding, so the scroller doesn't clip focus rings */}
+        <ul className="-mx-1 mt-5 flex flex-col gap-0.5 overflow-y-auto px-1 py-1">
           {NAV.map((item) => (
             <li key={item.label}>
               <RailLink {...item} count={rail?.counts[item.area]} />
@@ -228,9 +229,10 @@ export function HouseholdShell({
               folded ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
             )}
           >
+            {/* Reaches into the dock's padding on every side, so the field's focus ring isn't clipped */}
             <div
               ref={addRef}
-              className="min-h-0 overflow-hidden"
+              className="-m-1.5 min-h-0 overflow-hidden p-1.5"
               inert={folded}
               onFocus={() => {
                 setAddHeld(true);
@@ -265,7 +267,10 @@ export function HouseholdShell({
               </li>
             ))}
             {/* Kept in the grid at zero width when unfolded, so the tabs slide instead of jump */}
-            <li className="flex min-w-0 items-center justify-end overflow-hidden" inert={!folded}>
+            <li
+              className="-mr-1.5 flex min-w-0 items-center justify-end overflow-hidden pr-1.5"
+              inert={!folded}
+            >
               <button
                 type="button"
                 aria-label="Add an item"
