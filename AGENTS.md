@@ -92,7 +92,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 1. Contract: `<noun>.schema.ts` (zod schemas and inferred types)
 2. Table and migration: `<noun>.table.ts`, re-exported from `db/schema.ts`, add any Drizzle relations in `apps/api/src/db/relations.ts`, then `pnpm db:generate`
 3. Data access: `<noun>.repo.ts`
-4. Logic: `<noun>.service.ts` and `<noun>.errors.ts`
+4. Logic: `<noun>.service.ts` and `<noun>.errors.ts`. A create that takes the app's own id goes through `createOnce` (`lib/create-once.ts`), which handles retries, the ceiling and ids that belong to someone else
 5. Transport: `<noun>.routes.ts`, mounted in `app.ts`
 6. Tests: `<noun>.test.ts`, including a 404 for another household on every route
 7. Live updates, for data other people or devices see: add the topic to `apps/api/src/features/live/live-topics.ts` and announce each write: data a household shares is written through `householdsService.householdWrites(topic)` with `scope.changed()` (it holds the household and announces on commit), anything else calls `announce()` from the service. `pnpm check` then fails in the web app until the next two steps are done

@@ -2,6 +2,7 @@
 // it; someone else's to-do looks the same as one that doesn't exist. To-dos don't depend on a
 // household, except for moving one to the household's chores.
 import { announce } from "../live/live-changes.ts";
+import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as choresService from "../chores/chores.service.ts";
 import type { ChoreDetail } from "../chores/chores.schema.ts";
@@ -32,22 +33,25 @@ export function findDueTodos(userId: string, today: Temporal.PlainDate): Promise
 export async function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {
   const id = input.id ?? crypto.randomUUID();
   annotate("todos", { todo_id: id });
-  // A retry of an add that already got in must still succeed, so only a new to-do counts
-  const isNew = !(await todosRepo.findTodo({ userId, todoId: id }));
-  if (isNew && (await todosRepo.countTodos(userId)) >= MAX_TODOS) throw todoLimitReached();
-  const inserted = await todosRepo.insertTodo({
-    id,
-    userId,
-    name: input.name,
-    notes: input.notes ?? null,
-    dueOn: input.dueOn ?? null,
+  // Outside a transaction, so a to-do deleted between the insert and the read-back is gone
+  const { row, created } = await createOnce({
+    find: () => todosRepo.findTodo({ userId, todoId: id }),
+    check: async () => {
+      if ((await todosRepo.countTodos(userId)) >= MAX_TODOS) throw todoLimitReached();
+    },
+    insert: () =>
+      todosRepo.insertTodo({
+        id,
+        userId,
+        name: input.name,
+        notes: input.notes ?? null,
+        dueOn: input.dueOn ?? null,
+      }),
+    taken: todoIdTaken,
+    gone: todoNotFound,
   });
-
-  // Not inserted: either a retry of an add that already went through, or someone else's id
-  const record = await todosRepo.findTodo({ userId, todoId: id });
-  if (!record) throw inserted ? todoNotFound() : todoIdTaken();
-  if (inserted) await changed(userId);
-  return toTodo(record);
+  if (created) await changed(userId);
+  return toTodo(row);
 }
 
 export async function updateTodo(

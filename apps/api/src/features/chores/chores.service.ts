@@ -4,6 +4,7 @@
 // What marking done, skipping and putting off do to a due date is chore-schedule.ts's, shared with
 // the web app. This file decides who may do it, locks, and writes.
 import type { Executor } from "../../db/db.ts";
+import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
@@ -73,27 +74,28 @@ export async function createChoreIn(
 ): Promise<ChoreDetail> {
   const { householdId, tx } = scope;
   const id = input.id ?? crypto.randomUUID();
-  const ref = { householdId, choreId: id };
 
-  // A retry of an add that already got in answers with that chore, whatever has changed since
-  if (input.id && (await choresRepo.findChore(ref, tx))) {
-    annotate("chores", { chore_id: id, retried: true });
-    return loadDetail(householdId, id, tx);
-  }
-
-  await checkChore(householdId, input, tx);
-  checkFixedDay(input.repeat, input.dueOn);
-  if ((await choresRepo.countChores(householdId, tx)) >= MAX_CHORES) {
-    throw choreLimitReached();
-  }
-  const inserted = await choresRepo.insertChore({ id, householdId, ...toValues(input) }, tx);
-  // Not inserted: a retry that raced its twin, or an id that belongs to another household
-  if (!inserted && !(await choresRepo.findChore(ref, tx))) throw choreIdTaken();
-  annotate("chores", {
-    chore_id: id,
-    repeat_kind: input.repeat ? (input.repeat.kind ?? "rolling") : null,
+  const { created } = await createOnce({
+    find: () => choresRepo.findChore({ householdId, choreId: id }, tx),
+    check: async () => {
+      await checkChore(householdId, input, tx);
+      checkFixedDay(input.repeat, input.dueOn);
+      if ((await choresRepo.countChores(householdId, tx)) >= MAX_CHORES) {
+        throw choreLimitReached();
+      }
+    },
+    insert: () => choresRepo.insertChore({ id, householdId, ...toValues(input) }, tx),
+    taken: choreIdTaken,
   });
-  if (inserted) scope.changed();
+  if (created) {
+    annotate("chores", {
+      chore_id: id,
+      repeat_kind: input.repeat ? (input.repeat.kind ?? "rolling") : null,
+    });
+    scope.changed();
+  } else {
+    annotate("chores", { chore_id: id, retried: true });
+  }
   return loadDetail(householdId, id, tx);
 }
 
