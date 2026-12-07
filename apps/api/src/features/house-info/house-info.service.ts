@@ -3,6 +3,7 @@
 // as one that doesn't exist.
 //
 // Entries hold codes and passwords, so the wide event only ever gets ids and kinds.
+import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import { entryLines } from "./entry-lines.ts";
@@ -39,23 +40,18 @@ export function createEntry(userId: string, input: CreateEntryInput): Promise<En
   annotate("house_info", { entry_id: id, kind: input.kind });
   return writeHouseInfo(userId, async (scope) => {
     const { householdId, tx } = scope;
-    const ref = { householdId, entryId: id };
-    // A retry of an add that already got in answers with that entry, whatever has changed since
-    const existing = await houseInfoRepo.findEntry(ref, tx);
-    if (existing) return toEntry(existing);
-
-    if ((await houseInfoRepo.countEntries(householdId, tx)) >= MAX_ENTRIES) {
-      throw entryLimitReached();
-    }
-    const inserted = await houseInfoRepo.insertEntry(
-      { id, householdId, ...valuesOf(input, userId) },
-      tx,
-    );
-    // Not inserted: an id that belongs to another household (or a retry that raced its twin)
-    const record = await houseInfoRepo.findEntry(ref, tx);
-    if (!record) throw entryIdTaken();
-    if (inserted) scope.changed();
-    return toEntry(record);
+    const { row, created } = await createOnce({
+      find: () => houseInfoRepo.findEntry({ householdId, entryId: id }, tx),
+      check: async () => {
+        if ((await houseInfoRepo.countEntries(householdId, tx)) >= MAX_ENTRIES) {
+          throw entryLimitReached();
+        }
+      },
+      insert: () => houseInfoRepo.insertEntry({ id, householdId, ...valuesOf(input, userId) }, tx),
+      taken: entryIdTaken,
+    });
+    if (created) scope.changed();
+    return toEntry(row);
   });
 }
 

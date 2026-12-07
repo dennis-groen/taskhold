@@ -51,6 +51,7 @@ Requests flow `routes → service → repo → database`, never backwards.
 - Each feature mounts under its own path in `app.ts`. A feature that needs a signed-in user builds its router with `protectedRouter()`, so every route in it returns 401 without a session and 403 for a state-changing request from another origin (`lib/same-origin.ts`).
 - When a rule depends on other rows (the last member leaving deletes the household, the owner leaving hands over ownership), the service locks the parent row first (`householdsRepo.lockHousehold`) and re-reads under the lock. Concurrent requests then run one after another instead of acting on stale reads.
 - DB-specific error handling stays in the repo: it turns a constraint conflict into a plain result (`null` or `false`) that the service can act on, using `onConflictDoNothing`, or a savepoint plus `db/pg-errors.ts` where an insert can't skip conflicts.
+- A create with an id the app chose goes through `createOnce` in `lib/create-once.ts`: the service supplies the feature's find, check (the ceiling and anything else only a new row must pass), insert and taken error, and `createOnce` holds the order: a retry answers with the row that got in without being checked again, a retry that raced its twin answers the same, and an id that isn't the caller's is taken (409). The service keeps its transaction and announces only when `created`.
 
 ### Tests
 

@@ -1,6 +1,7 @@
 // Business rules for shopping lists. Every member of a household can see and change all of its
 // lists; nobody else can, and a list from another household looks the same as one that doesn't exist.
 import type { Executor } from "../../db/db.ts";
+import { createOnce } from "../../lib/create-once.ts";
 import { logger } from "../../lib/logger.ts";
 import { sendPush, type SendPush } from "../../lib/push.ts";
 import { annotate, describeError } from "../../lib/wide-event.ts";
@@ -51,25 +52,22 @@ export function createList(userId: string, input: CreateListInput): Promise<Shop
   annotate("shopping", { list_id: id });
   return writeShopping(userId, async (scope) => {
     const { householdId, tx } = scope;
-    const ref = { householdId, listId: id };
-
-    // A retry of a create that already got in answers with that list, whatever has changed since
-    const existing = input.id ? await shoppingRepo.findList(ref, tx) : null;
-    if (existing) {
+    const { row, created } = await createOnce({
+      find: () => shoppingRepo.findList({ householdId, listId: id }, tx),
+      check: async () => {
+        if ((await shoppingRepo.countLists(householdId, tx)) >= MAX_LISTS) {
+          throw listLimitReached();
+        }
+      },
+      insert: () => shoppingRepo.insertList({ id, householdId, name: input.name }, tx),
+      taken: listIdTaken,
+    });
+    if (!created) {
       annotate("shopping", { retried: true });
-      return loadList(existing, tx);
+      return loadList(row, tx);
     }
-
-    if ((await shoppingRepo.countLists(householdId, tx)) >= MAX_LISTS) throw listLimitReached();
-    const inserted = await shoppingRepo.insertList({ id, householdId, name: input.name }, tx);
-    if (inserted) {
-      scope.changed();
-      return { id, name: input.name, items: [], trip: null };
-    }
-    // Not inserted: a retry that raced its twin, or an id that belongs to another household
-    const raced = await shoppingRepo.findList(ref, tx);
-    if (raced) return loadList(raced, tx);
-    throw listIdTaken();
+    scope.changed();
+    return { id: row.id, name: row.name, items: [], trip: null };
   });
 }
 
@@ -112,27 +110,29 @@ export function addItem(
     const list = await findListIn(scope, listId);
     const id = input.id ?? crypto.randomUUID();
     annotate("shopping", { item_id: id });
-    // A retry of an add that already got in must still succeed, so only a new item counts
-    const isNew = !(await shoppingRepo.findItem({ listId: list.id, itemId: id }, tx));
-    if (isNew && (await shoppingRepo.countItems(list.id, tx)) >= MAX_ITEMS_PER_LIST) {
-      throw itemLimitReached();
-    }
-    const inserted = await shoppingRepo.insertItem(
-      {
-        id,
-        listId: list.id,
-        name: input.name,
-        quantity: input.quantity ?? null,
-        addedById: userId,
+    const { row, created } = await createOnce({
+      find: () => shoppingRepo.findItem({ listId: list.id, itemId: id }, tx),
+      check: async () => {
+        if ((await shoppingRepo.countItems(list.id, tx)) >= MAX_ITEMS_PER_LIST) {
+          throw itemLimitReached();
+        }
       },
-      tx,
-    );
-
-    // Not inserted: either a retry of an add that already went through, or someone else's id
-    const item = await shoppingRepo.findItem({ listId: list.id, itemId: id }, tx);
-    if (!item) throw inserted ? itemNotFound() : itemIdTaken();
-    if (inserted) scope.changed();
-    return toItem(item);
+      insert: () =>
+        shoppingRepo.insertItem(
+          {
+            id,
+            listId: list.id,
+            name: input.name,
+            quantity: input.quantity ?? null,
+            addedById: userId,
+          },
+          tx,
+        ),
+      taken: itemIdTaken,
+      gone: itemNotFound,
+    });
+    if (created) scope.changed();
+    return toItem(row);
   });
 }
 
