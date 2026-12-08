@@ -1,6 +1,7 @@
 import { Link, getRouteApi } from "@tanstack/react-router";
 
 import { BackLink } from "@/components/BackLink.tsx";
+import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { ArrowRightIcon } from "@/components/icons.ts";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { PageHeading } from "@/components/layout/PageHeading.tsx";
@@ -17,8 +18,10 @@ const routeApi = getRouteApi("/_household/invite");
 
 export function InviteMembersPage() {
   const household = householdRoute.useLoaderData();
-  // The invite code is never kept on the device
+  // The invite code is never kept on the device: it comes with the whole household, a moment
+  // after the app opens, or once there's a connection
   if (isSavedHousehold(household)) {
+    if (!household.offline) return <PageSkeleton />;
     return <NeedsConnection title="Invite people" householdName={household.name} />;
   }
   return <Invite household={household} />;

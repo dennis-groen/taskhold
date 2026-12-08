@@ -14,15 +14,17 @@ export async function fetchCurrentHousehold(): Promise<Household> {
 }
 
 /**
- * The household as kept on the device, so shopping, chores and to-dos can open without a
- * connection: its name and who is in it. Never the invite code. Pages that need more (the
- * household and invite pages) say they need a connection instead.
+ * The household as kept on the device, so shopping, chores and to-dos can open without waiting
+ * for the API: its name and who is in it. Never the invite code. Pages that need more (the
+ * household and invite pages) say they need a connection when `offline`, and otherwise show their
+ * shape for the moment until the whole household arrives.
  */
 export type SavedHousehold = {
   id: string;
   name: string;
   members: { id: string; name: string; image: null }[];
-  offline: true;
+  /** Opened without a connection. False when the app opened from the device and is asking the API. */
+  offline: boolean;
 };
 
 /** What's kept on the device of a household loaded from the API */
@@ -35,7 +37,7 @@ export function householdSummary(household: Household): Omit<SavedHousehold, "of
   };
 }
 
-/** True for a household from the device, opened without a connection */
+/** True for a household from the device: opened without a connection, or still being asked for */
 export function isSavedHousehold(
   household: Household | SavedHousehold,
 ): household is SavedHousehold {

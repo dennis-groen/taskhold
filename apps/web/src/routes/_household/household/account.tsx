@@ -14,14 +14,14 @@ export const Route = createFileRoute("/_household/household/account")({
 function AccountRoute() {
   const { user, demoEndsAt } = householdRoute.useRouteContext();
   const household = householdRoute.useLoaderData();
-  const offline = isSavedHousehold(household);
+  const saved = isSavedHousehold(household);
   return (
     <AccountPage
       user={user}
-      household={offline ? null : household}
+      household={saved ? null : household}
       demo={demoEndsAt ? <EndDemoButton /> : undefined}
       offline={
-        offline ? (
+        saved && household.offline ? (
           <OfflineNote className="mt-4">
             You're offline. Signing out and deleting your account wait until you're connected.
           </OfflineNote>

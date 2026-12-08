@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import {
   Outlet,
   createFileRoute,
@@ -15,6 +15,7 @@ import { SheetContent } from "@/components/layout/Sheet.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
+import { choresQuery } from "@/features/chores/chores.queries.ts";
 import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
 import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
 import { DemoBanner } from "@/features/demo/components/DemoBanner.tsx";
@@ -24,7 +25,9 @@ import {
   type Household,
   type SavedHousehold,
 } from "@/features/households/households.api.ts";
+import { houseInfoQuery } from "@/features/house-info/house-info.queries.ts";
 import { MealDock } from "@/features/meals/components/MealDock.tsx";
+import { mealsQuery } from "@/features/meals/meals.queries.ts";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
 import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
@@ -44,16 +47,17 @@ export const Route = createFileRoute("/_household")({
     return { user, householdId: household.id, demoEndsAt: context.viewer.demo.endsAt };
   },
   loader: async ({ context }): Promise<Household | SavedHousehold> => {
-    const { queryClient, offline, householdId } = context;
-    if (offline) {
-      // Opened without a connection: the member names kept on the device are enough for lists,
-      // chores and to-dos
+    const { queryClient, offline, unconfirmed, householdId } = context;
+    if (offline || unconfirmed) {
+      // Opened without a connection, or opened from the device while the API is asked who is
+      // signed in: the member names kept on the device are enough for lists, chores and to-dos.
+      // Once the API answers, this loads again with the whole household.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from householdSummary
       const kept = keptForOffline(queryClient, "household") as
         | Omit<SavedHousehold, "offline">
         | undefined;
-      if (kept?.id !== householdId) throw new ViewerUnavailableError();
-      return { ...kept, offline: true };
+      if (kept?.id === householdId) return { ...kept, offline };
+      if (offline) throw new ViewerUnavailableError();
     }
     // The lists come too, alongside: the sidebar shows them under Shopping, and rows arriving
     // after the first paint would push the rest of the sidebar down under the pointer. A saved
@@ -63,10 +67,25 @@ export const Route = createFileRoute("/_household")({
       queryClient.query({ ...listsQuery(), staleTime: "static" }).catch(() => undefined),
     ]);
     keepForOffline(queryClient, "household", householdSummary(household));
+    fetchOtherAreas(queryClient);
     return household;
   },
   component: HouseholdLayout,
 });
+
+/**
+ * Loads the areas not visited yet in the background, so the first tap on Chores, Meals or To-dos
+ * opens straight away instead of waiting for the API. Areas already loaded are left to refresh
+ * when their page opens.
+ */
+function fetchOtherAreas(queryClient: QueryClient) {
+  const missing = (queryKey: QueryKey) => !queryClient.getQueryState(queryKey);
+  // A failure leaves the page to load it, and to say so, when it's opened
+  if (missing(choresQuery().queryKey)) void queryClient.prefetchQuery(choresQuery());
+  if (missing(mealsQuery().queryKey)) void queryClient.prefetchQuery(mealsQuery());
+  if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
+  if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
+}
 
 function HouseholdLayout() {
   const router = useRouter();

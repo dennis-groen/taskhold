@@ -48,7 +48,8 @@ export function HouseholdOverviewPage({
 
       <GroupHeading>People</GroupHeading>
       {isSavedHousehold(household) ? (
-        <Offline household={household} />
+        // Opened from the device: the people with their roles follow in a moment, unless offline
+        household.offline && <Offline household={household} />
       ) : (
         <People household={household} currentUserId={user.id} canInvite={!endDemo} />
       )}
