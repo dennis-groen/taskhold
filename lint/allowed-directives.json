@@ -60,8 +60,8 @@
     "reason": "Reads typed variables back from React Query's untyped mutation cache."
   },
   {
-    "file": "apps/web/src/routes/__root.tsx",
-    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from fetchViewer",
+    "file": "apps/web/src/features/auth/viewer-check.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept by askApi, from fetchViewer",
     "reason": "Restores viewer data kept for offline use under the VERSION-guarded cache."
   },
   {

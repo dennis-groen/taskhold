@@ -5,28 +5,26 @@ import { useEffect } from "react";
 import { RootError } from "@/components/RootError.tsx";
 import { Toaster } from "@/components/ui/sonner";
 import { NewVersionSwitch } from "@/components/NewVersionSwitch.tsx";
-import { ViewerUnavailableError, fetchViewer, type Viewer } from "@/features/auth/auth.api.ts";
-import { whereToSend } from "@/features/auth/page-access.ts";
-import {
-  keepForOffline,
-  keptForOffline,
-  openOfflineCache,
-  openSavedCopy,
-} from "@/lib/offline-cache.ts";
+import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
+import { isHouseholdPath, whereToSend } from "@/features/auth/page-access.ts";
+import { onSignedInChange, whoIsSignedIn } from "@/features/auth/viewer-check.ts";
 
 import "@/styles/globals.css";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ context, location }) => {
-    const { viewer, offline } = await whoIsSignedIn(context.queryClient);
     const path = location.pathname;
+    // Household pages open with who was signed in a moment ago, and check in the background
+    const { viewer, offline, unconfirmed } = await whoIsSignedIn(context.queryClient, {
+      wait: !isHouseholdPath(path),
+    });
 
     const to = whereToSend(viewer, path);
     // Signing in brings people back to the page they asked for
     if (to === "/") throw redirect({ to, search: { redirect: location.href } });
     if (to) throw redirect({ to });
 
-    return { viewer, offline };
+    return { viewer, offline, unconfirmed };
   },
   component: RootLayout,
   // Before anything is known about the person there's no page shape to show yet
@@ -39,34 +37,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 // How often to ask again while open from the device and the browser says it's online: the server
 // may have been down rather than the connection
 const RECHECK = Temporal.Duration.from({ seconds: 30 });
-
-/**
- * Asks the API who is signed in, and brings back their lists and waiting changes from the device.
- * When the API can't be reached, the app opens from the copy on the device instead (`offline`),
- * as the person who was signed in when it was saved, if they were in a household. Without such a
- * copy the error stands, and the app says it can't reach taskhold.
- */
-async function whoIsSignedIn(
-  queryClient: QueryClient,
-): Promise<{ viewer: Viewer; offline: boolean }> {
-  let viewer: Viewer;
-  try {
-    viewer = await fetchViewer();
-  } catch (error) {
-    if (!(error instanceof ViewerUnavailableError)) throw error;
-    await openSavedCopy(queryClient);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from fetchViewer
-    const kept = keptForOffline(queryClient, "viewer") as Viewer | undefined;
-    if (!kept?.user || !kept.household) throw error;
-    // A copy saved before the demo existed has no `demo`; it can't have been a demo either
-    const demo: Viewer["demo"] | undefined = kept.demo;
-    return { viewer: { ...kept, demo: demo ?? { available: false, endsAt: null } }, offline: true };
-  }
-  // Someone else, or nobody, drops what was saved for the last person
-  await openOfflineCache(queryClient, viewer.user?.id ?? null);
-  if (viewer.user) keepForOffline(queryClient, "viewer", viewer);
-  return { viewer, offline: false };
-}
 
 /**
  * While the app is open from the copy on the device, asks again who is signed in once the
@@ -94,8 +64,15 @@ function useRecheckWhenOnline() {
   }, [offline, router]);
 }
 
+/** Loads the pages again when a check in the background finds someone else signed in, or none */
+function useFollowSignedIn() {
+  const router = useRouter();
+  useEffect(() => onSignedInChange(() => void router.invalidate()), [router]);
+}
+
 function RootLayout() {
   useRecheckWhenOnline();
+  useFollowSignedIn();
   return (
     <>
       <Outlet />

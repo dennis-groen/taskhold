@@ -18,3 +18,12 @@ export function whereToSend(viewer: Viewer, path: string): "/" | "/onboarding" |
   if (!viewer.household) return PUBLIC_PATHS.has(path) || isSetupPath(path) ? null : "/onboarding";
   return isSetupPath(path) ? "/lists" : null;
 }
+
+/**
+ * Pages for people in a household: everything but sign-in, onboarding and invite links. These
+ * open with who was signed in a moment ago, and check again in the background
+ * (`viewer-check.ts`).
+ */
+export function isHouseholdPath(path: string): boolean {
+  return !PUBLIC_PATHS.has(path) && !isSetupPath(path);
+}
