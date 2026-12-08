@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
-import { provideNewVersionCheck, switchesOnReturn } from "@/lib/new-version.ts";
+import {
+  provideNewVersionCheck,
+  rememberSwitchByHand,
+  switchesOnReturn,
+} from "@/lib/new-version.ts";
 
 // An app left open for days still hears about new versions. Phones pause this timer while the app
 // is in the background, so it also checks each time the app comes back to the front.
 const NEW_VERSION_CHECK_INTERVAL = Temporal.Duration.from({ hours: 1 });
-
-type UpdateServiceWorker = (reloadPage?: boolean) => Promise<void>;
 
 /**
  * Registers the service worker and moves to a new version without asking, when nobody sees it
@@ -16,11 +18,8 @@ type UpdateServiceWorker = (reloadPage?: boolean) => Promise<void>;
  */
 export function NewVersionSwitch() {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
-  // Someone checked by hand and a new version was found: switch as soon as it's ready
-  const [switchWhenReady, setSwitchWhenReady] = useState(false);
   const {
     needRefresh: [needRefresh],
-    updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registered) {
       if (registered) setRegistration(registered);
@@ -34,16 +33,11 @@ export function NewVersionSwitch() {
   });
 
   useNewVersionChecks(registration);
-  useSwitchOnReturn(needRefresh, updateServiceWorker);
-  useCheckByHand(registration, setSwitchWhenReady);
-
-  useEffect(() => {
-    if (switchWhenReady && needRefresh) switchNow(updateServiceWorker);
-  }, [switchWhenReady, needRefresh, updateServiceWorker]);
+  useSwitchOnReturn(registration, needRefresh);
+  useCheckByHand(registration);
 
   return null;
 }
-
 /** Asks the server for a new version every hour and whenever the app comes back to the front */
 function useNewVersionChecks(registration: ServiceWorkerRegistration | null) {
   useEffect(() => {
@@ -67,7 +61,7 @@ function useNewVersionChecks(registration: ServiceWorkerRegistration | null) {
  * Switches when the app comes back after a while away and nothing is in use, or when the new
  * version turns up a moment later, as long as nothing has been touched since coming back
  */
-function useSwitchOnReturn(needRefresh: boolean, updateServiceWorker: UpdateServiceWorker) {
+function useSwitchOnReturn(registration: ServiceWorkerRegistration | null, needRefresh: boolean) {
   const hiddenSince = useRef<Temporal.Instant | null>(null);
   // The last return to the front: when, how long it was away, and whether it's been touched since
   const lastReturn = useRef<{
@@ -79,13 +73,13 @@ function useSwitchOnReturn(needRefresh: boolean, updateServiceWorker: UpdateServ
   useEffect(() => {
     const trySwitch = () => {
       const back = lastReturn.current;
-      if (!needRefresh || !back) return;
+      if (!registration || !needRefresh || !back) return;
       const switches = switchesOnReturn({
         hiddenFor: back.hiddenFor,
         sinceReturn: back.at.until(Temporal.Now.instant()),
         busy: back.touched || somethingInUse(),
       });
-      if (switches) switchNow(updateServiceWorker);
+      if (switches) switchNow(registration);
     };
     const onVisibility = () => {
       const now = Temporal.Now.instant();
@@ -111,32 +105,53 @@ function useSwitchOnReturn(needRefresh: boolean, updateServiceWorker: UpdateServ
       document.removeEventListener("pointerdown", onTouch, true);
       document.removeEventListener("keydown", onTouch, true);
     };
-  }, [needRefresh, updateServiceWorker]);
+  }, [registration, needRefresh]);
 }
 
 /**
  * Lets the What's new page ask for a new version now. Answers once the new version has downloaded
- * (or failed to), so the page never says it's switching to one that won't come.
+ * (or failed to), so the page never says it's switching to one that won't come, then switches.
  */
-function useCheckByHand(
-  registration: ServiceWorkerRegistration | null,
-  setSwitchWhenReady: (ready: boolean) => void,
-) {
+function useCheckByHand(registration: ServiceWorkerRegistration | null) {
   useEffect(() => {
     if (!registration) return undefined;
-    return provideNewVersionCheck(async () => {
-      try {
-        await registration.update();
-      } catch {
-        return "failed";
-      }
+    return provideNewVersionCheck(async (onDownloading) => {
+      // Phones can leave either step hanging (no connection, a server that never answers)
+      const asked = registration.update().then(() => true);
+      if ((await withinTime(asked, ASKING_TIME)) !== true) return "failed";
       const installing = registration.installing;
-      if (installing && !(await installs(installing))) return "failed";
+      if (installing) {
+        onDownloading();
+        if ((await withinTime(installs(installing), DOWNLOADING_TIME)) !== true) return "failed";
+      }
       if (!registration.waiting) return "latest";
-      setSwitchWhenReady(true);
+      // Their own choice, so the page reloads in front of them. No need to wait for the plugin to
+      // notice the new version too: on some phones it never does, and the page would stay stuck
+      rememberSwitchByHand();
+      switchNow(registration);
       return "switching";
     });
-  }, [registration, setSwitchWhenReady]);
+  }, [registration]);
+}
+
+/** How long asking the server for a new version may take before checking by hand gives up */
+const ASKING_TIME = Temporal.Duration.from({ seconds: 20 });
+/** How long downloading a new version may take on a slow connection */
+const DOWNLOADING_TIME = Temporal.Duration.from({ minutes: 2 });
+/** How long a switch waits for the new version to take over before reloading regardless */
+const TAKING_OVER_TIME = Temporal.Duration.from({ seconds: 4 });
+
+/** What `promise` settled to, "failed" if it threw, or "too-slow" if `time` passed first */
+function withinTime<T>(
+  promise: Promise<T>,
+  time: Temporal.Duration,
+): Promise<T | "failed" | "too-slow"> {
+  return Promise.race([
+    promise.catch(() => "failed" as const),
+    new Promise<"too-slow">((resolve) =>
+      setTimeout(() => resolve("too-slow"), time.total("milliseconds")),
+    ),
+  ]);
 }
 
 /** Waits for a downloading service worker to finish: true once it's ready to take over */
@@ -169,18 +184,31 @@ let switching = false;
 /** Another tab switched: the new version already runs this tab's service worker */
 let takenOverElsewhere = false;
 
-/** Reloads into the waiting new version, once however many reasons ask for it */
-function switchNow(updateServiceWorker: UpdateServiceWorker) {
+/**
+ * Reloads into the waiting new version, once however many reasons ask for it. Tells it to take
+ * over, and reloads as soon as it has, or after a few seconds regardless: some phones never say it
+ * took over, and a switch that never reloads leaves the app stuck.
+ */
+function switchNow(registration: ServiceWorkerRegistration) {
   if (switching) return;
   switching = true;
-  if (takenOverElsewhere) {
+  const waiting = registration.waiting;
+  if (takenOverElsewhere || !waiting) {
     window.location.reload();
     return;
   }
-  // The plugin reloads by itself only if this tab was opened with a service worker already in
-  // charge; on someone's first visit it wasn't, so reload once the new version takes over
-  navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
-    once: true,
+  let reloaded = false;
+  const reload = () => {
+    if (reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
+  waiting.addEventListener("statechange", () => {
+    if (waiting.state === "activated") reload();
   });
-  void updateServiceWorker(true);
+  setTimeout(reload, TAKING_OVER_TIME.total("milliseconds"));
+  // What the plugin's updateServiceWorker sends: the service worker skips waiting on it. (A service
+  // worker's postMessage takes what to transfer second, not a target origin.)
+  waiting.postMessage({ type: "SKIP_WAITING" }, []);
 }
