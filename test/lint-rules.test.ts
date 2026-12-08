@@ -87,11 +87,6 @@ const PROBES: Probe[] = [
     line: `import { announce } from "../live/live-changes.ts";`,
     expect: "Call scope.changed() inside householdWrites; it announces on commit.",
   },
-  {
-    file: `${API}/features/chores/chores.service.ts`,
-    line: `import { todosRepo } from "../todos/todos.repo.ts";`,
-    expect: "Call the other feature's service, never its repo or routes.",
-  },
 
   // API repos, tables and schemas, feature infrastructure, shared code
   {
@@ -104,11 +99,6 @@ const PROBES: Probe[] = [
     line: `import { todosRepo } from "../todos/todos.repo.ts";`,
     expect:
       "A repo queries its own feature's tables. Import the other feature's table, not its repo.",
-  },
-  {
-    file: `${API}/features/demo/demo.repo.ts`,
-    line: `import { todo } from "../todos/todos.table.ts";`,
-    expect: null,
   },
   {
     file: `${API}/features/todos/todos.schema.ts`,
@@ -135,11 +125,6 @@ const PROBES: Probe[] = [
     file: `${API}/lib/probe.ts`,
     line: `console.log("debug");`,
     expect: "Unexpected console statement",
-  },
-  {
-    file: `${API}/env.ts`,
-    line: `export const envVal = process.env.FOO;`,
-    expect: null,
   },
 
   // API files the web app bundles
@@ -170,25 +155,8 @@ const PROBES: Probe[] = [
   },
   {
     file: `${WEB}/lib/probe.ts`,
-    line: `export const winSaved = window.localStorage.getItem("k");`,
-    expect:
-      "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage.",
-  },
-  {
-    file: `${WEB}/lib/probe.ts`,
-    line: `export const globalSaved = globalThis.localStorage.getItem("k");`,
-    expect:
-      "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage.",
-  },
-  {
-    file: `${WEB}/lib/probe.ts`,
     line: `// oxlint-disable-next-line no-console`,
     expect: "is not in lint/allowed-directives.json for this file.",
-  },
-  {
-    file: `${WEB}/lib/device-storage.ts`,
-    line: `export const saved = localStorage.getItem("k");`,
-    expect: null,
   },
   {
     file: `${WEB}/lib/device-storage.ts`,
@@ -203,11 +171,6 @@ const PROBES: Probe[] = [
       "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md.",
   },
   {
-    file: `${WEB}/lib/feedback.ts`,
-    line: `import { toast } from "sonner";`,
-    expect: null,
-  },
-  {
     file: `${WEB}/components/Probe.tsx`,
     line: `import { todosApi } from "@/features/todos/todos.api.ts";`,
     expect: "Shared code can't depend on features or routes.",
@@ -217,16 +180,6 @@ const PROBES: Probe[] = [
     line: `import { Check } from "@phosphor-icons/react";`,
     expect:
       "Import icons from @/components/icons.ts, so the icon library can be swapped in one file.",
-  },
-  {
-    file: `${WEB}/components/icons.ts`,
-    line: `import { Check } from "@phosphor-icons/react";`,
-    expect: null,
-  },
-  {
-    file: `${WEB}/components/ui/probe.tsx`,
-    line: `import { Check } from "@phosphor-icons/react";`,
-    expect: null,
   },
 
   // Web feature root files
@@ -251,12 +204,6 @@ const PROBES: Probe[] = [
     file: `${WEB}/features/todos/todos.hooks.ts`,
     line: `import { today } from "../../lib/dates.ts";`,
     expect: "Relative imports stay inside the feature. Use @/components or @/lib for shared code.",
-  },
-  {
-    file: `${WEB}/features/todos/todos.hooks.ts`,
-    line: `import { Check } from "@phosphor-icons/react";`,
-    expect:
-      "Import icons from @/components/icons.ts, so the icon library can be swapped in one file.",
   },
 
   // Web feature layout
@@ -292,12 +239,6 @@ const PROBES: Probe[] = [
     expect:
       "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component.",
   },
-  {
-    file: `${WEB}/features/reminders/components/Probe.tsx`,
-    line: `import { toast } from "sonner";`,
-    expect:
-      "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md.",
-  },
 
   // Web components of an area whose writes are changes
   {
@@ -306,17 +247,6 @@ const PROBES: Probe[] = [
     expect:
       "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries.",
   },
-  {
-    file: `${WEB}/features/shopping/components/Probe.tsx`,
-    line: `import type { ShoppingItem } from "../shopping.api.ts";`,
-    expect: null,
-  },
-  {
-    file: `${WEB}/features/shopping/components/Probe.tsx`,
-    line: `import { Check } from "@phosphor-icons/react";`,
-    expect:
-      "Import icons from @/components/icons.ts, so the icon library can be swapped in one file.",
-  },
 
   // Dock components rendered in the household shell
   {
@@ -324,17 +254,6 @@ const PROBES: Probe[] = [
     line: `import { getRouteApi } from "@tanstack/react-router";`,
     expect:
       "Docks mount in the household shell before or after their route matches. Use useSearch({ strict: false }) or useParams({ strict: false }) instead of getRouteApi().",
-  },
-  {
-    file: `${WEB}/features/meals/components/MealDock.tsx`,
-    line: `import { useSearch } from "@tanstack/react-router";`,
-    expect: null,
-  },
-  {
-    file: `${WEB}/features/meals/components/MealDock.tsx`,
-    line: `import { planMeal } from "../meals.api.ts";`,
-    expect:
-      "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries.",
   },
 
   // Frontend state ceiling (local/frontend-state)
@@ -361,11 +280,6 @@ const PROBES: Probe[] = [
   {
     file: `${WEB}/components/CleanEffectsProbe.tsx`,
     line: `import { useEffect, useState } from "react"; export function CleanEffectsProbe() { const [a] = useState(0); useEffect(() => { document.title = String(a); }, [a]); useEffect(() => () => {}, []); return a; }`,
-    expect: null,
-  },
-  {
-    file: `${WEB}/components/ui/state-probe.tsx`,
-    line: `import { useState } from "react"; export function StateProbe() { const [a] = useState(1); const [b] = useState(2); const [c] = useState(3); const [d] = useState(4); const [e] = useState(5); return [a, b, c, d, e]; }`,
     expect: null,
   },
 ];

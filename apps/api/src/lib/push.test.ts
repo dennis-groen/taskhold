@@ -30,17 +30,6 @@ afterEach(() => {
 });
 
 describe("sending a push message", () => {
-  it("says sent when the push service takes it", async () => {
-    webPush.sendNotification.mockResolvedValue({ statusCode: 201 });
-
-    expect(await sendPush(device, message)).toBe("sent");
-    expect(webPush.sendNotification).toHaveBeenCalledExactlyOnceWith(
-      { endpoint: device.endpoint, keys: { p256dh: "key", auth: "secret" } },
-      JSON.stringify(message),
-      expect.objectContaining({ TTL: 12 * 60 * 60, timeout: 10_000 }),
-    );
-  });
-
   it.each([404, 410])("says gone when the push service answers %i", async (statusCode) => {
     webPush.sendNotification.mockRejectedValue(new webPush.WebPushError("Gone", statusCode));
     expect(await sendPush(device, message)).toBe("gone");

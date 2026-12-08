@@ -13,15 +13,6 @@ export function daysBetween(from: string, to: string): number {
     .days;
 }
 
-/** "Friday" within the next week, "Nov 14" further out */
-export function formatDate(date: string, from: string): string {
-  const days = daysBetween(from, date);
-  return Temporal.PlainDate.from(date).toLocaleString(
-    "en",
-    days > 0 && days < 7 ? { weekday: "long" } : { day: "numeric", month: "short" },
-  );
-}
-
 export type DueGroup = "overdue" | "today" | "week" | "later" | "anytime";
 
 export const DUE_GROUPS: { group: DueGroup; label: string }[] = [
@@ -38,15 +29,6 @@ export function dueGroup(dueOn: string | null, on: string): DueGroup {
   if (days < 0) return "overdue";
   if (days === 0) return "today";
   return days < 7 ? "week" : "later";
-}
-
-/** "Due today", "2 days overdue", "Due Friday", "Due Nov 14" */
-export function dueLabel(dueOn: string, on: string): string {
-  const days = daysBetween(on, dueOn);
-  if (days < 0) return days === -1 ? "1 day overdue" : `${-days} days overdue`;
-  if (days === 0) return "Due today";
-  if (days === 1) return "Due tomorrow";
-  return `Due ${formatDate(dueOn, on)}`;
 }
 
 /** "today", "yesterday", "3 days ago", "Oct 14" */

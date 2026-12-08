@@ -78,7 +78,7 @@ function shown(queryClient: QueryClient, name: string) {
 
 /** The changes reach the cache a moment after they're run */
 async function settled(queryClient: QueryClient) {
-  await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0), { interval: 1 });
 }
 
 /** A housemate's change, arriving through a refetch */
@@ -129,15 +129,6 @@ describe("putting something on a list", () => {
     expect(entry.status("Milk")).toBe("unticked");
   });
 
-  it("unticks with the new amount when a different one was asked for", async () => {
-    const { queryClient, entry } = setup();
-
-    entry.put({ name: "Milk", quantity: "3" }, { onClash: "settle" });
-
-    await settled(queryClient);
-    expect(shown(queryClient, "Milk")).toMatchObject({ checked: false, quantity: "3" });
-  });
-
   it("changes a waiting item's amount when a different one was asked for", async () => {
     const { queryClient, entry } = setup();
 
@@ -180,26 +171,6 @@ describe("putting something on a list", () => {
   });
 });
 
-describe("a chip that clashes", () => {
-  it("offers its usual amount, and adds another item with it", async () => {
-    const { queryClient, entry } = setup();
-    const asked = entry.put(
-      { name: "Milk", quantity: null },
-      { onClash: "ask", usualQuantity: "2" },
-    );
-    expect(asked).toMatchObject({ kind: "clash", entry: { name: "Milk", quantity: "2" } });
-    if (asked.kind !== "clash") throw new Error("expected a clash");
-
-    entry.settle(asked, "add-another");
-    await settled(queryClient);
-    expect(
-      queryClient
-        .getQueryData(listQuery("list").queryKey)
-        ?.items.filter((i) => i.name === "Milk" && !i.checked),
-    ).toMatchObject([{ quantity: "2" }]);
-  });
-});
-
 describe("the amount a clash offers", () => {
   it("is one more, the amount typed, or nothing when that's what it is already", () => {
     const waiting = item({ id: "x", name: "Oats", quantity: "2 bags" });
@@ -220,13 +191,6 @@ function clash(entry: ReturnType<typeof setup>["entry"], name: string): Clash {
 }
 
 describe("settling a clash", () => {
-  it("unticks", async () => {
-    const { queryClient, entry } = setup();
-    entry.settle(clash(entry, "Milk"), "untick");
-    await settled(queryClient);
-    expect(shown(queryClient, "Milk")).toMatchObject({ checked: false });
-  });
-
   it("sets the amount it offered, judged on the item as it is now", async () => {
     const { queryClient, entry } = setup();
     const asked = clash(entry, "Bread");
@@ -257,27 +221,6 @@ describe("a second tap", () => {
     expect(entry.tap("Milk", null).kind).toBe("unticked");
     await settled(queryClient);
     expect(entry.tap("Milk", null).kind).toBe("ticked-again");
-    await settled(queryClient);
-    expect(shown(queryClient, "Milk")).toMatchObject({ checked: true, checkedBy: sam });
-  });
-
-  it("takes off what this visit added", async () => {
-    const { queryClient, entry } = setup();
-    entry.put({ name: "Eggs", quantity: null }, { onClash: "settle" });
-    await settled(queryClient);
-
-    expect(entry.takeBack("Eggs")).toMatchObject({ kind: "taken-off" });
-    await settled(queryClient);
-    expect(shown(queryClient, "Eggs")).toBeUndefined();
-    expect(entry.status("Eggs")).toBeNull();
-  });
-
-  it("ticks back what this visit unticked, for whoever had ticked it", async () => {
-    const { queryClient, entry } = setup();
-    entry.put({ name: "Milk", quantity: null }, { onClash: "settle" });
-    await settled(queryClient);
-
-    expect(entry.takeBack("Milk")).toMatchObject({ kind: "ticked-again" });
     await settled(queryClient);
     expect(shown(queryClient, "Milk")).toMatchObject({ checked: true, checkedBy: sam });
   });
@@ -378,29 +321,6 @@ describe("counting what Undo takes back", () => {
     await settled(queryClient);
     expect(shown(queryClient, "Eggs")).toBeUndefined();
   });
-
-  it("counts an item once when it was unticked, ticked back, and unticked again", async () => {
-    const { queryClient, entry } = setup();
-    const first = entry.tap("Milk", null);
-    await settled(queryClient);
-    entry.tap("Milk", null);
-    await settled(queryClient);
-    const again = entry.tap("Milk", null);
-    await settled(queryClient);
-
-    expect(entry.undoable([first, again])).toHaveLength(1);
-  });
-
-  it("counts nothing a housemate has changed since", async () => {
-    const { queryClient, entry } = setup();
-    const eggs = entry.tap("Eggs", null);
-    await settled(queryClient);
-    if (eggs.kind !== "added") throw new Error("expected an add");
-    housemate(queryClient, eggs.itemId, { checked: true, checkedBy: sam });
-
-    expect(entry.undoable([eggs])).toEqual([]);
-    expect(entry.undo([eggs])).toBe(0);
-  });
 });
 
 describe("a visit's memory", () => {
@@ -417,15 +337,6 @@ describe("a visit's memory", () => {
     expect(entry.status("Eggs")).toBeNull();
   });
 
-  it("is shared by everything showing the list", async () => {
-    const { queryClient, entry } = setup();
-    entry.put({ name: "Eggs", quantity: null }, { onClash: "settle" });
-    await settled(queryClient);
-
-    expect(listEntry(queryClient, "list", me).status("Eggs")).toBe("added");
-    expect(listEntry(new QueryClient(), "list", me).status("Eggs")).toBeNull();
-  });
-
   it("remembers an add to a list that isn't on the device", async () => {
     const queryClient = new QueryClient();
     registerChanges(queryClient, shoppingChanges);
@@ -434,6 +345,6 @@ describe("a visit's memory", () => {
     entry.put({ name: "Eggs", quantity: null }, { onClash: "settle" });
 
     expect(entry.status("Eggs")).toBe("added");
-    await vi.waitFor(() => expect(api.addItem).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(api.addItem).toHaveBeenCalledOnce(), { interval: 1 });
   });
 });

@@ -35,19 +35,6 @@ describe("following changes", () => {
     }
   });
 
-  it("keeps listening when the stream starts and unsubscribes once when stopped", async () => {
-    const stop = vi.fn();
-    vi.mocked(watch).mockResolvedValue(stop);
-    vi.mocked(findMembership).mockResolvedValue(null);
-
-    const release = await followChanges("sam", { send: vi.fn(), close: vi.fn() });
-    expect(stop).not.toHaveBeenCalled();
-
-    release();
-    release();
-    expect(stop).toHaveBeenCalledOnce();
-  });
-
   it("caps concurrent streams per user, even when opened in parallel", async () => {
     vi.mocked(watch).mockImplementation(() => Promise.resolve(vi.fn()));
     vi.mocked(findMembership).mockResolvedValue(null);

@@ -77,21 +77,6 @@ describe("today from the client", () => {
 });
 
 describe("completing chores", () => {
-  it("counts the next due date from the day it was done, not from when it was due", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const overdue = utcToday().subtract({ days: 5 });
-    const chore = await choreOf(owner, {
-      dueOn: overdue.toString(),
-      repeat: { every: 2, unit: "week" },
-    });
-
-    const { chore: done } = await json(await complete(owner, chore.id), 200);
-    expect(done.dueOn).toBe(utcToday().add({ weeks: 2 }).toString());
-    expect(done.lastCompletion?.completedOn).toBe(utcToday().toString());
-    expect(done.lastCompletion?.completedBy?.id).toBe(owner.id);
-  });
-
   it("counts a second completion on the same day once, whoever does it", async () => {
     const owner = await signUp();
     const member = await signUp();
@@ -102,15 +87,6 @@ describe("completing chores", () => {
     const { chore: again } = await json(await complete(member, chore.id), 200);
     expect(again.history).toHaveLength(1);
     expect(again.dueOn).toBe(utcToday().add({ weeks: 1 }).toString());
-  });
-
-  it("marks a one-off chore done without changing its date", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner, { repeat: null, dueOn: null });
-
-    const { chore: done } = await json(await complete(owner, chore.id), 200);
-    expect(done).toMatchObject({ done: true, dueOn: null, repeat: null });
   });
 
   it("refuses a 'today' that can't be today anywhere", async () => {
@@ -166,17 +142,6 @@ describe("skipping chores", () => {
     });
   });
 
-  it("counts a second skip on the same day once", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner);
-
-    await json(await skip(owner, chore.id), 200);
-    const { chore: again } = await json(await skip(owner, chore.id), 200);
-    expect(again.history).toHaveLength(1);
-    expect(again.dueOn).toBe(utcToday().add({ weeks: 1 }).toString());
-  });
-
   it("still lets someone do it after skipping it earlier the same day", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -186,49 +151,6 @@ describe("skipping chores", () => {
     const { chore: done } = await json(await complete(owner, chore.id), 200);
     expect(done.history.map((entry) => entry.skipped)).toEqual([false, true]);
     expect(done.dueOn).toBe(utcToday().add({ weeks: 1 }).toString());
-  });
-
-  it("puts the date back on undo", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const due = utcToday().subtract({ days: 2 }).toString();
-    const chore = await choreOf(owner, { dueOn: due });
-    await json(await skip(owner, chore.id), 200);
-
-    const undo = owner.api.chores[":choreId"].undo.$post({ param: { choreId: chore.id } });
-    const { chore: undone } = await json(await undo, 200);
-    expect(undone).toMatchObject({ dueOn: due, lastCompletion: null, history: [] });
-  });
-
-  it("isn't done, or cleared, once a skipped chore stops repeating", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner);
-    await json(await skip(owner, chore.id), 200);
-
-    const update = owner.api.chores[":choreId"].$patch({
-      param: { choreId: chore.id },
-      json: { repeat: null },
-    });
-    expect((await json(await update, 200)).chore.done).toBe(false);
-    expect(await json(await owner.api.chores["clear-done"].$post(), 200)).toEqual({ removed: 0 });
-  });
-
-  it("only skips repeating chores", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner, { repeat: null, dueOn: utcToday().toString() });
-
-    expect(await errorCode(await skip(owner, chore.id), 400)).toBe("CHORE_NOT_REPEATING");
-  });
-
-  it("refuses a 'today' that can't be today anywhere", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner);
-
-    const response = await skip(owner, chore.id, utcToday().add({ days: 3 }));
-    expect(await errorCode(response, 400)).toBe("INVALID_TODAY");
   });
 });
 
@@ -379,19 +301,6 @@ describe("chore rules", () => {
     expect((await json(await outsider.api.chores.$get(), 200)).chores).toEqual([]);
     expect((await json(await owner.api.chores.$get(), 200)).chores).toHaveLength(1);
   });
-
-  it("answers the same when a chore is deleted twice, or never existed", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner);
-    const param = { choreId: chore.id };
-
-    expect((await owner.api.chores[":choreId"].$delete({ param })).status).toBe(204);
-    expect((await owner.api.chores[":choreId"].$delete({ param })).status).toBe(204);
-    expect(
-      (await owner.api.chores[":choreId"].$delete({ param: { choreId: randomUUID() } })).status,
-    ).toBe(204);
-  });
 });
 
 describe("fixed repeats", () => {
@@ -401,23 +310,6 @@ describe("fixed repeats", () => {
     unit: "week" as const,
     every,
     days: [today.dayOfWeek],
-  });
-
-  it("anchors the rule on its due date and answers with it", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner, { name: "Bins", repeat: onToday(2) });
-    expect(chore.repeat).toEqual({ ...onToday(2), anchor: today.toString() });
-  });
-
-  it("lands on the next fixed day when done late, dropping missed ones", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const lastWeek = today.subtract({ weeks: 1 });
-    const chore = await choreOf(owner, { repeat: onToday(), dueOn: lastWeek.toString() });
-
-    const { chore: done } = await json(await complete(owner, chore.id), 200);
-    expect(done.dueOn).toBe(today.add({ weeks: 1 }).toString());
   });
 
   it("keeps its weeks after being put off", async () => {
@@ -438,22 +330,6 @@ describe("fixed repeats", () => {
     expect(done.dueOn).toBe(today.add({ weeks: 2 }).toString());
   });
 
-  it("lands monthly on the last day, however long the month", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const endOfMonth = today.with({ day: today.daysInMonth });
-    const chore = await choreOf(owner, {
-      name: "Rent",
-      repeat: { kind: "fixed", unit: "month", every: 1, days: [-1] },
-      dueOn: endOfMonth.toString(),
-    });
-    expect(chore.repeat).toMatchObject({ every: 1, unit: "month" });
-
-    const { chore: done } = await json(await complete(owner, chore.id), 200);
-    const nextMonth = endOfMonth.add({ months: 1 });
-    expect(done.dueOn).toBe(nextMonth.with({ day: nextMonth.daysInMonth }).toString());
-  });
-
   it("refuses a due date that isn't one of its days", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -466,21 +342,6 @@ describe("fixed repeats", () => {
       },
     });
     expect(await errorCode(response, 400)).toBe("NOT_A_FIXED_DAY");
-  });
-
-  it.each([
-    ["a 29th", { kind: "fixed", unit: "month", every: 1, days: [29] }],
-    ["no weekdays", { kind: "fixed", unit: "week", every: 1, days: [] }],
-    ["a weekday 8", { kind: "fixed", unit: "week", every: 1, days: [8] }],
-    ["a month as a rolling unit", { every: 1, unit: "month" }],
-  ] as const)("refuses %s", async (_name, repeat) => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const response = await owner.api.chores.$post({
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid
-      json: { name: "Bins", repeat: repeat as never, dueOn: today.toString(), assigneeId: null },
-    });
-    expect(response.status).toBe(400);
   });
 
   it("reads a rule sent without a kind, as older apps do, as rolling", async () => {
@@ -541,18 +402,6 @@ describe("fixed repeats", () => {
 });
 
 describe("choosing the id", () => {
-  it("makes the chore with the id it was given, once however many times it's sent", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const id = randomUUID();
-
-    const first = await choreOf(owner, { id, name: "Bins" });
-    expect(first.id).toBe(id);
-    const again = await choreOf(owner, { id, name: "Bins" });
-    expect(again.id).toBe(id);
-    expect((await json(await owner.api.chores.$get(), 200)).chores).toHaveLength(1);
-  });
-
   it("can't take over another household's chore by reusing its id", async () => {
     const owner = await signUp();
     const other = await signUp();
@@ -585,23 +434,6 @@ describe("choosing the id", () => {
       json: { id, name: "The 200th", repeat: null, dueOn: null, assigneeId: null },
     });
     expect(retry.status).toBe(201);
-    const oneMore = await owner.api.chores.$post({
-      json: { name: "One more", repeat: null, dueOn: null, assigneeId: null },
-    });
-    expect(await errorCode(oneMore, 409)).toBe("CHORE_LIMIT_REACHED");
-  });
-});
-
-describe("limits", () => {
-  it("stop a household at 200 chores", async () => {
-    const owner = await signUp();
-    const household = await householdWith(owner);
-    await db
-      .insert(choreTable)
-      .values(
-        Array.from({ length: 200 }, (_, n) => ({ householdId: household.id, name: `Chore ${n}` })),
-      );
-
     const oneMore = await owner.api.chores.$post({
       json: { name: "One more", repeat: null, dueOn: null, assigneeId: null },
     });

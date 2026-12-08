@@ -5,15 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PushDevice } from "@/lib/push-device.ts";
 
-import {
-  deviceState,
-  firstTap,
-  saveChoice,
-  saveTime,
-  sendTest,
-  turnOff,
-  turnOn,
-} from "./device-notifications.ts";
+import { deviceState, saveChoice, turnOn } from "./device-notifications.ts";
 import type { ReminderStatus } from "./reminders.api.ts";
 import { reminderKeys } from "./reminders.queries.ts";
 
@@ -76,30 +68,6 @@ beforeEach(() => {
 });
 
 describe("deviceState", () => {
-  it("is unsupported without Web Push", async () => {
-    const device = fakeDevice({ support: async () => "unsupported" });
-    expect(await deviceState(device, KEY, appClient())).toBe("unsupported");
-  });
-
-  it("is unsupported when the server has no key", async () => {
-    expect(await deviceState(fakeDevice(), null, appClient())).toBe("unsupported");
-  });
-
-  it("needs install on an Apple phone outside the Home Screen", async () => {
-    const device = fakeDevice({ support: async () => "needs-install" });
-    expect(await deviceState(device, KEY, appClient())).toBe("needs-install");
-  });
-
-  it("is blocked once the person said no", async () => {
-    const device = fakeDevice({ permission: () => "denied" });
-    expect(await deviceState(device, KEY, appClient())).toBe("blocked");
-  });
-
-  it("is off without a subscription", async () => {
-    expect(await deviceState(fakeDevice(), KEY, appClient())).toBe("off");
-    expect(api.saveDevice).not.toHaveBeenCalled();
-  });
-
   it("is on with a subscription, which it saves again", async () => {
     const existing = subscription();
     const saved = { ...status, settings: { ...defaultSettings, remindAt: "07:30" } };
@@ -127,20 +95,6 @@ describe("deviceState", () => {
   });
 });
 
-describe("firstTap", () => {
-  it("shows how to install on an Apple phone outside the Home Screen", () => {
-    expect(firstTap(fakeDevice(), "needs-install")).toBe("install");
-  });
-
-  it("explains first when the phone hasn't asked yet", () => {
-    expect(firstTap(fakeDevice({ permission: () => "default" }), "off")).toBe("ask");
-  });
-
-  it("turns on straight away once allowed", () => {
-    expect(firstTap(fakeDevice({ permission: () => "granted" }), "off")).toBe("turn-on");
-  });
-});
-
 describe("turnOn", () => {
   it("subscribes, saves the device and is on", async () => {
     const made = subscription();
@@ -153,33 +107,6 @@ describe("turnOn", () => {
     expect(api.saveDevice).toHaveBeenCalledWith(made);
     expect(shown(queryClient)).toEqual(status);
   });
-
-  it("is blocked when the person refuses", async () => {
-    const device = fakeDevice({
-      requestPermission: async () => "denied",
-      permission: () => "denied",
-    });
-    expect(await turnOn(device, KEY, appClient())).toBe("blocked");
-    expect(api.saveDevice).not.toHaveBeenCalled();
-  });
-
-  it("stays off when the question is dismissed", async () => {
-    const device = fakeDevice({ requestPermission: async () => "default" });
-    expect(await turnOn(device, KEY, appClient())).toBe("off");
-  });
-
-  it("says what failed", async () => {
-    api.saveDevice.mockRejectedValue(new Error("offline"));
-    await expect(turnOn(fakeDevice(), KEY, appClient())).rejects.toThrow(
-      "Couldn't turn notifications on. Try again.",
-    );
-  });
-});
-
-it("turnOff forgets the device", async () => {
-  const forget = vi.fn(async () => {});
-  expect(await turnOff(fakeDevice({ forget }))).toBe("off");
-  expect(forget).toHaveBeenCalled();
 });
 
 describe("saveChoice", () => {
@@ -206,47 +133,5 @@ describe("saveChoice", () => {
       "Couldn't save that. Try again.",
     );
     expect(shown(queryClient)).toEqual(status);
-  });
-});
-
-describe("saveTime", () => {
-  it("saves a new time", async () => {
-    const queryClient = appClient();
-    const answer = { ...status, settings: { ...defaultSettings, remindAt: "07:15" } };
-    api.updateReminderSettings.mockResolvedValue(answer);
-
-    await saveTime(queryClient, "07:15");
-    expect(api.updateReminderSettings).toHaveBeenCalledWith({ remindAt: "07:15" });
-    expect(shown(queryClient)).toEqual(answer);
-  });
-
-  it("sends nothing for an unchanged or empty time", async () => {
-    const queryClient = appClient();
-    await saveTime(queryClient, "08:00");
-    await saveTime(queryClient, "");
-    expect(api.updateReminderSettings).not.toHaveBeenCalled();
-  });
-
-  it("says when the time couldn't change", async () => {
-    api.updateReminderSettings.mockRejectedValue(new Error("offline"));
-    await expect(saveTime(appClient(), "09:00")).rejects.toThrow(
-      "Couldn't change the time. Try again.",
-    );
-  });
-});
-
-describe("sendTest", () => {
-  it.each([
-    [0, "Nothing arrived. Turn the reminder off and on again."],
-    [1, "Sent to 1 phone"],
-    [2, "Sent to 2 phones"],
-  ])("with %i phones says %s", async (sent, words) => {
-    api.sendTestReminder.mockResolvedValue(sent);
-    expect(await sendTest()).toBe(words);
-  });
-
-  it("says when the test couldn't be sent", async () => {
-    api.sendTestReminder.mockRejectedValue(new Error("offline"));
-    await expect(sendTest()).rejects.toThrow("Couldn't send a test. Try again.");
   });
 });

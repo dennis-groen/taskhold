@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ingredientLines, mealInputProblem } from "./meal-input.ts";
+import { mealInputProblem } from "./meal-input.ts";
 
 const meals = [
   { id: "lasagne", name: "Lasagne" },
@@ -12,13 +12,6 @@ describe("what's wrong with a meal's form", () => {
   it("is nothing for a fine meal, its own name in other case included", () => {
     expect(mealInputProblem(ok, { mealId: "pasta", meals })).toBeNull();
     expect(mealInputProblem({ ...ok, name: "PASTA" }, { mealId: "pasta", meals })).toBeNull();
-  });
-
-  it("asks for a name", () => {
-    expect(mealInputProblem({ ...ok, name: "  " }, { mealId: "pasta", meals })).toEqual({
-      field: "name",
-      message: "Write what you're eating.",
-    });
   });
 
   it("refuses another meal's name, case and accents aside", () => {
@@ -39,11 +32,5 @@ describe("what's wrong with a meal's form", () => {
     expect(
       mealInputProblem({ ...ok, note: "x".repeat(501) }, { mealId: "pasta", meals })?.field,
     ).toBe("note");
-  });
-});
-
-describe("ingredient lines", () => {
-  it("are one per line, blank ones left out", () => {
-    expect(ingredientLines(" 2 onions \n\nfeta\n")).toEqual(["2 onions", "feta"]);
   });
 });

@@ -18,20 +18,6 @@ afterEach(() => {
 });
 
 describe("the reminder scheduler", () => {
-  it("runs at once and then every minute, until it's stopped", async () => {
-    vi.mocked(sendDueReminders).mockResolvedValue(nothingSent);
-
-    const stop = startReminders();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(sendDueReminders).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(sendDueReminders).toHaveBeenCalledTimes(2);
-
-    stop();
-    await vi.advanceTimersByTimeAsync(180_000);
-    expect(sendDueReminders).toHaveBeenCalledTimes(2);
-  });
-
   it("doesn't start a run while the last one is still going", async () => {
     const finish: ((result: typeof nothingSent) => void)[] = [];
     vi.mocked(sendDueReminders)

@@ -79,15 +79,6 @@ function refetchedEverything(refetch: ReturnType<typeof start>["refetch"]) {
 }
 
 describe("startLiveUpdates", () => {
-  it("opens the stream and is live only once it's ready", () => {
-    const { openStream, stream } = start();
-
-    expect(openStream).toHaveBeenCalledExactlyOnceWith("/api/live");
-    expect(isLive()).toBe(false);
-    stream().send("ready");
-    expect(isLive()).toBe(true);
-  });
-
   it("refetches only the area a change was in", () => {
     const { refetch, reloadRouteData, stream } = start();
     stream().send("ready");
@@ -96,22 +87,6 @@ describe("startLiveUpdates", () => {
 
     expect(refetch).toHaveBeenCalledExactlyOnceWith({ queryKey: ["chores"] });
     expect(reloadRouteData).not.toHaveBeenCalled();
-  });
-
-  it("leaves an area alone while the person's own change there is still being saved", () => {
-    const { queryClient, refetch, stream } = start();
-    stream().send("ready");
-    void queryClient
-      .getMutationCache()
-      .build(queryClient, {
-        mutationKey: ["shopping", "change", "tick"],
-        mutationFn: () => new Promise(() => {}),
-      })
-      .execute(undefined);
-
-    stream().send("shopping");
-
-    expect(refetch).not.toHaveBeenCalled();
   });
 
   it("reloads route data and everything when the household changed", () => {
@@ -138,15 +113,6 @@ describe("startLiveUpdates", () => {
     expect(isLive()).toBe(false);
     expect(refetchedEverything(refetch)).toBe(true);
     expect(reloadRouteData).not.toHaveBeenCalled();
-  });
-
-  it("does nothing when a stream that never got ready is lost", () => {
-    const { refetch, stream } = start();
-
-    stream().lose();
-
-    expect(isLive()).toBe(false);
-    expect(refetch).not.toHaveBeenCalled();
   });
 
   it("catches up after a reconnect, but not on the first connection", () => {

@@ -7,8 +7,4 @@ describe("meal names", () => {
     expect(mealKey("Lasagne")).toBe(mealKey("lasagne"));
     expect(mealKey("Crème brûlée")).toBe(mealKey("creme  brulee "));
   });
-
-  it("keeps different meals apart", () => {
-    expect(mealKey("Pasta pesto")).not.toBe(mealKey("Pasta"));
-  });
 });

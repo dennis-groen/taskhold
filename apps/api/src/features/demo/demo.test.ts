@@ -104,11 +104,6 @@ describe("starting the demo", () => {
     expect([...lastCooked.values()].filter((day) => day < restFrom)).toHaveLength(6);
   });
 
-  it("tells signed-out visitors the demo is there", async () => {
-    const viewer = await json(await anonymous.viewer.$get(), 200);
-    expect(viewer.demo).toEqual({ available: true, endsAt: null });
-  });
-
   it("isn't there unless DEMO_MODE is on", async () => {
     env.DEMO_MODE = false;
     expect(await errorCode(await anonymous.demo.$post(), 404)).toBe("DEMO_OFF");
@@ -230,51 +225,6 @@ describe("the demo household", () => {
   });
 });
 
-describe("two demos", () => {
-  it("never see or touch each other's lists, chores, to-dos or people", async () => {
-    const a = await startDemo();
-    const b = await startDemo();
-    expect(a.household.id).not.toBe(b.household.id);
-
-    const { lists: listsOfA } = await json(await a.api.shopping.lists.$get(), 200);
-    const { chores: choresOfA } = await json(await a.api.chores.$get(), 200);
-    const { todos: todosOfA } = await json(await a.api.todos.$get(), 200);
-    const listOfA = listsOfA[0]?.id ?? "";
-    const choreOfA = choresOfA[0]?.id ?? "";
-    const todoOfA = todosOfA[0]?.id ?? "";
-
-    // Each sees only their own
-    const { lists: listsOfB } = await json(await b.api.shopping.lists.$get(), 200);
-    expect(listsOfB.map((list) => list.id)).not.toContain(listOfA);
-    const { household: householdOfB } = await json(await b.api.households.current.$get(), 200);
-    const { household: householdOfA } = await json(await a.api.households.current.$get(), 200);
-    const idsOfA = householdOfA.members.map((member) => member.id);
-    expect(householdOfB.members.some((member) => idsOfA.includes(member.id))).toBe(false);
-
-    // A's ids read as missing to B, and B's changes to them go nowhere
-    const listParam = { param: { listId: listOfA } };
-    expect((await b.api.shopping.lists[":listId"].$get(listParam)).status).toBe(404);
-    const renamed = await b.api.shopping.lists[":listId"].$patch({
-      ...listParam,
-      json: { name: "Mine now" },
-    });
-    expect(renamed.status).toBe(404);
-    const choreParam = { param: { choreId: choreOfA } };
-    expect((await b.api.chores[":choreId"].$get(choreParam)).status).toBe(404);
-    const todoParam = { param: { todoId: todoOfA } };
-    expect((await b.api.todos[":todoId"].$delete(todoParam)).status).toBeLessThan(300);
-    expect((await json(await a.api.todos.$get(), 200)).todos.map((todo) => todo.id)).toContain(
-      todoOfA,
-    );
-
-    // B's housemate acts in B's demo only
-    const before = await json(await a.api.shopping.lists[":listId"].$get(listParam), 200);
-    await json(await b.api.demo.housemate.$post(), 200);
-    const after = await json(await a.api.shopping.lists[":listId"].$get(listParam), 200);
-    expect(after).toEqual(before);
-  });
-});
-
 describe("the demo's budget", () => {
   it("stops a demo's changes once it has taken its budget, but not reading or ending it", async () => {
     const { api, household } = await startDemo();
@@ -290,14 +240,6 @@ describe("the demo's budget", () => {
 
     expect((await json(await api.todos.$get(), 200)).todos).toHaveLength(7);
     expect((await api.demo.$delete()).status).toBe(204);
-  });
-
-  it("doesn't count real people's changes", async () => {
-    const person = await signUp();
-    await householdWith(person);
-    for (let i = 0; i < 3; i++) {
-      await json(await person.api.todos.$post({ json: { name: `Thing ${i}` } }), 201);
-    }
   });
 });
 

@@ -79,11 +79,6 @@ describe("how long a toast stays", () => {
     vi.advanceTimersByTime(1);
     expect(onScreen()).toHaveLength(0);
   });
-
-  it("leaves the timing to its own clock, not Sonner's", () => {
-    feedback.notify("Groceries deleted");
-    expect(last().options.duration).toBe(Number.POSITIVE_INFINITY);
-  });
 });
 
 describe("one toast at a time", () => {

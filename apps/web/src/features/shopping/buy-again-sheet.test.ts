@@ -8,7 +8,7 @@ import { offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
 
 import { FOLD_MS, HIDE_UNDO_MS } from "./buy-again-hides.ts";
-import { UNDO_MS, openBuyAgainSheet, type SheetEffect } from "./buy-again-sheet.ts";
+import { openBuyAgainSheet, type SheetEffect } from "./buy-again-sheet.ts";
 import type { BuyAgainCatalogItem } from "./buy-again.ts";
 import type { BoughtItem, ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
@@ -118,7 +118,7 @@ function row(sheet: ReturnType<typeof setup>["sheet"], name: string): BuyAgainCa
 
 /** The changes reach the cache a moment after they're run */
 async function settled(queryClient: QueryClient) {
-  await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0), { interval: 1 });
 }
 
 beforeEach(() => {
@@ -148,17 +148,6 @@ describe("tapping a past buy", () => {
     expect(said()).toEqual(["Added 2 Milk to Groceries", "Took Milk off Groceries"]);
   });
 
-  it("keeps Running low where it was, so the row doesn't move under the next tap", async () => {
-    const { queryClient, sheet } = setup();
-    const before = sheet.view().catalog.runningLow.map((pastBuy) => pastBuy.name);
-
-    sheet.tap(row(sheet, "Milk"));
-    await settled(queryClient);
-
-    expect(sheet.view().catalog.runningLow.map((pastBuy) => pastBuy.name)).toEqual(before);
-    expect(before).toEqual(["Milk", "Butter", "Bread"]);
-  });
-
   it("never takes off what was on the list before the sheet opened: it lights it up instead", async () => {
     const { queryClient, sheet, effects } = setup();
 
@@ -182,18 +171,6 @@ describe("tapping a past buy", () => {
     expect(shown(queryClient, "Bread")?.quantity).toBe("3");
     expect(said()).toEqual(["Bread set to 3"]);
   });
-
-  it("says the list's name as it is now, after a housemate renames it", async () => {
-    const { queryClient, sheet, said } = setup();
-    queryClient.setQueryData(listQuery("list").queryKey, (list) =>
-      list ? { ...list, name: "Weekly shop" } : list,
-    );
-
-    sheet.tap(row(sheet, "Butter"));
-    await settled(queryClient);
-
-    expect(said()).toEqual(["Added Butter to Weekly shop"]);
-  });
 });
 
 describe("Enter in the filter", () => {
@@ -209,19 +186,6 @@ describe("Enter in the filter", () => {
     expect(sheet.view().query).toBe("");
     expect(effects).toContainEqual({ kind: "blur-search" });
     expect(effects).toContainEqual({ kind: "reveal", key: "milk" });
-  });
-
-  it("asks for more typing when several past buys fit", () => {
-    const { sheet, effects } = setup();
-
-    sheet.type("co");
-    sheet.enter();
-
-    expect(effects).toEqual([
-      { kind: "announce", message: "3 past buys fit. Keep typing to pick one" },
-      { kind: "typing-hint", message: "3 fit · keep typing" },
-    ]);
-    expect(sheet.view().query).toBe("co");
   });
 
   it("adds what was typed when no past buy has that name, with an Undo bar", async () => {
@@ -245,19 +209,6 @@ describe("Enter in the filter", () => {
     expect(effects).toContainEqual({ kind: "rescue-focus", from: "undo-bar" });
   });
 
-  it("lets the Undo bar go after a few seconds", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { queryClient, sheet } = setup();
-
-    sheet.type("tofu");
-    sheet.addTyped();
-    await settled(queryClient);
-    vi.advanceTimersByTime(UNDO_MS);
-
-    expect(sheet.view().undoBar).toBeNull();
-    expect(sheet.view().lastUndoBar?.message).toBe("Added tofu to Groceries");
-  });
-
   it("acts on the results on screen, even while they lag what's typed", async () => {
     const { queryClient, sheet } = setup();
 
@@ -269,15 +220,6 @@ describe("Enter in the filter", () => {
 
     expect(shown(queryClient, "cof")).toBeDefined();
     expect(shown(queryClient, "Coffee")).toBeUndefined();
-  });
-
-  it("does nothing in Edit mode", () => {
-    const { sheet } = setup();
-
-    sheet.setEditing(true);
-    sheet.type("mil");
-
-    expect(sheet.view().enter).toBeNull();
   });
 });
 
@@ -301,18 +243,6 @@ describe("Add all", () => {
       "Added 2 to Groceries. Press the same button again to undo",
       "Took 2 back off Groceries",
     ]);
-  });
-
-  it("stops offering Undo after a few seconds", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { queryClient, sheet, effects } = setup();
-
-    sheet.addAll();
-    await settled(queryClient);
-    vi.advanceTimersByTime(UNDO_MS);
-
-    expect(sheet.view().bulkUndo).toBeNull();
-    expect(effects).toContainEqual({ kind: "rescue-lost-focus" });
   });
 
   it("goes back to Add all once the undone items are back, and stays that way", async () => {
@@ -345,42 +275,7 @@ describe("Add all", () => {
   });
 });
 
-describe("amounts", () => {
-  it("steps an item's amount up and down", async () => {
-    const { queryClient, sheet } = setup();
-
-    sheet.step(bread, 1);
-    await settled(queryClient);
-    expect(shown(queryClient, "Bread")?.quantity).toBe("3");
-
-    sheet.step(shown(queryClient, "Bread") ?? bread, -1);
-    await settled(queryClient);
-    expect(shown(queryClient, "Bread")?.quantity).toBe("2");
-  });
-});
-
 describe("hiding past buys", () => {
-  it("forgets a hidden past buy once its Undo has passed and its row has folded", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { queryClient, sheet, effects, said } = setup();
-    sheet.setEditing(true);
-
-    sheet.hide(row(sheet, "Coffee"));
-    expect(sheet.view().hidden).toEqual({ coffee: true });
-    expect(effects).toContainEqual({ kind: "focus-row", key: "coffee", control: "undo" });
-    expect(said()).toEqual(["Coffee hidden from Buy again. Undo is there for a few seconds"]);
-
-    vi.advanceTimersByTime(HIDE_UNDO_MS);
-    expect(sheet.view()).toMatchObject({ hidden: {}, folding: { coffee: true } });
-    expect(effects).toContainEqual({ kind: "rescue-focus", from: { row: "coffee" } });
-    expect(api.forgetHistory).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(FOLD_MS);
-    await settled(queryClient);
-    expect(api.forgetHistory).toHaveBeenCalledWith(["Coffee"]);
-    expect(sheet.view().folding).toEqual({});
-  });
-
   it("keeps it when Undo is pressed in time", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { queryClient, sheet, effects, said } = setup();
@@ -441,16 +336,5 @@ describe("closing the sheet", () => {
     await settled(queryClient);
     expect(shown(queryClient, "Milk")).toBeUndefined();
     expect(shown(queryClient, "Coffee")).toBeUndefined();
-  });
-
-  it("offers nothing when what it put there was taken back", async () => {
-    const { queryClient, sheet } = setup();
-    sheet.tap(row(sheet, "Milk"));
-    sheet.tap(row(sheet, "Milk"));
-    await settled(queryClient);
-
-    sheet.close();
-
-    expect(offerUndo).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,5 @@
 [
   {
-    "file": "apps/api/src/features/chores/chores.test.ts",
-    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid",
-    "reason": "The test sends a deliberately invalid payload to assert the API's validation error."
-  },
-  {
     "file": "apps/api/test/harness.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the status check above is what narrows it",
     "reason": "Asserting the HTTP status narrows the Hono RPC response union before parsing JSON."
@@ -88,10 +83,5 @@
     "file": "test/repo-invariants.test.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- package.json exports map",
     "reason": "Parses apps/api/package.json exports map to verify types-only overrides."
-  },
-  {
-    "file": "test/repo-invariants.test.ts",
-    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- manifest.webmanifest schema",
-    "reason": "Parses manifest.webmanifest to verify icons and shortcuts match the app."
   }
 ]

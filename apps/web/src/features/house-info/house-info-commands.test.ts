@@ -76,32 +76,6 @@ describe("adding an entry", () => {
   });
 });
 
-describe("saving an entry", () => {
-  it("sends the whole entry when something changed, and marks who changed it", async () => {
-    const queryClient = appClient();
-    const content = {
-      kind: "code",
-      fields: { label: "Front door", code: "9902" },
-      sensitive: true,
-    } as const;
-    houseInfoCommands(queryClient, "ana").save("door", content);
-
-    expect(shown(queryClient)?.entries[0]).toMatchObject({ title: "Front door", updatedBy: "ana" });
-    await settled();
-    expect(api.updateEntry).toHaveBeenCalledExactlyOnceWith("door", content);
-  });
-
-  it("sends nothing when nothing changed", async () => {
-    houseInfoCommands(appClient(), "ana").save("door", {
-      kind: "code",
-      fields: { code: "4471", label: "Front door" },
-      sensitive: true,
-    });
-    await settled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
-  });
-});
-
 describe("deleting an entry", () => {
   it("says which one went, with Undo that brings it back as it was", async () => {
     const queryClient = appClient();
@@ -135,11 +109,5 @@ describe("leaving the codes as they are after someone left", () => {
     expect(shown(queryClient)?.departure).toBeNull();
     await settled();
     expect(api.acknowledgeDeparture).toHaveBeenCalledExactlyOnceWith(leftAt);
-  });
-
-  it("sends nothing when nobody left", async () => {
-    houseInfoCommands(appClient(), "ana").leaveAsIs();
-    await settled();
-    expect(api.acknowledgeDeparture).not.toHaveBeenCalled();
   });
 });

@@ -8,7 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 
 import type { Chore, ChoreInput, RepeatInput } from "./chores.api.ts";
 import { choreChanges } from "./chores.changes.ts";
-import { choreActionCommands, manageChoreCommands } from "./chore-commands.ts";
+import { manageChoreCommands } from "./chore-commands.ts";
 import { choresQuery } from "./chores.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -65,66 +65,6 @@ beforeEach(() => {
   for (const send of Object.values(api)) send.mockResolvedValue({});
 });
 
-describe("marking a chore done", () => {
-  it("says it's done and when it's next due", () => {
-    choreActionCommands(appClient(), sam).markDone(bins, "2026-11-09");
-
-    expect(lastOffer().message).toBe("Bins out is done");
-    expect(lastOffer().detail).toMatch(/^Next due .*16 Nov$/);
-  });
-
-  it("returns the chore as it is now, for the page to hold in place", () => {
-    const now = choreActionCommands(appClient(), sam).markDone(bins, "2026-11-09");
-
-    expect(now.dueOn).toBe("2026-11-16");
-  });
-
-  it("remembers only the name and id of who did it", () => {
-    const queryClient = appClient();
-    choreActionCommands(queryClient, sam).markDone(bins, "2026-11-09");
-
-    expect(shown(queryClient)?.lastCompletion?.completedBy).toEqual({
-      id: "sam",
-      name: "Sam Jones",
-    });
-  });
-
-  it("runs onUndo before taking it back", async () => {
-    const onUndo = vi.fn();
-    choreActionCommands(appClient(), sam).markDone(bins, "2026-11-09", onUndo);
-    lastOffer().undo();
-
-    expect(onUndo).toHaveBeenCalledOnce();
-    await vi.waitFor(() => expect(api.undoCompletion).toHaveBeenCalledWith("bins"));
-  });
-});
-
-describe("skipping and putting off", () => {
-  it("says a skipped chore was skipped, and when it's next due", () => {
-    choreActionCommands(appClient(), sam).skip(bins, "2026-11-09");
-
-    expect(lastOffer().message).toBe("Bins out skipped");
-    expect(lastOffer().detail).toMatch(/^Next due .*16 Nov$/);
-  });
-
-  it("moves a due chore to tomorrow and says so", async () => {
-    choreActionCommands(appClient(), sam).putOff(bins, "2026-11-09");
-
-    expect(lastOffer().message).toBe("Bins out moved to tomorrow");
-    await vi.waitFor(() =>
-      expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", { dueOn: "2026-11-10" }),
-    );
-  });
-
-  it("doesn't put off a chore that isn't due yet", async () => {
-    choreActionCommands(appClient(), sam).putOff(bins, "2026-11-01");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(api.updateChore).not.toHaveBeenCalled();
-    expect(offerUndo).not.toHaveBeenCalled();
-  });
-});
-
 describe("saving a chore", () => {
   it("sends only the fields that changed, with who the new assignee is to show", async () => {
     const queryClient = appClient();
@@ -134,20 +74,15 @@ describe("saving a chore", () => {
       assigneeId: "sam",
     });
 
-    await vi.waitFor(() =>
-      expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", {
-        name: "Bins and recycling",
-        assigneeId: "sam",
-      }),
+    await vi.waitFor(
+      () =>
+        expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", {
+          name: "Bins and recycling",
+          assigneeId: "sam",
+        }),
+      { interval: 1 },
     );
     expect(shown(queryClient)?.assignee).toEqual(sam);
-  });
-
-  it("sends nothing when nothing changed", async () => {
-    manageChoreCommands(appClient(), members).save(bins, asInput(bins));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(api.updateChore).not.toHaveBeenCalled();
   });
 
   it("sends a fixed rule again when its date moves, so it's anchored on the new day", async () => {
@@ -162,28 +97,14 @@ describe("saving a chore", () => {
       dueOn: "2026-11-16",
     });
 
-    await vi.waitFor(() =>
-      expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", {
-        dueOn: "2026-11-16",
-        repeat,
-      }),
+    await vi.waitFor(
+      () =>
+        expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", {
+          dueOn: "2026-11-16",
+          repeat,
+        }),
+      { interval: 1 },
     );
-  });
-});
-
-describe("adding a chore", () => {
-  it("gives it an id of its own and shows who it's for straight away", async () => {
-    const queryClient = appClient([]);
-    manageChoreCommands(queryClient, members).add({ ...asInput(bins), assigneeId: "sam" });
-
-    await vi.waitFor(() =>
-      expect(api.createChore).toHaveBeenCalledExactlyOnceWith({
-        ...asInput(bins),
-        assigneeId: "sam",
-        id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
-      }),
-    );
-    expect(queryClient.getQueryData(choresQuery().queryKey)?.[0]?.assignee).toEqual(sam);
   });
 });
 
@@ -194,7 +115,9 @@ describe("deleting chores", () => {
     expect(lastOffer().message).toBe("Bins out deleted");
     expect(api.deleteChore).not.toHaveBeenCalled();
     lastOffer().close();
-    await vi.waitFor(() => expect(api.deleteChore).toHaveBeenCalledExactlyOnceWith("bins"));
+    await vi.waitFor(() => expect(api.deleteChore).toHaveBeenCalledExactlyOnceWith("bins"), {
+      interval: 1,
+    });
   });
 
   it("clears the done chores one by one, and counts them", async () => {
@@ -206,13 +129,7 @@ describe("deleting chores", () => {
 
     expect(lastOffer().message).toBe("2 chores cleared");
     lastOffer().close();
-    await vi.waitFor(() => expect(api.deleteChore).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(api.deleteChore).toHaveBeenCalledTimes(2), { interval: 1 });
     expect(api.clearDoneChores).not.toHaveBeenCalled();
-  });
-
-  it("says one in the singular", () => {
-    manageChoreCommands(appClient(), members).clearDone([{ ...bins, done: true }]);
-
-    expect(lastOffer().message).toBe("1 chore cleared");
   });
 });

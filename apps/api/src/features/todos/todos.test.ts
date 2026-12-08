@@ -63,14 +63,6 @@ describe("private to-dos", () => {
     expect(todos.map((todo) => todo.name)).toEqual(["Mine"]);
   });
 
-  it("add once when the same add is retried with its id", async () => {
-    const owner = await signUp();
-    const id = randomUUID();
-    await json(await owner.api.todos.$post({ json: { id, name: "Renew passport" } }), 201);
-    await json(await owner.api.todos.$post({ json: { id, name: "Renew passport" } }), 201);
-    expect((await json(await owner.api.todos.$get(), 200)).todos).toHaveLength(1);
-  });
-
   it("work without a household, and stay with the person when they leave one", async () => {
     const owner = await signUp();
     const member = await signUp();

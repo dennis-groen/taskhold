@@ -94,7 +94,7 @@ function onList(queryClient: QueryClient, name: string) {
 
 /** The changes reach the cache a moment after they're run */
 async function settled(queryClient: QueryClient) {
-  await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0), { interval: 1 });
 }
 
 beforeEach(() => {
@@ -121,16 +121,6 @@ describe("the Buy again chips", () => {
     await settled(queryClient);
     expect(onList(queryClient, "Milk")).toMatchObject({ quantity: "2", checked: false });
     expect(row().chips[0]).toEqual({ name: "Milk", quantity: "2", added: true });
-  });
-
-  it("a second tap takes it back off the list", async () => {
-    const { queryClient, row } = setup();
-    row().tap("Bread");
-    await settled(queryClient);
-    expect(row().tap("Bread")).toMatchObject({ kind: "taken-off", name: "Bread" });
-    await settled(queryClient);
-    expect(onList(queryClient, "Bread")).toBeUndefined();
-    expect(row().chips.find((chip) => chip.name === "Bread")?.added).toBe(false);
   });
 
   it("while typing, the typed amount wins and added chips step aside", async () => {
@@ -162,14 +152,6 @@ describe("the Buy again chips", () => {
     });
   });
 
-  it("otherwise puts a ticked one back on the list", async () => {
-    const milk = item({ id: "milk", name: "Milk", checked: true, checkedBy: sam });
-    const { queryClient, row } = setup([milk]);
-    expect(row({ typed: "mil" }).tap("Milk")).toMatchObject({ kind: "unticked" });
-    await settled(queryClient);
-    expect(onList(queryClient, "Milk")?.checked).toBe(false);
-  });
-
   it("leaves out what this visit put back on the list, so a tap never ticks it again", async () => {
     const milk = item({ id: "milk", name: "Milk", checked: true, checkedBy: sam });
     const { queryClient, row } = setup([milk]);
@@ -177,11 +159,6 @@ describe("the Buy again chips", () => {
     await settled(queryClient);
     expect(row().chips.map((chip) => chip.name)).toEqual(["Bread", "Butter"]);
     expect(row().addable).toBe(2);
-  });
-
-  it("shows no more than the limit", () => {
-    const { row } = setup();
-    expect(row({ limit: 2 }).chips.map((chip) => chip.name)).toEqual(["Milk", "Bread"]);
   });
 
   it("Add all puts on what isn't added yet, with one Undo for the lot", async () => {

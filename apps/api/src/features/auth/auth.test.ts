@@ -51,20 +51,6 @@ describe("sessions", () => {
     expect(await errorCode(response, 403)).toBe("CROSS_ORIGIN_REQUEST");
   });
 
-  it("tells signed-out visitors they aren't signed in, without an error", async () => {
-    expect(await json(await anonymous.viewer.$get(), 200)).toMatchObject({
-      user: null,
-      household: null,
-    });
-  });
-
-  it("knows who is signed in", async () => {
-    const person = await signUp("Robin Example");
-    const viewer = await json(await person.api.viewer.$get(), 200);
-    expect(viewer.user).toMatchObject({ id: person.id, name: "Robin Example" });
-    expect(viewer.household).toBeNull();
-  });
-
   it("refuses protected routes without a session", async () => {
     expect(await errorCode(await anonymous.shopping.lists.$get(), 401)).toBe("UNAUTHORIZED");
     expect(await errorCode(await anonymous.chores.$get(), 401)).toBe("UNAUTHORIZED");

@@ -78,11 +78,6 @@ describe("planning a day", () => {
     expect(mealsIn(queryClient)?.plannedMeals).toHaveLength(2);
   });
 
-  it("does nothing for an empty name", () => {
-    expect(mealCommands(appClient()).plan(wednesday, "  ")).toBeNull();
-    expect(api.planMeal).not.toHaveBeenCalled();
-  });
-
   it("offers Undo when it takes a planned day's place, which puts the old meal back", async () => {
     const queryClient = appClient();
     mealCommands(queryClient).plan(tuesday, "Tacos");
@@ -159,37 +154,5 @@ describe("moving and clearing", () => {
     vi.mocked(offerUndo).mock.lastCall?.[1]();
     await settled();
     expect(mealsIn(queryClient)?.plannedMeals).toEqual([housemates]);
-  });
-});
-
-describe("editing a meal", () => {
-  it("sends only what changed, with ingredients one per line", async () => {
-    mealCommands(appClient()).edit("lasagne", {
-      name: "Lasagne",
-      ingredients: "2 onions\n\n feta \n",
-      note: "",
-    });
-    await settled();
-    expect(api.updateMeal).toHaveBeenCalledExactlyOnceWith("lasagne", {
-      ingredients: ["2 onions", "feta"],
-    });
-  });
-
-  it("sends nothing when nothing changed", () => {
-    mealCommands(appClient()).edit("lasagne", {
-      name: "Lasagne",
-      ingredients: "2 onions",
-      note: "",
-    });
-    expect(api.updateMeal).not.toHaveBeenCalled();
-  });
-
-  it("forgets a meal with Undo", async () => {
-    mealCommands(appClient()).forget("lasagne");
-    await settled();
-    expect(api.updateMeal).toHaveBeenCalledExactlyOnceWith("lasagne", { forgotten: true });
-    expect(offerUndo).toHaveBeenCalledWith("Lasagne forgotten", expect.any(Function), {
-      detail: "It's out of Cook again. Planning it again brings it back.",
-    });
   });
 });

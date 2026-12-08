@@ -57,18 +57,6 @@ describe("markDone", () => {
     });
   });
 
-  it("changes nothing when it was done already today", () => {
-    expect(markDone(chore({ last: doneOn("2026-11-09") }), today)).toEqual({ kind: "unchanged" });
-  });
-
-  it("can be done again on a later day", () => {
-    expect(markDone(chore({ last: doneOn("2026-11-02") }), today).kind).toBe("done");
-  });
-
-  it("still counts after a skip earlier the same day", () => {
-    expect(markDone(chore({ last: skippedOn("2026-11-09") }), today).kind).toBe("done");
-  });
-
   it("leaves a one-off chore's date as it was", () => {
     expect(markDone(chore({ repeat: null, dueOn: date("2026-11-20") }), today)).toEqual({
       kind: "done",

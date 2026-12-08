@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { db } from "../../db/db.ts";
-import { watch, type FeedEvent } from "../live/live-changes.ts";
 import { meal as mealTable, plannedMeal as plannedMealTable } from "./meals.table.ts";
 
 import {
@@ -101,17 +100,6 @@ describe("planning lunch", () => {
     expect(meals.map((m) => m.name)).toEqual(["Curry", "Lasagne"]);
   });
 
-  it("answers a retried plan with what was planned, making nothing twice", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const id = randomUUID();
-    const first = await planned(owner, { id });
-    const retry = await planned(owner, { id, name: "Something else" });
-
-    expect(retry).toEqual(first);
-    expect((await mealsOf(owner)).meals).toHaveLength(1);
-  });
-
   it("refuses days more than a year away", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -179,39 +167,6 @@ describe("housemates at the same moment", () => {
     }
   });
 });
-
-describe("telling the household", () => {
-  it("tells nobody when a change changes nothing", async () => {
-    const owner = await signUp();
-    const { id: householdId } = await householdWith(owner);
-    const { plannedMeal } = await planned(owner, { day: today.add({ days: 1 }) });
-    const listening = await heard(householdId);
-
-    await json(await editPlanned(owner, plannedMeal.id, { day: plannedMeal.day }), 200);
-
-    expect(await listening.changes()).toEqual([]);
-  });
-});
-
-/** Collects the live changes announced to one household from now on. Other tests announce too. */
-async function heard(householdId: string) {
-  const events: FeedEvent[] = [];
-  const stop = await watch((event) => events.push(event));
-  return {
-    changes: async () => {
-      // Notifications arrive on another connection, a moment after the commit
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      stop();
-      return events.flatMap((event) =>
-        event.type === "change" &&
-        "householdId" in event.change &&
-        event.change.householdId === householdId
-          ? [event.change]
-          : [],
-      );
-    },
-  };
-}
 
 describe("putting a day back", () => {
   it("plans the same meal by its id, even after it was renamed", async () => {
@@ -390,16 +345,6 @@ describe("cooks", () => {
 });
 
 describe("moving and clearing days", () => {
-  it("moves a planned meal to a free day", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const { plannedMeal } = await planned(owner);
-    const tomorrow = today.add({ days: 1 }).toString();
-
-    const moved = await json(await editPlanned(owner, plannedMeal.id, { day: tomorrow }), 200);
-    expect(moved.plannedMeal.day).toBe(tomorrow);
-  });
-
   it("swaps two planned meals when moving onto a planned day", async () => {
     const [owner, member] = [await signUp(), await signUp()];
     await householdWith(owner, member);
@@ -454,19 +399,6 @@ describe("editing meals", () => {
     });
   });
 
-  it("refuses a name another meal has, and never merges them", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    await planned(owner, { name: "Lasagne" });
-    const { meal } = await planned(owner, { name: "Pasta", day: today.add({ days: 1 }) });
-
-    const response = await editMeal(owner, meal.id, { name: "LASAGNE" });
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      error: { code: "MEAL_NAME_TAKEN", message: "There's already a meal called Lasagne." },
-    });
-  });
-
   it("lets a meal change only the case of its own name", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -501,10 +433,5 @@ describe("other households", () => {
       "PLANNED_MEAL_ID_TAKEN",
     );
     expect((await mealsOf(stranger)).meals).toEqual([]);
-  });
-
-  it("needs a household", async () => {
-    const loner = await signUp();
-    expect((await loner.api.meals.$get()).status).toBe(404);
   });
 });

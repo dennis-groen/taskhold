@@ -26,7 +26,7 @@ import { shoppingChanges } from "./shopping.changes.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
 /** How long the Undo in place of "Add all", and the "Added x · Undo" bar, stay */
-export const UNDO_MS = 6_000;
+const UNDO_MS = 6_000;
 /** How long "Add all" waits for undone items to come back before letting go of its Undo */
 export const UNDONE_FALLBACK_MS = 1_000;
 

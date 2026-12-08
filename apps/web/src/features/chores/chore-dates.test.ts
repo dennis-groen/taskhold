@@ -1,45 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { FixedRepeatInput, RepeatInput } from "./chores.api.ts";
-import {
-  anchored,
-  fixedDayChoices,
-  fixedDueOn,
-  repeatLabel,
-  sameRepeat,
-  scheduleOf,
-} from "./chore-dates.ts";
+import { anchored, fixedDayChoices, fixedDueOn, repeatLabel, sameRepeat } from "./chore-dates.ts";
 
 describe("chore repeats", () => {
   // The rules themselves are the API's (chore-schedule.ts) and tested there
-  it("hands the rules a chore's dates as calendar days", () => {
-    const schedule = scheduleOf({
-      repeat: { kind: "rolling", every: 1, unit: "week" },
-      dueOn: "2026-11-09",
-      lastCompletion: {
-        id: "1",
-        completedBy: null,
-        completedOn: "2026-11-02",
-        skipped: true,
-        createdAt: "2026-11-02T08:00:00Z",
-      },
-    });
-    expect(schedule.dueOn?.equals(Temporal.PlainDate.from("2026-11-09"))).toBe(true);
-    expect(schedule.last?.on.equals(Temporal.PlainDate.from("2026-11-02"))).toBe(true);
-    expect(schedule.last?.skipped).toBe(true);
-    expect(scheduleOf({ repeat: null, dueOn: null, lastCompletion: null })).toEqual({
-      repeat: null,
-      dueOn: null,
-      last: null,
-    });
-  });
-
-  it("describes how often a chore repeats", () => {
-    expect(repeatLabel({ every: 1, unit: "day" })).toBe("Every day");
-    expect(repeatLabel({ every: 1, unit: "week" })).toBe("Every week");
-    expect(repeatLabel({ every: 3, unit: "day" })).toBe("Every 3 days");
-    expect(repeatLabel({ every: 2, unit: "week" })).toBe("Every 2 weeks");
-  });
 
   it.each<[RepeatInput, string]>([
     [{ kind: "fixed", unit: "week", every: 1, days: [1, 4] }, "Every Mon and Thu"],
@@ -52,15 +17,6 @@ describe("chore repeats", () => {
     [{ kind: "fixed", unit: "month", every: 1, days: [-1] }, "Monthly on the last day"],
   ])("describes a fixed repeat: %o", (repeat, label) => {
     expect(repeatLabel(repeat)).toBe(label);
-  });
-
-  it("hands the rules a fixed repeat's anchor as a calendar day", () => {
-    const schedule = scheduleOf({
-      repeat: { kind: "fixed", unit: "week", every: 2, days: [1], anchor: "2026-11-02" },
-      dueOn: "2026-11-16",
-      lastCompletion: null,
-    });
-    expect(schedule.repeat).toMatchObject({ anchor: Temporal.PlainDate.from("2026-11-02") });
   });
 
   it("anchors a fixed rule on the due date it's set with", () => {

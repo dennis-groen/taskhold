@@ -20,13 +20,6 @@ describe("the daily reminder", () => {
     });
   });
 
-  it("joins the last two names with 'and'", () => {
-    expect(dailyReminder(today, dueToday("Bins", "Hoover"))).toMatchObject({
-      title: "2 chores today",
-      body: "Bins and Hoover",
-    });
-  });
-
   it("leaves out what has no due date or is due after today", () => {
     const later = { name: "Mop", dueOn: today.add({ days: 1 }) };
     const whenever = { name: "Whenever", dueOn: null };

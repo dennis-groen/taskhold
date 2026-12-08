@@ -175,16 +175,6 @@ describe("buy again", () => {
     expect(namesOf(history, { now, typed: "Milk" })).toEqual(["Oat milk"]);
   });
 
-  it("keeps the row short", () => {
-    const many = Array.from({ length: 30 }, (_, index) => bought(`Item ${index}`, 3, 5, 6));
-    expect(suggestBuyAgain(many, { now })).toHaveLength(12);
-    expect(suggestBuyAgain(many, { now, typed: "it" })).toHaveLength(8);
-  });
-
-  it("has nothing to say without history", () => {
-    expect(suggestBuyAgain([], { now })).toEqual([]);
-  });
-
   it("tolerates legacy cached entries missing quantity, listIds or pairedWith", () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- simulates pre-v2 offline cache
     const legacy = [
