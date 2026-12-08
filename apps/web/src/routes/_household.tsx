@@ -29,6 +29,7 @@ import { houseInfoQuery } from "@/features/house-info/house-info.queries.ts";
 import { MealDock } from "@/features/meals/components/MealDock.tsx";
 import { mealsQuery } from "@/features/meals/meals.queries.ts";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
+import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
 import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
@@ -74,9 +75,9 @@ export const Route = createFileRoute("/_household")({
 });
 
 /**
- * Loads the areas not visited yet in the background, so the first tap on Chores, Meals or To-dos
- * opens straight away instead of waiting for the API. Areas already loaded are left to refresh
- * when their page opens.
+ * Loads the areas not visited yet in the background, and the first lists' items, so the first tap
+ * on Chores, Meals, To-dos or a list opens straight away instead of waiting for the API. What's
+ * already loaded is left to refresh when its page opens.
  */
 function fetchOtherAreas(queryClient: QueryClient) {
   const missing = (queryKey: QueryKey) => !queryClient.getQueryState(queryKey);
@@ -85,6 +86,7 @@ function fetchOtherAreas(queryClient: QueryClient) {
   if (missing(mealsQuery().queryKey)) void queryClient.prefetchQuery(mealsQuery());
   if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
   if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
+  fetchListsAhead(queryClient);
 }
 
 function HouseholdLayout() {

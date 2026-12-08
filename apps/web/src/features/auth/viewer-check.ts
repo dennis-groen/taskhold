@@ -31,8 +31,11 @@ let answeredAt = -Infinity;
 
 // An answer from the API this recent isn't checked again when the next page opens
 const RECENT = Temporal.Duration.from({ seconds: 5 });
-// One question to the API at a time: pages opened while it's asked share its answer
+// The question to the API on its way, which pages opened meanwhile share
 let asking: Promise<SignedIn> | null = null;
+// The newest question's number. An older one answering late gives way to it, so an answer from
+// before someone left the household or ended the demo can't overwrite the one after.
+let latest = 0;
 // Told when a check in the background answers differently from what pages were shown
 const listeners = new Set<() => void>();
 // An answer that differed before anyone was listening (while the app was opening)
@@ -57,7 +60,9 @@ export async function whoIsSignedIn(
   { wait }: { wait: boolean },
 ): Promise<SignedIn> {
   const shown = known ?? (await savedOnDevice(queryClient));
-  if (wait || !shown?.viewer.household) return ask(queryClient);
+  // A question already on its way may have left before what changed who is signed in (leaving,
+  // ending the demo), so a page that waits asks afresh
+  if (wait || !shown?.viewer.household) return ask(queryClient, { fresh: true });
   if (shown.offline || performance.now() - answeredAt > RECENT.total("milliseconds")) {
     void askInBackground(queryClient, shown);
   }
@@ -77,22 +82,30 @@ export function onSignedInChange(listener: () => void): () => void {
 async function askInBackground(queryClient: QueryClient, shown: SignedIn): Promise<void> {
   let answer: SignedIn;
   try {
-    answer = await ask(queryClient);
+    answer = await ask(queryClient, { fresh: false });
   } catch {
-    // Unreachable with nothing saved can't happen here (something was shown); anything else is
-    // left to the next page change, which asks again
-    return;
+    // The API answered, but not with who is signed in (an unreachable API opens from the device
+    // in askApi instead). Pages already confirmed stay as they are until the next page change
+    // asks again. Pages opened from the device can't wait for the whole household and the held
+    // changes forever, so they carry on as offline, which asks again once online, on reopening,
+    // and every 30 seconds.
+    if (!shown.unconfirmed || known) return;
+    answer = { ...shown, offline: true, unconfirmed: false };
+    known = answer;
   }
   if (sameAnswer(shown, answer)) return;
   if (listeners.size === 0) changedUnheard = true;
   for (const listener of listeners) listener();
 }
 
-function ask(queryClient: QueryClient): Promise<SignedIn> {
-  asking ??= askApi(queryClient).finally(() => {
-    asking = null;
+function ask(queryClient: QueryClient, { fresh }: { fresh: boolean }): Promise<SignedIn> {
+  if (asking && !fresh) return asking;
+  const question = ++latest;
+  const answer = askApi(queryClient, question).finally(() => {
+    if (asking === answer) asking = null;
   });
-  return asking;
+  asking = answer;
+  return answer;
 }
 
 /**
@@ -101,23 +114,31 @@ function ask(queryClient: QueryClient): Promise<SignedIn> {
  * as the person who was signed in when it was saved, if they were in a household. Without such a
  * copy the error stands, and the app says it can't reach taskhold.
  */
-async function askApi(queryClient: QueryClient): Promise<SignedIn> {
+async function askApi(queryClient: QueryClient, question: number): Promise<SignedIn> {
   let viewer: Viewer;
   try {
     viewer = await fetchViewer();
   } catch (error) {
+    if (question !== latest) return newerAnswer(queryClient);
     if (!(error instanceof ViewerUnavailableError)) throw error;
     const saved = await savedOnDevice(queryClient);
     if (!saved) throw error;
     known = { ...saved, offline: true, unconfirmed: false };
     return known;
   }
+  if (question !== latest) return newerAnswer(queryClient);
   // Someone else, or nobody, drops what was saved for the last person
   await openOfflineCache(queryClient, viewer.user?.id ?? null);
   if (viewer.user) keepForOffline(queryClient, "viewer", viewer);
   known = { viewer, offline: false, unconfirmed: false };
   answeredAt = performance.now();
   return known;
+}
+
+/** What a newer question answered, or will: an older one answering late gives way to it */
+function newerAnswer(queryClient: QueryClient): Promise<SignedIn> {
+  if (asking) return asking;
+  return known ? Promise.resolve(known) : ask(queryClient, { fresh: false });
 }
 
 /**

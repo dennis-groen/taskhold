@@ -111,6 +111,26 @@ describe("opening the app", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("carries on as offline when the API's answer can't be used, instead of waiting for it", async () => {
+    await visitedEarlier(atHome);
+    const app = await openApp();
+    fetchViewer.mockRejectedValueOnce(new Error("Not the answer the app expects"));
+    const reload = vi.fn();
+    app.onSignedInChange(reload);
+
+    await app.whoIsSignedIn(app.queryClient, { wait: false });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(reload).toHaveBeenCalledOnce();
+    // Asked again in the background, as offline pages are
+    slowAnswer();
+    expect(await app.whoIsSignedIn(app.queryClient, { wait: false })).toEqual({
+      viewer: atHome,
+      offline: true,
+      unconfirmed: false,
+    });
+  });
+
   it("waits for the API on sign-in, onboarding and invite pages", async () => {
     await visitedEarlier(atHome);
     const app = await openApp();
@@ -196,5 +216,23 @@ describe("changing pages", () => {
       viewer: atHome,
       offline: true,
     });
+  });
+
+  it("asks afresh after leaving, not trusting a question that left before", async () => {
+    const app = await signedInAtHome();
+    await vi.advanceTimersByTimeAsync(10_000);
+    // A check in the background, still on its way over slow Wi-Fi when the person leaves
+    const before = slowAnswer();
+    await app.whoIsSignedIn(app.queryClient, { wait: false });
+
+    // Leaving sends them to onboarding, which waits for the API
+    fetchViewer.mockResolvedValueOnce(leftHome);
+    const signedIn = await app.whoIsSignedIn(app.queryClient, { wait: true });
+    expect(signedIn.viewer).toEqual(leftHome);
+
+    // The older answer arriving late doesn't put them back in the household
+    before.resolve(atHome);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.keptForOffline(app.queryClient, "viewer")).toEqual(leftHome);
   });
 });

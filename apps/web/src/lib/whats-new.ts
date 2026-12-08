@@ -46,7 +46,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     id: "no-waiting-for-the-server",
     date: "2026-12-08",
     title: "Quicker on a slow connection",
-    body: "taskhold now opens with what's already on your phone and switches between tabs straight away, checking with the server in the background instead of waiting for it first. Chores, Meals and To-dos load ahead, so even the first tap on each opens at once.",
+    body: "taskhold now opens with what's already on your phone and switches between tabs straight away, checking with the server in the background instead of waiting for it first. Chores, Meals, To-dos and your lists load ahead, so even the first tap on each opens at once.",
   },
   {
     id: "offline-row-in-dock",
