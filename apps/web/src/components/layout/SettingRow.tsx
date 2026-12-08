@@ -89,6 +89,7 @@ function RowWords({
   titleId,
   subId,
   liveSub = false,
+  iconClassName,
 }: {
   icon?: Icon;
   leading?: ReactNode;
@@ -98,11 +99,13 @@ function RowWords({
   titleId: string;
   subId: string;
   liveSub?: boolean;
+  iconClassName?: string;
 }) {
   return (
     <>
       <Lead>
-        {leading ?? (RowIcon && <RowIcon className={cn("size-[22px]", TONE[tone].icon)} />)}
+        {leading ??
+          (RowIcon && <RowIcon className={cn("size-[22px]", TONE[tone].icon, iconClassName)} />)}
       </Lead>
       <span className="min-w-0 flex-1">
         <span
@@ -200,6 +203,7 @@ export function SettingButton({
   sub,
   tone = "accent",
   liveSub = false,
+  iconClassName,
   className,
   ...props
 }: Omit<ComponentProps<"button">, "title"> & {
@@ -208,6 +212,8 @@ export function SettingButton({
   sub?: ReactNode;
   tone?: RowTone;
   liveSub?: boolean;
+  /** Added to the icon's classes, e.g. to spin it while the button's action runs */
+  iconClassName?: string;
 }) {
   const id = useId();
   return (
@@ -226,6 +232,7 @@ export function SettingButton({
         titleId={`${id}-title`}
         subId={`${id}-sub`}
         liveSub={liveSub}
+        iconClassName={iconClassName}
       />
     </button>
   );
