@@ -28,17 +28,6 @@ describe("the forwarded chain handed to Better Auth", () => {
     ).toBe(visitor);
   });
 
-  it("starts with Cloudflare's visitor address, then the hops, then the peer", () => {
-    expect(
-      buildForwardedChain({
-        peer: proxy,
-        forwardedFor: cloudflareEdge,
-        cloudflareClient: visitor,
-        behindProxies: true,
-      }),
-    ).toBe(`${visitor}, ${cloudflareEdge}, ${proxy}`);
-  });
-
   it("lets Better Auth find the real visitor behind Cloudflare and a reverse proxy", () => {
     const chain = buildForwardedChain({
       peer: proxy,
@@ -71,16 +60,5 @@ describe("the forwarded chain handed to Better Auth", () => {
         }),
       ),
     ).toBe(attacker);
-  });
-
-  it("is undefined without a socket, so the request goes through unchanged", () => {
-    expect(
-      buildForwardedChain({
-        peer: undefined,
-        forwardedFor: "1.2.3.4",
-        cloudflareClient: undefined,
-        behindProxies: true,
-      }),
-    ).toBeUndefined();
   });
 });

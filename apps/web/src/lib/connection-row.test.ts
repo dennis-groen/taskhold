@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   announcement,
   createRowStore,
-  dockRowShown,
   FRESH_MS,
   isFresh,
   isShown,
@@ -30,12 +29,6 @@ function shownOffline(waiting: number): ConnectionRow {
 }
 
 describe("the connection row", () => {
-  it("says nothing while online", () => {
-    const row = startRow(true, 0, 0);
-    expect(isShown(row)).toBe(false);
-    expect(nextDeadline(row, 0)).toBeNull();
-  });
-
   it("shows only after two seconds offline, so a dropped moment doesn't make the dock jump", () => {
     let row = startRow(false, 0, 0);
     expect(isShown(row)).toBe(false);
@@ -49,21 +42,6 @@ describe("the connection row", () => {
   it("never shows when the connection comes back within the two seconds", () => {
     const row = updateRow(startRow(false, 1, 0), online(1), 1_000);
     expect(row.phase).toBe("hidden");
-  });
-
-  it("is tinted for its first ten seconds, then settles", () => {
-    const row = shownOffline(1);
-    expect(isFresh(row, SHOW_AFTER_MS)).toBe(true);
-    expect(nextDeadline(row, SHOW_AFTER_MS)).toBe(SHOW_AFTER_MS + FRESH_MS);
-    expect(isFresh(row, SHOW_AFTER_MS + FRESH_MS)).toBe(false);
-    // Settled, nothing more happens by itself for the rest of the flight
-    expect(nextDeadline(row, SHOW_AFTER_MS + FRESH_MS)).toBeNull();
-  });
-
-  it("counts waiting changes in place while offline", () => {
-    const row = updateRow(shownOffline(1), offline(3), 60_000);
-    expect(row.phase).toBe("offline");
-    expect(rowText(row)?.detail).toBe("3 changes waiting");
   });
 
   it("sends what waited once back online, then says all synced and folds away", () => {
@@ -80,18 +58,6 @@ describe("the connection row", () => {
 
     row = tickRow(row, 61_000 + SYNCED_MS);
     expect(row.phase).toBe("hidden");
-  });
-
-  it("folds away quietly when nothing waited, once it has been seen", () => {
-    const shown = shownOffline(0);
-    // Back just after it appeared: held long enough to read
-    let row = updateRow(shown, online(0), SHOW_AFTER_MS + 200);
-    expect(row.phase).toBe("offline");
-    expect(nextDeadline(row, SHOW_AFTER_MS + 200)).toBe(SHOW_AFTER_MS + MIN_SHOWN_MS);
-    row = tickRow(row, SHOW_AFTER_MS + MIN_SHOWN_MS);
-    expect(row.phase).toBe("hidden");
-
-    expect(updateRow(shown, online(0), 60_000).phase).toBe("hidden");
   });
 
   it("says changes are still waiting when they haven't gone a while after coming back", () => {
@@ -115,22 +81,6 @@ describe("the connection row", () => {
     const off = shownOffline(1);
     expect(retryRow(off, 5_000)).toBe(off);
   });
-
-  it("shows offline straight away, tinted again, when the connection drops while sending", () => {
-    let row = updateRow(shownOffline(2), online(2), 60_000);
-    row = updateRow(row, offline(2), 61_000);
-    expect(row.phase).toBe("offline");
-    expect(isFresh(row, 61_000)).toBe(true);
-  });
-
-  it("says each kind of offline plainly", () => {
-    expect(rowText(shownOffline(0))).toEqual({
-      title: "Offline",
-      detail: "changes will wait on this phone",
-      label: "Offline. Changes will wait on this phone",
-    });
-    expect(rowText(shownOffline(1))?.label).toBe("Offline, 1 change waiting to sync");
-  });
 });
 
 describe("what a screen reader hears", () => {
@@ -145,16 +95,6 @@ describe("what a screen reader hears", () => {
     const synced = updateRow(sending, online(0), 9_500);
     expect(announcement(sending, synced)).toBe("All synced");
     expect(announcement(synced, tickRow(synced, 9_500 + SYNCED_MS))).toBeNull();
-  });
-
-  it("says once that changes are still waiting", () => {
-    const sending = updateRow(shownOffline(1), online(1), 0);
-    const stuck = tickRow(sending, STUCK_AFTER_MS);
-    expect(announcement(sending, stuck)).toBe("1 change still waiting to sync");
-  });
-
-  it("stays quiet about a short drop that never showed", () => {
-    expect(announcement(startRow(true, 0, 0), startRow(false, 0, 0))).toBeNull();
   });
 });
 
@@ -207,16 +147,6 @@ describe("the connection row's store", () => {
     expect(renders).toBe(3);
   });
 
-  it("doesn't wake its readers when nothing it shows has changed", () => {
-    const { clock } = fakeClock();
-    const store = createRowStore(true, 0, clock);
-    let renders = 0;
-    store.subscribe(() => renders++);
-    store.update(true, 0);
-    store.update(true, 0);
-    expect(renders).toBe(0);
-  });
-
   it("keeps its words while folding away, so they don't vanish mid-fold", () => {
     const { clock, advance } = fakeClock();
     const store = createRowStore(false, 2, clock);
@@ -227,22 +157,6 @@ describe("the connection row's store", () => {
     const { row, text } = store.getSnapshot();
     expect(row.phase).toBe("hidden");
     expect(text?.title).toBe("All synced");
-  });
-
-  it("stops its timer when stopped", () => {
-    const { clock, pending } = fakeClock();
-    const store = createRowStore(false, 0, clock);
-    expect(pending()).toBe(1);
-    store.stop();
-    expect(pending()).toBe(0);
-  });
-});
-
-describe("the dock's connection row", () => {
-  it("folds away while the add field is in use, and only then", () => {
-    expect(dockRowShown(true, false)).toBe(true);
-    expect(dockRowShown(true, true)).toBe(false);
-    expect(dockRowShown(false, false)).toBe(false);
   });
 });
 

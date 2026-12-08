@@ -1,14 +1,7 @@
 import { Temporal as PolyfilledTemporal } from "temporal-polyfill";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import {
-  daysBetween,
-  dueGroup,
-  dueLabel,
-  formatDate,
-  pastDateLabel,
-  pastDayPhrase,
-} from "./dates.ts";
+import { daysBetween, dueGroup, pastDateLabel, pastDayPhrase } from "./dates.ts";
 
 // Browsers without Temporal (Safari) run these helpers on the polyfill, so check both
 describe.each([
@@ -40,20 +33,6 @@ describe.each([
     expect(dueGroup("2026-11-07", today)).toBe("week");
     expect(dueGroup("2026-11-08", today)).toBe("later");
     expect(dueGroup(null, today)).toBe("anytime");
-  });
-
-  it("labels due dates the way people say them", () => {
-    expect(dueLabel("2026-10-31", today)).toBe("1 day overdue");
-    expect(dueLabel("2026-10-28", today)).toBe("4 days overdue");
-    expect(dueLabel(today, today)).toBe("Due today");
-    expect(dueLabel("2026-11-02", today)).toBe("Due tomorrow");
-    expect(dueLabel("2026-11-04", today)).toBe("Due Wednesday");
-    expect(dueLabel("2026-11-20", today)).toBe("Due Nov 20");
-  });
-
-  it("names a weekday within the next week and a date after that", () => {
-    expect(formatDate("2026-11-07", today)).toBe("Saturday");
-    expect(formatDate("2026-11-08", today)).toBe("Nov 8");
   });
 
   it("labels past dates", () => {

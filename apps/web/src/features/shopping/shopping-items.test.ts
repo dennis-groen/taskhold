@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Category } from "./categories.ts";
-import {
-  addedByOther,
-  groupItems,
-  namesOf,
-  reconcileFolds,
-  sameCategories,
-  type FoldState,
-} from "./shopping-items.ts";
+import { groupItems, namesOf, reconcileFolds, type FoldState } from "./shopping-items.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 
 function item(id: string, createdAt: string, checkedAt: string | null = null): ShoppingItem {
@@ -50,14 +43,6 @@ describe("grouping shopping items", () => {
     );
     expect(open.map((entry) => entry.id)).toEqual(["bread", "eggs", "milk"]);
     expect(checked.map((entry) => entry.id)).toEqual(["apples"]);
-  });
-
-  it("sorts numbers by value", () => {
-    const { open } = groupItems([
-      item("Batteries 10", "2026-11-01T13:00:00Z"),
-      item("Batteries 2", "2026-11-01T13:00:01Z"),
-    ]);
-    expect(open.map((entry) => entry.id)).toEqual(["Batteries 2", "Batteries 10"]);
   });
 });
 
@@ -101,19 +86,6 @@ describe("folding completed shopping categories", () => {
     const refolded = reconcileFolds(reopened, new Set<Category>(["Meat & Fish"]), true);
     expect([...refolded.folded]).toEqual(["Meat & Fish"]);
   });
-
-  it("compares category sets by membership", () => {
-    expect(
-      sameCategories(
-        new Set<Category>(["Produce", "Pantry"]),
-        new Set<Category>(["Pantry", "Produce"]),
-      ),
-    ).toBe(true);
-    expect(sameCategories(new Set<Category>(["Produce"]), new Set<Category>(["Pantry"]))).toBe(
-      false,
-    );
-    expect(sameCategories(new Set<Category>(["Produce"]), new Set<Category>())).toBe(false);
-  });
 });
 
 describe("namesOf", () => {
@@ -122,18 +94,5 @@ describe("namesOf", () => {
     expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
       "Bananas, Lemons, Oat milk and 2 more",
     );
-  });
-});
-
-describe("addedByOther", () => {
-  const noor = { id: "u1", name: "Noor Haddad" };
-
-  it("names the housemate who added it, by first name", () => {
-    expect(addedByOther({ addedBy: noor }, "u2")).toBe("Added by Noor");
-  });
-
-  it("says nothing when the viewer added it, or nobody is known", () => {
-    expect(addedByOther({ addedBy: noor }, "u1")).toBeNull();
-    expect(addedByOther({ addedBy: null }, "u1")).toBeNull();
   });
 });

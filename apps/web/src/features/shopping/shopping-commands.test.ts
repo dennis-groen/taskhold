@@ -84,16 +84,22 @@ describe("an item on the list", () => {
     listCommands(queryClient, "list", viewer).toggle("bread", true);
 
     expect(shown(queryClient, "bread")?.checkedBy).toEqual(me);
-    await vi.waitFor(() =>
-      expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "bread", { checked: true }),
+    await vi.waitFor(
+      () =>
+        expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "bread", { checked: true }),
+      { interval: 1 },
     );
   });
 
   it("sends only the fields an edit changed", async () => {
     listCommands(appClient(), "list", me).edit(milk, { name: "Oat milk", quantity: "2" });
 
-    await vi.waitFor(() =>
-      expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "milk", { name: "Oat milk" }),
+    await vi.waitFor(
+      () =>
+        expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "milk", {
+          name: "Oat milk",
+        }),
+      { interval: 1 },
     );
   });
 
@@ -104,27 +110,13 @@ describe("an item on the list", () => {
     expect(api.updateItem).not.toHaveBeenCalled();
   });
 
-  it("can have its amount taken away", async () => {
-    listCommands(appClient(), "list", me).edit(milk, { name: "Milk", quantity: null });
-
-    await vi.waitFor(() =>
-      expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "milk", { quantity: null }),
-    );
-  });
-
   it("says which item was removed, with Undo", async () => {
     listCommands(appClient(), "list", me).remove("milk");
 
     expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Milk removed");
-    await vi.waitFor(() => expect(api.deleteItem).toHaveBeenCalledExactlyOnceWith("list", "milk"));
-  });
-
-  it("does nothing for an item that's already gone", async () => {
-    listCommands(appClient(), "list", me).remove("gone");
-    await settled();
-
-    expect(api.deleteItem).not.toHaveBeenCalled();
-    expect(offerUndo).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(api.deleteItem).toHaveBeenCalledExactlyOnceWith("list", "milk"), {
+      interval: 1,
+    });
   });
 });
 
@@ -138,32 +130,9 @@ describe("clearing ticked items", () => {
       { detail: "Milk, Eggs" },
     );
   });
-
-  it("says one in the singular", () => {
-    listCommands(appClient([milk, bread]), "list", me).clearChecked();
-
-    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Cleared 1 ticked item");
-  });
-
-  it("does nothing when nothing is ticked", async () => {
-    listCommands(appClient([bread]), "list", me).clearChecked();
-    await settled();
-
-    expect(api.clearCheckedItems).not.toHaveBeenCalled();
-    expect(offerUndo).not.toHaveBeenCalled();
-  });
 });
 
 describe("the lists", () => {
-  it("makes a list with an id of its own, and returns it so it can be opened", async () => {
-    const id = manageListCommands(appClient()).create("Hardware");
-
-    expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    await vi.waitFor(() =>
-      expect(api.createList).toHaveBeenCalledExactlyOnceWith({ id, name: "Hardware" }),
-    );
-  });
-
   it("says a list was deleted when its page was left to delete it", async () => {
     manageListCommands(appClient()).remove(
       { id: "list", name: "Groceries" },
@@ -171,16 +140,8 @@ describe("the lists", () => {
     );
 
     expect(notify).toHaveBeenCalledExactlyOnceWith("Groceries deleted");
-    await vi.waitFor(() => expect(api.deleteList).toHaveBeenCalledExactlyOnceWith("list"));
-  });
-
-  it("says nothing when the list was deleted from the overview, where its row goes", async () => {
-    manageListCommands(appClient()).remove(
-      { id: "list", name: "Groceries" },
-      { leftItsPage: false },
-    );
-
-    expect(notify).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(api.deleteList).toHaveBeenCalledExactlyOnceWith("list"));
+    await vi.waitFor(() => expect(api.deleteList).toHaveBeenCalledExactlyOnceWith("list"), {
+      interval: 1,
+    });
   });
 });

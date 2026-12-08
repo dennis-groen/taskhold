@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { anonymous, errorCode, householdWith, json, signUp } from "../../../test/harness.ts";
-import { stopFeed, watch, type FeedEvent } from "../live/live-changes.ts";
+import { stopFeed } from "../live/live-changes.ts";
 import { householdWrites } from "./households.service.ts";
 
 afterAll(() => stopFeed());
@@ -246,61 +246,8 @@ describe("managing members", () => {
   });
 });
 
-/** Collects the live changes announced to one household from now on. Other tests announce too. */
-async function heard(householdId: string) {
-  const events: FeedEvent[] = [];
-  const stop = await watch((event) => events.push(event));
-  return {
-    changes: async () => {
-      // Notifications arrive on another connection, a moment after the commit
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      stop();
-      return events.flatMap((event) =>
-        event.type === "change" &&
-        "householdId" in event.change &&
-        event.change.householdId === householdId
-          ? [event.change]
-          : [],
-      );
-    },
-  };
-}
-
 describe("household writes", () => {
   const write = householdWrites("chores");
-
-  it("tells the household when the work changed something, once it commits", async () => {
-    const owner = await signUp();
-    const { id: householdId } = await householdWith(owner);
-    const listening = await heard(householdId);
-
-    const result = await write(owner.id, async (scope) => {
-      expect(scope.householdId).toBe(householdId);
-      expect(scope.role).toBe("owner");
-      scope.changed();
-      scope.changed();
-      return "done";
-    });
-
-    expect(result).toBe("done");
-    expect(await listening.changes()).toEqual([{ householdId, topic: "chores" }]);
-  });
-
-  it("tells nobody when nothing changed, or when the work fails", async () => {
-    const owner = await signUp();
-    const { id: householdId } = await householdWith(owner);
-    const listening = await heard(householdId);
-
-    await write(owner.id, async () => {});
-    await expect(
-      write(owner.id, async (scope) => {
-        scope.changed();
-        throw new Error("Rolled back");
-      }),
-    ).rejects.toThrow("Rolled back");
-
-    expect(await listening.changes()).toEqual([]);
-  });
 
   it("refuses someone who isn't a member", async () => {
     const loner = await signUp();

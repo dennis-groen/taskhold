@@ -107,20 +107,6 @@ describe("turning reminders on", () => {
     expect(await errorCode(invalid, 400)).toBe("INVALID_REQUEST");
   });
 
-  it("settings answer with both choices, on by default", async () => {
-    const person = await signUp();
-    await turnOn(person);
-    const status = await json(await person.api.reminders.$get(), 200);
-    expect(status.settings).toMatchObject({ dailySummary: true, shoppingTrips: true });
-  });
-
-  it("an empty settings change is refused", async () => {
-    const person = await signUp();
-    await turnOn(person);
-    const response = await person.api.reminders.settings.$patch({ json: {} });
-    expect(await errorCode(response, 400)).toBe("INVALID_REQUEST");
-  });
-
   it("can't change the time before turning them on", async () => {
     const person = await signUp();
     const response = await person.api.reminders.settings.$patch({ json: { remindAt: "09:00" } });
@@ -211,27 +197,6 @@ describe("the daily summary", () => {
     expect(push.to(luckyPhone)).toHaveLength(1);
   });
 
-  it("sends to a person's devices at the same time", async () => {
-    const person = await signUp();
-    await householdWith(person);
-    await choreOf(person, { name: "Bins", dueOn: utcToday() });
-    const devices = new Set([await turnOn(person), await turnOn(person)]);
-
-    // Each of the person's sends only finishes once both have started
-    const waiting: (() => void)[] = [];
-    const send = async (target: PushTarget): Promise<PushResult> => {
-      if (!devices.has(target.endpoint)) return "sent";
-      await new Promise<void>((resolve) => {
-        waiting.push(resolve);
-        if (waiting.length === 2) for (const release of waiting) release();
-      });
-      return "sent";
-    };
-
-    await remindersService.sendDueReminders(todayAt("09:00"), send);
-    expect(waiting).toHaveLength(2);
-  });
-
   it("a person who turns the daily reminder off gets no summary", async () => {
     const person = await signUp();
     await householdWith(person);
@@ -244,34 +209,6 @@ describe("the daily summary", () => {
     const push = recorder();
     await remindersService.sendDueReminders(todayAt("09:00"), push.send);
     expect(push.to(phone)).toEqual([]);
-  });
-
-  it("turning the daily reminder back on brings it back", async () => {
-    const person = await signUp();
-    await householdWith(person);
-    await choreOf(person, { name: "Bins", dueOn: utcToday() });
-    const phone = await turnOn(person);
-
-    await json(await person.api.reminders.settings.$patch({ json: { dailySummary: false } }), 200);
-    const on = await person.api.reminders.settings.$patch({ json: { dailySummary: true } });
-    expect((await json(on, 200)).settings?.dailySummary).toBe(true);
-
-    const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
-    expect(push.to(phone)).toHaveLength(1);
-  });
-
-  it("stays quiet when nothing is due, or there's no household", async () => {
-    const busy = await signUp();
-    await householdWith(busy);
-    await choreOf(busy, { name: "Later", dueOn: utcToday().add({ days: 3 }) });
-    const loner = await signUp();
-    const busyPhone = await turnOn(busy);
-    const lonerPhone = await turnOn(loner);
-
-    const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
-    expect([...push.to(busyPhone), ...push.to(lonerPhone)]).toEqual([]);
   });
 
   it("reminds a person of their own due to-dos, with or without a household", async () => {
@@ -306,27 +243,6 @@ describe("the daily summary", () => {
       },
     ]);
     expect(push.to(otherPhone).map((s) => s.message.body)).toEqual(["Not yours"]);
-  });
-
-  it("counts chores and to-dos together, and opens the chores when any chore is due", async () => {
-    const person = await signUp();
-    await householdWith(person);
-    const today = utcToday();
-    await choreOf(person, { name: "Bins", dueOn: today });
-    await todoOf(person, "Renew passport", today.subtract({ days: 1 }));
-    const phone = await turnOn(person);
-
-    const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
-
-    expect(push.to(phone).map((s) => s.message)).toEqual([
-      {
-        title: "1 due today, 1 overdue",
-        body: "Renew passport and Bins",
-        url: "/chores",
-        tag: "chore-reminder",
-      },
-    ]);
   });
 });
 

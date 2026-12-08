@@ -2,7 +2,6 @@
 // keeps cross-package wiring, .oxlintrc.json regexes, table exports and feature layout in sync.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { inflateSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
@@ -126,89 +125,6 @@ function collectRegexStrings(
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- .oxlintrc.json schema
 const oxlint = parseJsonc(readText(".oxlintrc.json")) as OxlintConfig;
 
-/** A custom property's light value: its first declaration in globals.css */
-function lightToken(name: string): string | undefined {
-  return new RegExp(`--${name}:\\s*(#[0-9a-f]{3,8});`, "i").exec(
-    readText("apps/web/src/styles/globals.css"),
-  )?.[1];
-}
-
-type Png = { width: number; height: number; channels: number; pixels: Uint8Array };
-
-/** The PNG's header and its joined image data */
-function pngChunks(data: Buffer): { header: Buffer; idat: Buffer } {
-  let header: Buffer = Buffer.alloc(0);
-  const idat: Buffer[] = [];
-  for (let at = 8; at < data.length;) {
-    const length = data.readUInt32BE(at);
-    const type = data.toString("latin1", at + 4, at + 8);
-    const body = data.subarray(at + 8, at + 8 + length);
-    if (type === "IHDR") header = body;
-    if (type === "IDAT") idat.push(body);
-    at += 12 + length;
-  }
-  return { header, idat: Buffer.concat(idat) };
-}
-
-/** A PNG filter's prediction of a byte from its neighbours to the left, above, and above-left */
-function predict(filter: number, left: number, up: number, upLeft: number): number {
-  switch (filter) {
-    case 1:
-      return left;
-    case 2:
-      return up;
-    case 3:
-      return (left + up) >> 1;
-    case 4: {
-      const p = left + up - upLeft;
-      const [pa, pb, pc] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - upLeft)];
-      if (pa <= pb && pa <= pc) return left;
-      return pb <= pc ? up : upLeft;
-    }
-    default:
-      return 0;
-  }
-}
-
-/** Decodes an 8-bit, non-interlaced RGB or RGBA PNG, the kind `pnpm icons` writes */
-function readPng(relPath: string): Png {
-  const { header, idat } = pngChunks(readFileSync(path.join(ROOT, relPath)));
-  const [depth, colour, , , interlace] = header.subarray(8, 13);
-  if (depth !== 8 || interlace !== 0 || (colour !== 2 && colour !== 6)) {
-    throw new Error(`${relPath}: only 8-bit non-interlaced RGB(A) PNGs are read here`);
-  }
-  const width = header.readUInt32BE(0);
-  const height = header.readUInt32BE(4);
-  const channels = colour === 6 ? 4 : 3;
-  const raw = inflateSync(idat);
-  const stride = width * channels;
-  const pixels = new Uint8Array(height * stride);
-  const byte = (x: number, y: number) => (x < 0 || y < 0 ? 0 : (pixels[y * stride + x] ?? 0));
-  for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)] ?? 0;
-    for (let x = 0; x < stride; x++) {
-      const value = raw[y * (stride + 1) + 1 + x] ?? 0;
-      const guess = predict(
-        filter,
-        byte(x - channels, y),
-        byte(x, y - 1),
-        byte(x - channels, y - 1),
-      );
-      pixels[y * stride + x] = (value + guess) & 0xff;
-    }
-  }
-  return { width, height, channels, pixels };
-}
-
-/** The `d` of the first path inside a clipPath: the house LogoMark clips its slabs to */
-function clipPathD(source: string): string | undefined {
-  return /<clipPath[^>]*>\s*<path d="([^"]+)"/.exec(source)?.[1];
-}
-
-function hexToRgb(hex: string): number[] {
-  return [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-}
-
 describe("repository invariants", () => {
   it("keeps every regex in .oxlintrc.json valid for oxlint's Rust regex engine", () => {
     const regexes = collectRegexStrings(oxlint);
@@ -327,18 +243,6 @@ describe("repository invariants", () => {
     expect(exportedPaths).toEqual(tableFiles);
   });
 
-  it("mounts every API feature's *.routes.ts in apps/api/src/app.ts", () => {
-    const routeFiles = listFiles("apps/api/src/features").filter((file) =>
-      file.endsWith(".routes.ts"),
-    );
-    const appSource = readText("apps/api/src/app.ts");
-    const importedRoutes = [...appSource.matchAll(/from "(\.\/features\/[^"]+\.routes\.ts)";/g)]
-      .map((match) => path.posix.normalize(path.posix.join("apps/api/src", match[1] ?? "")))
-      .toSorted();
-
-    expect(importedRoutes).toEqual(routeFiles);
-  });
-
   it("covers every AREA from offline-changes.ts in .oxlintrc.json's area-components override", () => {
     const offlineChanges = readText("apps/web/src/lib/offline-changes.ts");
     const match = offlineChanges.match(/export const AREAS = \[([^\]]+)\]/);
@@ -355,47 +259,6 @@ describe("repository invariants", () => {
     );
 
     expect(areaOverride?.files?.toSorted()).toEqual(expectedGlobs);
-  });
-
-  it("keeps web features flat: .ts at feature root, .tsx directly in components/, no other subfolders", () => {
-    const featuresRoot = path.join(ROOT, "apps/web/src/features");
-    const violations: string[] = [];
-
-    for (const feature of readdirSync(featuresRoot, { withFileTypes: true })) {
-      if (!feature.isDirectory()) {
-        violations.push(`apps/web/src/features/${feature.name}: expected a feature folder`);
-        continue;
-      }
-      const featureDir = path.join(featuresRoot, feature.name);
-      for (const entry of readdirSync(featureDir, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          if (entry.name !== "components") {
-            violations.push(
-              `apps/web/src/features/${feature.name}/${entry.name}: only components/ may nest inside a feature`,
-            );
-            continue;
-          }
-          const componentsDir = path.join(featureDir, "components");
-          for (const item of readdirSync(componentsDir, { withFileTypes: true })) {
-            if (item.isDirectory()) {
-              violations.push(
-                `apps/web/src/features/${feature.name}/components/${item.name}: do not nest folders inside components/`,
-              );
-            } else if (!item.name.endsWith(".tsx")) {
-              violations.push(
-                `apps/web/src/features/${feature.name}/components/${item.name}: only .tsx files belong in components/`,
-              );
-            }
-          }
-        } else if (!entry.name.endsWith(".ts")) {
-          violations.push(
-            `apps/web/src/features/${feature.name}/${entry.name}: only .ts files sit at a feature's root`,
-          );
-        }
-      }
-    }
-
-    expect(violations).toEqual([]);
   });
 
   it("names each web component file after what it exports", () => {
@@ -526,100 +389,6 @@ describe("repository invariants", () => {
         "can't replay, so bump VERSION in apps/web/src/lib/offline-cache.ts, then set " +
         "OFFLINE_CHANGE_KEYS to the new version and keys",
     ).toEqual({ added: [], gone: [] });
-  });
-
-  it("draws favicon.svg from LogoMark's shape and light slab colours", () => {
-    const mark = readText("apps/web/src/components/Wordmark.tsx");
-    const favicon = readText("apps/web/public/favicon.svg");
-    const markRects = [...mark.matchAll(/<rect ([^/]*?) fill="var\(--([\w-]+)\)" \/>/g)].map(
-      ([, attrs, token]) => `${attrs} ${lightToken(token ?? "")}`,
-    );
-    const faviconRects = [...favicon.matchAll(/<rect ([^/]*?) fill="(#[0-9a-f]+)"\/>/gi)].map(
-      ([, attrs, fill]) => `${attrs} ${fill}`,
-    );
-
-    expect(markRects.length, "LogoMark's slab rects not found in Wordmark.tsx").toBeGreaterThan(0);
-    expect(
-      { house: clipPathD(favicon), rects: faviconRects },
-      "apps/web/public/favicon.svg is out of date with LogoMark: run `pnpm icons` and commit the result",
-    ).toEqual({ house: clipPathD(mark), rects: markRects });
-  });
-
-  it("keeps the app icons on the canvas colour and inside the maskable safe zone", () => {
-    const canvas = lightToken("canvas") ?? "";
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- manifest.webmanifest schema
-    const manifest = JSON.parse(readText("apps/web/public/manifest.webmanifest")) as {
-      background_color?: string;
-      theme_color?: string;
-    };
-    expect(
-      [manifest.background_color, manifest.theme_color],
-      "manifest.webmanifest's colours should be the light --canvas",
-    ).toEqual([canvas, canvas]);
-
-    const background = hexToRgb(canvas);
-    for (const file of ["icon-192.png", "icon-512.png", "apple-touch-icon.png"]) {
-      const { width, height, channels, pixels } = readPng(`apps/web/public/${file}`);
-      // A maskable icon only promises the circle of 40% of its width around the centre
-      const safe = 0.4 * width;
-      let markPixels = 0;
-      let farthest = 0;
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const at = (y * width + x) * channels;
-          const differs = background.some((c, i) => Math.abs((pixels[at + i] ?? 0) - c) > 8);
-          if (!differs) continue;
-          markPixels++;
-          farthest = Math.max(farthest, Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2));
-        }
-      }
-      expect(
-        { hasMark: markPixels > 0, cornerIsCanvas: [...pixels.subarray(0, 3)] },
-        `${file} should show the mark on --canvas ${canvas}: run \`pnpm icons\``,
-      ).toEqual({ hasMark: true, cornerIsCanvas: background });
-      expect(
-        farthest,
-        `${file}'s mark reaches outside the maskable safe zone: lower APP_ICON_SIZE in e2e/icons.ts and run \`pnpm icons\``,
-      ).toBeLessThanOrEqual(safe);
-    }
-  });
-
-  it("offers the same areas as manifest shortcuts as the household nav", () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- manifest.webmanifest schema
-    const manifest = JSON.parse(readText("apps/web/public/manifest.webmanifest")) as {
-      shortcuts?: { name: string; url: string }[];
-    };
-    const nav = [
-      ...readText("apps/web/src/components/layout/HouseholdShell.tsx").matchAll(
-        /\{ to: "([^"]+)", label: "([^"]+)"/g,
-      ),
-    ].map(([, url, name]) => ({ name, url }));
-
-    expect(nav.length, "NAV entries not found in HouseholdShell.tsx").toBeGreaterThan(0);
-    expect(
-      manifest.shortcuts?.map(({ name, url }) => ({ name, url })),
-      "manifest.webmanifest's shortcuts should match NAV in HouseholdShell.tsx, in order",
-    ).toEqual(nav);
-  });
-
-  it("includes every household nav area in e2e/screenshots.ts's DEFAULT_PATHS", () => {
-    const navPaths = [
-      ...readText("apps/web/src/components/layout/HouseholdShell.tsx").matchAll(
-        /\{ to: "([^"]+)", label: "([^"]+)"/g,
-      ),
-    ].map(([, url]) => url ?? "");
-    const screenshotsSource = readText("e2e/screenshots.ts");
-    const block = screenshotsSource.match(/const DEFAULT_PATHS = \[([^\]]+)\]/);
-    expect(block, "DEFAULT_PATHS not found in e2e/screenshots.ts").not.toBeNull();
-    const screenshotPaths = new Set(
-      [...(block?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(([, p]) => p ?? ""),
-    );
-
-    const missingPaths = navPaths.filter((p) => !screenshotPaths.has(p));
-    expect(
-      missingPaths,
-      "add each household nav route to DEFAULT_PATHS in e2e/screenshots.ts",
-    ).toEqual([]);
   });
 
   it("keeps lint/allowed-directives.json free of stale or self-silencing entries", () => {

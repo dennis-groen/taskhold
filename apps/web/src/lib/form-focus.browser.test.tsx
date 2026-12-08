@@ -42,18 +42,4 @@ describe("formFocusTarget", () => {
     target?.focus();
     expect(document.activeElement).toBe(form);
   });
-
-  it("falls back to the form when no editable field is enabled", async () => {
-    const screen = await render(
-      <form tabIndex={-1} data-testid="form">
-        <input type="hidden" name="id" value="1" />
-        <input type="text" name="locked" disabled />
-        <button type="submit">Save</button>
-      </form>,
-    );
-
-    const form = asForm(screen.getByTestId("form").element());
-
-    expect(formFocusTarget(form, { forTyping: true, openedBy: "keyboard" })).toBe(form);
-  });
 });

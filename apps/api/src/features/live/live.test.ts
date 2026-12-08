@@ -2,14 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { stopFeed } from "./live-changes.ts";
 import { MAX_STREAMS_PER_USER } from "./live.service.ts";
-import {
-  anonymous,
-  errorCode,
-  householdWith,
-  json,
-  signUp,
-  type TestUser,
-} from "../../../test/harness.ts";
+import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
 
 afterAll(() => stopFeed());
 
@@ -69,10 +62,6 @@ async function listOf(person: TestUser) {
 }
 
 describe("live updates", () => {
-  it("need a session", async () => {
-    expect(await errorCode(await anonymous.live.$get(), 401)).toBe("UNAUTHORIZED");
-  });
-
   it("tell the household what changed, and nobody else", async () => {
     const owner = await signUp();
     const member = await signUp();

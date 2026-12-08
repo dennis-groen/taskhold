@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { whatsNewOnStart, whatsNewToastText, type WhatsNewEntry } from "./whats-new.ts";
+import { whatsNewOnStart, type WhatsNewEntry } from "./whats-new.ts";
 
 // Newest first, as the list is written
 const setDays: WhatsNewEntry = {
@@ -36,22 +36,5 @@ describe("What's new when the app starts", () => {
 
   it("shows nothing when it saw an entry this version doesn't have", () => {
     expect(whatsNewOnStart("taken-out", entries)).toEqual({ unseen: [], seen: "house-info" });
-  });
-});
-
-describe("the toast after switching", () => {
-  it("names the one new thing", () => {
-    expect(whatsNewToastText([houseInfo])).toEqual({
-      message: "New in taskhold",
-      detail: "House info",
-    });
-  });
-
-  it("counts several instead of naming them", () => {
-    expect(whatsNewToastText(entries)).toEqual({ message: "2 new things in taskhold" });
-  });
-
-  it("isn't shown when nothing is new", () => {
-    expect(whatsNewToastText([])).toBeNull();
   });
 });

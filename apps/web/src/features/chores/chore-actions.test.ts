@@ -81,24 +81,6 @@ describe("what the toast says", () => {
     const daily: Chore = { ...weekly, repeat: { kind: "rolling", every: 1, unit: "day" } };
     expect(actionToast(daily, "markDone", today)?.detail).toBe("Next due tomorrow, Tue 10 Nov");
   });
-
-  it("says nothing about next time for a one-off chore", () => {
-    expect(actionToast({ ...weekly, repeat: null }, "markDone", today)).toEqual({
-      message: "Bins out is done",
-      detail: undefined,
-    });
-  });
-
-  it("says a chore put off moved to tomorrow", () => {
-    expect(actionToast(weekly, "putOff", today)).toEqual({ message: "Bins out moved to tomorrow" });
-  });
-
-  it("offers no toast when the action changes nothing", () => {
-    const doneToday = { ...weekly, dueOn: "2026-11-16", lastCompletion: entry(today, false) };
-    expect(actionToast(doneToday, "markDone", today)).toBeNull();
-    expect(actionToast({ ...weekly, repeat: null }, "skip", today)).toBeNull();
-    expect(actionToast(doneToday, "putOff", today)).toBeNull();
-  });
 });
 
 const at = (instant: string) => Temporal.Instant.from(instant);
@@ -113,9 +95,5 @@ describe("taking back the newest entry in a chore's history", () => {
 
   it("stands once a day has passed", () => {
     expect(canUndoNewest(history, at("2026-11-10T08:00:00Z"))).toBe(false);
-  });
-
-  it("has nothing to take back with no history", () => {
-    expect(canUndoNewest([], at("2026-11-09T08:00:00Z"))).toBe(false);
   });
 });

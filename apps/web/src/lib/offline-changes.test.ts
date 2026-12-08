@@ -138,7 +138,7 @@ describe("a change", () => {
     api.add.mockReturnValue(request.promise);
 
     const sent = runChange(queryClient, changes.add, bread);
-    await vi.waitFor(() => expect(shown(queryClient)).toEqual([milk, bread]));
+    await vi.waitFor(() => expect(shown(queryClient)).toEqual([milk, bread]), { interval: 1 });
 
     request.resolve({});
     await sent;
@@ -255,7 +255,9 @@ describe("undo", () => {
 
     tapUndo();
     expect(onUndo).toHaveBeenCalledOnce();
-    await vi.waitFor(() => expect(api.restore).toHaveBeenCalledExactlyOnceWith([milk]));
+    await vi.waitFor(() => expect(api.restore).toHaveBeenCalledExactlyOnceWith([milk]), {
+      interval: 1,
+    });
     expect(shown(queryClient)).toEqual([bread, milk]);
   });
 
@@ -267,14 +269,14 @@ describe("undo", () => {
     api.restore.mockResolvedValue({});
 
     const sent = runChange(queryClient, changes.remove, "milk", { message: "Milk removed" });
-    await vi.waitFor(() => expect(api.remove).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.remove).toHaveBeenCalled(), { interval: 1 });
     tapUndo();
     await Promise.resolve();
     expect(api.restore).not.toHaveBeenCalled();
 
     removal.resolve({});
     await sent;
-    await vi.waitFor(() => expect(api.restore).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(api.restore).toHaveBeenCalledOnce(), { interval: 1 });
   });
 
   it("isn't offered when there's nothing to take back", async () => {
@@ -311,7 +313,7 @@ describe("changes kept on the device", () => {
     before.setQueryData(notesQuery().queryKey, [milk]);
 
     void runChange(before, changes.add, bread).catch(() => {});
-    await vi.waitFor(() => expect(shown(before)).toEqual([milk, bread]));
+    await vi.waitFor(() => expect(shown(before)).toEqual([milk, bread]), { interval: 1 });
 
     const after = saveAndRestart(before);
     // Still on screen and still counted as waiting
@@ -336,7 +338,7 @@ describe("changes kept on the device", () => {
 
     void runChange(before, changes.add, bread);
     void runChange(before, changes.remove, "milk");
-    await vi.waitFor(() => expect(api.remove).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.remove).toHaveBeenCalled(), { interval: 1 });
 
     const after = saveAndRestart(before);
     const waiting = after.getMutationCache().getAll();
@@ -352,9 +354,9 @@ describe("changes kept on the device", () => {
     before.setQueryData(notesQuery().queryKey, [milk]);
 
     void runChange(before, changes.remove, "milk", { message: "Milk removed" }).catch(() => {});
-    await vi.waitFor(() => expect(shown(before)).toEqual([]));
+    await vi.waitFor(() => expect(shown(before)).toEqual([]), { interval: 1 });
     tapUndo();
-    await vi.waitFor(() => expect(shown(before)).toEqual([milk]));
+    await vi.waitFor(() => expect(shown(before)).toEqual([milk]), { interval: 1 });
     // Lets both finish showing and start waiting for a connection, as they would before anyone
     // could close the app
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -365,7 +367,7 @@ describe("changes kept on the device", () => {
     api.restore.mockImplementation(async () => void order.push("restore"));
     onlineManager.setOnline(true);
     await after.resumePausedMutations();
-    await vi.waitFor(() => expect(after.isMutating()).toBe(0));
+    await vi.waitFor(() => expect(after.isMutating()).toBe(0), { interval: 1 });
 
     expect(order).toEqual(["remove", "restore"]);
     expect(shown(after)).toEqual([milk]);
@@ -402,7 +404,7 @@ describe("refetchEverything", () => {
     api.add.mockReturnValue(request.promise);
 
     const sent = runChange(queryClient, changes.add, milk);
-    await vi.waitFor(() => expect(api.add).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.add).toHaveBeenCalled(), { interval: 1 });
     refetchEverything(queryClient);
 
     expect(queryClient.getQueryState(notesQuery().queryKey)?.isInvalidated).toBe(false);

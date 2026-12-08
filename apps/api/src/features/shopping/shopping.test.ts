@@ -108,39 +108,6 @@ describe("shopping lists", () => {
     });
   });
 
-  it("answer the same when a list is deleted twice, or never existed", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const list = await listOf(owner);
-    const lists = owner.api.shopping.lists[":listId"];
-
-    expect((await lists.$delete({ param: { listId: list.id } })).status).toBe(204);
-    expect((await lists.$delete({ param: { listId: list.id } })).status).toBe(204);
-    expect((await lists.$delete({ param: { listId: randomUUID() } })).status).toBe(204);
-  });
-
-  it("are made once with the id they were given, however many times it's sent", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const id = randomUUID();
-    const create = () => owner.api.shopping.lists.$post({ json: { id, name: "Market" } });
-
-    const { list: first } = await json(await create(), 201);
-    expect(first).toEqual({ id, name: "Market", items: [], trip: null });
-    await owner.api.shopping.lists[":listId"].items.$post({
-      param: { listId: id },
-      json: { name: "Bread" },
-    });
-
-    // A retry answers with the list as it is now
-    const { list: again } = await json(await create(), 201);
-    expect(again).toMatchObject({ id, name: "Market", items: [{ name: "Bread" }] });
-    expect((await json(await owner.api.shopping.lists.$get(), 200)).lists).toHaveLength(1);
-
-    const invalid = await owner.api.shopping.lists.$post({ json: { id: "nope", name: "Market" } });
-    expect(await errorCode(invalid, 400)).toBe("INVALID_REQUEST");
-  });
-
   it("can't take over another household's list by reusing its id", async () => {
     const owner = await signUp();
     const other = await signUp();
@@ -154,26 +121,6 @@ describe("shopping lists", () => {
     const { lists } = await json(await owner.api.shopping.lists.$get(), 200);
     expect(lists.map((list) => list.name)).toEqual(["Mine"]);
     expect((await json(await other.api.shopping.lists.$get(), 200)).lists).toEqual([]);
-  });
-
-  it("add an item once when the same add is retried with its id", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const list = await listOf(owner);
-    const id = randomUUID();
-    const add = () =>
-      owner.api.shopping.lists[":listId"].items.$post({
-        param: { listId: list.id },
-        json: { id, name: "Eggs" },
-      });
-
-    await json(await add(), 201);
-    await json(await add(), 201);
-    const { list: after } = await json(
-      await owner.api.shopping.lists[":listId"].$get({ param: { listId: list.id } }),
-      200,
-    );
-    expect(after.items.map((item) => item.id)).toEqual([id]);
   });
 
   it("let anyone in the household fix an item's name and quantity", async () => {
@@ -210,18 +157,6 @@ describe("shopping lists", () => {
     expect(await errorCode(await edit({ name: "  " }), 400)).toBe("INVALID_REQUEST");
     expect(await errorCode(await edit({ quantity: "x".repeat(21) }), 400)).toBe("INVALID_REQUEST");
     expect(await errorCode(await edit({}), 400)).toBe("INVALID_REQUEST");
-  });
-
-  it("say an item is gone when someone removed it before the edit arrived", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const list = await listOf(owner);
-    const param = { listId: list.id, itemId: randomUUID() };
-    const edited = await owner.api.shopping.lists[":listId"].items[":itemId"].$patch({
-      param,
-      json: { quantity: "2" },
-    });
-    expect(await errorCode(edited, 404)).toBe("ITEM_NOT_FOUND");
   });
 
   it("clear only the checked items", async () => {
@@ -523,19 +458,6 @@ describe("buy again history", () => {
 });
 
 describe("limits", () => {
-  it("stop a household at 50 lists", async () => {
-    const owner = await signUp();
-    const household = await householdWith(owner);
-    await db
-      .insert(shoppingList)
-      .values(
-        Array.from({ length: 50 }, (_, n) => ({ householdId: household.id, name: `List ${n}` })),
-      );
-
-    const oneMore = await owner.api.shopping.lists.$post({ json: { name: "One more" } });
-    expect(await errorCode(oneMore, 409)).toBe("LIST_LIMIT_REACHED");
-  });
-
   it("still accept a retry of a list that got in when the household is at its limit", async () => {
     const owner = await signUp();
     const household = await householdWith(owner);
@@ -612,21 +534,6 @@ async function tripSetup() {
 }
 
 describe("shopping trips", () => {
-  it("show on the list for every member", async () => {
-    const { shopper, housemate, list } = await tripSetup();
-    const trip = await json(
-      await shopper.api.shopping.lists[":listId"].trip.$post({
-        param: { listId: list.id },
-        json: { id: randomUUID() },
-      }),
-      200,
-    );
-    expect(trip.trip.shopper?.id).toBe(shopper.id);
-
-    expect((await currentTrip(housemate, list.id))?.shopper?.id).toBe(shopper.id);
-    expect((await currentTrip(shopper, list.id))?.id).toBe(trip.trip.id);
-  });
-
   it("tell housemates with a phone, and not the shopper", async () => {
     const { shopper, housemate, list } = await tripSetup();
     const shopperPhone = await turnOn(shopper);

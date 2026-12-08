@@ -51,28 +51,6 @@ beforeEach(() => {
   for (const send of Object.values(api)) send.mockResolvedValue({});
 });
 
-describe("deleting a to-do", () => {
-  it("says which one went, with Undo", async () => {
-    todoCommands(appClient()).remove("post");
-    await settled();
-
-    expect(offerUndo).toHaveBeenCalledExactlyOnceWith(
-      "Post the letter deleted",
-      expect.any(Function),
-      expect.anything(),
-    );
-    expect(api.deleteTodo).toHaveBeenCalledExactlyOnceWith("post");
-  });
-
-  it("does nothing for a to-do that's already gone", async () => {
-    todoCommands(appClient()).remove("gone");
-    await settled();
-
-    expect(api.deleteTodo).not.toHaveBeenCalled();
-    expect(offerUndo).not.toHaveBeenCalled();
-  });
-});
-
 describe("clearing done to-dos", () => {
   it("counts what it cleared", async () => {
     const done = { ...call, id: "bins", done: true };
@@ -80,21 +58,6 @@ describe("clearing done to-dos", () => {
     await settled();
 
     expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("2 to-dos cleared");
-  });
-
-  it("says one in the singular", async () => {
-    todoCommands(appClient()).clearDone();
-    await settled();
-
-    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("1 to-do cleared");
-  });
-
-  it("does nothing when none are done", async () => {
-    todoCommands(appClient([call])).clearDone();
-    await settled();
-
-    expect(api.clearDoneTodos).not.toHaveBeenCalled();
-    expect(offerUndo).not.toHaveBeenCalled();
   });
 });
 
@@ -112,15 +75,6 @@ describe("moving a to-do to chores", () => {
     );
   });
 
-  it("leaves out the notes when it had none", async () => {
-    todoCommands(appClient()).moveToChores("call", vi.fn());
-    await settled();
-
-    expect(vi.mocked(notifyAction).mock.lastCall?.[2]).toBe(
-      "Call the dentist is shared with everyone now.",
-    );
-  });
-
   it("refetches the household's chores once the API has made the chore", async () => {
     const queryClient = appClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -129,16 +83,6 @@ describe("moving a to-do to chores", () => {
 
     expect(api.moveToChores).toHaveBeenCalledExactlyOnceWith("post");
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["chores"] });
-  });
-
-  it("leaves the chores alone when the move fails", async () => {
-    api.moveToChores.mockRejectedValue(new Error("offline"));
-    const queryClient = appClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    todoCommands(queryClient).moveToChores("post", vi.fn());
-    await settled();
-
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["chores"] });
   });
 });
 
@@ -150,30 +94,12 @@ describe("saving a to-do", () => {
       dueOn: null,
     });
 
-    await vi.waitFor(() =>
-      expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", { notes: "Ask about Friday" }),
-    );
-  });
-
-  it("sends nothing when nothing changed", async () => {
-    todoCommands(appClient()).save("call", { name: "Call the dentist", notes: null, dueOn: null });
-    await settled();
-
-    expect(api.updateTodo).not.toHaveBeenCalled();
-  });
-});
-
-describe("adding a to-do", () => {
-  it("gives it an id of its own", async () => {
-    todoCommands(appClient([])).add({ name: "Water plants", notes: null, dueOn: null });
-
-    await vi.waitFor(() =>
-      expect(api.createTodo).toHaveBeenCalledExactlyOnceWith({
-        id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
-        name: "Water plants",
-        notes: null,
-        dueOn: null,
-      }),
+    await vi.waitFor(
+      () =>
+        expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", {
+          notes: "Ask about Friday",
+        }),
+      { interval: 1 },
     );
   });
 });

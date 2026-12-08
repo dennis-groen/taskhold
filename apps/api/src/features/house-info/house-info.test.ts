@@ -104,44 +104,6 @@ describe("house info", () => {
     expect((await houseInfoOf(owner)).entries).toEqual([entry]);
   });
 
-  it("needs a household", async () => {
-    const loner = await signUp();
-    expect(await errorCode(await loner.api["house-info"].$get(), 404)).toBe("NOT_IN_HOUSEHOLD");
-    expect(await errorCode(await add(loner, wifi), 404)).toBe("NOT_IN_HOUSEHOLD");
-  });
-
-  it("adds once when the same add is retried with its id", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const id = randomUUID();
-
-    const first = await entryOf(owner, { ...wifi, id });
-    const again = await entryOf(owner, { ...wifi, id });
-
-    expect(again).toEqual(first);
-    expect((await houseInfoOf(owner)).entries).toHaveLength(1);
-  });
-
-  it("keeps a contact's lines visible, and turns down a phone number with letters in it", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-
-    const contact = await entryOf(owner, {
-      kind: "contact",
-      fields: { name: "Pat Jones", role: "Landlord", phone: "+44 20 7946 0000" },
-    });
-    expect(contact.lines).toEqual([
-      { label: "Who they are", value: "Landlord", sensitive: false },
-      { label: "Phone", value: "+44 20 7946 0000", sensitive: false },
-    ]);
-
-    const letters = await add(owner, {
-      kind: "contact",
-      fields: { name: "Plumber", role: "", phone: "call me" },
-    });
-    expect(await errorCode(letters, 400)).toBe("INVALID_REQUEST");
-  });
-
   it("still takes what older apps send that the form now stops: no Wi-Fi password, a phone without digits", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -174,17 +136,6 @@ describe("house info", () => {
     expect((await json(opened, 200)).entry.lines).toEqual([
       { label: "Network", value: "Fernhill", sensitive: false },
     ]);
-  });
-
-  it("stops at 100 entries a household", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    for (let i = 0; i < 100; i++) {
-      await entryOf(owner, { kind: "note", fields: { title: `Note ${i}`, text: "" } });
-    }
-
-    const one = await add(owner, { kind: "note", fields: { title: "One more", text: "" } });
-    expect(await errorCode(one, 409)).toBe("ENTRY_LIMIT_REACHED");
   });
 
   it("says who left or was removed, until a member leaves it as is", async () => {

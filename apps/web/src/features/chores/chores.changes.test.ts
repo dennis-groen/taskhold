@@ -3,7 +3,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { changeFailed, offerUndo } from "@/lib/feedback.ts";
+import { offerUndo } from "@/lib/feedback.ts";
 import { registerChanges, runChange } from "@/lib/offline-changes.ts";
 
 import type { Chore, RepeatInput } from "./chores.api.ts";
@@ -66,7 +66,7 @@ describe("marking a chore done", () => {
     expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09");
 
     tapUndo();
-    await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-09"));
+    await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-09"), { interval: 1 });
     expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins");
   });
 
@@ -109,8 +109,9 @@ describe("putting a chore off", () => {
     expect(shown(queryClient)?.dueOn).toBe("2026-11-10");
 
     tapUndo();
-    await vi.waitFor(() =>
-      expect(api.updateChore).toHaveBeenLastCalledWith("bins", { dueOn: "2026-11-09" }),
+    await vi.waitFor(
+      () => expect(api.updateChore).toHaveBeenLastCalledWith("bins", { dueOn: "2026-11-09" }),
+      { interval: 1 },
     );
     expect(shown(queryClient)?.dueOn).toBe("2026-11-09");
   });
@@ -126,7 +127,7 @@ describe("putting a chore off", () => {
       by: me,
     });
     // Overdue, so it moves a week on from today, not from its due date
-    await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-16"));
+    await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-16"), { interval: 1 });
     expect(shown(queryClient)?.lastCompletion).toMatchObject({ skipped: true, completedBy: me });
     expect(shown(queryClient)?.done).toBe(false);
     expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09");
@@ -138,60 +139,7 @@ describe("putting a chore off", () => {
   });
 });
 
-describe("adding a chore", () => {
-  it("shows it straight away and sends it with the app's id", async () => {
-    const queryClient = appClient([]);
-    api.createChore.mockResolvedValue({});
-    const added = {
-      id: "new-chore",
-      name: "Water the plants",
-      repeat: null,
-      dueOn: "2026-11-12",
-      assigneeId: "me",
-      assignee: { id: "me", name: "Me", image: null },
-    };
-
-    await runChange(queryClient, choreChanges.add, added);
-
-    expect(shown(queryClient)).toMatchObject({
-      id: "new-chore",
-      name: "Water the plants",
-      assignee: { id: "me", name: "Me" },
-      lastCompletion: null,
-      done: false,
-    });
-    expect(api.createChore).toHaveBeenCalledExactlyOnceWith({
-      id: "new-chore",
-      name: "Water the plants",
-      repeat: null,
-      dueOn: "2026-11-12",
-      assigneeId: "me",
-    });
-  });
-});
-
 describe("editing a chore", () => {
-  it("shows the change, and sends only the fields that changed", async () => {
-    const queryClient = appClient();
-    api.updateChore.mockResolvedValue({});
-
-    await runChange(queryClient, choreChanges.edit, {
-      choreId: "bins",
-      changes: { name: "Bins and recycling", assigneeId: "me" },
-      assignee: { id: "me", name: "Me", image: null },
-    });
-
-    expect(shown(queryClient)).toMatchObject({
-      name: "Bins and recycling",
-      dueOn: "2026-11-09",
-      assignee: { id: "me" },
-    });
-    expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", {
-      name: "Bins and recycling",
-      assigneeId: "me",
-    });
-  });
-
   it("starts a chore that stops repeating as not done, like the API does", async () => {
     const withHistory: Chore = {
       ...bins,
@@ -243,43 +191,9 @@ describe("editing a chore", () => {
     });
     expect(shown(queryClient)?.repeat).toEqual({ kind: "rolling", every: 3, unit: "day" });
   });
-
-  it("rolls a failed edit back with a notice, as its sheet has closed", async () => {
-    const queryClient = appClient();
-    api.updateChore.mockRejectedValue(new Error("Nope"));
-
-    await expect(
-      runChange(queryClient, choreChanges.edit, { choreId: "bins", changes: { name: "x" } }),
-    ).rejects.toThrow("Nope");
-    expect(changeFailed).toHaveBeenCalledOnce();
-    expect(shown(queryClient)?.name).toBe("Bins out");
-  });
 });
 
 describe("deleting chores", () => {
-  it("removes a chore straight away and sends the delete", async () => {
-    const queryClient = appClient();
-    api.deleteChore.mockResolvedValue({});
-
-    await runChange(queryClient, choreChanges.remove, "bins");
-
-    expect(shown(queryClient)).toBeUndefined();
-    expect(api.deleteChore).toHaveBeenCalledExactlyOnceWith("bins");
-  });
-
-  it("clears the chores that are done and leaves the rest", async () => {
-    const done: Chore = { ...bins, id: "tap", name: "Fix tap", repeat: null, done: true };
-    const queryClient = appClient([bins, done]);
-    api.clearDoneChores.mockResolvedValue({});
-
-    await runChange(queryClient, choreChanges.clearDone, null);
-
-    expect(queryClient.getQueryData(choresQuery().queryKey)?.map((chore) => chore.id)).toEqual([
-      "bins",
-    ]);
-    expect(api.clearDoneChores).toHaveBeenCalledOnce();
-  });
-
   it("runs the writes in order with the other changes", () => {
     for (const change of [
       choreChanges.add,

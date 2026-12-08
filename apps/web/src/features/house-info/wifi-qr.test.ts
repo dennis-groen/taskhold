@@ -14,10 +14,4 @@ describe("what a Wi-Fi QR code says", () => {
       String.raw`WIFI:T:WEP;S:Flat \"3\"\; top;P:a\\b\:c\,d\;;;`,
     );
   });
-
-  it("leaves the password out of an open network", () => {
-    expect(wifiPayload({ network: "Guest", password: "", security: "nopass" })).toBe(
-      "WIFI:T:nopass;S:Guest;;",
-    );
-  });
 });

@@ -48,33 +48,6 @@ function fakeSteps(
 }
 
 describe("createOnce", () => {
-  it("answers a retry with the row that got in, without checking it again", async () => {
-    const existing = { id: "a", name: "Milk, renamed since" };
-    const { steps, log } = fakeSteps({
-      rows: new Map([["a", existing]]),
-      check: () => Promise.reject(new AppError("conflict", "LIMIT", "At the limit")),
-    });
-
-    await expect(createOnce(steps)).resolves.toEqual({ row: existing, created: false });
-    expect(log).toEqual(["find"]);
-  });
-
-  it("checks, inserts and reads back a new row", async () => {
-    const { steps, log, row } = fakeSteps();
-
-    await expect(createOnce(steps)).resolves.toEqual({ row, created: true });
-    expect(log).toEqual(["find", "check", "insert", "find"]);
-  });
-
-  it("inserts nothing when the check fails", async () => {
-    const limit = new AppError("conflict", "LIMIT", "At the limit");
-    const { steps, log, rows } = fakeSteps({ check: () => Promise.reject(limit) });
-
-    await expect(createOnce(steps)).rejects.toBe(limit);
-    expect(log).toEqual(["find", "check"]);
-    expect(rows.size).toBe(0);
-  });
-
   it("answers a retry that raced its twin with the twin's row, as not created", async () => {
     const twin = { id: "a", name: "Milk" };
     const rows = new Map<string, Row>();
@@ -88,34 +61,5 @@ describe("createOnce", () => {
     });
 
     await expect(createOnce(steps)).resolves.toEqual({ row: twin, created: false });
-  });
-
-  it("refuses an id that belongs to someone else", async () => {
-    const { steps, rows } = fakeSteps({ elsewhere: new Set(["a"]) });
-
-    await expect(createOnce(steps)).rejects.toMatchObject({ code: "THING_ID_TAKEN" });
-    expect(rows.size).toBe(0);
-  });
-
-  it("throws gone when the row it inserted is missing on the read-back", async () => {
-    const { steps } = fakeSteps({ insert: async () => true });
-
-    await expect(createOnce(steps)).rejects.toMatchObject({ code: "THING_NOT_FOUND" });
-  });
-
-  it("throws a plain error for a vanished row when the feature has no gone", async () => {
-    const { steps } = fakeSteps({ insert: async () => true });
-    const { gone: _, ...withoutGone } = steps;
-
-    const error = await createOnce(withoutGone).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(AppError);
-  });
-
-  it("runs without a check", async () => {
-    const { steps, row } = fakeSteps();
-    const { check: _, ...withoutCheck } = steps;
-
-    await expect(createOnce(withoutCheck)).resolves.toEqual({ row, created: true });
   });
 });

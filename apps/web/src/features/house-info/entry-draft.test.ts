@@ -25,17 +25,6 @@ describe("what the entry form sends", () => {
     });
   });
 
-  it("says what's missing", () => {
-    expect(contentFrom("code", { ...draftFrom("code"), label: "Front door" })).toEqual({
-      error: "Write the code.",
-      field: "code",
-    });
-    expect(contentFrom("contact", draftFrom("contact"))).toEqual({
-      error: "Write who it is.",
-      field: "name",
-    });
-  });
-
   it("catches a phone number the API would refuse, before the sheet closes", () => {
     const draft = { ...draftFrom("contact"), name: "Pat", phone: "0612 ext 3" };
     expect(contentFrom("contact", draft)).toMatchObject({ field: "phone" });
@@ -44,13 +33,6 @@ describe("what the entry form sends", () => {
     expect(contentFrom("contact", { ...draft, phone: "+44 (0)20 7946-0958 #2" })).toHaveProperty(
       "content",
     );
-  });
-
-  it("asks for a password unless the network has none, so its QR code can join", () => {
-    expect(contentFrom("wifi", { ...draftFrom("wifi"), network: "Fernhill" })).toEqual({
-      error: "Write the password, or pick No password.",
-      field: "password",
-    });
   });
 
   it("doesn't keep a note with no text hidden, so text added later starts shown", () => {

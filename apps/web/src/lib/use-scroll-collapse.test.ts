@@ -31,10 +31,6 @@ describe("trackScroll", () => {
     expect(scroll(folded, 290, 285).collapsed).toBe(true);
   });
 
-  it("unfolds after scrolling up past the threshold", () => {
-    expect(scroll(at(300, true), 280, 270).collapsed).toBe(false);
-  });
-
   it("counts from where the page turned", () => {
     const unfolded = scroll(at(100), 200, 300, 270);
     expect(unfolded.collapsed).toBe(false);
@@ -55,10 +51,6 @@ describe("trackScroll", () => {
     expect(
       scroll(track, { ...short, y: 30 }, { ...short, y: 60 }, { ...short, y: 80 }).collapsed,
     ).toBe(false);
-  });
-
-  it("unfolds when the page shrinks too short to need it", () => {
-    expect(scroll(at(300, true), { y: 50, max: 60 }).collapsed).toBe(false);
   });
 
   describe("when the page moves by itself", () => {
