@@ -9,8 +9,8 @@ import { today } from "@/lib/dates.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 import { useFieldErrors, type FieldErrors, type FieldProblem } from "@/lib/use-field-errors.ts";
 
-import { fixedDueOn, weeklyAround } from "../chore-dates.ts";
 import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
+import { chooseRepeat, fixedRuleFor, problemWith, type RepeatAndDue } from "../repeat-and-due.ts";
 import { FixedDayChoices } from "./FixedDayChoices.tsx";
 import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
 
@@ -46,16 +46,17 @@ const NEW_CHORE: ChoreInput = {
 function startingValues(initial: ChoreInput): {
   every: string;
   unit: RollingUnit;
-  dueOn: string;
+  dueOn: string | null;
   fixed: FixedRepeatInput;
 } {
   const rolling = initial.repeat?.kind === "fixed" ? null : initial.repeat;
-  const dueOn = initial.dueOn ?? (initial.repeat ? today() : "");
+  const dueOn = initial.dueOn ?? (initial.repeat ? today() : null);
+  const remembered = initial.repeat?.kind === "fixed" ? initial.repeat : undefined;
   return {
     every: String(rolling?.every ?? 2),
     unit: rolling?.unit ?? "week",
     dueOn,
-    fixed: initial.repeat?.kind === "fixed" ? initial.repeat : weeklyAround(dueOn || today()),
+    fixed: fixedRuleFor({ repeat: initial.repeat, dueOn }, today(), remembered),
   };
 }
 
@@ -95,28 +96,26 @@ export function ChoreForm({
 
   const repeat = repeatFor(choice, fixed, every, unit);
 
+  // The due date follows the rule picked (repeat-and-due.ts)
   function pickRepeat(next: RepeatChoice) {
     setChoice(next);
-    // Switching to fixed days starts on the first of them from today
-    if (next === "fixed") setDueOn(fixedDueOn(fixed, null, today()));
-    // Repeating chores always have a next due date
-    else if (next !== "once" && !dueOn) setDueOn(today());
+    setDueOn(chooseRepeat({ repeat, dueOn }, repeatFor(next, fixed, every, unit), today()).dueOn);
   }
 
   function pickFixed(rule: FixedRepeatInput) {
     setFixed(rule);
-    setDueOn(fixedDueOn(rule, dueOn || null, today()));
+    setDueOn(chooseRepeat({ repeat, dueOn }, rule, today()).dueOn);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problem = whatsMissing(name, repeat, dueOn);
+    const problem = whatsMissing(name, { repeat, dueOn });
     if (problem !== null) {
       errors.show(problem, event.currentTarget.querySelector(`[name="${problem.field}"]`));
       return;
     }
     // Shows straight away; a failure shows as a notice (see chores.changes.ts)
-    onSubmit({ name: name.trim(), repeat, dueOn: dueOn || null, assigneeId });
+    onSubmit({ name: name.trim(), repeat, dueOn, assigneeId });
   }
 
   return (
@@ -192,7 +191,7 @@ export function ChoreForm({
         {choice === "custom" && <FieldError error={errors.messageFor("every")} className="mt-2" />}
         {choice === "fixed" && (
           <div className="mt-2">
-            <FixedRepeatPicker rule={fixed} around={dueOn || today()} onChange={pickFixed} />
+            <FixedRepeatPicker rule={fixed} around={dueOn ?? today()} onChange={pickFixed} />
           </div>
         )}
       </fieldset>
@@ -250,21 +249,20 @@ function repeatFor(
   return { kind: "rolling", every: Number(every), unit };
 }
 
+/** The fields a problem can be in; each input carries its name, so focus can find it */
+type ChoreField = "name" | "every" | "due";
+
 /**
  * Why the form can't be saved yet, or null. Checked here rather than by the browser, so the
  * message sits with the others.
  */
-/** The fields a problem can be in; each input carries its name, so focus can find it */
-type ChoreField = "name" | "every" | "due";
-
-function whatsMissing(
-  name: string,
-  repeat: RepeatInput | null,
-  dueOn: string,
-): FieldProblem<ChoreField> | null {
+function whatsMissing(name: string, value: RepeatAndDue): FieldProblem<ChoreField> | null {
   if (!name.trim()) return { field: "name", message: "Give the chore a name." };
-  if (repeat && !dueOn) return { field: "due", message: "Pick when it's next due." };
-  if (repeat && repeat.kind !== "fixed" && !(Number.isInteger(repeat.every) && repeat.every >= 1)) {
+  const problem = problemWith(value);
+  if (problem === "due") return { field: "due", message: "Pick when it's next due." };
+  // Only a rolling rule has an every to get wrong
+  const { repeat } = value;
+  if (problem === "every" && repeat && repeat.kind !== "fixed") {
     return { field: "every", message: `Repeat at least every 1 ${repeat.unit}.` };
   }
   return null;
@@ -283,15 +281,15 @@ function DueField({
 }: {
   id: string;
   repeat: RepeatInput | null;
-  dueOn: string;
+  dueOn: string | null;
   errors: FieldErrors<ChoreField>;
-  onChange: (dueOn: string) => void;
+  onChange: (dueOn: string | null) => void;
 }) {
   if (repeat?.kind === "fixed") {
     return (
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold">Next due</legend>
-        <FixedDayChoices rule={repeat} value={dueOn || null} today={today()} onChange={onChange} />
+        <FixedDayChoices rule={repeat} value={dueOn} today={today()} onChange={onChange} />
         <FieldError error={errors.messageFor("due")} />
         <p className="text-sm text-muted-foreground">
           It stays on its days. Done early, it counts for the day it was due.
@@ -307,14 +305,14 @@ function DueField({
           id={id}
           name="due"
           type="date"
-          value={dueOn}
+          value={dueOn ?? ""}
           required={repeat !== null}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => onChange(event.target.value || null)}
           {...errors.describe("due")}
           className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
         />
         {!repeat && dueOn && (
-          <Button type="button" variant="ghost" size="xl" onClick={() => onChange("")}>
+          <Button type="button" variant="ghost" size="xl" onClick={() => onChange(null)}>
             No date
           </Button>
         )}

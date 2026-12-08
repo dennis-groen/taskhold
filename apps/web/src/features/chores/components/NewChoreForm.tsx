@@ -11,18 +11,16 @@ import { firstName, namesList, youOrFirstName } from "@/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import { fixedDueOn, repeatLabel, weeklyAround } from "../chore-dates.ts";
+import { repeatLabel } from "../chore-dates.ts";
 import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
 import { useManageChores } from "../chores.hooks.ts";
+import { chooseRepeat, fixedRuleFor, problemWith, type RepeatAndDue } from "../repeat-and-due.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 import type { Member } from "./ChoreForm.tsx";
 import { FixedDayChoices } from "./FixedDayChoices.tsx";
 import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
 
 type Open = "who" | "due" | "repeat" | null;
-
-/** How often it repeats and when it's next due: they change together */
-type Schedule = Pick<ChoreInput, "repeat" | "dueOn">;
 
 // How far a repeat goes: up to a year, in days or weeks
 const MAX_EVERY = { day: 365, week: 52 };
@@ -49,12 +47,12 @@ export function NewChoreForm({
   onAdded: () => void;
 }) {
   const ids = { who: useId(), due: useId(), repeat: useId() };
-  const errors = useFieldErrors<"name">();
+  const errors = useFieldErrors<"name" | "due">();
   const { add } = useManageChores(members);
   const today = todayOnDevice();
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const [schedule, setSchedule] = useState<Schedule>({ repeat: null, dueOn: today });
-  const { repeat, dueOn } = schedule;
+  const [repeatAndDue, setRepeatAndDue] = useState<RepeatAndDue>({ repeat: null, dueOn: today });
+  const { repeat, dueOn } = repeatAndDue;
   const [open, setOpen] = useState<Open>(null);
 
   const assignee = members.find((member) => member.id === assigneeId) ?? null;
@@ -69,13 +67,14 @@ export function NewChoreForm({
       errors.show({ field: "name", message: "Give the chore a name." }, nameRef.current);
       return;
     }
-    const input: ChoreInput = {
-      name: name.trim(),
-      repeat,
-      // A repeating chore always has a next due date
-      dueOn: dueOn ?? (repeat ? today : null),
-      assigneeId,
-    };
+    // A repeating chore always has a next due date. The tiles always give it one; this is a guard
+    if (problemWith(repeatAndDue) === "due") {
+      setOpen("due");
+      const dueTile = event.currentTarget.querySelector(`[aria-controls="${ids.due}"]`);
+      errors.show({ field: "due", message: "Pick when it's next due." }, dueTile);
+      return;
+    }
+    const input: ChoreInput = { name: name.trim(), repeat, dueOn, assigneeId };
     // Shows in the list straight away; a failure shows as a notice
     add(input);
     onAdded();
@@ -123,6 +122,7 @@ export function NewChoreForm({
           controls={ids.repeat}
         />
       </div>
+      <FieldError error={errors.messageFor("due")} className="mt-2" />
 
       {open === "who" && (
         <Panel id={ids.who}>
@@ -141,9 +141,12 @@ export function NewChoreForm({
       {open === "due" && (
         <Panel id={ids.due}>
           <DueChoices
-            schedule={schedule}
+            value={repeatAndDue}
             today={today}
-            onChange={setSchedule}
+            onChange={(next) => {
+              setRepeatAndDue(next);
+              errors.clear();
+            }}
             onPicked={() => setOpen(null)}
           />
         </Panel>
@@ -151,7 +154,7 @@ export function NewChoreForm({
 
       {open === "repeat" && (
         <Panel id={ids.repeat}>
-          <RepeatChoices schedule={schedule} today={today} onChange={setSchedule} />
+          <RepeatChoices value={repeatAndDue} today={today} onChange={setRepeatAndDue} />
         </Panel>
       )}
 
@@ -205,17 +208,17 @@ function WhoChoices({
  * a one-off), or a date. Picking a choice closes the panel; typing a date doesn't.
  */
 function DueChoices({
-  schedule,
+  value,
   today,
   onChange,
   onPicked,
 }: {
-  schedule: Schedule;
+  value: RepeatAndDue;
   today: string;
-  onChange: (schedule: Schedule) => void;
+  onChange: (value: RepeatAndDue) => void;
   onPicked: () => void;
 }) {
-  const { repeat, dueOn } = schedule;
+  const { repeat, dueOn } = value;
   const pick = (next: string | null) => onChange({ repeat, dueOn: next });
   if (repeat?.kind === "fixed") {
     return (
@@ -262,15 +265,17 @@ function DueChoices({
 
 /** Once, every so many days or weeks, or on set days, with what that means for the first due date */
 function RepeatChoices({
-  schedule,
+  value,
   today,
   onChange,
 }: {
-  schedule: Schedule;
+  value: RepeatAndDue;
   today: string;
-  onChange: (schedule: Schedule) => void;
+  onChange: (value: RepeatAndDue) => void;
 }) {
-  const { repeat, dueOn } = schedule;
+  const { repeat, dueOn } = value;
+  // The due date follows the rule picked (repeat-and-due.ts)
+  const choose = (next: RepeatInput | null) => onChange(chooseRepeat(value, next, today));
   const firstDue = `First due ${dueOn === today ? "today, " : ""}${shortDate(dueOn ?? today)}.`;
   return (
     <>
@@ -283,25 +288,14 @@ function RepeatChoices({
           { value: "fixed", label: "On set days" },
         ]}
         onChange={(choice) => {
-          if (choice === "fixed") {
-            // Starts on the first of its days from today
-            const rule = weeklyAround(dueOn ?? today);
-            onChange({ repeat: rule, dueOn: fixedDueOn(rule, null, today) });
-            return;
-          }
-          if (choice === "once") return onChange({ repeat: null, dueOn });
-          // A repeating chore always has a next due date
-          onChange({ repeat: { kind: "rolling", every: 1, unit: "week" }, dueOn: dueOn ?? today });
+          if (choice === "fixed") choose(fixedRuleFor(value, today));
+          else if (choice === "once") choose(null);
+          else choose({ kind: "rolling", every: 1, unit: "week" });
         }}
       />
       {repeat?.kind === "fixed" && (
         <div className="mt-3">
-          <FixedRepeatPicker
-            rule={repeat}
-            around={dueOn ?? today}
-            // A fixed chore is due on one of its days
-            onChange={(rule) => onChange({ repeat: rule, dueOn: fixedDueOn(rule, dueOn, today) })}
-          />
+          <FixedRepeatPicker rule={repeat} around={dueOn ?? today} onChange={choose} />
           <p className="mt-3 text-sm text-muted-foreground">
             {repeatLabel(repeat)}, whenever it's done. {firstDue}
           </p>
@@ -309,7 +303,7 @@ function RepeatChoices({
       )}
       {repeat && repeat.kind !== "fixed" && (
         <>
-          <EveryStepper repeat={repeat} onChange={(next) => onChange({ repeat: next, dueOn })} />
+          <EveryStepper repeat={repeat} onChange={choose} />
           <p className="mt-3 text-sm text-muted-foreground">
             {repeatLabel(repeat)}, counted from the day it's marked done. {firstDue}
           </p>
