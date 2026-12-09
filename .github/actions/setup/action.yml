@@ -1,0 +1,16 @@
+# Node from .node-version, pnpm from packageManager in package.json, and the workspace's
+# dependencies from the pnpm store cache. Every job that runs repo code starts with this.
+name: Set up Node and pnpm
+description: Installs Node, pnpm and the workspace's dependencies
+runs:
+  using: composite
+  steps:
+    # Reads the pnpm version from packageManager in package.json
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    # Also the lockfile check: fails if package.json and pnpm-lock.yaml disagree
+    - run: pnpm install --frozen-lockfile
+      shell: bash

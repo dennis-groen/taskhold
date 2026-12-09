@@ -33,7 +33,7 @@ docker build -t taskhold .
 **Self-hosting with Coolify (or any Docker host behind a reverse proxy):**
 
 - **Application:** build from `main` with the root `Dockerfile` on port `3000`, with a health check against `GET /api/health`. (`compose.yaml` is only for the local dev database.)
-- **CI-gated deploys:** `.github/workflows/ci.yml` includes a `deploy` job that runs after checks, tests, and the Docker build pass on `main` (skipping stale commits if `main` has moved on). It triggers a Coolify deploy webhook and polls until the deployment finishes, using two repository secrets (`COOLIFY_WEBHOOK` and `COOLIFY_TOKEN`).
+- **CI-gated deploys:** `.github/workflows/ci.yml` includes a `deploy` job that runs after the checks, tests, browser checks and Docker build pass on `main` (skipping stale commits if `main` has moved on). It triggers a Coolify deploy webhook and polls until the deployment finishes, using two repository secrets (`COOLIFY_WEBHOOK` and `COOLIFY_TOKEN`).
 - **Database:** PostgreSQL 18 on an internal/private network, pointed to by `DATABASE_URL`.
 - **Domains:** serve from the single `https://<your-domain>` origin configured in `BETTER_AUTH_URL` (redirect `www` to it and remove any temporary platform hostnames). Requests on any other host fail the same-origin check with 403 and break OAuth callbacks.
 - **Variables:** set environment variables as runtime-only (the Docker build does not need them).
