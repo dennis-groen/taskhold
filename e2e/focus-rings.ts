@@ -241,7 +241,7 @@ export async function checkFocusRings(
   };
   const perViewport = async ([label, contextOptions]: (typeof VIEWPORTS)[number]) => {
     const context = await browser.newContext({ ...contextOptions, baseURL });
-    const extra: BrowserContext[] = [];
+    const tabContexts: BrowserContext[] = [];
     try {
       await context.addInitScript(IN_PAGE);
       const first = await context.newPage();
@@ -251,10 +251,10 @@ export async function checkFocusRings(
       const storageState = await context.storageState();
       const tabs = [first];
       while (tabs.length < Math.min(TABS_PER_VIEWPORT, queue.length)) {
-        const own = await browser.newContext({ ...contextOptions, baseURL, storageState });
-        extra.push(own);
-        await own.addInitScript(IN_PAGE);
-        tabs.push(await own.newPage());
+        const tabContext = await browser.newContext({ ...contextOptions, baseURL, storageState });
+        tabContexts.push(tabContext);
+        await tabContext.addInitScript(IN_PAGE);
+        tabs.push(await tabContext.newPage());
       }
       // Each tab takes the next page until none are left; results are recorded per page, so the
       // report reads the same whichever tab checked what
@@ -265,7 +265,7 @@ export async function checkFocusRings(
         }),
       );
     } finally {
-      await Promise.all([context, ...extra].map((each) => each.close()));
+      await Promise.all([context, ...tabContexts].map((each) => each.close()));
     }
   };
   await Promise.all(VIEWPORTS.map(perViewport));

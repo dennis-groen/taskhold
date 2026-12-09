@@ -127,11 +127,16 @@ jobs:
       - name: Start Postgres and the image build
         if: steps.scope.outputs.app == 'true'
         run: |
+          set -euo pipefail
           .github/ci/postgres.sh start
-          # Every output goes to files: the step only ends once nothing holds its stdout
+          # Every output goes to files: the step only ends once nothing holds its stdout. The status
+          # is written whether the build passes or fails (errexit would skip it), and moved into
+          # place whole, so "Wait for the image" never reads a half-written file.
           {
-            docker build -t taskhold:ci . > "$RUNNER_TEMP/image.log" 2>&1
-            echo $? > "$RUNNER_TEMP/image.status"
+            status=0
+            docker build -t taskhold:ci . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
+            echo "$status" > "$RUNNER_TEMP/image.status.tmp"
+            mv "$RUNNER_TEMP/image.status.tmp" "$RUNNER_TEMP/image.status"
           } > /dev/null 2>&1 < /dev/null &
 
       # Only the browser test's own tooling; the app is the image
@@ -143,6 +148,7 @@ jobs:
       - name: Wait for the image
         if: steps.scope.outputs.app == 'true'
         run: |
+          set -euo pipefail
           while [ ! -f "$RUNNER_TEMP/image.status" ]; do sleep 1; done
           status=$(cat "$RUNNER_TEMP/image.status")
           if [ "$status" = 0 ]; then echo "::group::docker build"; fi
@@ -156,6 +162,7 @@ jobs:
       - name: Start the image
         if: steps.scope.outputs.app == 'true'
         run: |
+          set -euo pipefail
           .github/ci/postgres.sh wait
           docker run --detach --name taskhold --network host \
             --env DATABASE_URL=postgres://taskhold:taskhold@localhost:5432/taskhold \
