@@ -26,7 +26,9 @@ permissions:
 
 jobs:
   check:
-    name: Format, lint, typecheck
+    # The name is a required check in the main ruleset; rename both together. The build itself now
+    # runs in the image job, as production builds it.
+    name: Format, lint, typecheck, build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

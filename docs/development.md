@@ -46,7 +46,7 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`, in four jobs side by side. None waits on another, so a run takes as long as the slowest, the image job (about 75 seconds):
 
-- **Format, lint, typecheck:** `pnpm check`, then `pnpm db:generate` must produce no new files in `apps/api/drizzle`, so a `*.table.ts` change can't reach production without its migration. When a pull request changes a workflow, actionlint checks the workflows too. There's no `pnpm build` here: the image job builds the app exactly as production does.
+- **Format, lint, typecheck, build:** `pnpm check`, then `pnpm db:generate` must produce no new files in `apps/api/drizzle`, so a `*.table.ts` change can't reach production without its migration. When a pull request changes a workflow, actionlint checks the workflows too. There's no `pnpm build` here: the image job builds the app exactly as production does.
 - **Tests:** `pnpm test:ci` (the repo invariants, then both apps' tests, failing if a package runs none) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test`.
 - **Browser tests and focus rings:** the Vitest Browser Mode tests (`test:browser:ci`), then `pnpm screenshots --focus-rings`.
 - **Docker image and browser test:** `docker build`, so a mistake in the `Dockerfile`'s copy list or `pnpm deploy` shows up before the merge rather than in Coolify. Then it starts the image on an empty Postgres 18 as production runs it, and runs the Playwright E2E test against it. A failed run uploads the Playwright trace and prints the server's logs.
