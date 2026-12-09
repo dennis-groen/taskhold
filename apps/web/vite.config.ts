@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
@@ -14,6 +15,22 @@ import { contentSecurityPolicy, withoutSonnerInlineStyles } from "./content-secu
 const allowedHosts = process.env.VITE_ALLOWED_HOSTS?.split(",")
   .map((host) => host.trim())
   .filter(Boolean);
+
+// Where the build goes, once Vite has worked it out
+let outDir = "";
+
+/**
+ * Writes the files the service worker downloads, with their sizes, next to it: while a new version
+ * downloads, the What's new page counts them in Cache Storage to show how far along it is
+ * (components/NewVersionSwitch.tsx). Changes nothing the service worker does.
+ */
+function writeDownloadList<Entry extends { url: string; revision: string | null; size: number }>(
+  entries: Entry[],
+) {
+  const files = entries.map(({ url, revision, size }) => ({ url, revision, size }));
+  writeFileSync(path.join(outDir, "sw-files.json"), JSON.stringify(files));
+  return { manifest: entries };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -34,6 +51,12 @@ export default defineConfig({
     // A service worker that keeps the app itself (HTML, JS, CSS, fonts, icons) on the device, so
     // the installed app opens without a connection. API responses are never cached: they're private
     // and change all the time.
+    {
+      name: "taskhold:out-dir",
+      configResolved(config) {
+        outDir = path.resolve(config.root, config.build.outDir);
+      },
+    },
     VitePWA({
       // components/NewVersionSwitch.tsx decides when an open app switches to a new version: never
       // while someone is looking at it
@@ -43,6 +66,7 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
+        manifestTransforms: [writeDownloadList],
         // Every page is index.html; /api (including the Google sign-in callback) must reach the server
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],

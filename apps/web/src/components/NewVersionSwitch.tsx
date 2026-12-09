@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 import {
+  downloadedPercent,
+  downloadKey,
   provideNewVersionCheck,
   rememberSwitchByHand,
+  readDownloadList,
   switchesOnReturn,
 } from "@/lib/new-version.ts";
 
@@ -121,8 +124,11 @@ function useCheckByHand(registration: ServiceWorkerRegistration | null) {
       if ((await withinTime(asked, ASKING_TIME)) !== true) return "failed";
       const installing = registration.installing;
       if (installing) {
-        onDownloading();
-        if ((await withinTime(installs(installing), DOWNLOADING_TIME)) !== true) return "failed";
+        onDownloading(null);
+        const stopWatching = watchDownload(installing, onDownloading);
+        const installed = await withinTime(installs(installing), DOWNLOADING_TIME);
+        stopWatching();
+        if (installed !== true) return "failed";
       }
       if (!registration.waiting) return "latest";
       // Their own choice, so the page reloads in front of them. No need to wait for the plugin to
@@ -138,6 +144,8 @@ function useCheckByHand(registration: ServiceWorkerRegistration | null) {
 const ASKING_TIME = Temporal.Duration.from({ seconds: 20 });
 /** How long downloading a new version may take on a slow connection */
 const DOWNLOADING_TIME = Temporal.Duration.from({ minutes: 2 });
+/** How often a download in progress is measured */
+const DOWNLOAD_CHECK_INTERVAL = Temporal.Duration.from({ milliseconds: 400 });
 /** How long a switch waits for the new version to take over before reloading regardless */
 const TAKING_OVER_TIME = Temporal.Duration.from({ seconds: 4 });
 
@@ -165,6 +173,50 @@ function installs(worker: ServiceWorker): Promise<boolean> {
     worker.addEventListener("statechange", settle);
     settle();
   });
+}
+
+/**
+ * Reports how much of a downloading new version is on the device, as a percentage, until stopped.
+ * Counts the files Workbox has put in Cache Storage against the list the build wrote next to the
+ * service worker (vite.config.ts). Without that list (a build from before it), reports nothing.
+ */
+function watchDownload(worker: ServiceWorker, onPercent: (percent: number) => void): () => void {
+  const stop = new AbortController();
+  const { signal } = stop;
+  const watch = async () => {
+    const listed = new URL("sw-files.json", worker.scriptURL);
+    const response = await fetch(listed, { cache: "no-store", signal });
+    const files = response.ok ? readDownloadList(await response.json()) : null;
+    if (!files) return;
+    const keyed = files.map((file) => ({
+      key: downloadKey(file, worker.scriptURL),
+      size: file.size,
+    }));
+    // What the device didn't have when the download started: the rest is unchanged
+    let toDownload: typeof keyed | null = null;
+    while (!signal.aborted) {
+      const cached = await precached();
+      toDownload ??= keyed.filter((file) => !cached.has(file.key));
+      if (!signal.aborted) onPercent(downloadedPercent(toDownload, cached));
+      await new Promise((resolve) =>
+        setTimeout(resolve, DOWNLOAD_CHECK_INTERVAL.total("milliseconds")),
+      );
+    }
+  };
+  // Measuring is extra: the download goes on without it
+  void watch().catch(() => {});
+  return () => stop.abort();
+}
+
+/** The address of every file Workbox has precached, whichever version it belongs to */
+async function precached(): Promise<Set<string>> {
+  const keys = new Set<string>();
+  for (const name of await caches.keys()) {
+    if (!name.startsWith("workbox-precache")) continue;
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) keys.add(request.url);
+  }
+  return keys;
 }
 
 /** A sheet or dialog is open, or someone is typing: a reload would lose what they're doing */

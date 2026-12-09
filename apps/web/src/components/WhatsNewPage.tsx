@@ -29,10 +29,16 @@ const SHORTEST_CHECK = Temporal.Duration.from({ milliseconds: 800 });
 export function WhatsNewPage() {
   // A switch by hand reloads onto this page: start by saying whether the new version came
   const [check, setCheck] = useState<CheckState | null>(takeSwitchByHand);
+  // How much of the new version has downloaded, while it does, if that can be told
+  const [downloaded, setDownloaded] = useState<number | null>(null);
   const runCheck = async () => {
     setCheck("checking");
+    setDownloaded(null);
     const [found] = await Promise.all([
-      checkForNewVersion(() => setCheck("downloading")),
+      checkForNewVersion((percent) => {
+        setCheck("downloading");
+        setDownloaded(percent);
+      }),
       new Promise((resolve) => setTimeout(resolve, SHORTEST_CHECK.total("milliseconds"))),
     ]);
     setCheck(found);
@@ -45,7 +51,7 @@ export function WhatsNewPage() {
         <SettingButton
           icon={ArrowsClockwiseIcon}
           title="Check for a new version"
-          sub={checkLine(check)}
+          sub={checkLine(check, downloaded)}
           liveSub
           aria-busy={underWay}
           disabled={underWay}
@@ -71,7 +77,7 @@ export function WhatsNewPage() {
 }
 
 /** The check row's second line: how checking by hand is going, or which version this is */
-function checkLine(check: CheckState | null): string | undefined {
+function checkLine(check: CheckState | null, downloaded: number | null): string | undefined {
   const built = builtTime();
   switch (check) {
     case null:
@@ -79,7 +85,9 @@ function checkLine(check: CheckState | null): string | undefined {
     case "checking":
       return "Checking…";
     case "downloading":
-      return "Found one. Downloading it…";
+      return downloaded === null
+        ? "Found one. Downloading it…"
+        : `Found one. Downloading it… ${downloaded}%`;
     case "switching":
       return "Switching to it now…";
     case "latest":
