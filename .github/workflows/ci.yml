@@ -127,30 +127,10 @@ jobs:
       # The Dockerfile is its own build: its COPY list and pnpm deploy aren't run by the other jobs,
       # and Coolify would only find a mistake in them after the merge. It builds in the background
       # while the browser test's tooling is set up below; "Wait for the image" collects it.
-      #
-      # Its layers are cached in the Actions cache: a fresh runner otherwise pulls the base image and
-      # reinstalls every dependency each time. Only main writes the cache and pull requests read it
-      # (a pull request's own entries are scoped to it anyway), so a pull request can't change what
-      # another one builds from. A cache that can't be read or written only makes the build slower,
-      # never fails it. The build runs from a script, so the cache's credentials, which
-      # only actions see, are handed on to the steps that follow.
-      - name: Let the image build use the Actions cache
-        if: steps.scope.outputs.app == 'true'
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            for (const name of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL"]) {
-              const value = process.env[name];
-              if (!value) continue;
-              core.setSecret(value);
-              core.exportVariable(name, value);
-            }
-            // BuildKit otherwise calls the retired v1 cache API, which answers with an error page
-            core.exportVariable("ACTIONS_CACHE_SERVICE_V2", "true");
+      # No layer cache: restoring the cached node_modules layers (~280MB) from the Actions cache
+      # took longer than reinstalling them, so it only paid off when the app hadn't changed.
       - name: Start Postgres and the image build
         if: steps.scope.outputs.app == 'true'
-        env:
-          CACHE_TO: ${{ github.event_name == 'push' && '--cache-to type=gha,scope=image,mode=max,ignore-error=true' || '' }}
         run: |
           set -euo pipefail
           .github/ci/postgres.sh start
@@ -159,9 +139,7 @@ jobs:
           # place whole, so "Wait for the image" never reads a half-written file.
           {
             status=0
-            # shellcheck disable=SC2086 # CACHE_TO is empty or several arguments
-            docker buildx build --load --tag taskhold:ci --cache-from type=gha,scope=image $CACHE_TO . \
-              > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
+            docker build -t taskhold:ci . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
             echo "$status" > "$RUNNER_TEMP/image.status.tmp"
             mv "$RUNNER_TEMP/image.status.tmp" "$RUNNER_TEMP/image.status"
           } > /dev/null 2>&1 < /dev/null &
