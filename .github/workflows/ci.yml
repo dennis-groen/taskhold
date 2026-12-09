@@ -131,23 +131,26 @@ jobs:
       # Its layers are cached in the Actions cache: a fresh runner otherwise pulls the base image and
       # reinstalls every dependency each time. Only main writes the cache and pull requests read it
       # (a pull request's own entries are scoped to it anyway), so a pull request can't change what
-      # another one builds from. The build runs from a script, so the cache's credentials, which
+      # another one builds from. A cache that can't be read or written only makes the build slower,
+      # never fails it. The build runs from a script, so the cache's credentials, which
       # only actions see, are handed on to the steps that follow.
       - name: Let the image build use the Actions cache
         if: steps.scope.outputs.app == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            for (const name of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL", "ACTIONS_CACHE_URL"]) {
+            for (const name of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL"]) {
               const value = process.env[name];
               if (!value) continue;
               core.setSecret(value);
               core.exportVariable(name, value);
             }
+            // BuildKit otherwise calls the retired v1 cache API, which answers with an error page
+            core.exportVariable("ACTIONS_CACHE_SERVICE_V2", "true");
       - name: Start Postgres and the image build
         if: steps.scope.outputs.app == 'true'
         env:
-          CACHE_TO: --cache-to type=gha,scope=image,mode=max # TEMP: measuring on the PR
+          CACHE_TO: --cache-to type=gha,scope=image,mode=max,ignore-error=true # TEMP: measuring on the PR
         run: |
           set -euo pipefail
           .github/ci/postgres.sh start
