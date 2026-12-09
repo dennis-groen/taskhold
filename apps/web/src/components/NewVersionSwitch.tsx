@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 import {
-  downloadedPercent,
-  downloadKey,
+  downloadProgress,
   provideNewVersionCheck,
   rememberSwitchByHand,
   readDownloadList,
@@ -118,14 +117,14 @@ function useSwitchOnReturn(registration: ServiceWorkerRegistration | null, needR
 function useCheckByHand(registration: ServiceWorkerRegistration | null) {
   useEffect(() => {
     if (!registration) return undefined;
-    return provideNewVersionCheck(async (onDownloading) => {
+    return provideNewVersionCheck(async (onDownload) => {
       // Phones can leave either step hanging (no connection, a server that never answers)
       const asked = registration.update().then(() => true);
       if ((await withinTime(asked, ASKING_TIME)) !== true) return "failed";
       const installing = registration.installing;
       if (installing) {
-        onDownloading(null);
-        const stopWatching = watchDownload(installing, onDownloading);
+        onDownload(null);
+        const stopWatching = watchDownload(installing, onDownload);
         const installed = await withinTime(installs(installing), DOWNLOADING_TIME);
         stopWatching();
         if (installed !== true) return "failed";
@@ -184,20 +183,14 @@ function watchDownload(worker: ServiceWorker, onPercent: (percent: number) => vo
   const stop = new AbortController();
   const { signal } = stop;
   const watch = async () => {
-    const listed = new URL("sw-files.json", worker.scriptURL);
-    const response = await fetch(listed, { cache: "no-store", signal });
+    const listAddress = new URL("sw-files.json", worker.scriptURL);
+    const response = await fetch(listAddress, { cache: "no-store", signal });
     const files = response.ok ? readDownloadList(await response.json()) : null;
     if (!files) return;
-    const keyed = files.map((file) => ({
-      key: downloadKey(file, worker.scriptURL),
-      size: file.size,
-    }));
-    // What the device didn't have when the download started: the rest is unchanged
-    let toDownload: typeof keyed | null = null;
+    const progress = downloadProgress(files, worker.scriptURL);
     while (!signal.aborted) {
-      const cached = await precached();
-      toDownload ??= keyed.filter((file) => !cached.has(file.key));
-      if (!signal.aborted) onPercent(downloadedPercent(toDownload, cached));
+      const percent = progress(await precached());
+      if (!signal.aborted) onPercent(percent);
       await new Promise((resolve) =>
         setTimeout(resolve, DOWNLOAD_CHECK_INTERVAL.total("milliseconds")),
       );

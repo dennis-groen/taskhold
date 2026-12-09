@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  downloadedPercent,
-  downloadKey,
+  downloadProgress,
   readDownloadList,
   switchesOnReturn,
   switchOutcome,
@@ -49,26 +48,31 @@ describe("how a switch by hand went, after its reload", () => {
 
 describe("how far a new version has downloaded", () => {
   const base = "https://taskhold.example/sw.js";
+  const app = { url: "assets/index-a1b2.js", revision: null, size: 300 };
+  const page = { url: "index.html", revision: "abc", size: 699 };
+  const icon = { url: "assets/icon-c3d4.svg", revision: null, size: 1 };
+  // Where Workbox keeps each: by address, with the revision when the name doesn't change
+  const appKey = "https://taskhold.example/assets/index-a1b2.js";
+  const pageKey = "https://taskhold.example/index.html?__WB_REVISION__=abc";
+  const iconKey = "https://taskhold.example/assets/icon-c3d4.svg";
 
-  it("keys a file by its address, with its revision when it has one", () => {
-    expect(downloadKey({ url: "assets/index-a1b2.js", revision: null, size: 1 }, base)).toBe(
-      "https://taskhold.example/assets/index-a1b2.js",
-    );
-    expect(downloadKey({ url: "index.html", revision: "abc", size: 1 }, base)).toBe(
-      "https://taskhold.example/index.html?__WB_REVISION__=abc",
-    );
+  it("counts by size, saying 100% only once everything is there", () => {
+    const progress = downloadProgress([app, page, icon], base);
+    expect(progress(new Set())).toBe(0);
+    expect(progress(new Set([appKey]))).toBe(30);
+    expect(progress(new Set([appKey, pageKey]))).toBe(99);
+    expect(progress(new Set([appKey, pageKey, iconKey]))).toBe(100);
   });
 
-  it("counts by size, rounding down so it says 100% only when everything is there", () => {
-    const toDownload = [
-      { key: "a", size: 300 },
-      { key: "b", size: 699 },
-      { key: "c", size: 1 },
-    ];
-    expect(downloadedPercent(toDownload, new Set())).toBe(0);
-    expect(downloadedPercent(toDownload, new Set(["a"]))).toBe(30);
-    expect(downloadedPercent(toDownload, new Set(["a", "b"]))).toBe(99);
-    expect(downloadedPercent(toDownload, new Set(["a", "b", "c"]))).toBe(100);
+  it("leaves out the files the device had when the download started", () => {
+    const progress = downloadProgress([app, page, icon], base);
+    expect(progress(new Set([pageKey]))).toBe(0);
+    expect(progress(new Set([pageKey, appKey]))).toBe(99);
+  });
+
+  it("is done when the device already had everything", () => {
+    const progress = downloadProgress([app], base);
+    expect(progress(new Set([appKey]))).toBe(100);
   });
 
   it("reads the build's list of files, and nothing else", () => {
@@ -79,9 +83,5 @@ describe("how far a new version has downloaded", () => {
     ]);
     expect(readDownloadList({ files: [file] })).toBeNull();
     expect(readDownloadList([{ ...file, size: "10" }])).toBeNull();
-  });
-
-  it("is done when nothing needed downloading", () => {
-    expect(downloadedPercent([], new Set())).toBe(100);
   });
 });
