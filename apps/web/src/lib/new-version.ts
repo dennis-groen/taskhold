@@ -34,8 +34,14 @@ export function switchesOnReturn({
 /** What checking by hand found: switching to a new version, already on the newest, or no answer */
 export type NewVersionCheck = "switching" | "latest" | "failed";
 
-/** Checks for a new version, calling `onDownloading` once one is found and starts downloading */
-type CheckNow = (onDownloading: () => void) => Promise<NewVersionCheck>;
+/**
+ * How far a new version's download is, as a whole percentage: null while that can't be told yet,
+ * or ever (a build without sw-files.json)
+ */
+type OnDownload = (percent: number | null) => void;
+
+/** Checks for a new version, calling `onDownload` as one downloads */
+type CheckNow = (onDownload: OnDownload) => Promise<NewVersionCheck>;
 
 let checkNow: CheckNow | null = null;
 
@@ -55,9 +61,9 @@ export function provideNewVersionCheck(check: CheckNow): () => void {
  * (a developer checking a deploy on their phone). A new version is switched to straight away: they
  * asked, so the reload is expected. Without a service worker (a dev build) there's never a newer one.
  */
-export async function checkForNewVersion(onDownloading: () => void): Promise<NewVersionCheck> {
+export async function checkForNewVersion(onDownload: OnDownload): Promise<NewVersionCheck> {
   if (!checkNow) return "latest";
-  return checkNow(onDownloading);
+  return checkNow(onDownload);
 }
 
 /** When this version was built, to tell versions apart; set by vite.config.ts */
@@ -86,4 +92,54 @@ export function takeSwitchByHand(): "switched" | "same" | null {
 /** Whether a reload from the build `from` came back to a different build */
 export function switchOutcome(from: string, builtAt: string | undefined): "switched" | "same" {
   return from === builtAt ? "same" : "switched";
+}
+
+/** A file the service worker downloads, as the build lists it in sw-files.json */
+export type DownloadFile = { url: string; revision: string | null; size: number };
+
+/** sw-files.json as the build wrote it, or null if it isn't that (a list this app can't read) */
+export function readDownloadList(value: unknown): DownloadFile[] | null {
+  if (!Array.isArray(value)) return null;
+  const files: DownloadFile[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== "object" || item === null) return null;
+    if (!("url" in item && "revision" in item && "size" in item)) return null;
+    const { url, revision, size } = item;
+    if (typeof url !== "string" || typeof size !== "number") return null;
+    if (revision !== null && typeof revision !== "string") return null;
+    files.push({ url, revision, size });
+  }
+  return files;
+}
+
+/**
+ * Measures a new version's download from snapshots of what Cache Storage holds, each turned into a
+ * whole percentage by size. The first snapshot decides what has to download: Workbox skips the
+ * files the device already has, and most of a new version usually hasn't changed. `base` is the
+ * service worker's own address, which the files' are relative to.
+ */
+export function downloadProgress(
+  files: readonly DownloadFile[],
+  base: string,
+): (cached: ReadonlySet<string>) => number {
+  const keyed = files.map((file) => ({ key: cacheKey(file, base), size: file.size }));
+  let toDownload: typeof keyed | null = null;
+  return (cached) => {
+    toDownload ??= keyed.filter((file) => !cached.has(file.key));
+    const total = toDownload.reduce((sum, file) => sum + file.size, 0);
+    if (total === 0) return 100;
+    const done = toDownload.reduce((sum, file) => sum + (cached.has(file.key) ? file.size : 0), 0);
+    // Rounded down, so it says 100% only once everything is there
+    return Math.floor((done / total) * 100);
+  };
+}
+
+/**
+ * The address a file is kept under in Cache Storage, the way Workbox's precaching keys it: files
+ * whose name doesn't change with their content carry their revision
+ */
+function cacheKey(file: DownloadFile, base: string): string {
+  const key = new URL(file.url, base);
+  if (file.revision !== null) key.searchParams.set("__WB_REVISION__", file.revision);
+  return key.href;
 }

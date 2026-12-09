@@ -1,12 +1,14 @@
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import type { ManifestTransform } from "workbox-build";
 
 import { contentSecurityPolicy, withoutSonnerInlineStyles } from "./content-security-policy.ts";
 
@@ -14,6 +16,30 @@ import { contentSecurityPolicy, withoutSonnerInlineStyles } from "./content-secu
 const allowedHosts = process.env.VITE_ALLOWED_HOSTS?.split(",")
   .map((host) => host.trim())
   .filter(Boolean);
+
+/**
+ * Writes the files the service worker downloads, with their sizes, next to it as sw-files.json:
+ * while a new version downloads, the What's new page counts them in Cache Storage to show how far
+ * along it is (components/NewVersionSwitch.tsx). Changes nothing the service worker does. `plugin`
+ * learns where the build goes; `transform` is Workbox's last step, which writes the list there.
+ */
+function swFileList(): { plugin: Plugin; transform: ManifestTransform } {
+  let outDir = "";
+  return {
+    plugin: {
+      name: "taskhold:sw-file-list",
+      configResolved(config) {
+        outDir = path.resolve(config.root, config.build.outDir);
+      },
+    },
+    transform(entries) {
+      const files = entries.map(({ url, revision, size }) => ({ url, revision, size }));
+      writeFileSync(path.join(outDir, "sw-files.json"), JSON.stringify(files));
+      return { manifest: entries };
+    },
+  };
+}
+const swFiles = swFileList();
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -34,6 +60,7 @@ export default defineConfig({
     // A service worker that keeps the app itself (HTML, JS, CSS, fonts, icons) on the device, so
     // the installed app opens without a connection. API responses are never cached: they're private
     // and change all the time.
+    swFiles.plugin,
     VitePWA({
       // components/NewVersionSwitch.tsx decides when an open app switches to a new version: never
       // while someone is looking at it
@@ -43,6 +70,7 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
+        manifestTransforms: [swFiles.transform],
         // Every page is index.html; /api (including the Google sign-in callback) must reach the server
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
