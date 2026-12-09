@@ -1,8 +1,9 @@
 import { useId } from "react";
 
 import { MemberMark } from "@/components/MemberMark.tsx";
+import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { youOrFirstName } from "@/lib/shared-with.ts";
+import { firstName, youOrFirstName } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import type { ShoppingItem } from "../shopping.api.ts";
@@ -10,8 +11,9 @@ import { addedByOther } from "../shopping-items.ts";
 
 /**
  * One item. The round tick on the right, under the thumb, ticks it off; tapping the name or the
- * amount opens the sheet to change either, or remove the item. A ticked item says who ticked it
- * just before the tick, with a dot in their colour.
+ * amount opens the sheet to change either, or remove the item. Each row is one line: an item a
+ * housemate added carries their small avatar after its name, and a ticked item says
+ * who ticked it just before the tick, with a dot in their colour.
  */
 export function ShoppingItemRow({
   item,
@@ -50,17 +52,13 @@ export function ShoppingItemRow({
         aria-label={`Edit ${item.name}${item.quantity ? `, ${item.quantity}` : ""}`}
         className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2.5 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
-        <span className="min-w-0 flex-1">
-          <span id={nameId} className="block truncate text-[1.0625rem] font-medium">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span id={nameId} className="min-w-0 truncate text-[1.0625rem] font-medium">
             <span className="tick-label" data-done={item.checked || undefined}>
               {item.name}
             </span>
           </span>
-          {addedBy && (
-            <span className="mt-0.5 block text-[0.8125rem] font-semibold text-muted-foreground">
-              {addedBy}
-            </span>
-          )}
+          {addedBy && <AddedByMark name={addedBy.name} />}
         </span>
         {item.quantity && (
           <span
@@ -102,14 +100,30 @@ export function ShoppingItemRow({
 }
 
 /**
- * Who ticked it, said beside the tick; who added it only when it wasn't you; and the sentence a
- * screen reader hears for either.
+ * Who added it, when it wasn't you: their avatar, small, after the name, so the row stays one line
+ * in the aisle. The row's byline says it in words for screen readers, and the edit sheet in full.
+ */
+function AddedByMark({ name }: { name: string }) {
+  return (
+    <span aria-hidden title={`Added by ${firstName(name)}`} className="shrink-0 -translate-y-px">
+      <UserAvatar name={name} image={null} size="sm" className="data-[size=sm]:size-5" />
+    </span>
+  );
+}
+
+/**
+ * Who ticked it, said beside the tick; who added it, marked after the name only when it wasn't
+ * you; and the sentence a screen reader hears for either.
  */
 function whoDidIt(
   item: ShoppingItem,
   viewerId: string,
   unsynced: boolean,
-): { tickedBy: string | null; addedBy: string | null; byline: string | null } {
+): {
+  tickedBy: string | null;
+  addedBy: ShoppingItem["addedBy"];
+  byline: string | null;
+} {
   if (item.checked) {
     if (!item.checkedBy) return { tickedBy: null, addedBy: null, byline: null };
     const tickedBy = youOrFirstName(item.checkedBy, viewerId);
@@ -117,6 +131,6 @@ function whoDidIt(
     const byline = `Ticked by ${by}${unsynced ? ", not synced yet" : ""}`;
     return { tickedBy, addedBy: null, byline };
   }
-  const addedBy = addedByOther(item, viewerId);
-  return { tickedBy: null, addedBy, byline: addedBy };
+  const byline = addedByOther(item, viewerId);
+  return { tickedBy: null, addedBy: byline ? item.addedBy : null, byline };
 }
