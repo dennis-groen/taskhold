@@ -43,6 +43,12 @@ export function whatsNewToastText(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "one-line-shopping-rows",
+    date: "2026-12-09",
+    title: "More of your list on screen",
+    body: 'Each item on a shopping list now takes one line, so you scroll less in the shop. A small avatar after the name shows who added it instead of "Added by Sam" underneath; tap the item to see when.',
+  },
+  {
     id: "no-waiting-for-the-server",
     date: "2026-12-08",
     title: "Quicker on a slow connection",
