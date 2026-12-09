@@ -5,7 +5,7 @@
 # (tag in the comment).
 #
 # The four jobs run side by side and none waits on another, so a run takes as long as the slowest
-# (the image, about a minute). Each one does its waiting in the background: Postgres and the image
+# (the image, about 75s). Each one does its waiting in the background: Postgres and the image
 # build start first and come up while Node, pnpm and Chromium are set up. A pull request that
 # changes only docs skips the tests, browser checks and image; format, lint and the repo invariants
 # still run. .github/ci/scope.sh decides.
