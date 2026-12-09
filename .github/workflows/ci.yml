@@ -150,7 +150,7 @@ jobs:
       - name: Start Postgres and the image build
         if: steps.scope.outputs.app == 'true'
         env:
-          CACHE_TO: --cache-to type=gha,scope=image,mode=max,ignore-error=true # TEMP: measuring on the PR
+          CACHE_TO: ${{ github.event_name == 'push' && '--cache-to type=gha,scope=image,mode=max,ignore-error=true' || '' }}
         run: |
           set -euo pipefail
           .github/ci/postgres.sh start
