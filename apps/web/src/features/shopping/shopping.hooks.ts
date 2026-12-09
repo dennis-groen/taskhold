@@ -1,17 +1,11 @@
 import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { changeFailed, inform } from "@/lib/feedback.ts";
+import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
-import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import {
-  endTrip,
-  startTrip,
-  type BoughtItem,
-  type ShoppingList,
-  type ShoppingTrip,
-} from "./shopping.api.ts";
-import { tripStartFailure } from "./shopping-trip.ts";
+import type { BoughtItem } from "./shopping.api.ts";
+import { tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
@@ -33,57 +27,29 @@ export function useShoppingList(listId: string, viewer: PersonSummary) {
 }
 
 /**
- * Someone out shopping for the list. Needs a connection on purpose: a ping that waits offline and
- * goes out at the checkout is worse than none, so this is a plain call, not an offline change.
+ * Someone out shopping for the list (shopping-trip.ts decides what a start and an end do and say).
+ * Needs a connection on purpose: a ping that waits offline and goes out at the checkout is worse
+ * than none, so this is a plain call, not an offline change.
  */
 export function useShoppingTrip(listId: string, viewer: PersonSummary) {
-  const queryClient = useQueryClient();
   const { data: list } = useSuspenseQuery(listQuery(listId));
+  const commands = tripCommands(useQueryClient(), listId, viewer);
   const [starting, setStarting] = useState(false);
   const online = useSyncExternalStore(
     (onChange) => onlineManager.subscribe(onChange),
     () => onlineManager.isOnline(),
   );
-  // A list saved on the device before trips existed has no trip field
-  const trip = list.trip ?? null;
-
-  function setTrip(next: ShoppingTrip | null) {
-    queryClient.setQueryData(listQuery(listId).queryKey, (current: ShoppingList | undefined) =>
-      current ? { ...current, trip: next } : current,
-    );
-  }
 
   return {
-    trip,
-    mine: trip?.shopper?.id === viewer.id,
+    ...tripOf(list, viewer.id),
     online,
     starting,
     start: async () => {
       setStarting(true);
-      // Started inside the chain, so anything that throws on the way still ends in the notice
-      await Promise.resolve()
-        .then(() => startTrip(listId, crypto.randomUUID()))
-        .then((started) => {
-          setTrip(started);
-          if (started.shopper && started.shopper.id !== viewer.id) {
-            inform(
-              `${firstName(started.shopper.name)} is already out shopping`,
-              "They'll tick things off as they go.",
-            );
-          }
-        })
-        .catch((err: unknown) => changeFailed(err, tripStartFailure(err)))
-        .finally(() => setStarting(false));
+      await commands.start();
+      setStarting(false);
     },
-    end: async () => {
-      setTrip(null);
-      try {
-        await endTrip(listId);
-      } catch (err) {
-        await queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
-        changeFailed(err, "Couldn't end your trip. Try again.");
-      }
-    },
+    end: commands.end,
   };
 }
 

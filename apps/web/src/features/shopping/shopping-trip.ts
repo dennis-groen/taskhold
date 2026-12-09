@@ -1,6 +1,75 @@
-import { isUnreachable } from "@/lib/api.ts";
+// Going shopping on this device: "I'm going shopping", "I'm done", and what the cached list shows
+// meanwhile. A trip needs a connection on purpose (a ping that waits offline and goes out at the
+// checkout is worse than none), so these are plain calls, not offline changes.
+import type { QueryClient } from "@tanstack/react-query";
 
-import type { ShoppingItem, ShoppingTrip } from "./shopping.api.ts";
+import { isUnreachable } from "@/lib/api.ts";
+import { changeFailed, inform } from "@/lib/feedback.ts";
+import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
+
+import {
+  endTrip,
+  startTrip,
+  type ShoppingItem,
+  type ShoppingList,
+  type ShoppingTrip,
+} from "./shopping.api.ts";
+import { listQuery } from "./shopping.queries.ts";
+
+/** The list's trip, and whether the viewer is the one out shopping */
+export function tripOf(
+  // A list saved on the device before trips existed has no trip field
+  list: { trip?: ShoppingTrip | null },
+  viewerId: string,
+): { trip: ShoppingTrip | null; mine: boolean } {
+  const trip = list.trip ?? null;
+  return { trip, mine: trip?.shopper?.id === viewerId };
+}
+
+export interface TripCommands {
+  /** Tells the household the viewer is going shopping. Never rejects: a failure ends in a notice. */
+  start: () => Promise<void>;
+  /** Ends the trip on screen straight away, rolling back with a refetch if the API refuses. Never rejects. */
+  end: () => Promise<void>;
+}
+
+export function tripCommands(
+  queryClient: QueryClient,
+  listId: string,
+  viewer: PersonSummary,
+): TripCommands {
+  function setTrip(next: ShoppingTrip | null) {
+    queryClient.setQueryData(listQuery(listId).queryKey, (current: ShoppingList | undefined) =>
+      current ? { ...current, trip: next } : current,
+    );
+  }
+
+  return {
+    start: () =>
+      // Started inside the chain, so anything that throws on the way still ends in the notice
+      Promise.resolve()
+        .then(() => startTrip(listId, crypto.randomUUID()))
+        .then((started) => {
+          setTrip(started);
+          if (started.shopper && started.shopper.id !== viewer.id) {
+            inform(
+              `${firstName(started.shopper.name)} is already out shopping`,
+              "They'll tick things off as they go.",
+            );
+          }
+        })
+        .catch((err: unknown) => changeFailed(err, startFailure(err))),
+    end: async () => {
+      setTrip(null);
+      try {
+        await endTrip(listId);
+      } catch (err) {
+        await queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
+        changeFailed(err, "Couldn't end your trip. Try again.");
+      }
+    },
+  };
+}
 
 /** How many items other people added after the trip started */
 export function addedSince(
@@ -28,7 +97,7 @@ export function leftAgo(trip: Pick<ShoppingTrip, "startedAt">, now: Temporal.Ins
  * What to say when "I'm going shopping" fails. The app can think it's online with no signal in a
  * shop, so a request that never got through says so, rather than sounding like the push failed.
  */
-export function tripStartFailure(error: unknown): string {
+function startFailure(error: unknown): string {
   return isUnreachable(error)
     ? "No connection, so nobody was told. Check your signal and try again."
     : "Couldn't start your trip, so nobody was told. Try again.";
