@@ -4,7 +4,7 @@
 # The exact version in .node-version, pinned by digest so a moved tag can't change what ships.
 # Both FROM lines must match .node-version (test/repo-invariants.test.ts checks it). Dependabot
 # proposes the next image (.github/dependabot.yml); bump .node-version in the same PR.
-FROM node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS base
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
 WORKDIR /repo
 # Node 26 no longer ships Corepack; install the pnpm version package.json's packageManager pins
 # ("pnpm@x.y.z"), read from the file so it is only written down once
@@ -30,7 +30,7 @@ RUN SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" pnpm build
 # The API with only its production dependencies, ready to copy into the final image
 RUN pnpm --filter @taskhold/api deploy --prod --legacy /deploy
 
-FROM node:26.14.0-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ENV NODE_ENV=production \
     PORT=3000 \
     WEB_ROOT=/app/web
