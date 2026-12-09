@@ -1,0 +1,19 @@
+# Playwright's headless Chromium, cached by Playwright version so it downloads only after an
+# upgrade. Without --with-deps: the runner image already has Chromium's system libraries, and the
+# apt step was the slowest and least reliable part of the old job (up to 12 minutes on a bad mirror).
+name: Set up Playwright's Chromium
+description: Restores or downloads the headless Chromium the browser tests use
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "version=$(pnpm exec playwright --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}-chromium-shell
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec playwright install --only-shell chromium

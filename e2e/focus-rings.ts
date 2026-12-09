@@ -3,7 +3,13 @@
 // control cuts it off; apps/web/DESIGN.md (Focus) says how to give it room. On every page, at phone
 // and desktop width, with the dock open and folded, this focuses each control in turn and measures
 // its ring against every ancestor that clips. Sheets, dialogs and menus aren't opened.
-import { devices, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import {
+  devices,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
 
 /** Where a ring is cut, and by which container */
 type Clip = { control: string; sides: string[]; container: string };
@@ -186,9 +192,38 @@ declare global {
 }
 
 /**
+ * Pages checked at once at each width. The check waits on animation frames far more than it
+ * computes, so pages side by side finish in about a third of the time one after another takes.
+ * Each tab gets a browser context, and so a window, of its own: a background tab in a shared window
+ * gets its animation frames held back, which made the check slower than doing one page at a time.
+ */
+const TABS_PER_VIEWPORT = 4;
+
+/** Focuses every control on one page, with the dock open and folded, and returns its clips */
+async function checkPage(page: Page, pagePath: string): Promise<Clip[]> {
+  await page.goto(pagePath);
+  await page.getByRole("main").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForLoadState("networkidle");
+  // Marks the page as used from the keyboard
+  await page.keyboard.press("Tab");
+  const clips: Clip[] = [];
+  for (const dock of ["open", "folded"] as const) {
+    clips.push(
+      ...(await page.evaluate((at) => {
+        if (!window.clippedRings) throw new Error("The focus-ring check didn't load");
+        return window.clippedRings(at);
+      }, dock)),
+    );
+  }
+  return clips;
+}
+
+/**
  * Checks every page at phone and desktop width and returns each clipped ring, one line per ring
  * with the pages it showed on (the nav and the dock are on all of them). `signIn` starts a demo
- * household in the context and returns the first list's path.
+ * household in the context and returns the first list's path. Both widths run at once, each with
+ * its own household, and each spreads its pages over a few tabs.
  */
 export async function checkFocusRings(
   browser: Browser,
@@ -197,34 +232,45 @@ export async function checkFocusRings(
   signIn: (page: Page) => Promise<string | null>,
 ): Promise<string[]> {
   const found = new Map<string, Set<string>>();
-  for (const [label, contextOptions] of VIEWPORTS) {
+  const record = (label: string, pagePath: string, clips: Clip[]) => {
+    for (const clip of clips) {
+      const ring = `${label}: "${clip.control}" cut ${clip.sides.join(", ")} by <${clip.container}>`;
+      const on = found.get(ring) ?? new Set();
+      found.set(ring, on.add(pagePath.replace(/[0-9a-f-]{36}$/, ":id")));
+    }
+  };
+  const perViewport = async ([label, contextOptions]: (typeof VIEWPORTS)[number]) => {
     const context = await browser.newContext({ ...contextOptions, baseURL });
+    const tabContexts: BrowserContext[] = [];
     try {
       await context.addInitScript(IN_PAGE);
-      const page = await context.newPage();
-      const firstList = await signIn(page);
-      for (const pagePath of [...pages, ...(firstList ? [firstList] : [])]) {
-        await page.goto(pagePath);
-        await page.getByRole("main").waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await page.waitForLoadState("networkidle");
-        // Marks the page as used from the keyboard
-        await page.keyboard.press("Tab");
-        for (const dock of ["open", "folded"] as const) {
-          const clips = await page.evaluate((at) => {
-            if (!window.clippedRings) throw new Error("The focus-ring check didn't load");
-            return window.clippedRings(at);
-          }, dock);
-          for (const clip of clips) {
-            const ring = `${label}: "${clip.control}" cut ${clip.sides.join(", ")} by <${clip.container}>`;
-            const on = found.get(ring) ?? new Set();
-            found.set(ring, on.add(pagePath.replace(/[0-9a-f-]{36}$/, ":id")));
-          }
-        }
+      const first = await context.newPage();
+      const firstList = await signIn(first);
+      const queue = [...pages, ...(firstList ? [firstList] : [])];
+      // The other tabs sign in as the first did, so all of them check one household
+      const storageState = await context.storageState();
+      const tabs = [first];
+      while (tabs.length < Math.min(TABS_PER_VIEWPORT, queue.length)) {
+        const tabContext = await browser.newContext({ ...contextOptions, baseURL, storageState });
+        tabContexts.push(tabContext);
+        await tabContext.addInitScript(IN_PAGE);
+        tabs.push(await tabContext.newPage());
       }
+      // Each tab takes the next page until none are left; results are recorded per page, so the
+      // report reads the same whichever tab checked what
+      await Promise.all(
+        tabs.map(async (tab) => {
+          for (let pagePath = queue.shift(); pagePath; pagePath = queue.shift())
+            record(label, pagePath, await checkPage(tab, pagePath));
+        }),
+      );
     } finally {
-      await context.close();
+      await Promise.all([context, ...tabContexts].map((each) => each.close()));
     }
-  }
-  return [...found].map(([ring, on]) => `${ring}\n    on ${[...on].join(", ")}`);
+  };
+  await Promise.all(VIEWPORTS.map(perViewport));
+  // Sorted, so the report doesn't depend on which tab finished first
+  return [...found]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([ring, on]) => `${ring}\n    on ${[...on].toSorted().join(", ")}`);
 }
