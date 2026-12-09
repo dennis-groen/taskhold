@@ -58,6 +58,9 @@ jobs:
       # and checked against sum.golang.org.
       - name: Lint the workflows
         if: steps.scope.outputs.workflows == 'true'
+        # shellcheck's info and style notes (like SC2016 on a deliberate '`code`' string) don't fail CI
+        env:
+          SHELLCHECK_OPTS: --severity=warning
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
 
   test:
@@ -124,8 +127,27 @@ jobs:
       # The Dockerfile is its own build: its COPY list and pnpm deploy aren't run by the other jobs,
       # and Coolify would only find a mistake in them after the merge. It builds in the background
       # while the browser test's tooling is set up below; "Wait for the image" collects it.
+      #
+      # Its layers are cached in the Actions cache: a fresh runner otherwise pulls the base image and
+      # reinstalls every dependency each time. Only main writes the cache and pull requests read it
+      # (a pull request's own entries are scoped to it anyway), so a pull request can't change what
+      # another one builds from. The build runs from a script, so the cache's credentials, which
+      # only actions see, are handed on to the steps that follow.
+      - name: Let the image build use the Actions cache
+        if: steps.scope.outputs.app == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            for (const name of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL", "ACTIONS_CACHE_URL"]) {
+              const value = process.env[name];
+              if (!value) continue;
+              core.setSecret(value);
+              core.exportVariable(name, value);
+            }
       - name: Start Postgres and the image build
         if: steps.scope.outputs.app == 'true'
+        env:
+          CACHE_TO: --cache-to type=gha,scope=image,mode=max # TEMP: measuring on the PR
         run: |
           set -euo pipefail
           .github/ci/postgres.sh start
@@ -134,7 +156,9 @@ jobs:
           # place whole, so "Wait for the image" never reads a half-written file.
           {
             status=0
-            docker build -t taskhold:ci . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
+            # shellcheck disable=SC2086 # CACHE_TO is empty or several arguments
+            docker buildx build --load --tag taskhold:ci --cache-from type=gha,scope=image $CACHE_TO . \
+              > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
             echo "$status" > "$RUNNER_TEMP/image.status.tmp"
             mv "$RUNNER_TEMP/image.status.tmp" "$RUNNER_TEMP/image.status"
           } > /dev/null 2>&1 < /dev/null &
