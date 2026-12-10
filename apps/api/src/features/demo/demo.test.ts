@@ -236,7 +236,9 @@ describe("the demo's budget", () => {
     await json(await api.todos.$post({ json: { name: "The last one" } }), 201);
     const refused = await api.todos.$post({ json: { name: "One too many" } });
     expect(await errorCode(refused, 429)).toBe("DEMO_BUDGET_SPENT");
-    expect(await errorCode(await api.demo.housemate.$post(), 429)).toBe("DEMO_BUDGET_SPENT");
+    expect(await errorCode(await api.demo.housemate.$post({ query: {} }), 429)).toBe(
+      "DEMO_BUDGET_SPENT",
+    );
 
     expect((await json(await api.todos.$get(), 200)).todos).toHaveLength(7);
     expect((await api.demo.$delete()).status).toBe(204);
@@ -246,7 +248,7 @@ describe("the demo's budget", () => {
 describe("a housemate's turn", () => {
   it("ticks the oldest unticked item as Noor", async () => {
     const { api } = await startDemo();
-    const action = await json(await api.demo.housemate.$post(), 200);
+    const action = await json(await api.demo.housemate.$post({ query: {} }), 200);
     expect(action).toEqual({ housemate: "Noor", action: "ticked", item: "Oat milk" });
 
     const { lists } = await json(await api.shopping.lists.$get(), 200);
@@ -260,11 +262,38 @@ describe("a housemate's turn", () => {
     expect(milk?.checkedBy?.name).toBe("Noor");
   });
 
+  it("adds something new to the list the visitor is out shopping for, when asked to add", async () => {
+    const { api } = await startDemo();
+    const { lists } = await json(await api.shopping.lists.$get(), 200);
+    const listId = lists.find((list) => list.name === "Hardware store")?.id ?? "";
+    const trip = api.shopping.lists[":listId"].trip;
+    await json(await trip.$post({ param: { listId }, json: { id: crypto.randomUUID() } }), 200);
+
+    const first = await json(await api.demo.housemate.$post({ query: { does: "add" } }), 200);
+    const second = await json(await api.demo.housemate.$post({ query: { does: "add" } }), 200);
+
+    expect([first.action, second.action]).toEqual(["added", "added"]);
+    expect(second.item).not.toBe(first.item);
+    const { list } = await json(
+      await api.shopping.lists[":listId"].$get({ param: { listId } }),
+      200,
+    );
+    const added = list.items.filter((item) => [first.item, second.item].includes(item.name));
+    expect(added.map((item) => [item.addedBy?.name, item.checked])).toEqual([
+      ["Noor", false],
+      ["Noor", false],
+    ]);
+  });
+
   it("is only for demo visitors", async () => {
     const person = await signUp();
     await householdWith(person);
-    expect(await errorCode(await person.api.demo.housemate.$post(), 404)).toBe("NOT_IN_DEMO");
-    expect(await errorCode(await anonymous.demo.housemate.$post(), 401)).toBe("UNAUTHORIZED");
+    expect(await errorCode(await person.api.demo.housemate.$post({ query: {} }), 404)).toBe(
+      "NOT_IN_DEMO",
+    );
+    expect(await errorCode(await anonymous.demo.housemate.$post({ query: {} }), 401)).toBe(
+      "UNAUTHORIZED",
+    );
   });
 });
 

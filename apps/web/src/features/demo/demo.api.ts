@@ -15,5 +15,5 @@ export async function endDemo(): Promise<void> {
 
 /** A housemate ticks something off (or adds something) on the shopping list */
 export async function askHousemate(): Promise<HousemateAction> {
-  return parseResponse(api.demo.housemate.$post());
+  return parseResponse(api.demo.housemate.$post({ query: {} }));
 }

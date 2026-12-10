@@ -407,7 +407,8 @@
           {
             "allowlist": "lint/frontend-state-allowlist.json",
             "maxUseState": 4,
-            "maxStatefulEffects": 1
+            "maxStatefulEffects": 1,
+            "maxCarried": 1
           }
         ]
       }

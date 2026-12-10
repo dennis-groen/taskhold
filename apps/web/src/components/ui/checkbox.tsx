@@ -14,11 +14,11 @@ const checkboxVariants = cva(
       variant: {
         default: "size-4 rounded-[4px] after:-inset-x-3 after:-inset-y-2",
         // 26px ring in a 44px target: round means shared (shopping, chores), `square` means private
-        tick: "size-[26px] rounded-full active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-line-strong bg-transparent after:-inset-[9px] hover:data-unchecked:border-primary/70 data-checked:border-primary data-checked:bg-primary [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
+        tick: "size-[26px] rounded-full active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-line-strong bg-transparent after:-inset-[11px] hover:data-unchecked:border-primary/70 data-checked:border-primary data-checked:bg-primary [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
         // Mark done on a chore: a 44px ring that shows its check before it's pressed
         done: "size-11 rounded-full active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-area-fg bg-transparent text-area-fg data-checked:border-transparent data-checked:bg-area/20 data-checked:text-area-fg dark:bg-transparent dark:data-checked:bg-area/25 [&_svg]:size-5! data-checked:[&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
         square:
-          "size-[26px] rounded-[7px] active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-line-strong bg-transparent after:-inset-[9px] hover:data-unchecked:border-foreground/60 data-checked:border-foreground data-checked:bg-foreground data-checked:text-background [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
+          "size-[26px] rounded-[7px] active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-line-strong bg-transparent after:-inset-[11px] hover:data-unchecked:border-foreground/60 data-checked:border-foreground data-checked:bg-foreground data-checked:text-background [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
       },
     },
     defaultVariants: { variant: "default" },

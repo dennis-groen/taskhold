@@ -19,7 +19,7 @@ import {
   notInDemo,
   tooManyDemos,
 } from "./demo.errors.ts";
-import type { DemoStatus, HousemateAction } from "./demo.schema.ts";
+import type { DemoStatus, HousemateAction, HousemateRequest } from "./demo.schema.ts";
 
 /** How long a demo lasts before it's deleted */
 export const DEMO_LASTS = Temporal.Duration.from({ hours: 24 });
@@ -152,9 +152,13 @@ export async function endDemo(userId: string): Promise<void> {
 /**
  * A housemate does something on the shopping list, through the same service and live updates as a
  * real person would, so the visitor sees another person's change arrive: they tick the oldest
- * unticked item, or add one when everything is ticked.
+ * unticked item, or add one when everything is ticked or `does` is "add". What they add goes on
+ * the list the visitor is out shopping for, if they are.
  */
-export async function housemateActs(userId: string): Promise<HousemateAction> {
+export async function housemateActs(
+  userId: string,
+  { does }: HousemateRequest = {},
+): Promise<HousemateAction> {
   if (!(await demoRepo.findDemoHouseholdOf(userId))) throw notInDemo();
   const { members } = await householdsService.getHouseholdOf(userId);
   // The first to join after the visitor: Noor, unless the visitor removed her
@@ -170,7 +174,7 @@ export async function housemateActs(userId: string): Promise<HousemateAction> {
     (a, b) =>
       Number(b.trip?.shopper?.id === housemate.id) - Number(a.trip?.shopper?.id === housemate.id),
   );
-  for (const list of lists) {
+  for (const list of does === "add" ? [] : lists) {
     // Items come newest first
     const unticked = list.items.findLast((item) => !item.checked);
     if (unticked) {
@@ -183,9 +187,12 @@ export async function housemateActs(userId: string): Promise<HousemateAction> {
     }
   }
 
-  const list = lists[0];
+  const list = lists.find((each) => each.trip?.shopper?.id === userId) ?? lists[0];
   if (!list) throw notInDemo();
-  const name = SPARE_ITEMS[Math.floor(Math.random() * SPARE_ITEMS.length)] ?? "Lemons";
+  // Something not already waiting on the list, so it shows as a new item
+  const waiting = new Set(list.items.filter((item) => !item.checked).map((item) => item.name));
+  const spare = SPARE_ITEMS.filter((item) => !waiting.has(item));
+  const name = spare[Math.floor(Math.random() * spare.length)] ?? "Lemons";
   await shoppingService.addItem(housemate.id, list.id, { name });
   return { housemate: housemate.name, action: "added", item: name };
 }

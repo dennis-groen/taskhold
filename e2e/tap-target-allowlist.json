@@ -1,0 +1,42 @@
+[
+  {
+    "page": "/chores",
+    "control": "All",
+    "reason": "Pre-existing: the All/Mine filter chips are 38px tall; give them a hit area to 44px."
+  },
+  {
+    "page": "/chores",
+    "control": "Clear done",
+    "reason": "Pre-existing: the button is 36px tall and the row below covers its lower edge."
+  },
+  {
+    "page": "/chores",
+    "control": "Mine",
+    "reason": "Pre-existing: the All/Mine filter chips are 38px tall; give them a hit area to 44px."
+  },
+  {
+    "page": "/household/appearance",
+    "control": "Left-handed layout",
+    "reason": "Pre-existing: the switch takes taps across 38px; its label row could take them instead."
+  },
+  {
+    "page": "/lists",
+    "control": "See all",
+    "reason": "Pre-existing: the link takes taps 42px tall."
+  },
+  {
+    "page": "/lists/:id",
+    "control": "Buy again",
+    "reason": "Pre-existing: the dock's Buy again button is 40px tall."
+  },
+  {
+    "page": "/lists/:id",
+    "control": "Sort aisles to match your shop",
+    "reason": "Pre-existing: the button is 40px tall."
+  },
+  {
+    "page": "/personal",
+    "control": "Clear done",
+    "reason": "Pre-existing: the button is 36px tall and the row below covers its lower edge."
+  }
+]

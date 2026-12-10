@@ -114,6 +114,10 @@ jobs:
       # web app and serves it from the API's source, as the image does, against its own database.
       - if: steps.scope.outputs.app == 'true'
         run: pnpm screenshots --focus-rings
+      # A control a finger can't reach across 44px, on every page and at each shot of every scene in
+      # e2e/scenes: a box can be big enough while something drawn over it takes its taps
+      - if: steps.scope.outputs.app == 'true'
+        run: pnpm screenshots --tap-targets
 
   image:
     name: Docker image and browser test

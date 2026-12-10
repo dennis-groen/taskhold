@@ -1,7 +1,15 @@
 // Phone-sized screenshots of the app as it is in this checkout, in light and dark, for UI reviews
 // that can't run a dev server of their own:
 //   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop] [--offline]
+//   pnpm screenshots --scene <name> [--out <folder>] [--base-url <url>] [--desktop]
 //   pnpm screenshots --focus-rings [path ...] [--base-url <url>]
+//   pnpm screenshots --tap-targets [path ...] [--scene <name>] [--base-url <url>]
+//     (with neither paths nor a scene: every page, then every scene)
+//
+// A path can be `/lists/:first`, the demo's first list. --scene plays a scene from e2e/scenes instead
+// of opening paths: a scene sets up what a path alone can't reach (your own trip, a housemate's
+// change arriving) through the app and the demo's API, and captures as it goes. Add one there for
+// a state your change shows, rather than writing a Playwright script of your own.
 //
 // Without --base-url, it builds the web app into a temp folder, starts the API from source on a
 // free port to serve that build (as the Docker image does), against a fresh database of its own,
@@ -14,7 +22,8 @@
 // pages come from the offline cache. A reload would need the network for the app itself in dev.
 //
 // --focus-rings saves no screenshots: it checks that no container clips a focus ring, and fails if
-// one does (focus-rings.ts).
+// one does (focus-rings.ts). --tap-targets saves none either: it fails when a tap can't reach a
+// control across 44px on a phone (tap-targets.ts), on each path or at each of a scene's shots.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -22,9 +31,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { chromium, devices, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { checkFocusRings } from "./focus-rings.ts";
+import { SCENES, type Scene, type SceneContext } from "./scenes.ts";
+import {
+  checkTapTargets,
+  describeMiss,
+  isAllowed,
+  pageKey,
+  tapTargetMisses,
+} from "./tap-targets.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const API = path.join(ROOT, "apps/api");
@@ -52,6 +69,8 @@ type Options = {
   desktop: boolean;
   offline: boolean;
   focusRings: boolean;
+  tapTargets: boolean;
+  scene?: string;
 };
 
 function options(): Options {
@@ -63,12 +82,20 @@ function options(): Options {
       desktop: { type: "boolean", default: false },
       offline: { type: "boolean", default: false },
       "focus-rings": { type: "boolean", default: false },
+      "tap-targets": { type: "boolean", default: false },
+      scene: { type: "string" },
     },
   });
   const stamp = Temporal.Now.instant().toString({ smallestUnit: "second" }).replaceAll(":", "-");
   for (const page of positionals) {
     if (!page.startsWith("/")) throw new Error(`"${page}" isn't a path; paths start with /`);
   }
+  if (values.scene && positionals.length > 0)
+    throw new Error("A scene decides what it captures; give --scene or paths, not both");
+  if (values.scene && values["focus-rings"])
+    throw new Error("--focus-rings checks paths; it doesn't take a scene");
+  if (values.scene && values.offline) throw new Error("--offline doesn't take a scene");
+  if (values.scene) loadScene(values.scene);
   return {
     paths: positionals,
     out: path.resolve(values.out ?? path.join(ROOT, "test-results/screenshots", stamp)),
@@ -76,6 +103,8 @@ function options(): Options {
     desktop: values.desktop,
     offline: values.offline,
     focusRings: values["focus-rings"],
+    tapTargets: values["tap-targets"],
+    scene: values.scene,
   };
 }
 
@@ -220,10 +249,15 @@ async function navigateInApp(page: Page, pagePath: string) {
  * window leaves fixed bars (the nav, the dock) partway down a long page, over its content.
  */
 async function capture(page: Page, pagePath: string, file: string, inApp = false) {
-  const phone = page.viewportSize() ?? { width: 412, height: 839 };
   if (inApp) await navigateInApp(page, pagePath);
   else await page.goto(pagePath);
   await page.getByRole("main").waitFor();
+  await captureHere(page, file);
+}
+
+/** Saves the whole page as it is now, without moving or reloading it */
+async function captureHere(page: Page, file: string) {
+  const phone = page.viewportSize() ?? { width: 412, height: 839 };
   await page.evaluate(() => document.fonts.ready);
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.setViewportSize({ width: phone.width, height: Math.max(phone.height, height) });
@@ -239,9 +273,62 @@ const slug = (pagePath: string) =>
     .replaceAll(/^\/+|\/+$/g, "")
     .replaceAll(/[^a-zA-Z0-9]+/g, "-") || "home";
 
+/** The paths to open: every page when none are given, with `/lists/:first` as the first list */
+function pagesToOpen(paths: string[], firstList: string | null): string[] {
+  if (paths.length === 0) return [...DEFAULT_PATHS, ...(firstList ? [firstList] : [])];
+  return paths.map((pagePath) => {
+    if (!pagePath.includes(":first")) return pagePath;
+    if (!firstList) throw new Error("The demo has no list for /lists/:first");
+    return pagePath.replace("/lists/:first", firstList);
+  });
+}
+
+/** The scene of that name in e2e/scenes, listing the scenes there are when there's none */
+function loadScene(name: string): Scene {
+  const scene = SCENES[name];
+  if (!scene) {
+    const names = Object.keys(SCENES).join(", ");
+    throw new Error(`There's no scene "${name}" in e2e/scenes.ts; there are: ${names}`);
+  }
+  return scene;
+}
+
+/** Plays a scene once, handing it what to do at each shot, and the demo's housemate */
+async function playScene(
+  page: Page,
+  name: string,
+  firstList: string | null,
+  shot: SceneContext["shot"],
+) {
+  const scene = loadScene(name);
+  await page.goto("/lists");
+  await page.getByRole("main").waitFor();
+  await scene(page, {
+    firstList,
+    shot,
+    housemate: async (does) => {
+      const action: unknown = await page.evaluate(
+        async (query) => {
+          const response = await fetch(`/api/demo/housemate${query}`, { method: "POST" });
+          if (!response.ok) throw new Error(`The housemate didn't act: ${response.status}`);
+          return response.json() as Promise<unknown>;
+        },
+        does ? `?does=${does}` : "",
+      );
+      if (!isRecord(action) || typeof action.action !== "string" || typeof action.item !== "string")
+        throw new Error(`The housemate's answer isn't an action: ${JSON.stringify(action)}`);
+      return { action: action.action, item: action.item };
+    },
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 async function screenshots(
   baseURL: string,
-  { paths, out, desktop, offline }: Options,
+  { paths, out, desktop, offline, scene }: Options,
 ): Promise<string[]> {
   // CHROMIUM_PATH: a Chromium installed outside Playwright, as in cloud sessions
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -254,13 +341,26 @@ async function screenshots(
     const errors = errorsOn(page);
     const firstList = await startDemo(page);
     await hideDemoBanner(context);
-    const pages = paths.length > 0 ? paths : [...DEFAULT_PATHS, ...(firstList ? [firstList] : [])];
+    const files: string[] = [];
+    if (scene) {
+      await playScene(page, scene, firstList, async (shotName) => {
+        for (const colorScheme of SCHEMES) {
+          await page.emulateMedia({ colorScheme });
+          const suffix = [colorScheme, desktop && "desktop"].filter(Boolean).join(".");
+          const file = path.join(out, `${scene}-${shotName}.${suffix}.png`);
+          await captureHere(page, file);
+          files.push(file);
+        }
+      });
+      if (errors.length > 0) throw new Error(`The page logged errors:\n${errors.join("\n")}`);
+      return files;
+    }
+    const pages = pagesToOpen(paths, firstList);
     if (offline) {
       for (const pagePath of pages)
         await page.goto(pagePath).then(() => page.getByRole("main").waitFor());
       await goOffline(page);
     }
-    const files: string[] = [];
     for (const colorScheme of SCHEMES) {
       await page.emulateMedia({ colorScheme });
       for (const pagePath of pages) {
@@ -286,7 +386,8 @@ async function focusRings(baseURL: string, { paths }: Options) {
     const clipped = await checkFocusRings(
       browser,
       baseURL,
-      paths.length > 0 ? paths : DEFAULT_PATHS,
+      // It checks the first list on every run
+      paths.length > 0 ? paths.filter((pagePath) => !pagePath.includes(":first")) : DEFAULT_PATHS,
       startDemo,
     );
     if (clipped.length > 0) {
@@ -300,8 +401,78 @@ async function focusRings(baseURL: string, { paths }: Options) {
   }
 }
 
+/** Plays a scene and measures the controls at each of its shots, as `<scene> <shot>: <miss>` */
+async function sceneTapTargets(page: Page, scene: string, firstList: string | null) {
+  const misses: string[] = [];
+  await playScene(page, scene, firstList, async (shotName) => {
+    const key = pageKey(new URL(page.url()).pathname);
+    for (const miss of await tapTargetMisses(page)) {
+      if (!isAllowed(key, miss))
+        misses.push(`${scene} ${shotName} (${key}): ${describeMiss(miss)}`);
+    }
+  });
+  return misses;
+}
+
+/** Fails, listing each control, if a tap can't reach any control across 44px on a phone */
+/**
+ * Measures in a demo household of its own, which it ends afterwards: the server allows only a few
+ * demos from one address at a time
+ */
+async function inFreshDemo<T>(
+  browser: Browser,
+  baseURL: string,
+  measure: (page: Page, firstList: string | null) => Promise<T>,
+): Promise<T> {
+  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL });
+  try {
+    const page = await context.newPage();
+    const firstList = await startDemo(page);
+    await hideDemoBanner(context);
+    const result = await measure(page, firstList);
+    await page.evaluate(() => fetch("/api/demo", { method: "DELETE" }));
+    return result;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Measures the given paths, or the given scene. With neither, every page and then every scene,
+ * each scene in a household of its own, since a scene changes what's in it.
+ */
+async function tapTargets(baseURL: string, { paths, scene }: Options) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const scenes = scene ? [scene] : paths.length > 0 ? [] : Object.keys(SCENES);
+    const { misses, fixed } = scene
+      ? { misses: [], fixed: [] }
+      : await inFreshDemo(browser, baseURL, (page, firstList) =>
+          checkTapTargets(page, pagesToOpen(paths, firstList)),
+        );
+    for (const name of scenes) {
+      misses.push(
+        ...(await inFreshDemo(browser, baseURL, (page, firstList) =>
+          sceneTapTargets(page, name, firstList),
+        )),
+      );
+    }
+    const problems = [
+      misses.length > 0 &&
+        `A tap can't reach these controls across 44px (apps/web/PRODUCT.md). Give each a bigger hit area, as Button's sm size does (apps/web/DESIGN.md):\n${misses.join("\n")}`,
+      fixed.length > 0 &&
+        `These now take taps across 44px; take them out of e2e/tap-target-allowlist.json:\n${fixed.join("\n")}`,
+    ].filter(Boolean);
+    if (problems.length > 0) throw new Error(problems.join("\n\n"));
+    console.log("Every control takes taps across 44px.");
+  } finally {
+    await browser.close();
+  }
+}
+
 async function shoot(baseURL: string, opts: Options) {
   if (opts.focusRings) return focusRings(baseURL, opts);
+  if (opts.tapTargets) return tapTargets(baseURL, opts);
   console.log(`Taking screenshots against ${baseURL}…`);
   const files = await screenshots(baseURL, opts);
   console.log(`Saved ${files.length} screenshots:\n${files.join("\n")}`);
@@ -309,7 +480,7 @@ async function shoot(baseURL: string, opts: Options) {
 
 async function main() {
   const opts = options();
-  if (!opts.focusRings) mkdirSync(opts.out, { recursive: true });
+  if (!opts.focusRings && !opts.tapTargets) mkdirSync(opts.out, { recursive: true });
   if (opts.baseUrl) {
     await shoot(opts.baseUrl, opts);
     return;
