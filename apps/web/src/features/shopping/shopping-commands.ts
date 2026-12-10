@@ -23,7 +23,7 @@ export type ListCommands = {
   edit: (item: ShoppingItem, input: ItemInput) => void;
   /** Removes it, with Undo */
   remove: (itemId: string) => void;
-  /** Takes the ticked items off the list, with Undo */
+  /** Takes the ticked items off the list, with Undo, and ends the viewer's trip on it */
   clearChecked: () => void;
 };
 
@@ -62,11 +62,18 @@ export function listCommands(
     clearChecked: () => {
       const ticked = items().filter((item) => item.checked);
       if (ticked.length === 0) return;
+      // Clearing ends the viewer's own trip (the API does both), and Undo puts back only the items
+      const list = queryClient.getQueryData(listQuery(listId).queryKey);
+      const endsTrip = list?.trip?.shopper?.id === viewer.id;
+      const message = cleared(ticked.length);
       startChange(
         queryClient,
         shoppingChanges.clearChecked,
-        { listId },
-        { message: cleared(ticked.length), detail: namesOf(ticked.map((item) => item.name)) },
+        { listId, shopperId: viewer.id },
+        {
+          message: endsTrip ? `Done shopping · ${message.toLowerCase()}` : message,
+          detail: namesOf(ticked.map((item) => item.name)),
+        },
       );
     },
   };

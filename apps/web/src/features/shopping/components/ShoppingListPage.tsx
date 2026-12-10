@@ -13,6 +13,7 @@ import { CompactHeader } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { Fold } from "@/components/layout/Fold.tsx";
 import { Button } from "@/components/ui/button";
+import { tapFeedback } from "@/lib/haptics.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
@@ -25,6 +26,7 @@ import {
   useShoppingList,
 } from "../shopping.hooks.ts";
 import { byCategory, groupItems, namesOf } from "../shopping-items.ts";
+import { newSinceTrip, tripOf } from "../shopping-trip.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { CategorySection } from "./CategorySection.tsx";
@@ -35,6 +37,8 @@ import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
+
+const NONE: ReadonlySet<string> = new Set();
 
 /** How many past buys an empty list's launchpad offers */
 const LAUNCHPAD_CHIPS = 10;
@@ -83,12 +87,18 @@ export function ShoppingListPage() {
   const editing = list.items.find((item) => item.id === editingId) ?? null;
   const ticked = list.items.filter((item) => item.checked);
   const left = list.items.length - ticked.length;
+  // While you're out shopping: what housemates added since you left is marked New, and each tick
+  // buzzes, so you can tick without looking twice
+  const { trip, mine: shopping } = tripOf(list, user.id);
+  const newIds = shopping && trip ? newSinceTrip(list.items, trip, user.id) : NONE;
 
   const rowProps = (item: ShoppingItem) => ({
     item,
     unsynced: unsynced.has(item.id),
+    isNew: newIds.has(item.id),
     viewerId: user.id,
     onToggle: (isChecked: boolean) => {
+      if (shopping && isChecked) tapFeedback();
       touched(item.id);
       toggle(item.id, isChecked);
     },
@@ -122,7 +132,12 @@ export function ShoppingListPage() {
         meter={{ done: ticked.length, total: list.items.length }}
       />
 
-      <ShoppingTripBar listId={list.id} viewer={user} items={list.items} />
+      <ShoppingTripBar
+        listId={list.id}
+        viewer={user}
+        newCount={newIds.size}
+        allTicked={list.items.length > 0 && left === 0}
+      />
 
       <Fold open={showLaunchpad} speed="slow">
         <div className="pt-3 lg:pt-4">
@@ -173,6 +188,7 @@ export function ShoppingListPage() {
         <ClearTicked
           ticked={ticked}
           allTicked={left === 0}
+          shopping={shopping}
           listName={list.name}
           onClear={() => {
             clearChecked();
@@ -219,18 +235,26 @@ function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
   };
 }
 
-/** "Everything's in the basket" once all are ticked, and the button that clears the ticked ones */
+/**
+ * "Everything's in the basket" once all are ticked, and the button that clears the ticked ones.
+ * Clearing ends your own trip too (the API does both), so on your trip with everything ticked it's
+ * the one step that finishes the shop: "Done shopping".
+ */
 function ClearTicked({
   ticked,
   allTicked,
+  shopping,
   listName,
   onClear,
 }: {
   ticked: ShoppingItem[];
   allTicked: boolean;
+  /** The viewer is out shopping for this list */
+  shopping: boolean;
   listName: string;
   onClear: () => void;
 }) {
+  const finishes = shopping && allTicked;
   return (
     <>
       {allTicked && (
@@ -240,12 +264,18 @@ function ClearTicked({
         </p>
       )}
       <div className="mt-6">
-        <Button size="xl" variant="secondary" className="w-full" onClick={onClear}>
-          Clear {ticked.length} ticked
+        <Button
+          size="xl"
+          variant={finishes ? "default" : "secondary"}
+          className="w-full"
+          onClick={onClear}
+        >
+          {finishes ? "Done shopping" : `Clear ${ticked.length} ticked`}
         </Button>
         <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
-          Takes {namesOf(ticked.map((item) => item.name))} off {listName} for everyone. Buy again
-          still remembers them.
+          {shopping && !finishes && "Also ends your trip. "}
+          Takes {namesOf(ticked.map((item) => item.name))} off {listName} for everyone
+          {finishes ? " and ends your trip" : ""}. Buy again still remembers them.
         </p>
       </div>
     </>

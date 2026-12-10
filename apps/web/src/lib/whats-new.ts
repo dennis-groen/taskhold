@@ -43,6 +43,12 @@ export function whatsNewToastText(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "shopping-trip-mode",
+    date: "2026-12-10",
+    title: "Out shopping, your phone keeps up",
+    body: "After \"I'm going shopping\", your screen stays on and anything a housemate adds while you're out is marked New, so you don't walk past it. Once everything's ticked, \"Done shopping\" clears the list and ends your trip in one tap.",
+  },
+  {
     id: "one-line-shopping-rows",
     date: "2026-12-09",
     title: "More of your list on screen",

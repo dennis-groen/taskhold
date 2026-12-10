@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeFailed, inform } from "@/lib/feedback.ts";
 
 import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
-import { addedSince, tripCommands, tripOf } from "./shopping-trip.ts";
+import { newSinceTrip, tripCommands, tripOf } from "./shopping-trip.ts";
 import { listQuery } from "./shopping.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -44,15 +44,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("addedSince", () => {
-  it("counts other people's newer items, including those from someone who left", () => {
+describe("newSinceTrip", () => {
+  it("marks other people's newer items still to get, including those from someone who left", () => {
+    const item = (id: string, createdAt: string, addedBy: typeof sam | null, checked = false) => ({
+      id,
+      createdAt,
+      addedBy,
+      checked,
+    });
     const items = [
-      { createdAt: "2026-11-01T12:05:00Z", addedBy: kim },
-      { createdAt: "2026-11-01T12:06:00Z", addedBy: null },
-      { createdAt: "2026-11-01T12:07:00Z", addedBy: sam },
-      { createdAt: "2026-11-01T11:59:00Z", addedBy: kim },
+      item("kims", "2026-11-01T12:05:00Z", kim),
+      item("gone", "2026-11-01T12:06:00Z", null),
+      item("mine", "2026-11-01T12:07:00Z", sam),
+      item("before", "2026-11-01T11:59:00Z", kim),
+      item("ticked", "2026-11-01T12:08:00Z", kim, true),
     ];
-    expect(addedSince(items, trip, "sam")).toBe(2);
+    expect(newSinceTrip(items, trip, "sam")).toEqual(new Set(["kims", "gone"]));
   });
 });
 
