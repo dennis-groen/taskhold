@@ -7,6 +7,21 @@ export type ShoppingList = InferResponseType<(typeof lists)[":listId"]["$get"], 
 export type ShoppingItem = ShoppingList["items"][number];
 export type ShoppingTrip = NonNullable<ShoppingList["trip"]>;
 export type BoughtItem = InferResponseType<typeof api.shopping.history.$get, 200>["items"][number];
+export type AisleChoice = InferResponseType<
+  typeof api.shopping.aisles.$get,
+  200
+>["choices"][number];
+type Aisle = AisleChoice["aisle"];
+
+/** Items the household keeps in another aisle than their name suggests */
+export async function fetchAisles(): Promise<AisleChoice[]> {
+  return (await parseResponse(api.shopping.aisles.$get())).choices;
+}
+
+/** Keeps items with this name (as itemKey has it) in `aisle` on every list; null undoes that */
+export async function setAisle(name: string, aisle: Aisle | null): Promise<void> {
+  await parseResponse(api.shopping.aisles.$put({ json: { name, aisle } }));
+}
 
 /** What the household bought in the last year, one entry per name, for "buy again" */
 export async function fetchHistory(): Promise<BoughtItem[]> {
@@ -35,6 +50,13 @@ export async function createList(list: { id: string; name: string }): Promise<Sh
 export async function renameList(listId: string, name: string): Promise<void> {
   await parseResponse(
     lists[":listId"].$patch({ param: { listId: pathParam(listId) }, json: { name } }),
+  );
+}
+
+/** The list's aisles in its shop's order; null for the usual order */
+export async function setAisleOrder(listId: string, order: Aisle[] | null): Promise<void> {
+  await parseResponse(
+    lists[":listId"]["aisle-order"].$put({ param: { listId: pathParam(listId) }, json: { order } }),
   );
 }
 

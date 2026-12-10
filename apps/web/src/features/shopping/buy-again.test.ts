@@ -377,6 +377,7 @@ describe("what's running low and not on the list yet", () => {
       name: "Groceries",
       items: [onList("Milk", false), onList("Butter", true)],
       trip: null,
+      aisleOrder: null,
     };
 
     const read = buyAgainFor(items, list, "groceries", now);

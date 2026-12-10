@@ -18,11 +18,12 @@ import {
   type BuyAgainCatalogItem,
   type FilterEnterTarget,
 } from "./buy-again.ts";
-import { findOnList, itemKey, parseEntry, type Entry } from "./item-entry.ts";
+import { findOnList, itemKey, parseEntry, waitingOn, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
 import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
+import { cachedAisles } from "./aisles.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
 /** How long the Undo in place of "Add all", and the "Added x · Undo" bar, stay */
@@ -247,7 +248,13 @@ export function openBuyAgainSheet(
   function view(resultsFor: string = state.query): SheetView {
     const current = list();
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
-    const buyAgain = buyAgainFor(history, current, listId, now);
+    const buyAgain = buyAgainFor(
+      history,
+      current,
+      listId,
+      now,
+      cachedAisles(queryClient, current?.aisleOrder),
+    );
     if (runningLowOrder === null && buyAgain.loaded) {
       runningLowOrder = runningLowOrderOf(buyAgain.browse());
     }
@@ -259,7 +266,7 @@ export function openBuyAgainSheet(
       includeOtherLists: state.includeOtherLists,
       stickyRunningLowOrder: runningLowOrder?.keys,
     });
-    const { openByKey, openCount } = waitingOn(current);
+    const { openByKey, openCount } = waitingOn(current?.items);
     const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in state.hidden));
     const bulkUndo = shownBulkUndo(toAdd);
 
@@ -522,19 +529,6 @@ function runningLowOrderOf({ runningLow }: BuyAgainCatalog): RunningLowOrder {
     ].map((item) => itemKey(item.name)),
     allOnList: runningLow.length > 0 && runningLow.every((item) => item.onList),
   };
-}
-
-/** The list's waiting items by item key, and how many items wait (as the list page counts them) */
-function waitingOn(list: ShoppingList | undefined) {
-  const openByKey = new Map<string, ShoppingItem>();
-  let openCount = 0;
-  for (const item of list?.items ?? []) {
-    if (item.checked) continue;
-    openCount++;
-    const key = itemKey(item.name);
-    if (!openByKey.has(key)) openByKey.set(key, item);
-  }
-  return { openByKey, openCount };
 }
 
 /**

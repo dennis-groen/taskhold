@@ -8,13 +8,16 @@ import { notify } from "@/lib/feedback.ts";
 import { startChange } from "@/lib/offline-changes.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
+import { aislesFor, isUsualOrder, walkingOrder } from "./aisles.ts";
+import { categorize, type Category } from "./categories.ts";
+import { itemKey } from "./item-entry.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
-import { listQuery } from "./shopping.queries.ts";
+import { aislesQuery, listQuery } from "./shopping.queries.ts";
 import { namesOf } from "./shopping-items.ts";
 
-/** An item's fields as the edit sheet has them */
-export type ItemInput = { name: string; quantity: string | null };
+/** An item's fields as the edit sheet has them, and the aisle picked for it, if one was */
+export type ItemInput = { name: string; quantity: string | null; aisle?: Category };
 
 export type ListCommands = {
   /** Ticks or unticks it, as the viewer */
@@ -25,6 +28,8 @@ export type ListCommands = {
   remove: (itemId: string) => void;
   /** Takes the ticked items off the list, with Undo, and ends the viewer's trip on it */
   clearChecked: () => void;
+  /** Puts the list's aisles in this order, with Undo; nothing when it's the order they're in */
+  sortAisles: (order: readonly Category[]) => void;
 };
 
 /** Changing what's on the list `listId`, as `viewer` */
@@ -46,8 +51,10 @@ export function listCommands(
       }),
     edit: (item, input) => {
       const changes = changedFields(item, input);
-      if (Object.keys(changes).length === 0) return;
-      startChange(queryClient, shoppingChanges.edit, { listId, itemId: item.id, changes });
+      if (Object.keys(changes).length > 0) {
+        startChange(queryClient, shoppingChanges.edit, { listId, itemId: item.id, changes });
+      }
+      if (input.aisle) moveToAisle(queryClient, input.name, input.aisle);
     },
     remove: (itemId) => {
       const item = items().find((candidate) => candidate.id === itemId);
@@ -76,7 +83,40 @@ export function listCommands(
         },
       );
     },
+    sortAisles: (order) => {
+      const list = queryClient.getQueryData(listQuery(listId).queryKey);
+      if (!list) return;
+      const current = walkingOrder(list.aisleOrder);
+      if (order.every((aisle, i) => aisle === current[i])) return;
+      const usual = isUsualOrder(order);
+      startChange(
+        queryClient,
+        shoppingChanges.sortAisles,
+        { listId, order: usual ? null : [...order] },
+        {
+          message: usual
+            ? `${list.name} is back in the usual order`
+            : `Aisles sorted for ${list.name}`,
+        },
+      );
+    },
   };
+}
+
+/**
+ * Keeps everything called `name` in `aisle` on every list, with Undo. Nothing when it's there
+ * already; the aisle its name points to is saved as no choice at all, so the name decides again.
+ */
+function moveToAisle(queryClient: QueryClient, name: string, aisle: Category): void {
+  // Without the household's choices on the device it can't tell where the item is, so it sends
+  const choices = queryClient.getQueryData(aislesQuery().queryKey);
+  if (choices && aislesFor(choices, null).of(name) === aisle) return;
+  startChange(
+    queryClient,
+    shoppingChanges.moveToAisle,
+    { name: itemKey(name), label: name, aisle: aisle === categorize(name) ? null : aisle },
+    { message: `${name} moved to ${aisle}`, detail: "On every list, for everyone" },
+  );
 }
 
 /** Only what's different from the item, so an edit doesn't undo a housemate's change to the rest */

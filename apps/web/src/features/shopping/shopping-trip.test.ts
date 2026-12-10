@@ -27,7 +27,13 @@ function tripBy(shopper: typeof sam): ShoppingTrip {
 
 function appClient(current: ShoppingTrip | null = null) {
   const queryClient = new QueryClient();
-  const list: ShoppingList = { id: "list", name: "Groceries", items: [], trip: current };
+  const list: ShoppingList = {
+    id: "list",
+    name: "Groceries",
+    items: [],
+    trip: current,
+    aisleOrder: null,
+  };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   return queryClient;
 }

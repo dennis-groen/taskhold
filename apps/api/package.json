@@ -10,7 +10,8 @@
     "./invite-code": "./src/features/households/invite-code.ts",
     "./live-topics": "./src/features/live/live-topics.ts",
     "./meal-name": "./src/features/meals/meal-name.ts",
-    "./reminder-summary": "./src/features/reminders/reminder-summary.ts"
+    "./reminder-summary": "./src/features/reminders/reminder-summary.ts",
+    "./shopping-aisles": "./src/features/shopping/shopping-aisles.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env --import ./src/instrument.ts src/index.ts",

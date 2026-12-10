@@ -1,7 +1,8 @@
 // "Buy again": which of the household's past buys to offer as one-tap chips, and how to organize
 // the full purchase history for the Restock sheet. Ranked here, not in the API, so suggestions
 // follow what's on the list and what's being typed, offline too.
-import { CATEGORIES, categorize, type Category } from "./categories.ts";
+import { inAisles, USUAL_AISLES, type Aisles } from "./aisles.ts";
+import type { Category } from "./categories.ts";
 import { foldName as fold, itemKey } from "./item-entry.ts";
 import type { BoughtItem, ShoppingList } from "./shopping.api.ts";
 
@@ -350,6 +351,7 @@ export function browseBuyAgain(
     inBasket,
     checkedOnList = [],
     stickyRunningLowOrder,
+    aisles = USUAL_AISLES,
   }: {
     now: Temporal.Instant;
     listId?: string;
@@ -360,6 +362,7 @@ export function browseBuyAgain(
     checkedOnList?: readonly string[];
     /** Frozen itemKey order for "Running low" so rows never jump sections while tapping */
     stickyRunningLowOrder?: readonly string[];
+    aisles?: Aisles;
   },
 ): BuyAgainCatalog {
   const merged = mergeVariants(history);
@@ -437,32 +440,23 @@ export function browseBuyAgain(
   const runningLowKeys = new Set(runningLowItems.map((entry) => itemKey(entry.name)));
   const remaining = visible.filter(({ key }) => !runningLowKeys.has(key));
 
-  const grouped = new Map<Category, typeof remaining>();
-  for (const candidate of remaining) {
-    const category = categorize(candidate.entry.name);
-    const bucket = grouped.get(category);
-    if (bucket) bucket.push(candidate);
-    else grouped.set(category, [candidate]);
-  }
-
-  const sections: { category: Category; items: BuyAgainCatalogItem[] }[] = [];
-  for (const category of CATEGORIES) {
-    const bucket = grouped.get(category);
-    if (!bucket || bucket.length === 0) continue;
-    bucket.sort((a, b) => {
-      if (searching && a.fit !== b.fit) return (a.fit ?? 2) - (b.fit ?? 2);
-      if (a.entry.forThisList !== b.entry.forThisList) return a.entry.forThisList ? -1 : 1;
-      return (
-        b.entry.trips - a.entry.trips ||
-        Temporal.Instant.compare(
-          Temporal.Instant.from(b.entry.lastBoughtAt),
-          Temporal.Instant.from(a.entry.lastBoughtAt),
-        ) ||
-        a.entry.name.localeCompare(b.entry.name)
-      );
-    });
-    sections.push({ category, items: bucket.map(({ entry }) => entry) });
-  }
+  const sections = inAisles(remaining, (candidate) => candidate.entry.name, aisles).map(
+    ({ category, items: bucket }) => {
+      bucket.sort((a, b) => {
+        if (searching && a.fit !== b.fit) return (a.fit ?? 2) - (b.fit ?? 2);
+        if (a.entry.forThisList !== b.entry.forThisList) return a.entry.forThisList ? -1 : 1;
+        return (
+          b.entry.trips - a.entry.trips ||
+          Temporal.Instant.compare(
+            Temporal.Instant.from(b.entry.lastBoughtAt),
+            Temporal.Instant.from(a.entry.lastBoughtAt),
+          ) ||
+          a.entry.name.localeCompare(b.entry.name)
+        );
+      });
+      return { category, items: bucket.map(({ entry }) => entry) };
+    },
+  );
   // While filtering, the aisle with the best match comes first (then walking order)
   if (searching) {
     const bestFit = (items: BuyAgainCatalogItem[]) => Math.min(...items.map((i) => i.match ?? 2));
@@ -508,6 +502,7 @@ export function buyAgainFor(
   list: ShoppingList | undefined,
   listId: string | undefined,
   now: Temporal.Instant,
+  aisles: Aisles = USUAL_AISLES,
 ): BuyAgainFor {
   const waiting = list?.items.filter((item) => !item.checked) ?? [];
   const waitingNames = waiting.map((item) => item.name);
@@ -520,6 +515,7 @@ export function buyAgainFor(
       onList: waitingNames,
       inBasket: waitingNames,
       checkedOnList: tickedNames,
+      aisles,
     });
 
   return {

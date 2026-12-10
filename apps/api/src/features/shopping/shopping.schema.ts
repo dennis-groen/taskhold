@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { instantSchema } from "../../db/zod.ts";
 import { user } from "../auth/auth.table.ts";
+import { AISLES } from "./shopping-aisles.ts";
 import { shoppingItem, shoppingList, shoppingPurchase } from "./shopping.table.ts";
 
 const listName = (schema: z.ZodString) =>
@@ -65,6 +66,26 @@ export const forgetHistoryBody = z.object({
 
 export const startTripBody = z.object({ id: z.uuid() });
 
+const aisleSchema = z.enum(AISLES);
+
+/** Moves an item, by name, to another aisle on all the household's lists; null puts it back */
+export const setAisleBody = z.object({
+  // The name as the app matches it: lowercase and trimmed
+  name: itemName(z.string()).transform((name) => name.toLowerCase()),
+  aisle: aisleSchema.nullable(),
+});
+
+/** The list's aisles in the order the shop has them; null goes back to the usual order */
+export const aisleOrderBody = z.object({
+  order: z
+    .array(aisleSchema)
+    .max(AISLES.length)
+    .refine((order) => new Set(order).size === order.length, {
+      message: "Each aisle goes in once.",
+    })
+    .nullable(),
+});
+
 export type CreateListInput = z.output<typeof createListBody>;
 export type AddItemInput = z.output<typeof addItemBody>;
 export type UpdateItemInput = z.output<typeof updateItemBody>;
@@ -94,9 +115,15 @@ export const shoppingTripSchema = z.object({
   startedAt: instantSchema,
 });
 
-export const shoppingListSchema = listColumns
-  .pick({ id: true, name: true })
-  .extend({ items: z.array(shoppingItemSchema), trip: shoppingTripSchema.nullable() });
+export const shoppingListSchema = listColumns.pick({ id: true, name: true }).extend({
+  items: z.array(shoppingItemSchema),
+  trip: shoppingTripSchema.nullable(),
+  /** The aisles in this shop's order; null for the usual order. Older apps ignore it. */
+  aisleOrder: z.array(aisleSchema).nullable(),
+});
+
+/** An item the household keeps in another aisle than its name suggests */
+export const aisleChoiceSchema = z.object({ name: z.string(), aisle: aisleSchema });
 
 const purchaseColumns = createSelectSchema(shoppingPurchase);
 
@@ -121,3 +148,4 @@ export type ShoppingItem = z.infer<typeof shoppingItemSchema>;
 export type ShoppingTrip = z.infer<typeof shoppingTripSchema>;
 export type ShoppingList = z.infer<typeof shoppingListSchema>;
 export type BoughtItem = z.infer<typeof boughtItemSchema>;
+export type AisleChoice = z.infer<typeof aisleChoiceSchema>;

@@ -4,11 +4,13 @@ import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as shoppingService from "./shopping.service.ts";
 import {
   addItemBody,
+  aisleOrderBody,
   createListBody,
   forgetHistoryBody,
   itemParam,
   listBody,
   listParam,
+  setAisleBody,
   startTripBody,
   updateItemBody,
 } from "./shopping.schema.ts";
@@ -25,6 +27,15 @@ export const shoppingRoutes = protectedRouter()
       c.req.valid("json").names,
     );
     return c.json({ removed }, 200);
+  })
+  // Items the household keeps in another aisle than their name suggests
+  .get("/aisles", async (c) => {
+    const choices = await shoppingService.getAisleChoices(c.get("user").id);
+    return c.json({ choices }, 200);
+  })
+  .put("/aisles", validate("json", setAisleBody), async (c) => {
+    await shoppingService.setAisleChoice(c.get("user").id, c.req.valid("json"));
+    return c.body(null, 204);
   })
   .get("/lists", async (c) => {
     const lists = await shoppingService.getLists(c.get("user").id);
@@ -44,6 +55,16 @@ export const shoppingRoutes = protectedRouter()
     await shoppingService.renameList(c.get("user").id, listId, c.req.valid("json").name);
     return c.body(null, 204);
   })
+  .put(
+    "/lists/:listId/aisle-order",
+    validate("param", listParam),
+    validate("json", aisleOrderBody),
+    async (c) => {
+      const { listId } = c.req.valid("param");
+      await shoppingService.setAisleOrder(c.get("user").id, listId, c.req.valid("json").order);
+      return c.body(null, 204);
+    },
+  )
   .delete("/lists/:listId", validate("param", listParam), async (c) => {
     const { listId } = c.req.valid("param");
     await shoppingService.deleteList(c.get("user").id, listId);

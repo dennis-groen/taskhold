@@ -3,6 +3,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 
 import { BackLink } from "@/components/BackLink.tsx";
 import {
+  ArrowsDownUpIcon,
   BasketIcon,
   CaretRightIcon,
   CheckCircleIcon,
@@ -17,16 +18,19 @@ import { tapFeedback } from "@/lib/haptics.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
+import type { Category } from "../categories.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useCategoryFolds } from "../category-folds.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
+  useAisles,
   useBuyAgainHistoryCount,
   usePendingToggleIds,
   useShoppingList,
 } from "../shopping.hooks.ts";
 import { byCategory, groupItems, namesOf } from "../shopping-items.ts";
 import { newSinceTrip, tripOf } from "../shopping-trip.ts";
+import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { CategorySection } from "./CategorySection.tsx";
@@ -53,7 +57,10 @@ export function ShoppingListPage() {
   const { listId } = routeApi.useParams();
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
-  const { list, gone, toggle, edit, remove, clearChecked } = useShoppingList(listId, user);
+  const { list, gone, toggle, edit, remove, clearChecked, sortAisles } = useShoppingList(
+    listId,
+    user,
+  );
   // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
   // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
   const { settling, touched } = useSettlingItems();
@@ -64,13 +71,19 @@ export function ShoppingListPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   // Set by "Clear ticked", so the empty list congratulates instead of asking for a first item
   const [finished, setFinished] = useState(false);
-  const [restockOpen, setRestockOpen] = useState(false);
+  // Buy again's full sheet, or Sort aisles: one sheet at a time
+  const [sheet, setSheet] = useState<"restock" | "aisles" | null>(null);
+  const sheetOpener = (name: "restock" | "aisles") => (open: boolean) =>
+    setSheet(open ? name : null);
   const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
   const historyCount = useBuyAgainHistoryCount();
   const launchpad = useLaunchpad(listId, list.items.length, finished);
   const showLaunchpad = !finished && historyCount > 0 && launchpad.open;
 
-  const sections = (byCategory(list.items) ?? [{ category: null, items: list.items }]).map(
+  // The household's moved items, in this list's own aisle order
+  const aisles = useAisles(list.aisleOrder);
+  const aisleSections = byCategory(list.items, aisles);
+  const sections = (aisleSections ?? [{ category: null, items: list.items }]).map(
     ({ category, items }) => {
       const { open, checked } = groupItems(items, settling);
       return {
@@ -117,6 +130,7 @@ export function ShoppingListPage() {
             leaveList={async () => {
               await navigate({ to: "/lists" });
             }}
+            onSortAisles={() => setSheet("aisles")}
           />
         }
         meta={
@@ -145,7 +159,7 @@ export function ShoppingListPage() {
             listName={list.name}
             hasItems={list.items.length > 0}
             chipRow={chipRow}
-            onBrowseAll={() => setRestockOpen(true)}
+            onBrowseAll={() => setSheet("restock")}
             onDismiss={launchpad.dismiss}
           />
         </div>
@@ -184,6 +198,8 @@ export function ShoppingListPage() {
         </EmptyState>
       ) : null}
 
+      <SortAislesLink shown={aisleSections !== null} onOpen={() => setSheet("aisles")} />
+
       {ticked.length > 0 && (
         <ClearTicked
           ticked={ticked}
@@ -197,6 +213,22 @@ export function ShoppingListPage() {
         />
       )}
 
+      <AisleOrderSheet
+        open={sheet === "aisles"}
+        onOpenChange={sheetOpener("aisles")}
+        listName={list.name}
+        order={aisles.order}
+        waiting={waitingByAisle(list.items, aisles.of)}
+        onSave={(order) => {
+          sortAisles(order);
+          // The cards to look at are at the top: there, in their new order
+          window.scrollTo({
+            top: 0,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          });
+        }}
+      />
+
       <EditItemSheet
         item={editing}
         listName={list.name}
@@ -207,14 +239,46 @@ export function ShoppingListPage() {
       />
 
       <BuyAgainSheet
-        open={restockOpen}
-        onOpenChange={setRestockOpen}
+        open={sheet === "restock"}
+        onOpenChange={sheetOpener("restock")}
         listId={listId}
         listName={list.name}
         viewer={user}
       />
     </>
   );
+}
+
+/** Under the aisle cards, where someone who just walked them in the wrong order looks next */
+function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void }) {
+  if (!shown) return null;
+  return (
+    <div className="mt-3 flex justify-center">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onOpen}
+        className="gap-1.5 rounded-full text-muted-foreground"
+      >
+        <ArrowsDownUpIcon aria-hidden weight="bold" className="size-4" />
+        Sort aisles to match your shop
+      </Button>
+    </div>
+  );
+}
+
+/** How many items each aisle has still to get */
+function waitingByAisle(
+  items: ShoppingItem[],
+  aisleOf: (name: string) => Category,
+): Map<Category, number> {
+  const waiting = new Map<Category, number>();
+  for (const item of items) {
+    if (item.checked) continue;
+    const aisle = aisleOf(item.name);
+    waiting.set(aisle, (waiting.get(aisle) ?? 0) + 1);
+  }
+  return waiting;
 }
 
 /**

@@ -1,4 +1,5 @@
-import { CATEGORIES, categorize, type Category } from "./categories.ts";
+import { inAisles, USUAL_AISLES, type Aisles } from "./aisles.ts";
+import type { Category } from "./categories.ts";
 import { firstName } from "@/lib/shared-with.ts";
 
 import type { ShoppingItem } from "./shopping.api.ts";
@@ -38,22 +39,16 @@ export function groupItems(items: ShoppingItem[], settling: ReadonlySet<string> 
 }
 
 /**
- * Items under their category, in supermarket order, leaving out empty ones. Null when nothing is
- * recognised (a list for the hardware store, say), so the list shows no headings at all.
+ * Items under their aisle, in the list's walking order, leaving out empty ones. Null when nothing
+ * is recognised (a list for the hardware store, say), so the list shows no headings at all.
  */
 export function byCategory(
   items: ShoppingItem[],
+  aisles: Aisles = USUAL_AISLES,
 ): { category: Category; items: ShoppingItem[] }[] | null {
-  const sorted = new Map<Category, ShoppingItem[]>();
-  for (const item of items) {
-    const category = categorize(item.name);
-    sorted.set(category, [...(sorted.get(category) ?? []), item]);
-  }
-  if (sorted.size === 0 || (sorted.size === 1 && sorted.has("Other"))) return null;
-  return CATEGORIES.flatMap((category) => {
-    const inCategory = sorted.get(category);
-    return inCategory ? [{ category, items: inCategory }] : [];
-  });
+  const sections = inAisles(items, (item) => item.name, aisles);
+  const onlyOther = sections.length === 1 && sections[0]?.category === "Other";
+  return sections.length === 0 || onlyOther ? null : sections;
 }
 
 /** "Bananas, Lemons, Oat milk and 2 more" */

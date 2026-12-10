@@ -4,6 +4,7 @@
 import { defineChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
+import type { Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
 import {
   addItem,
@@ -13,12 +14,15 @@ import {
   deleteList,
   forgetHistory,
   renameList,
+  setAisle,
+  setAisleOrder,
   updateItem,
+  type AisleChoice,
   type ShoppingItem,
   type ShoppingList,
   type ShoppingListSummary,
 } from "./shopping.api.ts";
-import { historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
+import { aislesQuery, historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
 export type ItemChanges = { name?: string; quantity?: string | null };
@@ -34,6 +38,10 @@ type ItemRef = { listId: string; itemId: string };
 export type NewList = { id: string; name: string };
 export type RenameList = { listId: string; name: string };
 type RestoreItems = { listId: string; items: ShoppingItem[] };
+/** `name` as itemKey has it; `label` as the person typed it, for what the change says */
+export type PlaceAisle = { name: string; label: string; aisle: Category | null };
+/** Null goes back to the usual order */
+export type SortAisles = { listId: string; order: Category[] | null };
 
 /** The household's lists, where making and deleting one shows */
 const theLists = () => listsQuery().queryKey;
@@ -109,6 +117,33 @@ const restore = defineChange("shopping", "restore", {
   also: (update) => [update(theLists, withListCounts())],
 });
 
+// Moving an item to another aisle on every list, or back to where its name puts it
+const aisleChange = {
+  idempotent: true,
+  ordered: true,
+  send: ({ name, aisle }: PlaceAisle) => setAisle(name, aisle),
+  target: () => aislesQuery().queryKey,
+  describe: ({ label, aisle }: PlaceAisle) =>
+    aisle ? `Moved ${label} to ${aisle}` : `Put ${label} back in its usual aisle`,
+  apply: (current: AisleChoice[], { name, aisle }: PlaceAisle) => [
+    ...current.filter((choice) => choice.name !== name),
+    ...(aisle ? [{ name, aisle }] : []),
+  ],
+};
+const placeAisle = defineChange("shopping", "aisle", aisleChange);
+
+// A list's aisles in its shop's order
+const orderChange = {
+  idempotent: true,
+  ordered: true,
+  send: ({ listId, order }: SortAisles) => setAisleOrder(listId, order),
+  target: onList,
+  describe: (_vars: SortAisles, list: ShoppingList | undefined) =>
+    `Sorted the aisles of ${list?.name ?? "a list"}`,
+  apply: (list: ShoppingList, { order }: SortAisles) => ({ ...list, aisleOrder: order }),
+};
+const orderAisles = defineChange("shopping", "aisle-order", orderChange);
+
 export const shoppingChanges = {
   // The id comes from the app, so the API ignores a second copy. Ordered, so the list is there
   // before the items added to it straight after.
@@ -126,7 +161,7 @@ export const shoppingChanges = {
     also: (update) => [
       update(
         ({ id }) => listQuery(id).queryKey,
-        (_current, { id, name }) => ({ id, name, items: [], trip: null }),
+        (_current, { id, name }) => ({ id, name, items: [], trip: null, aisleOrder: null }),
       ),
     ],
   }),
@@ -272,5 +307,30 @@ export const shoppingChanges = {
     },
   }),
 
+  // With Undo, which puts back the aisle it had before
+  moveToAisle: defineChange("shopping", "move-to-aisle", {
+    ...aisleChange,
+    undo: {
+      by: placeAisle,
+      // Without the household's choices on the device, what it was isn't known: no Undo, rather
+      // than one that would throw away a move made earlier
+      vars: ({ name, label }, before) =>
+        before
+          ? { name, label, aisle: before.find((choice) => choice.name === name)?.aisle ?? null }
+          : null,
+    },
+  }),
+
+  // With Undo, which puts back the order it had before. A list cached by an older app has none.
+  sortAisles: defineChange("shopping", "sort-aisles", {
+    ...orderChange,
+    undo: {
+      by: orderAisles,
+      vars: ({ listId }, before) => ({ listId, order: before?.aisleOrder ?? null }),
+    },
+  }),
+
+  placeAisle,
+  orderAisles,
   restore,
 };

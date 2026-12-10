@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { instant, now } from "../../db/columns.ts";
 
@@ -16,6 +16,9 @@ export const shoppingList = pgTable(
       .notNull()
       .references(() => household.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    // The aisles in the order this shop has them (shopping-aisles.ts), set by the household. Null
+    // keeps the usual order; aisles missing from it, or added since, go where the usual order has them.
+    aisleOrder: text("aisle_order").array(),
     createdAt: instant("created_at").default(now).notNull(),
     updatedAt: instant("updated_at")
       .default(now)
@@ -102,4 +105,26 @@ export const shoppingTrip = pgTable(
       .on(table.listId)
       .where(sql`${table.endedAt} is null`),
   ],
+);
+
+/**
+ * Where the household keeps an item it has moved to another aisle: "Oat milk" in Dairy & Eggs, say.
+ * The app works out an item's aisle from its name, and a row here wins over that on every list.
+ */
+export const shoppingAisleChoice = pgTable(
+  "shopping_aisle_choice",
+  {
+    householdId: text("household_id")
+      .notNull()
+      .references(() => household.id, { onDelete: "cascade" }),
+    // The item's name as the app matches it (lowercase, singular), so "Oat milks" follows "oat milk"
+    name: text("name").notNull(),
+    // One of AISLES (shopping-aisles.ts). Text, so a renamed aisle leaves old rows readable.
+    aisle: text("aisle").notNull(),
+    updatedAt: instant("updated_at")
+      .default(now)
+      .$onUpdate(() => Temporal.Now.instant())
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.householdId, table.name] })],
 );

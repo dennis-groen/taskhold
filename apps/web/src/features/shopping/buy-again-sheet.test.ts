@@ -27,6 +27,7 @@ vi.mock("./shopping.api.ts", () => ({
   deleteList: vi.fn(),
   clearCheckedItems: vi.fn(),
   fetchHistory: vi.fn(),
+  fetchAisles: vi.fn(),
   fetchList: vi.fn(),
   fetchLists: vi.fn(),
 }));
@@ -81,7 +82,7 @@ const bread = item({ id: "bread", name: "Bread", quantity: "2" });
 function setup(items: ShoppingItem[] = [bread]) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
-  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null };
+  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null, aisleOrder: null };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   queryClient.setQueryData(listsQuery().queryKey, [
     { id: "list", name: "Groceries", itemCount: items.length, openCount: items.length },

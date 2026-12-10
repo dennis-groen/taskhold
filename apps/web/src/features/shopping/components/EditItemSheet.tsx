@@ -15,15 +15,18 @@ import { formFocusTarget } from "@/lib/form-focus.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
-import { categorize } from "../categories.ts";
+import { categorize, type Category } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
 import type { ItemInput } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
+import { useAisles } from "../shopping.hooks.ts";
+import { AislePicker } from "./AislePicker.tsx";
 
 /**
- * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard),
- * or take it off the list. Saving closes the sheet straight away; the change shows on the list
- * at once and is sent like a tick, so it works without signal too.
+ * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard), the
+ * aisle it goes in (for that name on every list), or take it off the list. Saving closes the sheet
+ * straight away; the change shows on the list at once and is sent like a tick, so it works without
+ * signal too.
  */
 export function EditItemSheet({
   item,
@@ -35,7 +38,7 @@ export function EditItemSheet({
 }: {
   /** The item to change; null keeps the sheet closed */
   item: ShoppingItem | null;
-  /** Shown above the item, with its section: "Groceries · Dairy & Eggs" */
+  /** Shown above the item: "Groceries" */
   listName: string;
   viewerId: string;
   /** Gets the item's fields as typed in; what changed is worked out from them */
@@ -102,6 +105,11 @@ function EditItemForm({
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const fewer = stepQuantity(quantity, -1);
   const more = stepQuantity(quantity, 1);
+  // Where the name, as typed, puts it, until an aisle is picked
+  const aisles = useAisles();
+  const [picked, setPicked] = useState<Category | null>(null);
+  const typedName = name.trim() || item.name;
+  const aisle = picked ?? aisles.of(typedName);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,14 +119,12 @@ function EditItemForm({
       return;
     }
     const trimmedQuantity = quantity.trim() || null;
-    onSave({ name: trimmedName, quantity: trimmedQuantity });
+    onSave({ name: trimmedName, quantity: trimmedQuantity, ...(picked && { aisle: picked }) });
   }
 
   return (
     <>
-      <SheetEyebrow icon={BasketIcon}>
-        {listName} · {categorize(item.name)}
-      </SheetEyebrow>
+      <SheetEyebrow icon={BasketIcon}>{listName}</SheetEyebrow>
       <DrawerTitle className="sr-only">Edit {item.name}</DrawerTitle>
       <DrawerDescription className="sr-only">
         Everyone in your household sees the change.
@@ -195,6 +201,13 @@ function EditItemForm({
           </p>
         </div>
 
+        <AislePicker
+          aisle={aisle}
+          usual={categorize(typedName)}
+          note={aisleNote(typedName, picked, aisles.of(typedName))}
+          onPick={setPicked}
+        />
+
         {item.addedBy && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserAvatar name={item.addedBy.name} image={null} size="sm" />
@@ -207,11 +220,25 @@ function EditItemForm({
           <Button type="submit" size="xl">
             Save
           </Button>
-          <Button type="button" variant="secondary" size="xl" onClick={onRemove}>
+          <Button type="button" variant="destructive-ghost" size="xl" onClick={onRemove}>
             Delete item
           </Button>
         </div>
       </form>
     </>
   );
+}
+
+/** What a picked aisle will do once saved, or that the household already moved the item */
+function aisleNote(name: string, picked: Category | null, current: Category): string | null {
+  // Aisle names stay on one line: "Dairy & Eggs" never breaks after "Dairy"
+  const [usual, now, chosen] = [categorize(name), current, picked].map(
+    (aisle) => aisle?.replaceAll(" ", "\u00a0") ?? null,
+  );
+  if (chosen === null || chosen === now) {
+    return now === usual ? null : `Your household moved ${name} here. It usually goes in ${usual}.`;
+  }
+  return chosen === usual
+    ? `${name} goes back to ${usual}, its usual aisle, on every list, for everyone.`
+    : `${name} goes in ${chosen} on every list from now on, for everyone.`;
 }

@@ -153,3 +153,18 @@ function singular(word: string): string {
   if (word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
   return word;
 }
+
+/** The list's waiting items by item key, and how many items wait (as the list page counts them) */
+export function waitingOn<Item extends { name: string; checked: boolean }>(
+  items: readonly Item[] = [],
+) {
+  const openByKey = new Map<string, Item>();
+  let openCount = 0;
+  for (const item of items) {
+    if (item.checked) continue;
+    openCount++;
+    const key = itemKey(item.name);
+    if (!openByKey.has(key)) openByKey.set(key, item);
+  }
+  return { openByKey, openCount };
+}

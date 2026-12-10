@@ -4,12 +4,14 @@ import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
+import { aislesFor, type Aisles } from "./aisles.ts";
+import type { Category } from "./categories.ts";
 import type { BoughtItem } from "./shopping.api.ts";
 import { tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
-import { historyQuery, isListGone, listQuery } from "./shopping.queries.ts";
+import { aislesQuery, historyQuery, isListGone, listQuery } from "./shopping.queries.ts";
 import { sendLines, type SendLines } from "./send-lines.ts";
 
 /**
@@ -53,6 +55,15 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
   };
 }
 
+/**
+ * Which aisle each item goes in, with the household's moved items, and the aisles in `order` (a
+ * list's own, or the usual one when left out). By name alone until the moved items have loaded.
+ */
+export function useAisles(order?: readonly Category[] | null): Aisles {
+  const choices = useQuery(aislesQuery()).data;
+  return useMemo(() => aislesFor(choices, order), [choices, order]);
+}
+
 /** Making, renaming and deleting lists (shopping-commands.ts) */
 export function useManageLists(): ManageListCommands {
   return manageListCommands(useQueryClient());
@@ -72,7 +83,11 @@ export function useBuyAgainFor(listId: string | undefined, now?: Temporal.Instan
   const { data: list } = useQuery({ ...listQuery(listId ?? ""), enabled: listId !== undefined });
   const [screenNow] = useState(() => Temporal.Now.instant());
   const at = now ?? screenNow;
-  return useMemo(() => buyAgainFor(history, list, listId, at), [history, list, listId, at]);
+  const aisles = useAisles(list?.aisleOrder);
+  return useMemo(
+    () => buyAgainFor(history, list, listId, at, aisles),
+    [history, list, listId, at, aisles],
+  );
 }
 
 /** One empty history, so "not loaded yet" doesn't hand memos a new array every render */
