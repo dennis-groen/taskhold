@@ -556,10 +556,10 @@ index f1fa5e0..53f52d2 100644
      <div className="flex items-center gap-3 px-1 pt-3">
 diff --git a/apps/web/src/features/shopping/shopping-card.hooks.ts b/apps/web/src/features/shopping/shopping-card.hooks.ts
 new file mode 100644
-index 0000000..4680efb
+index 0000000..fbcce9d
 --- /dev/null
 +++ b/apps/web/src/features/shopping/shopping-card.hooks.ts
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,111 @@
 +import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 +
 +import { useSettlingItems } from "@/lib/use-settling-items.ts";
@@ -582,10 +582,10 @@ index 0000000..4680efb
 + * hear where things went (`cartAnnouncement`).
 + */
 +export function useShoppingCard(items: ShoppingItem[], aisles: Aisles, viewerId: string) {
-+  const { settling, touched, hold, listRef } = useSettlingItems();
++  const { settling, touched, holdOthers, listRef } = useSettlingItems({ steady: true });
 +  const [heldInCart, setHeldInCart] = useState<ReadonlySet<string>>(NONE);
 +  if (settling.size === 0 && heldInCart.size > 0) setHeldInCart(NONE);
-+  useHousemateTicksHeld(items, viewerId, hold);
++  useHousemateTicksHeld(items, viewerId, holdOthers);
 +  useAisleLabelHeight(listRef);
 +  const { sections, cart } = cardAndCart(items, aisles, settling, heldInCart);
 +  const announcement = useAnnouncement(items, cart, viewerId);
@@ -628,15 +628,20 @@ index 0000000..4680efb
 +function useAnnouncement(items: ShoppingItem[], cart: ShoppingItem[], viewerId: string): string {
 +  const ids = cart.map((item) => item.id);
 +  const [state, setState] = useState({ ids, pending: "" });
-+  const [said, setSaid] = useState("");
++  // Each saying flips a zero-width space at its end, so the same words twice in a row ("3 moved
++  // to In cart") are still a change, and said twice
++  const [said, setSaid] = useState({ text: "", flip: false });
 +  if (ids.join() !== state.ids.join())
 +    setState({ ids, pending: cartAnnouncement(state.ids, cart, items, viewerId) });
 +  useEffect(() => {
 +    if (!state.pending) return;
-+    const later = setTimeout(() => setSaid(state.pending), ANNOUNCE_AFTER);
++    const later = setTimeout(
++      () => setSaid((last) => ({ text: state.pending, flip: !last.flip })),
++      ANNOUNCE_AFTER,
++    );
 +    return () => clearTimeout(later);
 +  }, [state]);
-+  return said;
++  return said.text && `${said.text}${said.flip ? "\u200B" : ""}`;
 +}
 +
 +/**
@@ -962,6 +967,99 @@ index 8e33ffb..ae6657b 100644
  export interface TripCommands {
    /** Tells the household the viewer is going shopping. Never rejects: a failure ends in a notice. */
    start: () => Promise<void>;
+diff --git a/apps/web/src/lib/settle-timing.test.ts b/apps/web/src/lib/settle-timing.test.ts
+new file mode 100644
+index 0000000..f954fa5
+--- /dev/null
++++ b/apps/web/src/lib/settle-timing.test.ts
+@@ -0,0 +1,44 @@
++import { describe, expect, it } from "vitest";
++
++import {
++  HOLD_AT_LEAST_MS,
++  SETTLE_AFTER_MS,
++  splitAtViewTop,
++  waitForOthers,
++} from "./settle-timing.ts";
++
++describe("waiting for someone else's change", () => {
++  it("starts a wait of its own when none is running", () => {
++    expect(waitForOthers(null)).toBe(SETTLE_AFTER_MS);
++  });
++
++  it("joins a running wait instead of making it longer", () => {
++    expect(waitForOthers(2_000)).toBeNull();
++    expect(waitForOthers(HOLD_AT_LEAST_MS)).toBeNull();
++  });
++
++  it("stays at least a moment when the running wait is about to end", () => {
++    expect(waitForOthers(300)).toBe(HOLD_AT_LEAST_MS);
++  });
++});
++
++const part = (name: string, top: number, height = 44) => ({ part: name, top, height });
++
++describe("rows leaving above the view", () => {
++  it("folds what's in view where it is", () => {
++    expect(splitAtViewTop([part("milk", 300)], 120)).toEqual({ fold: ["milk"], scrollBack: 0 });
++  });
++
++  it("takes what's above at once and scrolls back by its height", () => {
++    expect(
++      splitAtViewTop([part("milk", -200), part("eggs", 50, 76), part("tea", 400)], 120),
++    ).toEqual({
++      fold: ["tea"],
++      scrollBack: 120,
++    });
++  });
++
++  it("counts a row under the header or a pinned label as above", () => {
++    expect(splitAtViewTop([part("milk", 100)], 120).scrollBack).toBe(44);
++  });
++});
+diff --git a/apps/web/src/lib/settle-timing.ts b/apps/web/src/lib/settle-timing.ts
+new file mode 100644
+index 0000000..a90d930
+--- /dev/null
++++ b/apps/web/src/lib/settle-timing.ts
+@@ -0,0 +1,37 @@
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): when rows held in place by
++ * useSettlingItems fold away, worked out without the DOM or timers so it can be tested.
++ */
++
++/** How long after the last tap held rows stay put before they fold away */
++export const SETTLE_AFTER_MS = 2_500;
++/** The least time a row someone else changed stays where it is, so it's seen */
++export const HOLD_AT_LEAST_MS = 1_200;
++
++/**
++ * How long to wait, from now, after someone else's change is held, or null to keep the wait
++ * that's running. It joins a running wait, so a housemate ticking often can't keep your own
++ * ticks from folding; it gets a wait of its own when none is running, and is topped up to
++ * HOLD_AT_LEAST_MS when the running one is about to end.
++ */
++export function waitForOthers(leftOfRunning: number | null): number | null {
++  if (leftOfRunning === null) return SETTLE_AFTER_MS;
++  return leftOfRunning >= HOLD_AT_LEAST_MS ? null : HOLD_AT_LEAST_MS;
++}
++
++/**
++ * Which leaving parts of the list fold where they are, and how far the page should scroll back
++ * for the ones that go from above the top of what's visible (`visibleTop`: under the stuck
++ * header and the pinned label there count as hidden). A part that's even partly hidden counts as
++ * above: it goes at once, and the scroll keeps what's below it where it was.
++ */
++export function splitAtViewTop<Part>(
++  parts: readonly { part: Part; top: number; height: number }[],
++  visibleTop: number,
++): { fold: Part[]; scrollBack: number } {
++  const above = parts.filter(({ top }) => top < visibleTop);
++  return {
++    fold: parts.filter(({ top }) => top >= visibleTop).map(({ part }) => part),
++    scrollBack: above.reduce((sum, { height }) => sum + height, 0),
++  };
++}
 diff --git a/apps/web/src/lib/use-kept-focus.browser.test.tsx b/apps/web/src/lib/use-kept-focus.browser.test.tsx
 new file mode 100644
 index 0000000..ba5aa1f
@@ -1138,55 +1236,69 @@ index 0000000..8ba1c72
 +  });
 +}
 diff --git a/apps/web/src/lib/use-settling-items.ts b/apps/web/src/lib/use-settling-items.ts
-index 3d12cc3..b92b702 100644
+index 3d12cc3..c1c3390 100644
 --- a/apps/web/src/lib/use-settling-items.ts
 +++ b/apps/web/src/lib/use-settling-items.ts
-@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
+@@ -1,7 +1,7 @@
+ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  
- // How long after the last tap ticked rows stay put before moving to where done things go
- const SETTLE_AFTER = Temporal.Duration.from({ milliseconds: 2_500 });
-+// PROTOTYPE: the least time a row someone else changed stays where it is, so it's seen
-+const HOLD_AT_LEAST = 1_200;
+-// How long after the last tap ticked rows stay put before moving to where done things go
+-const SETTLE_AFTER = Temporal.Duration.from({ milliseconds: 2_500 });
++import { SETTLE_AFTER_MS, splitAtViewTop, waitForOthers } from "./settle-timing.ts";
++
  // How long settled rows take to fold away, so it's clear where they went
  const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
  
-@@ -20,6 +22,12 @@ export function useSettlingItems() {
+@@ -15,14 +15,30 @@ const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+  * the list marked `data-settle-group` (a category with its heading) folds away as one when every
+  * row in it is leaving.
+  */
+-export function useSettlingItems() {
++export function useSettlingItems({ steady = false }: SettleOptions = {}) {
+   const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
    const listRef = useRef<HTMLDivElement>(null);
    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
    const leaving = useRef<Animation[]>([]);
 +  // When the running wait ends, in performance.now() time
 +  const due = useRef(0);
-+  // Height of the leaving rows that were above the top of the view, to scroll back by
-+  const above = useRef(0);
-+  // Where the page was scrolled to when they went
-+  const from = useRef(0);
++  // What the page scrolls back to once rows above the view have gone (steady only)
++  const scrollBackTo = useRef<number | null>(null);
++  const settleNow = useRef(() => {});
++  const waitAgain = useRef(() => {});
  
    useEffect(() => () => clearTimeout(timer.current), []);
  
-@@ -31,8 +39,35 @@ export function useSettlingItems() {
++  /** Starts the wait afresh, or for `ms`, putting back anything already folding away */
++  function wait(ms = SETTLE_AFTER_MS) {
++    for (const animation of leaving.current) animation.cancel();
++    leaving.current = [];
++    scrollBackTo.current = null;
++    clearTimeout(timer.current);
++    due.current = performance.now() + ms;
++    timer.current = setTimeout(() => settleNow.current(), ms);
++  }
++
+   // Folded rows keep their folded look until the list has updated, so they don't flash back
+   // before they go. Most are gone by then. One that stays where it was (a repeating chore whose
+   // next date is in the same group) would stay folded for good, so the look is dropped here,
+@@ -31,8 +47,29 @@ export function useSettlingItems() {
      if (settling.size > 0) return;
      for (const animation of leaving.current) animation.cancel();
      leaving.current = [];
-+    // PROTOTYPE (docs/proposals/shopping-list-density.md): rows that went from above the top of
-+    // the view would pull what you're looking at up (iOS Safari has no scroll anchoring), so the
-+    // page scrolls back by their height
-+    // back to where it was less their height (scrollTo, not scrollBy: at the foot of the page the
-+    // browser has already clamped it)
-+    if (above.current > 0)
-+      window.scrollTo({ top: Math.max(0, from.current - above.current), behavior: "instant" });
-+    above.current = 0;
++    // Rows that went from above the view would pull what you're looking at up (iOS Safari has no
++    // scroll anchoring), so the page goes back to where it was less their height. scrollTo, not
++    // scrollBy: at the foot of the page the browser has already clamped it.
++    if (scrollBackTo.current !== null)
++      window.scrollTo({ top: Math.max(0, scrollBackTo.current), behavior: "instant" });
++    scrollBackTo.current = null;
    }, [settling]);
  
-+  // PROTOTYPE: nothing folds while a finger is on the screen or the page is moving: a press or a
-+  // scroll restarts the wait, as a tap does, so a row never goes from under a reaching thumb
++  // Steady: nothing folds while a finger is on the screen or the page is moving. A press or a
++  // scroll restarts a running wait, so a row never goes from under a reaching thumb.
 +  useEffect(() => {
++    if (!steady) return;
 +    const busy = () => {
-+      if (timer.current === undefined) return;
-+      for (const animation of leaving.current) animation.cancel();
-+      leaving.current = [];
-+      clearTimeout(timer.current);
-+      due.current = performance.now() + SETTLE_AFTER.total("milliseconds");
-+      timer.current = setTimeout(() => void settle(), SETTLE_AFTER.total("milliseconds"));
++      if (timer.current !== undefined) waitAgain.current();
 +    };
 +    window.addEventListener("pointerdown", busy, { passive: true });
 +    window.addEventListener("scroll", busy, { passive: true });
@@ -1194,56 +1306,82 @@ index 3d12cc3..b92b702 100644
 +      window.removeEventListener("pointerdown", busy);
 +      window.removeEventListener("scroll", busy);
 +    };
-+  });
++  }, [steady]);
 +
    /**
     * Call on every tick or untick: each one restarts the wait. An untick keeps the item held too:
     * the list only learns it's unticked a moment later, and letting go first would flash it into
-@@ -44,11 +79,37 @@ export function useSettlingItems() {
-     leaving.current = [];
+@@ -40,15 +77,43 @@ export function useSettlingItems() {
+    */
+   function touched(itemId: string) {
+     // A tap while rows fold away puts them back and waits again
+-    for (const animation of leaving.current) animation.cancel();
+-    leaving.current = [];
      setSettling((current) => new Set(current).add(itemId));
-     clearTimeout(timer.current);
-+    due.current = performance.now() + SETTLE_AFTER.total("milliseconds");
-     timer.current = setTimeout(() => void settle(), SETTLE_AFTER.total("milliseconds"));
+-    clearTimeout(timer.current);
+-    timer.current = setTimeout(() => void settle(), SETTLE_AFTER.total("milliseconds"));
++    wait();
++  }
++
++  /**
++   * Holds a row someone else changed (a housemate's tick) where it is, without making your own
++   * ticks wait longer (waitForOthers).
++   */
++  function holdOthers(itemId: string) {
++    setSettling((current) => new Set(current).add(itemId));
++    const running = timer.current === undefined ? null : due.current - performance.now();
++    const ms = waitForOthers(running);
++    if (ms !== null) wait(ms);
    }
  
-+  /**
-+   * PROTOTYPE: holds a row someone else changed (a housemate's tick) where it is, without making
-+   * your own ticks wait longer: it joins the wait already running, and only gets one of its own,
-+   * or a moment more to be seen (HOLD_AT_LEAST), when there's less than that left.
-+   */
-+  function hold(itemId: string) {
-+    setSettling((current) => new Set(current).add(itemId));
-+    const left = due.current - performance.now();
-+    if (timer.current !== undefined && left >= HOLD_AT_LEAST) return;
-+    const wait = timer.current === undefined ? SETTLE_AFTER.total("milliseconds") : HOLD_AT_LEAST;
-+    clearTimeout(timer.current);
-+    due.current = performance.now() + wait;
-+    timer.current = setTimeout(() => void settle(), wait);
-+  }
++  // The latest settle and wait, for the timer and the window listeners, which outlive a render
++  useLayoutEffect(() => {
++    settleNow.current = () => void settle();
++    waitAgain.current = () => wait();
++  });
 +
    async function settle() {
 -    const parts = leavingParts(listRef.current);
 +    timer.current = undefined;
 +    const all = leavingParts(listRef.current);
-+    // Rows that start above the top of the view (under the header) go at once, and the page
-+    // scrolls back by their height; only the rest fold where you can see them
-+    const top = Number.parseFloat(
-+      getComputedStyle(document.documentElement).getPropertyValue("--compact-header-bottom"),
-+    );
-+    const isAbove = (part: HTMLElement) => part.getBoundingClientRect().top < (top || 0);
-+    above.current = all.filter(isAbove).reduce((sum, part) => sum + part.offsetHeight, 0);
-+    from.current = window.scrollY;
-+    const parts = all.filter((part) => !isAbove(part));
++    // Steady: parts hidden above the view go at once and the page scrolls back by their height
++    // (splitAtViewTop); only the rest fold where you can see them
++    const { fold: parts, scrollBack } = steady
++      ? splitAtViewTop(
++          all.map((part) => ({
++            part,
++            top: part.getBoundingClientRect().top,
++            height: part.offsetHeight,
++          })),
++          visibleTop(),
++        )
++      : { fold: all, scrollBack: 0 };
++    scrollBackTo.current = scrollBack > 0 ? window.scrollY - scrollBack : null;
      const animate =
        parts.length > 0 &&
        document.visibilityState === "visible" &&
-@@ -81,7 +142,7 @@ export function useSettlingItems() {
+@@ -81,7 +146,23 @@ export function useSettlingItems() {
      setSettling(new Set());
    }
  
 -  return { settling, touched, listRef };
-+  return { settling, touched, hold, listRef };
++  return { settling, touched, holdOthers, listRef };
++}
++
++type SettleOptions = {
++  /**
++   * PROTOTYPE (docs/proposals/shopping-list-density.md): for a list whose rows leave it (the
++   * shopping list's aisles): a press or a scroll restarts the wait, and rows that leave from above
++   * the view don't pull it up. Needs the page's stuck header to set `--compact-header-bottom`.
++   */
++  steady?: boolean;
++};
++
++/** Where what you can see starts: under the stuck header and a pinned aisle label */
++function visibleTop(): number {
++  const style = getComputedStyle(document.documentElement);
++  const px = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
++  return px("--compact-header-bottom") + px("--aisle-label-h");
  }
  
  /** The ticked rows that fold away, with a whole group in place of its rows when all of them go */
@@ -1313,53 +1451,95 @@ index cb400aa..6363ce9 100644
  };
 diff --git a/e2e/scenes/aisle-scroll.ts b/e2e/scenes/aisle-scroll.ts
 new file mode 100644
-index 0000000..c854846
+index 0000000..7103867
 --- /dev/null
 +++ b/e2e/scenes/aisle-scroll.ts
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,85 @@
 +// PROTOTYPE (docs/proposals/shopping-list-density.md): Groceries at phone height, at the top and
-+// scrolled into the middle so the sticky aisle label shows, right- and left-handed.
++// scrolled so Dairy & Eggs' label is pinned under the header, right- and left-handed; then at
++// desktop width (checked, not shot), and on a short viewport where labels don't stick. Each fails unless the label
++// sits where it should.
++import type { Page } from "@playwright/test";
++
 +import type { Scene } from "../scenes.ts";
 +
 +export const aisleScroll: Scene = async (page, { firstList, shot }) => {
 +  if (!firstList) throw new Error("The demo has no list");
++  await page.goto(firstList);
++  await page.getByRole("main").waitFor();
++  // A longer list, so a middle aisle can be scrolled up to the header
++  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
++  for (const name of ["rice", "lentils", "crisps", "biscuits", "bin bags", "shampoo"]) {
++    await field.fill(name);
++    await field.press("Enter");
++  }
++  await field.blur();
++
 +  for (const hand of ["right", "left"] as const) {
 +    if (hand === "left") {
 +      // Through the setting, as a person would (Household › Appearance)
 +      await page.goto("/household/appearance");
 +      await page.getByRole("switch", { name: /Left-handed layout/ }).click();
++      await page.goto(firstList);
++      await page.getByRole("main").waitFor();
 +    }
-+    await page.goto(firstList);
-+    await page.getByRole("main").waitFor();
++    await page.evaluate(() => window.scrollTo(0, 0));
 +    await shot(`top-${hand}`, { viewport: true });
-+    // Part-way through Produce, so its label is stuck under the header (the list is now too short to
-+    // scroll a later aisle up to it)
-+    await page.evaluate(() => {
-+      const label = [...document.querySelectorAll("main h2")].find((h) =>
-+        h.textContent?.startsWith("Produce"),
-+      );
-+      if (label) window.scrollTo(0, label.getBoundingClientRect().top + window.scrollY + 120);
-+    });
-+    // The pinned label sits right on the header's measured bottom edge
-+    const [labelTop, headerBottom] = await page.evaluate(() => {
-+      const label = [...document.querySelectorAll("main h2")].find((h) =>
-+        h.textContent?.startsWith("Produce"),
-+      );
-+      const header = document.querySelector("main header, header");
-+      return [label?.getBoundingClientRect().top, header?.getBoundingClientRect().bottom];
-+    });
-+    if (
-+      labelTop === undefined ||
-+      headerBottom === undefined ||
-+      Math.abs(labelTop - headerBottom) > 1
-+    )
-+      throw new Error(
-+        `The pinned label's top (${labelTop}) isn't the header's bottom (${headerBottom})`,
-+      );
-+    // After the check: with --tap-targets, measuring scrolls back to the top
++    await pinDairy(page);
++    // Checked before the shot: with --tap-targets, measuring scrolls back to the top
++    await expectPinned(page, true);
 +    await shot(`scrolled-${hand}`, { viewport: true });
 +  }
++
++  // Desktop width: the header floats 1rem down, and the label pins under it there
++  const phone = page.viewportSize() ?? { width: 412, height: 839 };
++  await page.setViewportSize({ width: 1280, height: 800 });
++  await pinDairy(page);
++  // No shot here: --tap-targets measures shots, and its 44px rule is for phones (a desktop's
++  // sidebar links are mouse targets). `pnpm screenshots --desktop --scene aisle-scroll` shows it.
++  await expectPinned(page, true);
++
++  // Landscape, big text or zoom: too little height to give any to a pinned label
++  await page.setViewportSize({ width: phone.width, height: 480 });
++  await pinDairy(page);
++  await expectPinned(page, false);
++  await shot("short", { viewport: true });
++  await page.setViewportSize(phone);
 +};
++
++/** Dairy & Eggs' label up under the header, its first row scrolled beneath it */
++async function pinDairy(page: Page) {
++  await page.evaluate(() => {
++    const label = [...document.querySelectorAll("main h2")].find((h) =>
++      h.textContent?.startsWith("Dairy"),
++    );
++    const header = Number.parseFloat(
++      getComputedStyle(document.documentElement).getPropertyValue("--compact-header-bottom"),
++    );
++    if (label) window.scrollTo(0, label.getBoundingClientRect().top + window.scrollY - header + 30);
++  });
++  await page.waitForTimeout(200);
++}
++
++/** Pinned: the label's top is the header's bottom. Not: it scrolled away with its aisle. */
++async function expectPinned(page: Page, pinned: boolean) {
++  const { labelTop, headerBottom } = await page.evaluate(() => {
++    const label = [...document.querySelectorAll("main h2")].find((h) =>
++      h.textContent?.startsWith("Dairy"),
++    );
++    return {
++      labelTop: label?.getBoundingClientRect().top,
++      headerBottom: document.querySelector("header")?.getBoundingClientRect().bottom,
++    };
++  });
++  if (labelTop === undefined || headerBottom === undefined)
++    throw new Error("No Dairy & Eggs label or header to measure");
++  const atHeader = Math.abs(labelTop - headerBottom) <= 1;
++  if (atHeader !== pinned)
++    throw new Error(
++      `Dairy & Eggs' label should ${pinned ? "" : "not "}be pinned under the header: its top is ${labelTop}, the header's bottom ${headerBottom}`,
++    );
++}
 diff --git a/e2e/scenes/housemate-ticks.ts b/e2e/scenes/housemate-ticks.ts
 new file mode 100644
 index 0000000..16529f8
