@@ -219,7 +219,7 @@ function EditItemForm({
           <Button type="submit" size="xl">
             Save
           </Button>
-          <Button type="button" variant="secondary" size="xl" onClick={onRemove}>
+          <Button type="button" variant="destructive-ghost" size="xl" onClick={onRemove}>
             Delete item
           </Button>
         </div>
@@ -235,6 +235,6 @@ function aisleNote(name: string, picked: Category | null, now: Category): string
     return now === usual ? null : `Your household moved ${name} here. Usual aisle: ${usual}.`;
   }
   return picked === usual
-    ? `${name} goes back to ${usual}, its usual aisle, on every list.`
+    ? `${name} goes back to ${usual}, its usual aisle, on every list, for everyone.`
     : `${name} goes in ${picked} on every list from now on, for everyone.`;
 }

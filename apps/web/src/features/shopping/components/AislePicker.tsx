@@ -26,7 +26,9 @@ export function AislePicker({
   note: string | null;
   onPick: (aisle: Category) => void;
 }) {
-  const ids = { label: useId(), now: useId(), options: useId() };
+  const ids = { label: useId(), now: useId(), options: useId(), note: useId() };
+  // Arrow keys move the pick along without closing, so the keyboard can keep going; a tap closes
+  const byArrow = useRef(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const groupRef = useRef<HTMLFieldSetElement>(null);
   const [open, setOpen] = useState(false);
@@ -56,6 +58,7 @@ export function AislePicker({
         aria-expanded={open}
         aria-controls={ids.options}
         aria-labelledby={`${ids.label} ${ids.now}`}
+        aria-describedby={note ? ids.note : undefined}
         onClick={() => setOpen(!open)}
         className="flex h-14 items-center gap-3 rounded-2xl bg-muted px-3 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/80"
       >
@@ -81,6 +84,15 @@ export function AislePicker({
         </span>
       </button>
 
+      {/* Above the choices, so it's in view while deciding; read out when a pick changes it */}
+      <p
+        id={ids.note}
+        aria-live="polite"
+        className={cn("text-[0.8125rem] text-muted-foreground", !note && "sr-only")}
+      >
+        {note}
+      </p>
+
       <Fold open={open} speed="fast">
         <fieldset ref={groupRef} id={ids.options} className="scroll-mb-24 pt-1 pb-0.5">
           <legend className="sr-only">Aisle</legend>
@@ -103,10 +115,14 @@ export function AislePicker({
                     name={ids.options}
                     value={option}
                     checked={current}
-                    onChange={() => onPick(option)}
-                    // A tap (passed on by the label) picks and closes. Arrow keys only pick: their
-                    // click has no detail, so the keyboard can keep going.
-                    onClick={(event) => event.detail > 0 && close()}
+                    onKeyDown={(event) => {
+                      byArrow.current = event.key.startsWith("Arrow");
+                    }}
+                    onChange={() => {
+                      onPick(option);
+                      if (!byArrow.current) close();
+                      byArrow.current = false;
+                    }}
                     className="sr-only"
                   />
                   <OptionIcon aria-hidden weight="bold" className="size-4 shrink-0" />
@@ -122,8 +138,6 @@ export function AislePicker({
           </div>
         </fieldset>
       </Fold>
-
-      {note && <p className="text-[0.8125rem] text-muted-foreground">{note}</p>}
     </div>
   );
 }

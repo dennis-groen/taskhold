@@ -162,7 +162,6 @@ function AisleRow({
 }) {
   const AisleIcon = CATEGORY_ICONS[aisle];
   const buttons = [
-    { by: "top", label: `Move ${aisle} to the top`, icon: ArrowLineUpIcon, disabled: first },
     { by: -1, label: `Move ${aisle} up`, icon: ArrowUpIcon, disabled: first },
     { by: 1, label: `Move ${aisle} down`, icon: ArrowDownIcon, disabled: last },
   ] as const;
@@ -196,6 +195,23 @@ function AisleRow({
         )}
       </span>
       <span className="flex shrink-0 items-center">
+        {/* Set apart, and only where it saves taps, so a slip off ↑ doesn't throw an aisle to the top */}
+        {position > 2 ? (
+          <button
+            type="button"
+            data-by="top"
+            aria-label={`Move ${aisle} to the top`}
+            onClick={() => onMove("top")}
+            className={cn(
+              MOVE_BUTTON,
+              "relative mr-2 size-9 bg-muted text-muted-foreground after:absolute after:-inset-1 hover:bg-muted/70",
+            )}
+          >
+            <ArrowLineUpIcon weight="bold" className="size-4" />
+          </button>
+        ) : (
+          <span aria-hidden className="mr-2 size-9" />
+        )}
         {buttons.map(({ by, label, icon: Icon, disabled }) => (
           <button
             key={by}
