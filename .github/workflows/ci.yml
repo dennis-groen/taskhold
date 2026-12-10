@@ -133,7 +133,7 @@ jobs:
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'dennis-groen/taskhold' }}
       # The image is the one production runs, so on main it's built with production's Sentry
       # settings (repository variables, and a secret for uploading source maps). Empty elsewhere.
-      VITE_SENTRY_DSN: ${{ github.event_name == 'push' && vars.VITE_SENTRY_DSN || '' }}
+      VITE_SENTRY_DSN: ${{ github.event_name == 'push' && (vars.VITE_SENTRY_DSN || secrets.VITE_SENTRY_DSN) || '' }}
       VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'push' && vars.VITE_SENTRY_ENVIRONMENT || '' }}
       SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
     steps:
