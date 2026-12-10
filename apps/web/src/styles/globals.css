@@ -857,3 +857,21 @@
     opacity: 0;
   }
 }
+
+/*
+ * A shopping item a housemate added since you left for the shop (ShoppingItemRow's data-new):
+ * "2 new since you left" scrolls to it clear of the sticky header and the dock, and it glows for
+ * a moment (data-flash) so the eye finds it.
+ */
+li[data-new] {
+  scroll-margin-block: 7rem;
+  transition: background-color 600ms var(--ease-out);
+}
+li[data-new][data-flash] {
+  background-color: var(--color-area-tint);
+}
+@media (prefers-reduced-motion: reduce) {
+  li[data-new] {
+    transition: none;
+  }
+}

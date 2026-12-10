@@ -23,7 +23,7 @@ export type ListCommands = {
   edit: (item: ShoppingItem, input: ItemInput) => void;
   /** Removes it, with Undo */
   remove: (itemId: string) => void;
-  /** Takes the ticked items off the list, with Undo */
+  /** Takes the ticked items off the list, with Undo, and ends the viewer's trip on it */
   clearChecked: () => void;
 };
 
@@ -62,11 +62,18 @@ export function listCommands(
     clearChecked: () => {
       const ticked = items().filter((item) => item.checked);
       if (ticked.length === 0) return;
+      // Clearing ends the viewer's own trip (the API does both), and Undo puts back only the items
+      const list = queryClient.getQueryData(listQuery(listId).queryKey);
+      const endsTrip = list?.trip?.shopper?.id === viewer.id;
+      const finished = ticked.length === items().length;
       startChange(
         queryClient,
         shoppingChanges.clearChecked,
-        { listId },
-        { message: cleared(ticked.length), detail: namesOf(ticked.map((item) => item.name)) },
+        { listId, shopperId: viewer.id },
+        {
+          message: clearedMessage(ticked.length, { endsTrip, finished }),
+          detail: namesOf(ticked.map((item) => item.name)),
+        },
       );
     },
   };
@@ -80,8 +87,14 @@ function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
   };
 }
 
-function cleared(count: number): string {
-  return count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
+/** "Cleared 2 ticked items", and on the viewer's trip "Done shopping" or that the trip ended */
+function clearedMessage(
+  count: number,
+  { endsTrip, finished }: { endsTrip: boolean; finished: boolean },
+): string {
+  const cleared = count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
+  if (!endsTrip) return cleared;
+  return finished ? `Done shopping · ${cleared.toLowerCase()}` : `${cleared} · trip ended`;
 }
 
 export type ManageListCommands = {

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notify, offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
 
-import type { ShoppingList } from "./shopping.api.ts";
+import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands } from "./shopping-commands.ts";
 import { listQuery, listsQuery } from "./shopping.queries.ts";
@@ -55,10 +55,10 @@ const bread = {
   checkedAt: null,
 };
 
-function appClient(items = [milk, eggs, bread]) {
+function appClient(items = [milk, eggs, bread], trip: ShoppingTrip | null = null) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
-  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null };
+  const list: ShoppingList = { id: "list", name: "Groceries", items, trip };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   queryClient.setQueryData(listsQuery().queryKey, [
     { id: "list", name: "Groceries", itemCount: items.length, openCount: 1 },
@@ -68,6 +68,14 @@ function appClient(items = [milk, eggs, bread]) {
 
 function shown(queryClient: QueryClient, id: string) {
   return queryClient.getQueryData(listQuery("list").queryKey)?.items.find((i) => i.id === id);
+}
+
+function tripBy(shopper: { id: string; name: string }): ShoppingTrip {
+  return { id: `trip-${shopper.id}`, shopper, startedAt: "2026-11-01T12:00:00Z" };
+}
+
+function shownTrip(queryClient: QueryClient) {
+  return queryClient.getQueryData(listQuery("list").queryKey)?.trip;
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -129,6 +137,28 @@ describe("clearing ticked items", () => {
       expect.any(Function),
       { detail: "Milk, Eggs" },
     );
+  });
+
+  it("ends the viewer's own trip on screen, as the API does, and says so", () => {
+    const queryClient = appClient(undefined, tripBy(me));
+    listCommands(queryClient, "list", me).clearChecked();
+
+    expect(shownTrip(queryClient)).toBeNull();
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Cleared 2 ticked items · trip ended");
+  });
+
+  it("says Done shopping when the trip's clear leaves nothing to get", () => {
+    listCommands(appClient([milk, eggs], tripBy(me)), "list", me).clearChecked();
+
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Done shopping · cleared 2 ticked items");
+  });
+
+  it("leaves a housemate's trip running when someone at home clears", () => {
+    const sam = { id: "sam", name: "Sam" };
+    const queryClient = appClient(undefined, tripBy(sam));
+    listCommands(queryClient, "list", me).clearChecked();
+
+    expect(shownTrip(queryClient)?.shopper).toEqual(sam);
   });
 });
 

@@ -71,18 +71,26 @@ export function tripCommands(
   };
 }
 
-/** How many items other people added after the trip started */
-export function addedSince(
-  items: readonly Pick<ShoppingItem, "createdAt" | "addedBy">[],
+/**
+ * The items other people put on the list after the shopper left that are still to get: what the
+ * shopper's phone marks New, so they don't walk past it. Ticked ones are dealt with, so they drop out.
+ */
+export function newSinceTrip(
+  items: readonly Pick<ShoppingItem, "id" | "checked" | "createdAt" | "addedBy">[],
   trip: Pick<ShoppingTrip, "startedAt">,
   viewerId: string,
-): number {
+): Set<string> {
   const left = Temporal.Instant.from(trip.startedAt);
-  return items.filter(
-    (item) =>
-      Temporal.Instant.compare(Temporal.Instant.from(item.createdAt), left) > 0 &&
-      item.addedBy?.id !== viewerId,
-  ).length;
+  return new Set(
+    items
+      .filter(
+        (item) =>
+          !item.checked &&
+          item.addedBy?.id !== viewerId &&
+          Temporal.Instant.compare(Temporal.Instant.from(item.createdAt), left) > 0,
+      )
+      .map((item) => item.id),
+  );
 }
 
 /** "left just now", "left 5 min ago" */

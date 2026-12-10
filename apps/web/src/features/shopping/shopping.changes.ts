@@ -240,10 +240,16 @@ export const shoppingChanges = {
   clearChecked: defineChange("shopping", "clear-checked", {
     idempotent: true,
     ordered: true,
-    send: ({ listId }: { listId: string }) => clearCheckedItems(listId),
+    // `shopperId` is who cleared: the API ends their trip on the list too, so it ends here at once.
+    // Changes saved by older apps don't carry it, and leave the trip to the next refetch.
+    send: ({ listId }: { listId: string; shopperId?: string }) => clearCheckedItems(listId),
     target: onList,
     describe: () => "Cleared ticked items",
-    apply: onItems((current) => current.filter((item) => !item.checked)),
+    apply: (list, { shopperId }) => ({
+      ...list,
+      items: list.items.filter((item) => !item.checked),
+      ...(shopperId !== undefined && list.trip?.shopper?.id === shopperId && { trip: null }),
+    }),
     also: (update) => [update(theLists, withListCounts())],
     undo: {
       by: restore,
