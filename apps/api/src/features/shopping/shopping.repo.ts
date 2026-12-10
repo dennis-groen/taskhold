@@ -519,7 +519,8 @@ export async function saveAisleChoice(
     .values(values)
     .onConflictDoUpdate({
       target: [shoppingAisleChoice.householdId, shoppingAisleChoice.name],
-      set: { aisle: values.aisle, updatedAt: Temporal.Now.instant() },
+      // The database's clock, as for a new row, so trimming compares like with like
+      set: { aisle: values.aisle, updatedAt: sql`now()` },
       setWhere: sql`${shoppingAisleChoice.aisle} <> excluded.aisle`,
     })
     .returning({ name: shoppingAisleChoice.name });

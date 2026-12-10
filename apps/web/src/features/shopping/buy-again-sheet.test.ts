@@ -27,6 +27,7 @@ vi.mock("./shopping.api.ts", () => ({
   deleteList: vi.fn(),
   clearCheckedItems: vi.fn(),
   fetchHistory: vi.fn(),
+  fetchAisles: vi.fn(),
   fetchList: vi.fn(),
   fetchLists: vi.fn(),
 }));

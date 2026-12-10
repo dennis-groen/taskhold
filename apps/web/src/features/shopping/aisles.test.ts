@@ -10,6 +10,16 @@ describe("which aisle an item goes in", () => {
     expect(aisles.of("Oat Milks")).toBe("Pantry");
     expect(aisles.of("Milk")).toBe("Dairy & Eggs");
   });
+
+  it("leaves it to the name when the household's aisle is one this version doesn't have", () => {
+    // From a newer app, or saved before an aisle was renamed
+    const choices = JSON.parse('[{ "name": "milk", "aisle": "Deli" }]') as {
+      name: string;
+      aisle: "Pantry";
+    }[];
+
+    expect(aislesFor(choices, ["Bakery"]).of("Milk")).toBe("Dairy & Eggs");
+  });
 });
 
 describe("a list's walking order", () => {

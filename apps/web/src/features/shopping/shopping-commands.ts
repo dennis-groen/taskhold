@@ -108,8 +108,9 @@ export function listCommands(
  * already; the aisle its name points to is saved as no choice at all, so the name decides again.
  */
 function moveToAisle(queryClient: QueryClient, name: string, aisle: Category): void {
+  // Without the household's choices on the device it can't tell where the item is, so it sends
   const choices = queryClient.getQueryData(aislesQuery().queryKey);
-  if (aislesFor(choices, null).of(name) === aisle) return;
+  if (choices && aislesFor(choices, null).of(name) === aisle) return;
   startChange(
     queryClient,
     shoppingChanges.moveToAisle,

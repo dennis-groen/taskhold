@@ -215,6 +215,16 @@ describe("moving an item to another aisle", () => {
     });
   });
 
+  it("is still sent before the household's moves have loaded, without an Undo that could lose one", async () => {
+    const queryClient = appClient();
+    listCommands(queryClient, "list", me).edit(milk, { ...milk, aisle: "Pantry" });
+
+    expect(offerUndo).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(api.setAisle).toHaveBeenCalledExactlyOnceWith("milk", "Pantry"), {
+      interval: 1,
+    });
+  });
+
   it("sends nothing when it's in that aisle already", async () => {
     const queryClient = appClient();
     queryClient.setQueryData(aislesQuery().queryKey, []);

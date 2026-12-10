@@ -24,8 +24,9 @@ import { AislePicker } from "./AislePicker.tsx";
 
 /**
  * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard), the
- * aisle it goes in (for that name on every list), or take it off the list. Saving closes the sheet straight away; the change shows on the list
- * at once and is sent like a tick, so it works without signal too.
+ * aisle it goes in (for that name on every list), or take it off the list. Saving closes the sheet
+ * straight away; the change shows on the list at once and is sent like a tick, so it works without
+ * signal too.
  */
 export function EditItemSheet({
   item,

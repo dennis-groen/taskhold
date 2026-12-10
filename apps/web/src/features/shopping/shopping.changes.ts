@@ -312,11 +312,12 @@ export const shoppingChanges = {
     ...aisleChange,
     undo: {
       by: placeAisle,
-      vars: ({ name, label }, before) => ({
-        name,
-        label,
-        aisle: before?.find((choice) => choice.name === name)?.aisle ?? null,
-      }),
+      // Without the household's choices on the device, what it was isn't known: no Undo, rather
+      // than one that would throw away a move made earlier
+      vars: ({ name, label }, before) =>
+        before
+          ? { name, label, aisle: before.find((choice) => choice.name === name)?.aisle ?? null }
+          : null,
     },
   }),
 

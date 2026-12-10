@@ -1,9 +1,13 @@
 // Which aisle an item goes in, and the order a list's aisles come in. An item's name decides its
 // aisle (categories.ts) unless the household moved it, which holds for that name on every list. A
 // list keeps the usual supermarket order unless someone sorted it to match their shop.
+import type { QueryClient } from "@tanstack/react-query";
+import { isAisle } from "@taskhold/api/shopping-aisles";
+
 import { CATEGORIES, categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
 import type { AisleChoice } from "./shopping.api.ts";
+import { aislesQuery } from "./shopping.queries.ts";
 
 export type Aisles = {
   /** The aisle an item with this name goes in */
@@ -20,11 +24,22 @@ export function aislesFor(
   choices: readonly AisleChoice[] | undefined,
   order: readonly Category[] | null | undefined,
 ): Aisles {
-  const moved = new Map(choices?.map(({ name, aisle }) => [name, aisle]));
+  // An aisle this version doesn't have (added or renamed since) is left to the name to decide
+  const moved = new Map(
+    choices?.flatMap(({ name, aisle }) => (isAisle(aisle) ? [[name, aisle] as const] : [])),
+  );
   return {
     of: moved.size === 0 ? categorize : (name) => moved.get(itemKey(name)) ?? categorize(name),
     order: walkingOrder(order),
   };
+}
+
+/** aislesFor with the household's moved items as the device has them, for code outside React */
+export function cachedAisles(
+  queryClient: QueryClient,
+  order: readonly Category[] | null | undefined,
+): Aisles {
+  return aislesFor(queryClient.getQueryData(aislesQuery().queryKey), order);
 }
 
 /**
@@ -32,8 +47,8 @@ export function aislesFor(
  * older app) go back where the usual order has them: after the aisle that comes before them there.
  */
 export function walkingOrder(order: readonly Category[] | null | undefined): readonly Category[] {
-  if (!order || order.length === 0) return CATEGORIES;
-  const walked: Category[] = [...new Set(order)];
+  const walked: Category[] = [...new Set(order?.filter((aisle) => isAisle(aisle)))];
+  if (walked.length === 0) return CATEGORIES;
   CATEGORIES.forEach((aisle, index) => {
     if (walked.includes(aisle)) return;
     const before = index === 0 ? -1 : walked.indexOf(CATEGORIES[index - 1] ?? aisle);

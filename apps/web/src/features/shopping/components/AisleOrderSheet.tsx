@@ -32,21 +32,24 @@ export function AisleOrderSheet({
   waiting: ReadonlyMap<Category, number>;
   onSave: (order: readonly Category[]) => void;
 }) {
+  // A fresh form each time it opens, so it starts from the list's order. Kept while it slides
+  // away, so it doesn't go blank on the way out.
+  const [opened, setOpened] = useState({ open, times: 0 });
+  if (opened.open !== open) setOpened({ open, times: opened.times + (open ? 1 : 0) });
+
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <SheetContent className="max-h-[94dvh]">
-        {/* Mounted only while open, so it starts from the list's order each time */}
-        {open && (
-          <OrderForm
-            listName={listName}
-            order={order}
-            waiting={waiting}
-            onSave={(next) => {
-              onSave(next);
-              onOpenChange(false);
-            }}
-          />
-        )}
+        <OrderForm
+          key={opened.times}
+          listName={listName}
+          order={order}
+          waiting={waiting}
+          onSave={(next) => {
+            onSave(next);
+            onOpenChange(false);
+          }}
+        />
       </SheetContent>
     </Drawer>
   );
