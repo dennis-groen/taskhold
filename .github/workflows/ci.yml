@@ -2,8 +2,8 @@
 # app in a browser, builds the Docker image and drives it in one, then deploys main to production
 # through Coolify once all four pass.
 # Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
-# image it tested to GHCR, and Coolify runs that image instead of building its own
-# (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
+# image it tested to GHCR, and Coolify pulls that image (Dockerfile.prebuilt) instead of building
+# the app again (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
 #
 # The four jobs run side by side and none waits on another, so a run takes as long as the slowest
 # (the image, about 75s). Each one does its waiting in the background: Postgres and the image
@@ -219,8 +219,8 @@ jobs:
           CI: true
           E2E_BASE_URL: http://localhost:3000
 
-      # The image that just passed, under its commit. The deploy job tags it `production`, which
-      # Coolify pulls, so the server never builds and runs exactly what was tested.
+      # The image that just passed, under its commit. Coolify's Dockerfile.prebuilt pulls it by that
+      # commit, so the server never builds and runs exactly what was tested.
       - name: Push the image
         if: steps.scope.outputs.app == 'true' && env.PUSH_IMAGE == 'true'
         env:
@@ -252,10 +252,6 @@ jobs:
       github.repository == 'dennis-groen/taskhold'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      # Moves the `production` tag to this commit's image
-      packages: write
     # One deploy at a time; a newer one waits instead of cancelling a deploy halfway
     concurrency:
       group: deploy-production
@@ -265,7 +261,6 @@ jobs:
       # token with the Deploy and Read permissions. See docs/operations.md, "Deploying".
       COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
       COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
-      IMAGE: ghcr.io/${{ github.repository }}
     steps:
       # Coolify builds the head of main, not this exact commit. If main moved on while CI ran,
       # deploying now would ship commits whose CI hasn't passed; their own run deploys them instead.
@@ -281,17 +276,6 @@ jobs:
             echo "::notice::main moved on to $head; that commit's run will deploy it."
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
-
-      # Copies the tag on the registry, without pulling the image. Earlier production images keep
-      # their sha- tags: to roll back, point `production` at one and redeploy.
-      - name: Tag the image for production
-        if: steps.head.outputs.current == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker buildx imagetools create --tag "$IMAGE:production" "$IMAGE:sha-$GITHUB_SHA"
 
       - name: Deploy and wait for Coolify
         if: steps.head.outputs.current == 'true'
