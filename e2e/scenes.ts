@@ -1,0 +1,29 @@
+// Scenes for `pnpm screenshots --scene <name>`: each sets up what a path alone can't reach (a trip
+// under way, a housemate's change arriving, a sheet open) through the app and the demo's real API,
+// and says when to capture. A scene is a file in e2e/scenes, listed in SCENES below by name.
+import type { Page } from "@playwright/test";
+
+import { shoppingTrip } from "./scenes/shopping-trip.ts";
+
+export type SceneContext = {
+  /** The first list's path in the demo household, as the overview orders lists */
+  firstList: string | null;
+  /**
+   * Has a demo housemate (Noor) do something on the shopping list, as the demo banner's button
+   * does: tick something off, or with "add", add something to the list you're out shopping for
+   */
+  housemate: (does?: "add") => Promise<{ action: string; item: string }>;
+  /**
+   * Captures the page as it is now, without moving or reloading it: a screenshot in light and
+   * dark named `<scene>-<name>`, or with --tap-targets, a measure of its controls
+   */
+  shot: (name: string) => Promise<void>;
+};
+
+/** Signed in to a fresh demo household on a phone (or desktop with --desktop), on the overview */
+export type Scene = (page: Page, context: SceneContext) => Promise<void>;
+
+/** Every scene, by the name --scene takes; `pnpm screenshots --tap-targets` plays them all */
+export const SCENES: Record<string, Scene> = {
+  "shopping-trip": shoppingTrip,
+};

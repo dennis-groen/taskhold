@@ -1,4 +1,14 @@
-// The feature's contract: the shapes returned to clients
+// The feature's contract: request input and the shapes returned to clients
+import { z } from "zod";
+
+/**
+ * What the visitor asks a housemate to do (POST /api/demo/housemate). Without `does`, they tick
+ * something off, or add something when everything's ticked; `does=add` has them add something
+ * whatever is left, so "added since you left" can be seen on a trip (`pnpm screenshots --scene`).
+ * A query rather than a body, so apps that send no body keep working.
+ */
+export const housemateQuery = z.object({ does: z.enum(["add"]).optional() });
+export type HousemateRequest = z.infer<typeof housemateQuery>;
 
 /** What the app needs to know about the demo, on GET /api/viewer */
 export type DemoStatus = {

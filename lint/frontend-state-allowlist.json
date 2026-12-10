@@ -1,5 +1,16 @@
 [
   {
+    "file": "apps/web/src/components/ConnectionStatus.tsx",
+    "maxModuleState": 1,
+    "reason": "Pre-existing offlineSince kept at module level so the offline row's timing survives remounts; move it into connection-row.ts."
+  },
+  {
+    "file": "apps/web/src/components/NewVersionSwitch.tsx",
+    "maxCarried": 3,
+    "maxModuleState": 2,
+    "reason": "Pre-existing switch-on-return flags (takenOverElsewhere, switching, reloaded); move them into new-version.ts with tests."
+  },
+  {
     "file": "apps/web/src/features/chores/components/ChoreForm.tsx",
     "maxUseState": 8,
     "reason": "Pre-existing form field states (title, cadence, due date, repeat kind/unit/days); shrink as form state consolidates."
@@ -28,5 +39,15 @@
     "file": "apps/web/src/features/shopping/components/ShopDock.tsx",
     "maxUseState": 5,
     "reason": "Pre-existing quick-add input, restock sheet, and clash confirmation states; shrink when consolidated."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShoppingTripBar.tsx",
+    "maxModuleState": 1,
+    "reason": "Pre-existing lastShown for the New since you left link; move the cycling into shopping-trip.ts with tests."
+  },
+  {
+    "file": "apps/web/src/lib/use-wake-lock.ts",
+    "maxCarried": 3,
+    "reason": "Pre-existing requesting, sentinel and stopped guards, where code review found three bugs; move them into a plain tested module."
   }
 ]

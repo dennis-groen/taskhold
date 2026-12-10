@@ -449,6 +449,9 @@ describe("repository invariants", () => {
       maxUseState: typeof ruleOpts.maxUseState === "number" ? ruleOpts.maxUseState : 4,
       maxStatefulEffects:
         typeof ruleOpts.maxStatefulEffects === "number" ? ruleOpts.maxStatefulEffects : 1,
+      maxCarried: typeof ruleOpts.maxCarried === "number" ? ruleOpts.maxCarried : 1,
+      // Module-level state that functions change has no default allowance
+      maxModuleState: 0,
     };
 
     const seen = new Set<string>();
@@ -467,13 +470,21 @@ describe("repository invariants", () => {
   });
 });
 
+/** The ceilings an entry in lint/frontend-state-allowlist.json can raise (lint/frontend-state.js) */
+const FRONTEND_STATE_CAPS = [
+  "maxUseState",
+  "maxStatefulEffects",
+  "maxCarried",
+  "maxModuleState",
+] as const;
+
 function invalidCap(value: unknown, minExclusive: number): boolean {
   return typeof value !== "number" || !Number.isInteger(value) || value <= minExclusive;
 }
 
 function frontendStateEntryProblems(
   entry: unknown,
-  defaults: { maxUseState: number; maxStatefulEffects: number },
+  defaults: Record<(typeof FRONTEND_STATE_CAPS)[number], number>,
   seen: Set<string>,
   files: string[],
 ): string[] {
@@ -486,21 +497,15 @@ function frontendStateEntryProblems(
   seen.add(entry.file);
   files.push(entry.file);
 
-  if (entry.maxUseState === undefined && entry.maxStatefulEffects === undefined) {
-    problems.push(`${entry.file}: must specify maxUseState or maxStatefulEffects`);
+  if (FRONTEND_STATE_CAPS.every((cap) => entry[cap] === undefined)) {
+    problems.push(`${entry.file}: must specify one of ${FRONTEND_STATE_CAPS.join(", ")}`);
   }
-  if (entry.maxUseState !== undefined && invalidCap(entry.maxUseState, defaults.maxUseState)) {
-    problems.push(
-      `${entry.file}: maxUseState must be an integer > ${defaults.maxUseState} (remove if at or below the default)`,
-    );
-  }
-  if (
-    entry.maxStatefulEffects !== undefined &&
-    invalidCap(entry.maxStatefulEffects, defaults.maxStatefulEffects)
-  ) {
-    problems.push(
-      `${entry.file}: maxStatefulEffects must be an integer > ${defaults.maxStatefulEffects} (remove if at or below the default)`,
-    );
+  for (const cap of FRONTEND_STATE_CAPS) {
+    if (entry[cap] !== undefined && invalidCap(entry[cap], defaults[cap])) {
+      problems.push(
+        `${entry.file}: ${cap} must be an integer > ${defaults[cap]} (remove if at or below the default)`,
+      );
+    }
   }
   if (!existsSync(path.join(ROOT, entry.file))) {
     problems.push(`${entry.file}: file no longer exists`);

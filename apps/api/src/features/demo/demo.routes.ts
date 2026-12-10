@@ -2,10 +2,12 @@ import { Hono } from "hono";
 
 import { withClientIp } from "../../lib/connection.ts";
 import { requireSameOrigin } from "../../lib/same-origin.ts";
+import { validate } from "../../lib/validation.ts";
 import { requireAuth } from "../auth/auth.middleware.ts";
 import { getSession } from "../auth/auth.service.ts";
 import { auth } from "../auth/auth.ts";
 import { limitDemoWrites } from "./demo.middleware.ts";
+import { housemateQuery } from "./demo.schema.ts";
 import * as demoService from "./demo.service.ts";
 
 export const demoRoutes = new Hono()
@@ -29,6 +31,12 @@ export const demoRoutes = new Hono()
     return c.body(null, 204);
   })
   // Ending a demo is never refused, so it takes nothing from the budget; a housemate's turn does
-  .post("/housemate", requireSameOrigin, requireAuth, limitDemoWrites, async (c) => {
-    return c.json(await demoService.housemateActs(c.get("user").id), 200);
-  });
+  .post(
+    "/housemate",
+    requireSameOrigin,
+    requireAuth,
+    limitDemoWrites,
+    validate("query", housemateQuery),
+    async (c) =>
+      c.json(await demoService.housemateActs(c.get("user").id, c.req.valid("query")), 200),
+  );
