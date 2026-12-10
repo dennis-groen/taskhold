@@ -17,21 +17,14 @@ import { useSettlingItems } from "@/lib/use-settling-items.ts";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
-import type { Category } from "../categories.ts";
+import { useCategoryFolds } from "../category-folds.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
   useBuyAgainHistoryCount,
   usePendingToggleIds,
   useShoppingList,
 } from "../shopping.hooks.ts";
-import {
-  byCategory,
-  groupItems,
-  namesOf,
-  reconcileFolds,
-  sameCategories,
-  type FoldState,
-} from "../shopping-items.ts";
+import { byCategory, groupItems, namesOf } from "../shopping-items.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { CategorySection } from "./CategorySection.tsx";
@@ -223,64 +216,6 @@ function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
   return {
     open: itemCount === 0 || state.open,
     dismiss: () => setState({ listId, open: false }),
-  };
-}
-
-/**
- * Which aisle cards are folded. A card whose items are all ticked folds once the list is quiet (no
- * tick still settling); tapping its header opens it for a peek, and again folds it.
- */
-function useCategoryFolds(
-  listId: string,
-  sections: { category: Category | null; items: ShoppingItem[] }[],
-  quiet: boolean,
-) {
-  const allDone = new Set<Category>(
-    sections.flatMap(({ category, items }) =>
-      category !== null && items.length > 0 && items.every((item) => item.checked)
-        ? [category]
-        : [],
-    ),
-  );
-  // Seeded from `allDone` so a list opened with finished aisles starts folded with no flash.
-  const [tracking, setTracking] = useState<{ listId: string; state: FoldState }>(() => ({
-    listId,
-    state: { folded: allDone, peeked: new Set() },
-  }));
-  const current: FoldState =
-    tracking.listId === listId ? tracking.state : { folded: allDone, peeked: new Set<Category>() };
-  const next = reconcileFolds(current, allDone, quiet);
-  if (
-    tracking.listId !== listId ||
-    !sameCategories(current.folded, next.folded) ||
-    !sameCategories(current.peeked, next.peeked)
-  ) {
-    setTracking({ listId, state: next });
-  }
-
-  function toggle(category: Category) {
-    setTracking((prev) => {
-      const base = prev.listId === listId ? prev.state : next;
-      const folded = new Set(base.folded);
-      const peeked = new Set(base.peeked);
-      if (folded.has(category)) {
-        folded.delete(category);
-        peeked.add(category);
-      } else {
-        peeked.delete(category);
-        if (allDone.has(category)) folded.add(category);
-      }
-      return { listId, state: { folded, peeked } };
-    });
-  }
-
-  const isFolded = (category: Category | null) => category !== null && next.folded.has(category);
-  return {
-    isFolded,
-    canFold: (category: Category | null) =>
-      category !== null &&
-      (isFolded(category) || (allDone.has(category) && next.peeked.has(category))),
-    toggle,
   };
 }
 

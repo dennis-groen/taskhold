@@ -28,10 +28,5 @@
     "file": "apps/web/src/features/shopping/components/ShopDock.tsx",
     "maxUseState": 5,
     "reason": "Pre-existing quick-add input, restock sheet, and clash confirmation states; shrink when consolidated."
-  },
-  {
-    "file": "apps/web/src/features/shopping/components/ShoppingListPage.tsx",
-    "maxUseState": 5,
-    "reason": "Pre-existing sheet, edit target, and folded-aisle tracking states; shrink when consolidated."
   }
 ]
