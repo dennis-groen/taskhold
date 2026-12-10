@@ -1451,7 +1451,7 @@ index cb400aa..6363ce9 100644
  };
 diff --git a/e2e/scenes/aisle-scroll.ts b/e2e/scenes/aisle-scroll.ts
 new file mode 100644
-index 0000000..7103867
+index 0000000..81ba78c
 --- /dev/null
 +++ b/e2e/scenes/aisle-scroll.ts
 @@ -0,0 +1,85 @@
@@ -1469,7 +1469,7 @@ index 0000000..7103867
 +  await page.getByRole("main").waitFor();
 +  // A longer list, so a middle aisle can be scrolled up to the header
 +  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
-+  for (const name of ["rice", "lentils", "crisps", "biscuits", "bin bags", "shampoo"]) {
++  for (const name of ["Rice", "Lentils", "Crisps", "Biscuits", "Bin bags", "Shampoo"]) {
 +    await field.fill(name);
 +    await field.press("Enter");
 +  }
@@ -1496,14 +1496,14 @@ index 0000000..7103867
 +  await page.setViewportSize({ width: 1280, height: 800 });
 +  await pinDairy(page);
 +  // No shot here: --tap-targets measures shots, and its 44px rule is for phones (a desktop's
-+  // sidebar links are mouse targets). `pnpm screenshots --desktop --scene aisle-scroll` shows it.
++  // sidebar links are mouse targets).
 +  await expectPinned(page, true);
 +
 +  // Landscape, big text or zoom: too little height to give any to a pinned label
 +  await page.setViewportSize({ width: phone.width, height: 480 });
 +  await pinDairy(page);
 +  await expectPinned(page, false);
-+  await shot("short", { viewport: true });
++  await shot("short-left", { viewport: true });
 +  await page.setViewportSize(phone);
 +};
 +

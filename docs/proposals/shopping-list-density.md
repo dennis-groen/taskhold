@@ -46,8 +46,8 @@ All items still to get sit on **one card** (`rounded-[20px] bg-card shadow-card`
 - **Sticky:** `position: sticky` right under the list's compact header, so while you scroll through Dairy & Eggs its label stays pinned until Pantry's label takes its place. The header measures its own bottom edge (a `ResizeObserver` in `CompactHeader` writes `--compact-header-bottom` on `<html>`, through the CSSOM, which the CSP allows), so safe areas, text size, the `lg:` layout and a header without its meta row all just work; nothing copies its height by hand.
 - **Where it meets the header:** the label pins to the header's bottom edge. The header's rounded bottom corners show what scrolls beneath them, as on every page with a compact header today; the label's band doesn't reach into them.
 - `min-h-8 py-1.5` and wrapping text, so large text and text-spacing overrides grow the label rather than clipping it.
-- **Short viewports** (landscape, big text, 200% zoom; `max-height: 500px`): labels don't stick, so header, label and dock don't eat the screen ([480px tall](shopping-list-density/after-aisle-scroll-short.light.png)).
-- **Desktop (`lg:`):** the header floats 1rem down and the label pins under it there ([1280px wide](shopping-list-density/after-aisle-scroll-scrolled-desktop.light.png)).
+- **Short viewports** (landscape, big text, 200% zoom; `max-height: 500px`): labels don't stick, so header, label and dock don't eat the screen ([480px tall, left-handed](shopping-list-density/after-aisle-scroll-short-left.light.png)).
+- **Desktop (`lg:`):** the header floats 1rem down and the label pins under it there ([1280px wide, left-handed](shopping-list-density/after-aisle-scroll-scrolled-desktop-left.light.png)).
 - **No area colour in the band**, on purpose: the slab above, the ticks and the dock carry basil; the labels stay neutral so the list reads calm (PRODUCT.md: calm over loud).
 - **One aisle, or none recognised:** no labels at all; the header names the list.
 
@@ -197,6 +197,7 @@ Four reviewers, each reading this document, the screenshots and the prototype th
 | 1     | 7          | 7             | 7             | 6.5         |
 | 2     | 8.5        | 8.5           | 8.5           | 8           |
 | 3     | 9          | 8.5           | 9             | 8.5         |
+| 4     | **9**      | **9**         | **9**         | **9**       |
 
 **Round 1 → 2, what changed:**
 
@@ -229,3 +230,10 @@ Four reviewers, each reading this document, the screenshots and the prototype th
 - The same announcement twice in a row is said twice (Accessibility).
 - The VoiceOver and TalkBack pass is a stated merge gate for stage 2; the area-colour suggestion declined, with the reason (Accessibility, Visual).
 - Screenshots palette-compressed, 9MB → 3.5MB.
+
+**Round 4: every reviewer at 9/10, no must-haves left.** Polish done after it: the scenes add capitalised items, and the left-handed desktop and short-viewport shots say so in their names. Left for stage 2 and after, from the reviewers' nice-to-haves:
+
+- The VoiceOver and TalkBack pass (a merge gate), and a by-hand check on an iPhone that momentum scrolling doesn't make folds feel stuck and the scroll-back doesn't flicker.
+- `--focus-rings` failing when a sticky or fixed layer covers the focused element.
+- Removing the `PROTOTYPE` markers; landing the three stages as separate PRs.
+- At `lg`, the floating compact header is rounded on all four corners, so a row hairline shows above it and a pinned band meets its rounded bottom with square ends. That's how the header already behaves with any content, not new here, but worth a follow-up.
