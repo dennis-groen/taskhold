@@ -160,7 +160,7 @@ jobs:
             # The Sentry token as a build secret: build arguments can be recorded with the image
             secret=()
             if [ -n "$SENTRY_AUTH_TOKEN" ]; then
-              secret=(--secret id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN)
+              secret=(--secret "id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN")
             fi
             docker build -t taskhold:ci \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
