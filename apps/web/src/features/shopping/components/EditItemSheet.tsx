@@ -229,12 +229,15 @@ function EditItemForm({
 }
 
 /** What a picked aisle will do once saved, or that the household already moved the item */
-function aisleNote(name: string, picked: Category | null, now: Category): string | null {
-  const usual = categorize(name);
-  if (picked === null || picked === now) {
+function aisleNote(name: string, picked: Category | null, current: Category): string | null {
+  // Aisle names stay on one line: "Dairy & Eggs" never breaks after "Dairy"
+  const [usual, now, chosen] = [categorize(name), current, picked].map(
+    (aisle) => aisle?.replaceAll(" ", "\u00a0") ?? null,
+  );
+  if (chosen === null || chosen === now) {
     return now === usual ? null : `Your household moved ${name} here. It usually goes in ${usual}.`;
   }
-  return picked === usual
+  return chosen === usual
     ? `${name} goes back to ${usual}, its usual aisle, on every list, for everyone.`
-    : `${name} goes in ${picked} on every list from now on, for everyone.`;
+    : `${name} goes in ${chosen} on every list from now on, for everyone.`;
 }
