@@ -118,18 +118,27 @@ function MyTrip({
   );
 }
 
+/** The New row the link brought into view last, so the next tap moves on from it */
+let lastShown: HTMLElement | null = null;
+/** Each row's pending end of its glow, so a quick second tap's glow isn't cut short */
+const glowEnds = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
 /**
- * Brings the next item marked New into view: the first one below the middle of the screen, or back
- * to the first. It glows for a moment, so the eye finds it.
+ * Brings the next item marked New into view, in list order, back to the first after the last. It
+ * glows for a moment, so the eye finds it.
  */
 function showNextNew() {
   const rows = [...document.querySelectorAll<HTMLElement>("li[data-new]")];
-  const middle = window.innerHeight / 2;
-  const row =
-    rows.find((candidate) => candidate.getBoundingClientRect().top > middle + 1) ?? rows[0];
+  const after = lastShown ? rows.indexOf(lastShown) : -1;
+  const row = rows[after + 1] ?? rows[0];
   if (!row) return;
+  lastShown = row;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   row.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  clearTimeout(glowEnds.get(row));
   row.dataset.flash = "";
-  setTimeout(() => delete row.dataset.flash, 1_200);
+  glowEnds.set(
+    row,
+    setTimeout(() => delete row.dataset.flash, 1_200),
+  );
 }

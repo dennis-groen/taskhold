@@ -166,6 +166,6 @@ function whoDidIt(
     return { tickedBy, addedBy: null, byline };
   }
   const added = addedByOther(item, viewerId);
-  const byline = isNew ? `New since you left${added ? `, ${added.toLowerCase()}` : ""}` : added;
+  const byline = isNew ? ["New since you left", added].filter(Boolean).join(". ") : added;
   return { tickedBy: null, addedBy: added ? item.addedBy : null, byline };
 }

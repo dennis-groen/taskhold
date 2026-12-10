@@ -139,11 +139,17 @@ describe("clearing ticked items", () => {
     );
   });
 
-  it("ends the viewer's own trip on screen, as the API does", () => {
+  it("ends the viewer's own trip on screen, as the API does, and says so", () => {
     const queryClient = appClient(undefined, tripBy(me));
     listCommands(queryClient, "list", me).clearChecked();
 
     expect(shownTrip(queryClient)).toBeNull();
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Cleared 2 ticked items · trip ended");
+  });
+
+  it("says Done shopping when the trip's clear leaves nothing to get", () => {
+    listCommands(appClient([milk, eggs], tripBy(me)), "list", me).clearChecked();
+
     expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Done shopping · cleared 2 ticked items");
   });
 

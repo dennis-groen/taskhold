@@ -12,10 +12,15 @@ export function useWakeLock(active: boolean): boolean {
   useEffect(() => {
     if (!active || !("wakeLock" in navigator)) return;
     let sentinel: WakeLockSentinel | null = null;
+    // A request still on its way, so coming back to the page meanwhile doesn't ask for a second
+    // lock that cleanup would never release
+    let requesting = false;
     let stopped = false;
 
     async function acquire() {
-      if (document.visibilityState !== "visible" || (sentinel && !sentinel.released)) return;
+      if (document.visibilityState !== "visible" || requesting) return;
+      if (sentinel && !sentinel.released) return;
+      requesting = true;
       try {
         const next = await navigator.wakeLock.request("screen");
         if (stopped) {
@@ -24,10 +29,16 @@ export function useWakeLock(active: boolean): boolean {
         }
         sentinel = next;
         setHeld(true);
-        next.addEventListener("release", () => setHeld(false), { once: true });
+        // Only the current lock's release counts: one from an earlier run, let go late, mustn't
+        // hide the newer one
+        next.addEventListener("release", () => !stopped && sentinel === next && setHeld(false), {
+          once: true,
+        });
       } catch {
         // Refused (battery saver, or the page lost focus on the way): the screen just locks as usual
         setHeld(false);
+      } finally {
+        requesting = false;
       }
     }
 
