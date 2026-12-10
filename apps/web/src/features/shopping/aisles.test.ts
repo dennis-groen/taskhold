@@ -13,10 +13,7 @@ describe("which aisle an item goes in", () => {
 
   it("leaves it to the name when the household's aisle is one this version doesn't have", () => {
     // From a newer app, or saved before an aisle was renamed
-    const choices = JSON.parse('[{ "name": "milk", "aisle": "Deli" }]') as {
-      name: string;
-      aisle: "Pantry";
-    }[];
+    const choices = [{ name: "milk", aisle: "Deli" }];
 
     expect(aislesFor(choices, ["Bakery"]).of("Milk")).toBe("Dairy & Eggs");
   });

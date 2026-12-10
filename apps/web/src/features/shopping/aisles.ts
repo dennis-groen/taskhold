@@ -6,7 +6,6 @@ import { isAisle } from "@taskhold/api/shopping-aisles";
 
 import { CATEGORIES, categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
-import type { AisleChoice } from "./shopping.api.ts";
 import { aislesQuery } from "./shopping.queries.ts";
 
 export type Aisles = {
@@ -21,7 +20,8 @@ export const USUAL_AISLES: Aisles = { of: categorize, order: CATEGORIES };
 
 /** The household's moved items and a list's own order, put together */
 export function aislesFor(
-  choices: readonly AisleChoice[] | undefined,
+  // Plain strings: one from a newer app, or saved before an aisle was renamed, is checked here
+  choices: readonly { name: string; aisle: string }[] | undefined,
   order: readonly Category[] | null | undefined,
 ): Aisles {
   // An aisle this version doesn't have (added or renamed since) is left to the name to decide
