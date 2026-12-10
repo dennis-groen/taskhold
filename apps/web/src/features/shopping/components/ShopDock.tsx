@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { categorize } from "../categories.ts";
 import { parseEntry, type Entry } from "../item-entry.ts";
 import { nextAmount, type Clash, type ClashChoice, type Outcome } from "../list-entry.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useListEntry } from "../list-entry.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
+  useAisles,
   useBuyAgainFor,
   useBuyAgainHistoryCount,
   useManageLists,
@@ -294,6 +294,7 @@ const CARD =
 
 /** How what's typed will be read: "Adds Oat milk · 2 to Dairy & Eggs" */
 function Preview({ entry }: { entry: Entry }) {
+  const aisles = useAisles();
   return (
     <p
       aria-live="polite"
@@ -305,7 +306,7 @@ function Preview({ entry }: { entry: Entry }) {
           · <Tag>{entry.quantity}</Tag>
         </>
       )}
-      to <Tag>{categorize(entry.name)}</Tag>
+      to <Tag>{aisles.of(entry.name)}</Tag>
     </p>
   );
 }

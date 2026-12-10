@@ -1,23 +1,14 @@
 // Sorts shopping items into supermarket categories by their name, using the word list in
 // grocery-words.ts. Works out the category each time, so nothing is stored and it works offline.
+// A household can move an item to another aisle, and a list can have its own aisle order: aisles.ts.
+import { AISLES, type Aisle } from "@taskhold/api/shopping-aisles";
+
 import { GROCERY_WORDS } from "./grocery-words.ts";
 
 /** In the order you'd walk past them in a typical supermarket */
-export const CATEGORIES = [
-  "Produce",
-  "Bakery",
-  "Meat & Fish",
-  "Dairy & Eggs",
-  "Pantry",
-  "Frozen",
-  "Snacks & Sweets",
-  "Drinks",
-  "Household",
-  "Personal care",
-  "Other",
-] as const;
+export const CATEGORIES = AISLES;
 
-export type Category = (typeof CATEGORIES)[number];
+export type Category = Aisle;
 
 // Words that put an item in a category whatever else its name says
 const OVERRIDES = new Map<string, Category>([

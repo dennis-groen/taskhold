@@ -9,6 +9,7 @@ import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import * as remindersService from "../reminders/reminders.service.ts";
 import { buildPurchasePairs } from "./purchase-pairs.ts";
+import { isAisle, type Aisle } from "./shopping-aisles.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
 import {
   itemIdTaken,
@@ -21,6 +22,7 @@ import {
 } from "./shopping.errors.ts";
 import type {
   AddItemInput,
+  AisleChoice,
   BoughtItem,
   CreateListInput,
   ShoppingItem,
@@ -33,6 +35,8 @@ import type {
 // Far above what a household uses; they keep one account from filling the shared database
 const MAX_LISTS = 50;
 const MAX_ITEMS_PER_LIST = 500;
+// Items moved to another aisle that a household keeps; the oldest go first past this
+const MAX_AISLE_CHOICES = 1000;
 
 // A trip nobody ends stops showing after this long
 const TRIP_LASTS = Temporal.Duration.from({ hours: 2 });
@@ -67,7 +71,7 @@ export function createList(userId: string, input: CreateListInput): Promise<Shop
       return loadList(row, tx);
     }
     scope.changed();
-    return { id: row.id, name: row.name, items: [], trip: null };
+    return { id: row.id, name: row.name, items: [], trip: null, aisleOrder: null };
   });
 }
 
@@ -85,6 +89,53 @@ export async function renameList(userId: string, listId: string, name: string): 
     const ref = { householdId: scope.householdId, listId };
     if (!(await shoppingRepo.renameList(ref, name, scope.tx))) throw listNotFound();
     scope.changed();
+  });
+}
+
+/** Puts the list's aisles in the order its shop has them; null goes back to the usual order */
+export async function setAisleOrder(
+  userId: string,
+  listId: string,
+  order: Aisle[] | null,
+): Promise<void> {
+  annotate("shopping", { list_id: listId });
+  await writeShopping(userId, async (scope) => {
+    const ref = { householdId: scope.householdId, listId };
+    if (!(await shoppingRepo.setAisleOrder(ref, order, scope.tx))) throw listNotFound();
+    scope.changed();
+  });
+}
+
+/**
+ * Every item the household keeps in another aisle than its name suggests. The app sorts by them
+ * itself, on every list, offline too.
+ */
+export async function getAisleChoices(userId: string): Promise<AisleChoice[]> {
+  const household = await householdsService.getMembershipOf(userId);
+  const rows = await shoppingRepo.findAisleChoices(household.id);
+  return rows.flatMap(({ name, aisle }) => (isAisle(aisle) ? [{ name, aisle }] : []));
+}
+
+/**
+ * Keeps an item, by name, in `aisle` on all the household's lists; null lets its name decide again.
+ * Sending the same twice changes nothing the second time.
+ */
+export async function setAisleChoice(
+  userId: string,
+  input: { name: string; aisle: Aisle | null },
+): Promise<void> {
+  annotate("shopping", { aisle: input.aisle });
+  await writeShopping(userId, async (scope) => {
+    const { householdId, tx } = scope;
+    const ref = { householdId, name: input.name };
+    if (input.aisle === null) {
+      if (await shoppingRepo.deleteAisleChoice(ref, tx)) scope.changed();
+      return;
+    }
+    if (await shoppingRepo.saveAisleChoice({ ...ref, aisle: input.aisle }, tx)) {
+      await shoppingRepo.trimAisleChoices(householdId, MAX_AISLE_CHOICES, tx);
+      scope.changed();
+    }
   });
 }
 
@@ -359,10 +410,7 @@ async function findListIn(scope: HouseholdScope, listId: string) {
 }
 
 /** A list with its items and the trip running for it, if any */
-async function loadList(
-  list: { id: string; name: string },
-  executor?: Executor,
-): Promise<ShoppingList> {
+async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Promise<ShoppingList> {
   const items = await shoppingRepo.findItems(list.id, executor);
   const trip = await shoppingRepo.findRunningTrip(
     list.id,
@@ -370,7 +418,9 @@ async function loadList(
     executor,
   );
   annotate("shopping", { item_count: items.length });
-  return { id: list.id, name: list.name, items: items.map(toItem), trip };
+  // An aisle renamed since the order was saved drops out, and the app puts it back in its usual place
+  const aisleOrder = list.aisleOrder?.filter(isAisle) ?? null;
+  return { id: list.id, name: list.name, items: items.map(toItem), trip, aisleOrder };
 }
 
 function firstName(name: string | undefined): string {

@@ -3,7 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { errorCode } from "@/lib/api.ts";
 import { isLive } from "@/lib/live-updates.ts";
 
-import { fetchHistory, fetchList, fetchLists } from "./shopping.api.ts";
+import { fetchAisles, fetchHistory, fetchList, fetchLists } from "./shopping.api.ts";
 
 // Everything under ["shopping"] is refetched after a change, so counts on the dashboard stay right
 export const shoppingKeys = {
@@ -11,7 +11,18 @@ export const shoppingKeys = {
   lists: () => [...shoppingKeys.all, "lists"] as const,
   list: (listId: string) => [...shoppingKeys.all, "list", listId] as const,
   history: () => [...shoppingKeys.all, "history"] as const,
+  aisles: () => [...shoppingKeys.all, "aisles"] as const,
 };
+
+/**
+ * Items the household moved to another aisle. Under "shopping", so it's saved for offline use and
+ * refetched when anyone moves one.
+ */
+export const aislesQuery = () =>
+  queryOptions({
+    queryKey: shoppingKeys.aisles(),
+    queryFn: fetchAisles,
+  });
 
 /**
  * What the household has bought, for "buy again". Under "shopping", so it's saved for offline use

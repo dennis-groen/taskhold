@@ -5,7 +5,13 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { db, type Executor } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
-import { shoppingItem, shoppingList, shoppingPurchase, shoppingTrip } from "./shopping.table.ts";
+import {
+  shoppingAisleChoice,
+  shoppingItem,
+  shoppingList,
+  shoppingPurchase,
+  shoppingTrip,
+} from "./shopping.table.ts";
 import type { BoughtItem, ShoppingItemRecord, ShoppingListSummary } from "./shopping.schema.ts";
 
 export type ListSummaryRecord = ShoppingListSummary;
@@ -38,14 +44,16 @@ export async function findListsByHousehold(
 export async function findList(
   ref: { householdId: string; listId: string },
   executor: Executor = db,
-): Promise<{ id: string; name: string } | null> {
+): Promise<ListRecord | null> {
   const rows = await executor
-    .select({ id: shoppingList.id, name: shoppingList.name })
+    .select({ id: shoppingList.id, name: shoppingList.name, aisleOrder: shoppingList.aisleOrder })
     .from(shoppingList)
     .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
     .limit(1);
   return rows[0] ?? null;
 }
+
+export type ListRecord = { id: string; name: string; aisleOrder: string[] | null };
 
 /** Returns false when a list with that id already exists, e.g. a retried request */
 export async function insertList(
@@ -69,6 +77,20 @@ export async function renameList(
   const rows = await executor
     .update(shoppingList)
     .set({ name })
+    .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
+    .returning({ id: shoppingList.id });
+  return rows.length > 0;
+}
+
+/** Returns false when the household has no list with that id */
+export async function setAisleOrder(
+  ref: { householdId: string; listId: string },
+  aisleOrder: string[] | null,
+  executor: Executor = db,
+): Promise<boolean> {
+  const rows = await executor
+    .update(shoppingList)
+    .set({ aisleOrder })
     .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
     .returning({ id: shoppingList.id });
   return rows.length > 0;
@@ -473,4 +495,72 @@ export async function wasNotifiedSince(
     )
     .limit(1);
   return rows.length > 0;
+}
+
+/** Every item the household keeps in another aisle, by its matching name */
+export async function findAisleChoices(
+  householdId: string,
+  executor: Executor = db,
+): Promise<{ name: string; aisle: string }[]> {
+  return executor
+    .select({ name: shoppingAisleChoice.name, aisle: shoppingAisleChoice.aisle })
+    .from(shoppingAisleChoice)
+    .where(eq(shoppingAisleChoice.householdId, householdId))
+    .orderBy(asc(shoppingAisleChoice.name));
+}
+
+/** Returns false when it was in that aisle already */
+export async function saveAisleChoice(
+  values: { householdId: string; name: string; aisle: string },
+  executor: Executor = db,
+): Promise<boolean> {
+  const rows = await executor
+    .insert(shoppingAisleChoice)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [shoppingAisleChoice.householdId, shoppingAisleChoice.name],
+      set: { aisle: values.aisle, updatedAt: Temporal.Now.instant() },
+      setWhere: sql`${shoppingAisleChoice.aisle} <> excluded.aisle`,
+    })
+    .returning({ name: shoppingAisleChoice.name });
+  return rows.length > 0;
+}
+
+/** Returns false when there was no choice to remove */
+export async function deleteAisleChoice(
+  ref: { householdId: string; name: string },
+  executor: Executor = db,
+): Promise<boolean> {
+  const rows = await executor
+    .delete(shoppingAisleChoice)
+    .where(
+      and(
+        eq(shoppingAisleChoice.householdId, ref.householdId),
+        eq(shoppingAisleChoice.name, ref.name),
+      ),
+    )
+    .returning({ name: shoppingAisleChoice.name });
+  return rows.length > 0;
+}
+
+/** Keeps the household's `keep` most recent choices and deletes the rest */
+export async function trimAisleChoices(
+  householdId: string,
+  keep: number,
+  executor: Executor = db,
+): Promise<void> {
+  const kept = executor
+    .select({ name: shoppingAisleChoice.name })
+    .from(shoppingAisleChoice)
+    .where(eq(shoppingAisleChoice.householdId, householdId))
+    .orderBy(desc(shoppingAisleChoice.updatedAt), asc(shoppingAisleChoice.name))
+    .limit(keep);
+  await executor
+    .delete(shoppingAisleChoice)
+    .where(
+      and(
+        eq(shoppingAisleChoice.householdId, householdId),
+        sql`${shoppingAisleChoice.name} not in (${kept})`,
+      ),
+    );
 }

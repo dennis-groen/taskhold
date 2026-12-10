@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
-import { PencilSimpleIcon, TrashIcon } from "@/components/icons.ts";
+import { ArrowsDownUpIcon, PencilSimpleIcon, TrashIcon } from "@/components/icons.ts";
 import { SHEET_BODY, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { Button } from "@/components/ui/button";
@@ -19,17 +19,20 @@ type ListInfo = { id: string; name: string; itemCount: number };
 
 /**
  * A list's ⋯ menu: Rename list opens a sheet, Delete list… asks first. On a list row in the
- * overview, and on the open list's bar.
+ * overview, and on the open list's bar, where Sort aisles is offered too.
  */
 export function ListMenu({
   list,
   onSlab = false,
   leaveList,
+  onSortAisles,
   className,
 }: {
   list: ListInfo;
   onSlab?: boolean;
   className?: string;
+  /** Opens the list's aisle order; left out where the list isn't open */
+  onSortAisles?: () => void;
   /**
    * On the list's own page: takes the person off it before it goes, so the page doesn't look for
    * what's gone. They're told it went, since they no longer see it go.
@@ -55,6 +58,17 @@ export function ListMenu({
             icon: PencilSimpleIcon,
             onSelect: () => setRenaming(true),
           },
+          ...(onSortAisles
+            ? [
+                {
+                  group: "edit" as const,
+                  label: "Sort aisles",
+                  icon: ArrowsDownUpIcon,
+                  opensDialog: true,
+                  onSelect: onSortAisles,
+                },
+              ]
+            : []),
           {
             group: "danger",
             label: "Delete list",

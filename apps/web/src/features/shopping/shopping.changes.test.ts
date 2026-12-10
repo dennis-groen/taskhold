@@ -47,7 +47,13 @@ const bread = {
   checkedBy: null,
   checkedAt: null,
 };
-const list: ShoppingList = { id: "list", name: "Groceries", items: [milk, bread], trip: null };
+const list: ShoppingList = {
+  id: "list",
+  name: "Groceries",
+  items: [milk, bread],
+  trip: null,
+  aisleOrder: null,
+};
 
 function appClient() {
   const queryClient = new QueryClient();
@@ -192,6 +198,7 @@ describe("shopping changes", () => {
       name: "Market",
       items: [],
       trip: null,
+      aisleOrder: null,
     });
 
     await expect(made).rejects.toThrow();

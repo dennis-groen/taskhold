@@ -15,14 +15,16 @@ import { formFocusTarget } from "@/lib/form-focus.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
-import { categorize } from "../categories.ts";
+import type { Category } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
 import type { ItemInput } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
+import { useAisles } from "../shopping.hooks.ts";
+import { AislePicker } from "./AislePicker.tsx";
 
 /**
- * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard),
- * or take it off the list. Saving closes the sheet straight away; the change shows on the list
+ * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard), the
+ * aisle it goes in (for that name on every list), or take it off the list. Saving closes the sheet straight away; the change shows on the list
  * at once and is sent like a tick, so it works without signal too.
  */
 export function EditItemSheet({
@@ -35,7 +37,7 @@ export function EditItemSheet({
 }: {
   /** The item to change; null keeps the sheet closed */
   item: ShoppingItem | null;
-  /** Shown above the item, with its section: "Groceries · Dairy & Eggs" */
+  /** Shown above the item: "Groceries" */
   listName: string;
   viewerId: string;
   /** Gets the item's fields as typed in; what changed is worked out from them */
@@ -102,6 +104,11 @@ function EditItemForm({
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const fewer = stepQuantity(quantity, -1);
   const more = stepQuantity(quantity, 1);
+  // Where the name, as typed, puts it, until an aisle is picked
+  const aisles = useAisles();
+  const [picked, setPicked] = useState<Category | null>(null);
+  const typedName = name.trim() || item.name;
+  const aisle = picked ?? aisles.of(typedName);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,14 +118,12 @@ function EditItemForm({
       return;
     }
     const trimmedQuantity = quantity.trim() || null;
-    onSave({ name: trimmedName, quantity: trimmedQuantity });
+    onSave({ name: trimmedName, quantity: trimmedQuantity, ...(picked && { aisle: picked }) });
   }
 
   return (
     <>
-      <SheetEyebrow icon={BasketIcon}>
-        {listName} · {categorize(item.name)}
-      </SheetEyebrow>
+      <SheetEyebrow icon={BasketIcon}>{listName}</SheetEyebrow>
       <DrawerTitle className="sr-only">Edit {item.name}</DrawerTitle>
       <DrawerDescription className="sr-only">
         Everyone in your household sees the change.
@@ -194,6 +199,13 @@ function EditItemForm({
             Optional. Anything goes: 2, 500 g, a few.
           </p>
         </div>
+
+        <AislePicker
+          aisle={aisle}
+          moved={picked !== null && picked !== aisles.of(typedName)}
+          name={typedName}
+          onPick={setPicked}
+        />
 
         {item.addedBy && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">

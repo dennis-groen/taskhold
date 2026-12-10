@@ -1,8 +1,8 @@
 import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
-import { categorize } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
+import { useAisles } from "../shopping.hooks.ts";
 import { EnterKeyHint } from "./BuyAgainCatalogRow.tsx";
 
 /**
@@ -25,7 +25,8 @@ export function BuyAgainQuickAddCard({
   enterTarget: boolean;
   onAdd: () => void;
 }) {
-  const { title, sub } = quickAddWords(name, quantity, existing, listName);
+  const aisles = useAisles();
+  const { title, sub } = quickAddWords(name, quantity, existing, listName, aisles.of);
   return (
     <div
       className={cn(
@@ -66,11 +67,12 @@ function quickAddWords(
   quantity: string | null,
   existing: ShoppingItem | undefined,
   listName: string,
+  aisleOf: (name: string) => string,
 ): { title: string; sub: string } {
   if (!existing) {
     return {
       title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`,
-      sub: categorize(name),
+      sub: aisleOf(name),
     };
   }
   if (existing.checked) {

@@ -61,7 +61,7 @@ const bread = item({ id: "bread", name: "Bread", quantity: "2" });
 function setup(items: ShoppingItem[] = [milk, bread]) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
-  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null };
+  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null, aisleOrder: null };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   queryClient.setQueryData(listsQuery().queryKey, [
     { id: "list", name: "Groceries", itemCount: items.length, openCount: 1 },

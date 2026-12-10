@@ -1,0 +1,196 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "30aaf371-7db4-4138-85d8-4b8d5075fe06",
+  "prevIds": [
+    "49fd59ea-b671-4ba4-ac38-009e4d6f7297"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shopping_aisle_choice"
+      ],
+      "writes": [
+        "s|tbl|public.shopping_aisle_choice",
+        "n|tbl|public.shopping_aisle_choice",
+        "e|tbl|public.shopping_aisle_choice",
+        "n|rel|public.shopping_aisle_choice",
+        "n|type|public.shopping_aisle_choice",
+        "n|rel|public.shopping_aisle_choice_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shopping_list",
+        "aisle_order"
+      ],
+      "writes": [
+        "s|col|public.shopping_list.aisle_order",
+        "n|col|public.shopping_list.aisle_order",
+        "e|col|public.shopping_list.aisle_order"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_list",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shopping_aisle_choice"
+      ],
+      "writes": [
+        "s|fk|public.shopping_aisle_choice.shopping_aisle_choice_household_id_household_id_fkey",
+        "n|fk|public.shopping_aisle_choice.shopping_aisle_choice_household_id_household_id_fkey",
+        "e|fk|public.shopping_aisle_choice.shopping_aisle_choice_household_id_household_id_fkey",
+        "n|con|public.shopping_aisle_choice.shopping_aisle_choice_household_id_household_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_aisle_choice",
+        "n|sch|public",
+        "n|tbl|public.household",
+        "n|sch|public",
+        "n|col|public.shopping_aisle_choice.household_id",
+        "n|col|public.household.id",
+        "e|uniqueness|public.household.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shopping_aisle_choice",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_aisle_choice",
+        "name": "household_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_aisle_choice",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_aisle_choice",
+        "name": "aisle",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_aisle_choice",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_list",
+        "name": "aisle_order",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_aisle_choice",
+        "name": "shopping_aisle_choice_household_id_household_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "household_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "household",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_aisle_choice",
+        "name": "shopping_aisle_choice_pkey",
+        "columns": [
+          "household_id",
+          "name"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
