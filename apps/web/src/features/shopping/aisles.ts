@@ -47,14 +47,15 @@ export function isUsualOrder(order: readonly Category[]): boolean {
   return order.length === CATEGORIES.length && order.every((aisle, i) => aisle === CATEGORIES[i]);
 }
 
-/** The order with `aisle` one place earlier (-1) or later (1); unchanged at either end */
+/** The order with `aisle` one place earlier (-1) or later (1), or first; unchanged at either end */
 export function moveAisle(
   order: readonly Category[],
   aisle: Category,
-  by: -1 | 1,
+  by: -1 | 1 | "top",
 ): readonly Category[] {
   const from = order.indexOf(aisle);
-  const to = from + by;
+  const to = by === "top" ? 0 : from + by;
+  if (to === from) return order;
   if (from === -1 || to < 0 || to >= order.length) return order;
   const moved = [...order];
   moved.splice(from, 1);

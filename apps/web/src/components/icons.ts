@@ -8,6 +8,7 @@ export {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
   ArrowDownIcon,
+  ArrowLineUpIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
   ArrowsDownUpIcon,

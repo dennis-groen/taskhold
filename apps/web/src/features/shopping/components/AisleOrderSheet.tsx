@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { ArrowDownIcon, ArrowUpIcon } from "@/components/icons.ts";
+import { ArrowDownIcon, ArrowLineUpIcon, ArrowUpIcon } from "@/components/icons.ts";
 import { SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -11,9 +11,9 @@ import { CATEGORIES, type Category } from "../categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 
 /**
- * Puts a list's aisles in the order its shop has them, with an up and a down button on each, so it
- * works one-handed and with a screen reader. Nothing changes until Save; the list then shows its
- * cards in that order, for everyone.
+ * Puts a list's aisles in the order its shop has them: to the top in one tap, or up and down a
+ * place, so it works one-handed and with a screen reader. Nothing changes until Save; the list
+ * then shows its cards in that order, for everyone.
  */
 export function AisleOrderSheet({
   open,
@@ -34,17 +34,11 @@ export function AisleOrderSheet({
 }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="max-h-[92dvh]">
-        <SheetHeader>
-          <DrawerTitle>Sort aisles</DrawerTitle>
-          <DrawerDescription>
-            Put them in the order you walk through the shop for {listName}. Everyone sees this list
-            in the new order; your other lists keep theirs.
-          </DrawerDescription>
-        </SheetHeader>
+      <SheetContent className="max-h-[94dvh]">
         {/* Mounted only while open, so it starts from the list's order each time */}
         {open && (
           <OrderForm
+            listName={listName}
             order={order}
             waiting={waiting}
             onSave={(next) => {
@@ -58,13 +52,15 @@ export function AisleOrderSheet({
   );
 }
 
-type Move = { aisle: Category; by: -1 | 1 };
+type Move = { aisle: Category; by: -1 | 1 | "top" };
 
 function OrderForm({
+  listName,
   order,
   waiting,
   onSave,
 }: {
+  listName: string;
   order: readonly Category[];
   waiting: ReadonlyMap<Category, number>;
   onSave: (order: readonly Category[]) => void;
@@ -74,18 +70,20 @@ function OrderForm({
   const listRef = useRef<HTMLOListElement>(null);
   const usual = isUsualOrder(draft);
 
-  // Keeps focus on the button that moved the aisle, so pressing it again moves it further. At
-  // either end that button is disabled, so focus goes to the other one.
+  // Keeps focus on the button that moved the aisle, so pressing it again moves it further. Once
+  // that button is disabled (at the top, or the bottom), focus goes to the one beside it.
   useLayoutEffect(() => {
     if (!lastMove) return;
     const row = listRef.current?.querySelector(`[data-aisle="${lastMove.aisle}"]`);
-    const same = row?.querySelector<HTMLButtonElement>(`[data-by="${lastMove.by}"]`);
-    const other = row?.querySelector<HTMLButtonElement>(`[data-by="${-lastMove.by}"]`);
-    (same?.disabled ? other : same)?.focus({ preventScroll: true });
+    const buttons = [...(row?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+    const same = buttons.find((button) => button.dataset.by === String(lastMove.by));
+    (same?.disabled ? buttons.find((button) => !button.disabled) : same)?.focus({
+      preventScroll: true,
+    });
     row?.scrollIntoView({ block: "nearest" });
   }, [lastMove]);
 
-  function move(aisle: Category, by: -1 | 1) {
+  function move(aisle: Category, by: Move["by"]) {
     setDraft(moveAisle(draft, aisle, by));
     setLastMove({ aisle, by });
   }
@@ -95,7 +93,13 @@ function OrderForm({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <ol ref={listRef} className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-3 pb-2">
+      <SheetHeader className="pb-1">
+        <DrawerTitle>Sort aisles</DrawerTitle>
+        <DrawerDescription>
+          In the order you walk through the shop. Only {listName} changes, for everyone.
+        </DrawerDescription>
+      </SheetHeader>
+      <ol ref={listRef} className="min-h-0 overflow-y-auto overscroll-contain px-3 pt-1 pb-2">
         {draft.map((aisle, index) => (
           <AisleRow
             key={aisle}
@@ -104,6 +108,7 @@ function OrderForm({
             waiting={waiting.get(aisle) ?? 0}
             first={index === 0}
             last={index === draft.length - 1}
+            justMoved={lastMove?.aisle === aisle}
             onMove={(by) => move(aisle, by)}
           />
         ))}
@@ -111,26 +116,31 @@ function OrderForm({
       <p aria-live="polite" className="sr-only">
         {moved}
       </p>
-      <div className="flex flex-col gap-2 border-t border-border/60 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-        <Button type="button" size="xl" onClick={() => onSave(draft)}>
+      <div className="flex items-center gap-2 border-t border-border/60 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        {!usual && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xl"
+            className="text-muted-foreground"
+            onClick={() => {
+              setDraft(CATEGORIES);
+              setLastMove(null);
+            }}
+          >
+            Usual order
+          </Button>
+        )}
+        <Button type="button" size="xl" className="flex-1" onClick={() => onSave(draft)}>
           Save order
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="lg"
-          disabled={usual}
-          onClick={() => {
-            setDraft(CATEGORIES);
-            setLastMove(null);
-          }}
-        >
-          {usual ? "This is the usual order" : "Back to the usual order"}
         </Button>
       </div>
     </div>
   );
 }
+
+const MOVE_BUTTON =
+  "grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:scale-[0.92] active:bg-muted disabled:text-muted-foreground/35 disabled:hover:bg-transparent motion-reduce:active:scale-100";
 
 function AisleRow({
   aisle,
@@ -138,6 +148,7 @@ function AisleRow({
   waiting,
   first,
   last,
+  justMoved,
   onMove,
 }: {
   aisle: Category;
@@ -145,18 +156,26 @@ function AisleRow({
   waiting: number;
   first: boolean;
   last: boolean;
-  onMove: (by: -1 | 1) => void;
+  /** The last one moved, lit so the eye can follow it */
+  justMoved: boolean;
+  onMove: (by: -1 | 1 | "top") => void;
 }) {
   const AisleIcon = CATEGORY_ICONS[aisle];
-  const button =
-    "grid size-11 shrink-0 place-items-center rounded-full text-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:scale-[0.92] active:bg-muted disabled:text-muted-foreground/40 disabled:hover:bg-transparent motion-reduce:active:scale-100";
+  const buttons = [
+    { by: "top", label: `Move ${aisle} to the top`, icon: ArrowLineUpIcon, disabled: first },
+    { by: -1, label: `Move ${aisle} up`, icon: ArrowUpIcon, disabled: first },
+    { by: 1, label: `Move ${aisle} down`, icon: ArrowDownIcon, disabled: last },
+  ] as const;
 
   return (
     <li
       data-aisle={aisle}
-      className="flex min-h-13 items-center gap-3 border-b border-border/50 py-1 last:border-b-0"
+      className={cn(
+        "flex min-h-12 items-center gap-2.5 rounded-2xl py-0.5 pl-2 transition-colors duration-300 ease-(--ease-out) motion-reduce:transition-none",
+        justMoved && "bg-area-tint/60",
+      )}
     >
-      <span className="w-5 shrink-0 text-right text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+      <span className="w-4 shrink-0 text-right text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
         {position}
       </span>
       <span
@@ -169,32 +188,27 @@ function AisleRow({
         <AisleIcon weight="bold" className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[0.9375rem] font-semibold">{aisle}</span>
+        <span className="block truncate text-[0.9375rem] leading-tight font-semibold">{aisle}</span>
         {waiting > 0 && (
-          <span className="block text-xs text-muted-foreground">{waiting} to get</span>
+          <span className="block text-xs leading-tight text-muted-foreground">
+            {waiting} to get
+          </span>
         )}
       </span>
       <span className="flex shrink-0 items-center">
-        <button
-          type="button"
-          data-by={-1}
-          aria-label={`Move ${aisle} up`}
-          disabled={first}
-          onClick={() => onMove(-1)}
-          className={button}
-        >
-          <ArrowUpIcon weight="bold" className="size-5" />
-        </button>
-        <button
-          type="button"
-          data-by={1}
-          aria-label={`Move ${aisle} down`}
-          disabled={last}
-          onClick={() => onMove(1)}
-          className={button}
-        >
-          <ArrowDownIcon weight="bold" className="size-5" />
-        </button>
+        {buttons.map(({ by, label, icon: Icon, disabled }) => (
+          <button
+            key={by}
+            type="button"
+            data-by={by}
+            aria-label={label}
+            disabled={disabled}
+            onClick={() => onMove(by)}
+            className={MOVE_BUTTON}
+          >
+            <Icon weight="bold" className="size-5" />
+          </button>
+        ))}
       </span>
     </li>
   );

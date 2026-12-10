@@ -51,6 +51,15 @@ describe("moving an aisle", () => {
     expect(moveAisle(CATEGORIES, "Bakery", 1).slice(1, 3)).toEqual(["Meat & Fish", "Bakery"]);
   });
 
+  it("goes first in one step", () => {
+    expect(moveAisle(CATEGORIES, "Drinks", "top").slice(0, 3)).toEqual([
+      "Drinks",
+      "Produce",
+      "Bakery",
+    ]);
+    expect(moveAisle(CATEGORIES, "Produce", "top")).toBe(CATEGORIES);
+  });
+
   it("stays put at either end", () => {
     expect(moveAisle(CATEGORIES, "Produce", -1)).toBe(CATEGORIES);
     expect(moveAisle(CATEGORIES, "Other", 1)).toBe(CATEGORIES);

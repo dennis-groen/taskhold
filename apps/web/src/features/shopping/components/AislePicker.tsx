@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { CaretDownIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
@@ -9,26 +9,41 @@ import { CATEGORY_ICONS } from "../category-icons.ts";
 
 /**
  * The aisle an item goes in, in the edit sheet. Shows the aisle its name points to (or where the
- * household moved it); tapping opens every aisle to pick from. Picking one closes it again.
+ * household moved it); tapping opens every aisle to pick from, with the name's own aisle marked
+ * Usual, so a move is easy to take back. Picking one closes it again.
  */
 export function AislePicker({
   aisle,
-  moved,
-  name,
+  usual,
+  note,
   onPick,
 }: {
   /** The aisle it's in now, or the one just picked */
   aisle: Category;
-  /** Picked here, and not where it is now: says it holds for the name everywhere */
-  moved: boolean;
-  /** The item's name as typed, for the note under it */
-  name: string;
+  /** Where its name alone puts it */
+  usual: Category;
+  /** A line under the field: what a pick will do, or that the household moved it */
+  note: string | null;
   onPick: (aisle: Category) => void;
 }) {
   const ids = { label: useId(), now: useId(), options: useId() };
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const groupRef = useRef<HTMLFieldSetElement>(null);
   const [open, setOpen] = useState(false);
   const AisleIcon = CATEGORY_ICONS[aisle];
+
+  // Opening brings the choices into view and puts focus on the one picked now
+  useLayoutEffect(() => {
+    if (!open) return;
+    const group = groupRef.current;
+    group?.querySelector<HTMLElement>("input:checked")?.focus({ preventScroll: true });
+    group?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    toggleRef.current?.focus({ preventScroll: true });
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -67,41 +82,48 @@ export function AislePicker({
       </button>
 
       <Fold open={open} speed="fast">
-        <ul id={ids.options} aria-label="Aisles" className="grid grid-cols-2 gap-1.5 pt-1 pb-0.5">
-          {CATEGORIES.map((option) => {
-            const OptionIcon = CATEGORY_ICONS[option];
-            const current = option === aisle;
-            return (
-              <li key={option}>
-                <button
-                  type="button"
-                  aria-pressed={current}
-                  onClick={() => {
-                    onPick(option);
-                    setOpen(false);
-                    toggleRef.current?.focus({ preventScroll: true });
-                  }}
+        <fieldset ref={groupRef} id={ids.options} className="scroll-mb-24 pt-1 pb-0.5">
+          <legend className="sr-only">Aisle</legend>
+          <div className="grid grid-cols-2 gap-1.5">
+            {CATEGORIES.map((option) => {
+              const OptionIcon = CATEGORY_ICONS[option];
+              const current = option === aisle;
+              return (
+                <label
+                  key={option}
                   className={cn(
-                    "flex h-12 w-full items-center gap-2 rounded-xl px-2.5 text-left text-sm font-semibold outline-none transition-colors duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset",
+                    "flex h-12 cursor-pointer items-center gap-2 rounded-xl px-2.5 text-sm font-semibold transition-colors duration-150 ease-(--ease-out) has-focus-visible:ring-3 has-focus-visible:ring-ring/80 has-focus-visible:ring-inset",
                     current
-                      ? "bg-area-tint text-area-fg ring-1 ring-area-fg/30 ring-inset"
+                      ? "bg-area-tint text-area-fg ring-1 ring-area-fg/50 ring-inset"
                       : "bg-muted/60 hover:bg-muted active:bg-muted",
                   )}
                 >
+                  <input
+                    type="radio"
+                    name={ids.options}
+                    value={option}
+                    checked={current}
+                    onChange={() => onPick(option)}
+                    // A tap (passed on by the label) picks and closes. Arrow keys only pick: their
+                    // click has no detail, so the keyboard can keep going.
+                    onClick={(event) => event.detail > 0 && close()}
+                    className="sr-only"
+                  />
                   <OptionIcon aria-hidden weight="bold" className="size-4 shrink-0" />
-                  <span className="min-w-0 truncate">{option}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  <span className="min-w-0 flex-1 truncate">{option}</span>
+                  {option === usual && (
+                    <span className="shrink-0 text-[0.6875rem] font-semibold text-muted-foreground">
+                      Usual
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
       </Fold>
 
-      {moved && (
-        <p className="text-[0.8125rem] text-muted-foreground">
-          {name || "It"} goes in {aisle} on every list from now on, for everyone.
-        </p>
-      )}
+      {note && <p className="text-[0.8125rem] text-muted-foreground">{note}</p>}
     </div>
   );
 }

@@ -198,6 +198,8 @@ export function ShoppingListPage() {
         </EmptyState>
       ) : null}
 
+      <SortAislesLink shown={aisleSections !== null} onOpen={() => setSheet("aisles")} />
+
       {ticked.length > 0 && (
         <ClearTicked
           ticked={ticked}
@@ -211,15 +213,20 @@ export function ShoppingListPage() {
         />
       )}
 
-      <SortAislesLink shown={aisleSections !== null} onOpen={() => setSheet("aisles")} />
-
       <AisleOrderSheet
         open={sheet === "aisles"}
         onOpenChange={sheetOpener("aisles")}
         listName={list.name}
         order={aisles.order}
         waiting={waitingByAisle(list.items, aisles.of)}
-        onSave={sortAisles}
+        onSave={(order) => {
+          sortAisles(order);
+          // The cards to look at are at the top: there, in their new order
+          window.scrollTo({
+            top: 0,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          });
+        }}
       />
 
       <EditItemSheet
@@ -246,13 +253,12 @@ export function ShoppingListPage() {
 function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void }) {
   if (!shown) return null;
   return (
-    <div className="mt-4 flex justify-center">
+    <div className="mt-3 flex justify-center">
       <Button
         type="button"
         variant="ghost"
-        size="sm"
         onClick={onOpen}
-        className="h-10 gap-1.5 rounded-full px-3.5 text-muted-foreground"
+        className="gap-1.5 rounded-full text-muted-foreground"
       >
         <ArrowsDownUpIcon aria-hidden weight="bold" className="size-4" />
         Sort aisles to match your shop

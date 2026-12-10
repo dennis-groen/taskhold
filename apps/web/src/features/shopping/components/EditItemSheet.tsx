@@ -15,7 +15,7 @@ import { formFocusTarget } from "@/lib/form-focus.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
-import type { Category } from "../categories.ts";
+import { categorize, type Category } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
 import type { ItemInput } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
@@ -202,8 +202,8 @@ function EditItemForm({
 
         <AislePicker
           aisle={aisle}
-          moved={picked !== null && picked !== aisles.of(typedName)}
-          name={typedName}
+          usual={categorize(typedName)}
+          note={aisleNote(typedName, picked, aisles.of(typedName))}
           onPick={setPicked}
         />
 
@@ -226,4 +226,15 @@ function EditItemForm({
       </form>
     </>
   );
+}
+
+/** What a picked aisle will do once saved, or that the household already moved the item */
+function aisleNote(name: string, picked: Category | null, now: Category): string | null {
+  const usual = categorize(name);
+  if (picked === null || picked === now) {
+    return now === usual ? null : `Your household moved ${name} here. Usual aisle: ${usual}.`;
+  }
+  return picked === usual
+    ? `${name} goes back to ${usual}, its usual aisle, on every list.`
+    : `${name} goes in ${picked} on every list from now on, for everyone.`;
 }
