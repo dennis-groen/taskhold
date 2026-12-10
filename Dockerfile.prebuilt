@@ -1,0 +1,9 @@
+# What Coolify builds in production: nothing. CI's image job builds the root Dockerfile, runs the
+# browser test against the image and pushes it to GHCR under its commit; this only pulls that
+# image, so a deploy takes seconds and runs exactly what was tested. See docs/operations.md.
+#
+# Coolify passes the commit it deploys as SOURCE_COMMIT ("Include source commit in build" on). A
+# commit without a pushed image (CI failed, or still running) fails here, and the running
+# container stays up.
+ARG SOURCE_COMMIT
+FROM ghcr.io/dennis-groen/taskhold:sha-${SOURCE_COMMIT}

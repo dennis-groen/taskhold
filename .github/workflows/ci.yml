@@ -1,8 +1,9 @@
 # Runs the same checks as `pnpm check` and `pnpm test` on every pull request and on main, checks the
 # app in a browser, builds the Docker image and drives it in one, then deploys main to production
 # through Coolify once all four pass.
-# Coolify's own auto-deploy is off, so a red build never ships. Actions are pinned to commit SHAs
-# (tag in the comment).
+# Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
+# image it tested to GHCR, and Coolify pulls that image (Dockerfile.prebuilt) instead of building
+# the app again (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
 #
 # The four jobs run side by side and none waits on another, so a run takes as long as the slowest
 # (the image, about 75s). Each one does its waiting in the background: Postgres and the image
@@ -123,6 +124,15 @@ jobs:
     name: Docker image and browser test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Read-only, also on main: on a pull request this job runs the branch's own files, so it must
+    # hold nothing that can change what production runs. The publish job pushes the image.
+    env:
+      PUBLISH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'dennis-groen/taskhold' }}
+      # The image is the one production runs, so on main it's built with production's Sentry
+      # settings (repository variables, and a secret for uploading source maps). Empty elsewhere.
+      VITE_SENTRY_DSN: ${{ github.event_name == 'push' && (vars.VITE_SENTRY_DSN || secrets.VITE_SENTRY_DSN) || '' }}
+      VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'push' && vars.VITE_SENTRY_ENVIRONMENT || '' }}
+      SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,7 +155,19 @@ jobs:
           # place whole, so "Wait for the image" never reads a half-written file.
           {
             status=0
-            docker build -t taskhold:ci . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
+            release=""
+            if [ "$PUBLISH_IMAGE" = true ]; then release="$GITHUB_SHA"; fi
+            # The Sentry token as a build secret: build arguments can be recorded with the image
+            secret=()
+            if [ -n "$SENTRY_AUTH_TOKEN" ]; then
+              secret=(--secret "id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN")
+            fi
+            docker build -t taskhold:ci \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --build-arg VITE_SENTRY_DSN --build-arg VITE_SENTRY_ENVIRONMENT \
+              --build-arg VITE_SENTRY_RELEASE="$release" "${secret[@]}" \
+              . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
             echo "$status" > "$RUNNER_TEMP/image.status.tmp"
             mv "$RUNNER_TEMP/image.status.tmp" "$RUNNER_TEMP/image.status"
           } > /dev/null 2>&1 < /dev/null &
@@ -199,6 +221,17 @@ jobs:
           CI: true
           E2E_BASE_URL: http://localhost:3000
 
+      # The image that just passed, handed to the publish job
+      - name: Save the image
+        if: steps.scope.outputs.app == 'true' && env.PUBLISH_IMAGE == 'true'
+        run: docker save --output "$RUNNER_TEMP/taskhold-image.tar" taskhold:ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.scope.outputs.app == 'true' && env.PUBLISH_IMAGE == 'true'
+        with:
+          name: taskhold-image
+          path: ${{ runner.temp }}/taskhold-image.tar
+          retention-days: 1
+
       - name: Server logs
         if: failure()
         run: docker logs taskhold || true
@@ -211,9 +244,41 @@ jobs:
           path: e2e/test-results
           retention-days: 7
 
+  # Pushes the image the image job tested to GHCR under its commit. Coolify's Dockerfile.prebuilt
+  # pulls it by that commit, so the server never builds and runs exactly what was tested. Its own
+  # job, so that only main's code ever holds a token that can write the image.
+  publish:
+    name: Publish the image
+    needs: image
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'dennis-groen/taskhold'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: taskhold-image
+          path: ${{ runner.temp }}
+      - name: Push the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/taskhold-image.tar"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag taskhold:ci "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+
   deploy:
     name: Deploy to production
-    needs: [check, test, browser, image]
+    needs: [check, test, browser, image, publish]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
