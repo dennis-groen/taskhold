@@ -32,11 +32,15 @@ docker build -t taskhold .
 
 **Self-hosting with Coolify (or any Docker host behind a reverse proxy):**
 
-- **Application:** build from `main` with the root `Dockerfile` on port `3000`, with a health check against `GET /api/health`. (`compose.yaml` is only for the local dev database.)
+- **Application:** a Docker Image application running `ghcr.io/dennis-groen/taskhold` with the tag `production`, on port `3000`, with a health check against `GET /api/health`. Coolify only pulls and starts it, so a deploy takes seconds rather than a full build on the server. (`compose.yaml` is only for the local dev database.)
+- **Where the image comes from:** on `main`, CI's image job builds the image, runs the browser test against it, and pushes it to GHCR as `sha-<commit>`. The `deploy` job then points `production` at that image, so production runs exactly the image CI tested. Earlier images keep their `sha-` tags: to roll back, run `docker buildx imagetools create --tag ghcr.io/dennis-groen/taskhold:production ghcr.io/dennis-groen/taskhold:sha-<commit>` and redeploy in Coolify.
+- **Registry access:** make the `taskhold` package public (GitHub, Packages, Package settings), or run `docker login ghcr.io` on the Coolify server with a token that has `read:packages`.
+- **Building on the server instead:** a Dockerfile application building `main` with the root `Dockerfile` works too, but builds the whole app on every deploy.
 - **CI-gated deploys:** `.github/workflows/ci.yml` includes a `deploy` job that runs after the checks, tests, browser checks and Docker build pass on `main` (skipping stale commits if `main` has moved on). It triggers a Coolify deploy webhook and polls until the deployment finishes, using two repository secrets (`COOLIFY_WEBHOOK` and `COOLIFY_TOKEN`).
+- **Sentry in the web app:** the image is built in CI, so the web build's Sentry settings come from the repository variables `VITE_SENTRY_DSN` and `VITE_SENTRY_ENVIRONMENT` and the secret `SENTRY_AUTH_TOKEN` (source map upload). The release is the commit. All are optional.
 - **Database:** PostgreSQL 18 on an internal/private network, pointed to by `DATABASE_URL`.
 - **Domains:** serve from the single `https://<your-domain>` origin configured in `BETTER_AUTH_URL` (redirect `www` to it and remove any temporary platform hostnames). Requests on any other host fail the same-origin check with 403 and break OAuth callbacks.
-- **Variables:** set environment variables as runtime-only (the Docker build does not need them).
+- **Variables:** set environment variables as runtime-only (the image is built in CI and needs none of them).
 - **Reverse proxies & client IPs:** if requests pass through a CDN (e.g. Cloudflare) and an internal reverse proxy (e.g. Traefik), list your proxy network CIDR(s) and CDN IP ranges in `TRUSTED_PROXIES`:
   - Traefik replaces `X-Forwarded-For` with the edge server it saw, so `apps/api/src/lib/connection.ts` puts Cloudflare's `CF-Connecting-IP` ahead of the forwarded chain when `TRUSTED_PROXIES` is set.
   - A forged `CF-Connecting-IP` sent directly to the server is ignored: the proxy records the sender's real IP as the hop, which isn't trusted, so IP extraction stops there.

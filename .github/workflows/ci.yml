@@ -1,8 +1,9 @@
 # Runs the same checks as `pnpm check` and `pnpm test` on every pull request and on main, checks the
 # app in a browser, builds the Docker image and drives it in one, then deploys main to production
 # through Coolify once all four pass.
-# Coolify's own auto-deploy is off, so a red build never ships. Actions are pinned to commit SHAs
-# (tag in the comment).
+# Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
+# image it tested to GHCR, and Coolify runs that image instead of building its own
+# (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
 #
 # The four jobs run side by side and none waits on another, so a run takes as long as the slowest
 # (the image, about 75s). Each one does its waiting in the background: Postgres and the image
@@ -123,6 +124,18 @@ jobs:
     name: Docker image and browser test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Pushes the tested image to GHCR on main
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'dennis-groen/taskhold' }}
+      # The image is the one production runs, so on main it's built with production's Sentry
+      # settings (repository variables, and a secret for uploading source maps). Empty elsewhere.
+      VITE_SENTRY_DSN: ${{ github.event_name == 'push' && vars.VITE_SENTRY_DSN || '' }}
+      VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'push' && vars.VITE_SENTRY_ENVIRONMENT || '' }}
+      SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,7 +158,14 @@ jobs:
           # place whole, so "Wait for the image" never reads a half-written file.
           {
             status=0
-            docker build -t taskhold:ci . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
+            release=""
+            if [ "$PUSH_IMAGE" = true ]; then release="$GITHUB_SHA"; fi
+            docker build -t taskhold:ci \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --build-arg VITE_SENTRY_DSN --build-arg VITE_SENTRY_ENVIRONMENT \
+              --build-arg VITE_SENTRY_RELEASE="$release" --build-arg SENTRY_AUTH_TOKEN \
+              . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
             echo "$status" > "$RUNNER_TEMP/image.status.tmp"
             mv "$RUNNER_TEMP/image.status.tmp" "$RUNNER_TEMP/image.status"
           } > /dev/null 2>&1 < /dev/null &
@@ -199,6 +219,18 @@ jobs:
           CI: true
           E2E_BASE_URL: http://localhost:3000
 
+      # The image that just passed, under its commit. The deploy job tags it `production`, which
+      # Coolify pulls, so the server never builds and runs exactly what was tested.
+      - name: Push the image
+        if: steps.scope.outputs.app == 'true' && env.PUSH_IMAGE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag taskhold:ci "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+
       - name: Server logs
         if: failure()
         run: docker logs taskhold || true
@@ -220,6 +252,10 @@ jobs:
       github.repository == 'dennis-groen/taskhold'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Moves the `production` tag to this commit's image
+      packages: write
     # One deploy at a time; a newer one waits instead of cancelling a deploy halfway
     concurrency:
       group: deploy-production
@@ -229,6 +265,7 @@ jobs:
       # token with the Deploy and Read permissions. See docs/operations.md, "Deploying".
       COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
       COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      IMAGE: ghcr.io/${{ github.repository }}
     steps:
       # Coolify builds the head of main, not this exact commit. If main moved on while CI ran,
       # deploying now would ship commits whose CI hasn't passed; their own run deploys them instead.
@@ -244,6 +281,17 @@ jobs:
             echo "::notice::main moved on to $head; that commit's run will deploy it."
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Copies the tag on the registry, without pulling the image. Earlier production images keep
+      # their sha- tags: to roll back, point `production` at one and redeploy.
+      - name: Tag the image for production
+        if: steps.head.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:production" "$IMAGE:sha-$GITHUB_SHA"
 
       - name: Deploy and wait for Coolify
         if: steps.head.outputs.current == 'true'
