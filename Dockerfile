@@ -21,12 +21,14 @@ COPY . .
 ARG VITE_SENTRY_DSN=""
 ARG VITE_SENTRY_ENVIRONMENT=""
 ARG VITE_SENTRY_RELEASE=""
-# Build-stage only (never ENV, never copied to the final image): uploads web source maps when set
-ARG SENTRY_AUTH_TOKEN=""
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
     VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT \
     VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
-RUN SENTRY_AUTH_TOKEN="$SENTRY_AUTH_TOKEN" pnpm build
+# Uploads web source maps when the build gets the SENTRY_AUTH_TOKEN secret
+# (docker build --secret id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN). A secret, not a build
+# argument: build arguments can be recorded with the image, and the image is published.
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/SENTRY_AUTH_TOKEN 2>/dev/null || true)" pnpm build
 # The API with only its production dependencies, ready to copy into the final image
 RUN pnpm --filter @taskhold/api deploy --prod --legacy /deploy
 
