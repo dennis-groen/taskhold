@@ -1,0 +1,2340 @@
+diff --git a/apps/web/src/components/layout/AreaHeader.tsx b/apps/web/src/components/layout/AreaHeader.tsx
+index e3d37a8..cc524b2 100644
+--- a/apps/web/src/components/layout/AreaHeader.tsx
++++ b/apps/web/src/components/layout/AreaHeader.tsx
+@@ -210,8 +210,12 @@ export function CompactHeader({
+   meta?: ReactNode;
+   meter?: { done: number; total: number };
+ }) {
++  const ref = useStuckBottom();
+   return (
+-    <header className="sticky top-0 z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px]">
++    <header
++      ref={ref}
++      className="sticky top-0 z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px]"
++    >
+       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
+         {back}
+         <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
+@@ -228,3 +232,34 @@ export function CompactHeader({
+     </header>
+   );
+ }
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): where the compact header's bottom edge sits
++ * while it's stuck, as `--compact-header-bottom` on <html>, measured rather than copied by hand, so
++ * sticky labels pin right under it and the page's scroll-padding keeps focus clear of it, whatever
++ * the safe area, text size or layout. Set from a ResizeObserver (CSSOM, which the CSP allows).
++ */
++function useStuckBottom() {
++  const ref = useRef<HTMLElement>(null);
++  useEffect(() => {
++    const header = ref.current;
++    if (!header) return;
++    const root = document.documentElement;
++    const sync = () => {
++      const top = Number.parseFloat(getComputedStyle(header).top) || 0;
++      root.style.setProperty("--compact-header-bottom", `${top + header.offsetHeight}px`);
++    };
++    sync();
++    const observer = new ResizeObserver(sync);
++    observer.observe(header);
++    // At lg the header floats 1rem down without changing size, which the observer wouldn't see
++    const wide = window.matchMedia("(min-width: 64rem)");
++    wide.addEventListener("change", sync);
++    return () => {
++      observer.disconnect();
++      wide.removeEventListener("change", sync);
++      root.style.removeProperty("--compact-header-bottom");
++    };
++  }, []);
++  return ref;
++}
+diff --git a/apps/web/src/features/shopping/category-folds.hooks.ts b/apps/web/src/features/shopping/category-folds.hooks.ts
+deleted file mode 100644
+index 334d662..0000000
+--- a/apps/web/src/features/shopping/category-folds.hooks.ts
++++ /dev/null
+@@ -1,27 +0,0 @@
+-import { useState } from "react";
+-
+-import type { Category } from "./categories.ts";
+-import { cardFold, foldCards, tapCard, type CategoryFolds } from "./category-folds.ts";
+-import type { ShoppingItem } from "./shopping.api.ts";
+-
+-/**
+- * Which category cards on a list are folded (see category-folds.ts), kept up with the list's
+- * sections and whether this device is quiet (no tick still settling).
+- */
+-export function useCategoryFolds(
+-  listId: string,
+-  sections: readonly { category: Category | null; items: readonly ShoppingItem[] }[],
+-  quiet: boolean,
+-) {
+-  const [state, setState] = useState<CategoryFolds | null>(null);
+-  // Worked out while rendering, so a list opened with all-ticked cards starts folded with no flash
+-  const folds = foldCards(state, listId, sections, quiet);
+-  if (folds !== state) setState(folds);
+-
+-  return {
+-    isFolded: (category: Category | null) => cardFold(folds, category).folded,
+-    canFold: (category: Category | null) => cardFold(folds, category).canFold,
+-    toggle: (category: Category) =>
+-      setState((prev) => tapCard(foldCards(prev, listId, sections, quiet), category)),
+-  };
+-}
+diff --git a/apps/web/src/features/shopping/category-folds.test.ts b/apps/web/src/features/shopping/category-folds.test.ts
+deleted file mode 100644
+index eeaeba8..0000000
+--- a/apps/web/src/features/shopping/category-folds.test.ts
++++ /dev/null
+@@ -1,194 +0,0 @@
+-import { describe, expect, it } from "vitest";
+-
+-import type { Category } from "./categories.ts";
+-import { cardFold, foldCards, tapCard, type CategoryFolds } from "./category-folds.ts";
+-import type { ShoppingItem } from "./shopping.api.ts";
+-
+-function item(name: string, checked = false): ShoppingItem {
+-  return {
+-    id: name,
+-    name,
+-    quantity: null,
+-    checked,
+-    addedBy: null,
+-    checkedBy: null,
+-    checkedAt: checked ? "2026-11-01T13:00:00Z" : null,
+-    createdAt: "2026-11-01T12:00:00Z",
+-  };
+-}
+-
+-const ticked = (name: string) => item(name, true);
+-
+-function card(category: Category | null, ...items: ShoppingItem[]) {
+-  return { category, items };
+-}
+-
+-describe("opening a list", () => {
+-  it("starts with its all-ticked cards folded, even while a tick is settling", () => {
+-    const folds = foldCards(
+-      null,
+-      "weekly",
+-      [card("Produce", ticked("apples")), card("Bakery", item("bread"), ticked("rolls"))],
+-      false,
+-    );
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: true, canFold: true });
+-    expect(cardFold(folds, "Bakery")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+-
+-function foldedOf(folds: CategoryFolds, categories: Category[]): Category[] {
+-  return categories.filter((category) => cardFold(folds, category).folded);
+-}
+-
+-describe("which cards count as all ticked", () => {
+-  it("never folds the headerless card or a card with no items", () => {
+-    const folds = foldCards(
+-      null,
+-      "hardware",
+-      [card(null, ticked("screws"), ticked("glue")), card("Produce")],
+-      true,
+-    );
+-    expect(cardFold(folds, null)).toEqual({ folded: false, canFold: false });
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+-
+-describe("folding as items are ticked", () => {
+-  it("folds newly all-ticked cards once this device is quiet, but leaves a peeked one open", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [
+-        card("Produce", item("apples")),
+-        card("Bakery", ticked("bread")),
+-        card("Meat & Fish", ticked("salmon")),
+-      ],
+-      true,
+-    );
+-    folds = tapCard(folds, "Bakery");
+-    const sections = [
+-      card("Produce", ticked("apples")),
+-      card("Bakery", ticked("bread")),
+-      card("Meat & Fish", ticked("salmon")),
+-    ];
+-    folds = foldCards(folds, "weekly", sections, false);
+-    expect(foldedOf(folds, ["Produce", "Bakery", "Meat & Fish"])).toEqual(["Meat & Fish"]);
+-
+-    folds = foldCards(folds, "weekly", sections, true);
+-    expect(foldedOf(folds, ["Produce", "Bakery", "Meat & Fish"])).toEqual([
+-      "Produce",
+-      "Meat & Fish",
+-    ]);
+-    expect(cardFold(folds, "Bakery")).toEqual({ folded: false, canFold: true });
+-  });
+-
+-  it("never newly folds a card while this device is mid-tap, even if a housemate finishes another aisle", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [
+-        card("Produce", item("apples")),
+-        card("Dairy & Eggs", item("milk")),
+-        card("Meat & Fish", ticked("salmon")),
+-      ],
+-      true,
+-    );
+-    folds = foldCards(
+-      folds,
+-      "weekly",
+-      [
+-        card("Produce", ticked("apples")),
+-        card("Dairy & Eggs", ticked("milk")),
+-        card("Meat & Fish", ticked("salmon")),
+-      ],
+-      false,
+-    );
+-    expect(foldedOf(folds, ["Produce", "Dairy & Eggs", "Meat & Fish"])).toEqual(["Meat & Fish"]);
+-  });
+-
+-  it("unfolds a card at once when an item in it is unticked or added, even while busy", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [
+-        card("Meat & Fish", ticked("salmon")),
+-        card("Pantry", ticked("rice")),
+-        card("Bakery", ticked("bread")),
+-      ],
+-      true,
+-    );
+-    folds = foldCards(
+-      folds,
+-      "weekly",
+-      [
+-        card("Meat & Fish", item("salmon")),
+-        card("Pantry", ticked("rice")),
+-        card("Bakery", ticked("bread"), item("rolls")),
+-      ],
+-      false,
+-    );
+-    expect(foldedOf(folds, ["Meat & Fish", "Pantry", "Bakery"])).toEqual(["Pantry"]);
+-    expect(cardFold(folds, "Meat & Fish")).toEqual({ folded: false, canFold: false });
+-  });
+-
+-  it("forgets a peek once the card is no longer all ticked, so it folds again next time", () => {
+-    let folds = foldCards(null, "weekly", [card("Meat & Fish", ticked("salmon"))], true);
+-    folds = tapCard(folds, "Meat & Fish");
+-    folds = foldCards(folds, "weekly", [card("Meat & Fish", item("salmon"))], false);
+-    folds = foldCards(folds, "weekly", [card("Meat & Fish", ticked("salmon"))], true);
+-    expect(cardFold(folds, "Meat & Fish")).toEqual({ folded: true, canFold: true });
+-  });
+-
+-  it("returns the same folds when nothing changed", () => {
+-    const sections = [card("Produce", ticked("apples")), card("Bakery", item("bread"))];
+-    const folds = foldCards(null, "weekly", sections, true);
+-    expect(foldCards(folds, "weekly", sections, true)).toBe(folds);
+-    expect(foldCards(folds, "weekly", sections, false)).toBe(folds);
+-  });
+-});
+-
+-describe("switching lists", () => {
+-  it("starts again from the other list's all-ticked cards, with no peeks carried over", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [card("Produce", ticked("apples")), card("Bakery", ticked("bread"))],
+-      true,
+-    );
+-    folds = tapCard(folds, "Produce");
+-    folds = foldCards(
+-      folds,
+-      "party",
+-      [card("Produce", ticked("limes")), card("Bakery", item("buns"))],
+-      false,
+-    );
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: true, canFold: true });
+-    expect(cardFold(folds, "Bakery")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+-
+-describe("tapping a card's header", () => {
+-  const sections = [card("Produce", ticked("apples"), ticked("lemons"))];
+-
+-  it("opens a folded card for a peek, keeping the fold control, and folds it again on a second tap", () => {
+-    let folds = foldCards(null, "weekly", sections, true);
+-    folds = tapCard(folds, "Produce");
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: true });
+-
+-    folds = foldCards(folds, "weekly", sections, true);
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: true });
+-
+-    folds = tapCard(folds, "Produce");
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: true, canFold: true });
+-  });
+-
+-  it("neither folds nor offers to fold a peeked card once an item in it is unticked", () => {
+-    let folds = foldCards(null, "weekly", sections, true);
+-    folds = tapCard(folds, "Produce");
+-    folds = foldCards(folds, "weekly", [card("Produce", ticked("apples"), item("lemons"))], true);
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: false });
+-
+-    folds = tapCard(folds, "Produce");
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+diff --git a/apps/web/src/features/shopping/category-folds.ts b/apps/web/src/features/shopping/category-folds.ts
+deleted file mode 100644
+index 527dfdb..0000000
+--- a/apps/web/src/features/shopping/category-folds.ts
++++ /dev/null
+@@ -1,101 +0,0 @@
+-import type { Category } from "./categories.ts";
+-import type { ShoppingItem } from "./shopping.api.ts";
+-
+-/**
+- * Which category cards on a shopping list are folded to their header. A value: each function
+- * returns the next one. Callers only pass it back in; what's inside is this module's business.
+- */
+-export type CategoryFolds = {
+-  readonly listId: string;
+-  /** Cards with a category whose items are all ticked, as last worked out */
+-  readonly allTicked: ReadonlySet<Category>;
+-  /** All-ticked cards folded to their header */
+-  readonly folded: ReadonlySet<Category>;
+-  /** All-ticked cards the shopper tapped open to peek inside */
+-  readonly peeked: ReadonlySet<Category>;
+-};
+-
+-type Card = { category: Category | null; items: readonly ShoppingItem[] };
+-
+-/**
+- * The folds for `sections` of `listId`, carried on from `previous`. Returns `previous` itself when
+- * nothing changed.
+- *
+- * A list opened (or switched to) with all-ticked cards starts with them folded, so there's no
+- * flash. After that, a card unfolds the moment an item in it is unticked or added (even mid-tap),
+- * and a peek is forgotten once the card is no longer all ticked. Newly all-ticked cards only fold
+- * once this device is quiet (no tick still settling), so a housemate finishing another aisle never
+- * moves rows under your thumb.
+- */
+-export function foldCards(
+-  previous: CategoryFolds | null,
+-  listId: string,
+-  sections: readonly Card[],
+-  quiet: boolean,
+-): CategoryFolds {
+-  const allTicked = allTickedOf(sections);
+-  const current =
+-    previous?.listId === listId
+-      ? previous
+-      : { listId, allTicked, folded: allTicked, peeked: new Set<Category>() };
+-  const peeked = new Set([...current.peeked].filter((category) => allTicked.has(category)));
+-  const candidates = quiet ? allTicked : current.folded;
+-  const folded = new Set(
+-    [...candidates].filter((category) => allTicked.has(category) && !peeked.has(category)),
+-  );
+-  if (
+-    previous &&
+-    previous.listId === listId &&
+-    sameCategories(previous.allTicked, allTicked) &&
+-    sameCategories(previous.folded, folded) &&
+-    sameCategories(previous.peeked, peeked)
+-  ) {
+-    return previous;
+-  }
+-  return { listId, allTicked, folded, peeked };
+-}
+-
+-/** A tap on a card's header: opens a folded card for a peek, or folds a peeked one that's still all ticked */
+-export function tapCard(folds: CategoryFolds, category: Category): CategoryFolds {
+-  const folded = new Set(folds.folded);
+-  const peeked = new Set(folds.peeked);
+-  if (folded.has(category)) {
+-    folded.delete(category);
+-    peeked.add(category);
+-  } else {
+-    peeked.delete(category);
+-    if (folds.allTicked.has(category)) folded.add(category);
+-  }
+-  return { ...folds, folded, peeked };
+-}
+-
+-/**
+- * What a card's header shows: whether it's folded, and whether it has the fold control (when
+- * folded, or when all ticked and open for a peek). The headerless card never folds.
+- */
+-export function cardFold(
+-  folds: CategoryFolds,
+-  category: Category | null,
+-): { folded: boolean; canFold: boolean } {
+-  if (category === null) return { folded: false, canFold: false };
+-  const folded = folds.folded.has(category);
+-  return {
+-    folded,
+-    canFold: folded || (folds.allTicked.has(category) && folds.peeked.has(category)),
+-  };
+-}
+-
+-/** Cards that have a category and items, every one of them ticked */
+-function allTickedOf(sections: readonly Card[]): ReadonlySet<Category> {
+-  return new Set(
+-    sections.flatMap(({ category, items }) =>
+-      category !== null && items.length > 0 && items.every((item) => item.checked)
+-        ? [category]
+-        : [],
+-    ),
+-  );
+-}
+-
+-function sameCategories(a: ReadonlySet<Category>, b: ReadonlySet<Category>): boolean {
+-  return a.size === b.size && [...a].every((category) => b.has(category));
+-}
+diff --git a/apps/web/src/features/shopping/components/AisleGroup.tsx b/apps/web/src/features/shopping/components/AisleGroup.tsx
+new file mode 100644
+index 0000000..138d459
+--- /dev/null
++++ b/apps/web/src/features/shopping/components/AisleGroup.tsx
+@@ -0,0 +1,55 @@
++import { useId, type ReactNode } from "react";
++
++import type { Category } from "../categories.ts";
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): one aisle on the list's single card. Its
++ * label is a slim band that sticks under the list's header while you scroll through the aisle, so
++ * you always know where you are without every aisle spending a card and a 48px header. Only items
++ * still to get are here (and ticks still settling): ticked ones fold away to In cart, and an aisle
++ * with nothing left folds away with them (`data-settle-group`, see useSettlingItems).
++ *
++ * The label lines up with the item names (16px in, 55px left-handed) and says how many are left
++ * in words beside the name, away from the amounts and ticks. It stops sticking on a short viewport
++ * (landscape, large text, zoom), where header, label and dock would leave too little list.
++ */
++export function AisleGroup({
++  category,
++  left,
++  children,
++}: {
++  /** Null for a list with one aisle or none recognised: no label, the header says enough */
++  category: Category | null;
++  left: number;
++  children: ReactNode;
++}) {
++  const labelId = useId();
++
++  if (category === null) {
++    return (
++      <div data-settle-group className="overflow-clip">
++        <ul aria-label="To buy">{children}</ul>
++      </div>
++    );
++  }
++
++  return (
++    // overflow-clip, not hidden: it folds the group when it leaves without becoming a scroller,
++    // which would stop the label sticking. A div, not a section: eight aisles shouldn't be eight
++    // landmarks; heading navigation walks them.
++    <div data-settle-group className="overflow-clip">
++      <h2
++        id={labelId}
++        data-aisle-label
++        className="sticky top-(--compact-header-bottom,0px) z-10 flex min-h-8 items-baseline gap-1.5 border-y border-border bg-[color-mix(in_srgb,var(--muted)_60%,var(--card))] px-4 py-1.5 text-sm leading-5 [@media(max-height:31.25rem)]:static ticks-left:pl-[55px]"
++      >
++        <span className="font-[750]">{category}</span>
++        <span aria-hidden className="font-medium text-muted-foreground tabular-nums">
++          · {left} left
++        </span>
++        <span className="sr-only">, {left} to get</span>
++      </h2>
++      <ul aria-labelledby={labelId}>{children}</ul>
++    </div>
++  );
++}
+diff --git a/apps/web/src/features/shopping/components/CategorySection.tsx b/apps/web/src/features/shopping/components/CategorySection.tsx
+deleted file mode 100644
+index 54be19d..0000000
+--- a/apps/web/src/features/shopping/components/CategorySection.tsx
++++ /dev/null
+@@ -1,137 +0,0 @@
+-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+-
+-import { CaretDownIcon, CheckCircleIcon } from "@/components/icons.ts";
+-import { cn } from "cn";
+-
+-import type { Category } from "../categories.ts";
+-import { CATEGORY_ICONS } from "../category-icons.ts";
+-
+-/**
+- * One supermarket category as its own card on the warm canvas, so aisles separate at a glance.
+- * Once every item in the section is ticked and settled, the header becomes a button that folds
+- * the rows away until tapped. Lists with no recognised categories render a headerless card.
+- */
+-export function CategorySection({
+-  category,
+-  left,
+-  total,
+-  folded,
+-  canFold,
+-  onToggleFold,
+-  children,
+-}: {
+-  category: Category | null;
+-  left: number;
+-  total: number;
+-  folded: boolean;
+-  /** True once the section has settled into all-ticked state and can be toggled open/closed */
+-  canFold: boolean;
+-  onToggleFold: () => void;
+-  children: ReactNode;
+-}) {
+-  const panelId = useId();
+-  const headerRef = useRef<HTMLButtonElement>(null);
+-  const panelRef = useRef<HTMLDivElement>(null);
+-
+-  // If keyboard or screen-reader focus is still on the checkbox that just triggered an auto-fold,
+-  // move focus onto the header button before `inert` drops it to <body>.
+-  useLayoutEffect(() => {
+-    if (folded && panelRef.current?.contains(document.activeElement)) {
+-      headerRef.current?.focus({ preventScroll: true });
+-    }
+-  }, [folded]);
+-
+-  if (category === null) {
+-    return (
+-      <section aria-label="To buy" className="overflow-clip rounded-[20px] bg-card shadow-card">
+-        <ul>{children}</ul>
+-      </section>
+-    );
+-  }
+-
+-  const CategoryIcon = CATEGORY_ICONS[category];
+-  const muted = canFold;
+-  const done = left === 0;
+-
+-  const headerContent = (
+-    <>
+-      <span className="flex min-w-0 items-center gap-2.5">
+-        <span
+-          aria-hidden
+-          className={cn(
+-            "grid size-7 shrink-0 place-items-center rounded-[9px] transition-colors duration-200 ease-(--ease-out)",
+-            muted ? "bg-muted text-muted-foreground" : "bg-area-tint text-area-fg",
+-          )}
+-        >
+-          <CategoryIcon weight="bold" className="size-4" />
+-        </span>
+-        <span
+-          className={cn(
+-            "truncate text-[0.9375rem] font-[780] tracking-[-0.01em] transition-colors duration-200 ease-(--ease-out) [font-stretch:112%]",
+-            muted && "text-muted-foreground",
+-          )}
+-        >
+-          {category}
+-        </span>
+-      </span>
+-      {done ? (
+-        <span className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+-          <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
+-          <span>{total} ticked</span>
+-          {canFold && (
+-            <CaretDownIcon
+-              aria-hidden
+-              weight="bold"
+-              className={cn(
+-                "size-3.5 transition-transform duration-240 ease-(--ease-in-out) motion-reduce:duration-0",
+-                !folded && "rotate-180",
+-              )}
+-            />
+-          )}
+-        </span>
+-      ) : (
+-        <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+-          {left} left
+-        </span>
+-      )}
+-    </>
+-  );
+-
+-  return (
+-    <section className="overflow-clip rounded-[20px] bg-card shadow-card">
+-      <h2>
+-        {canFold ? (
+-          <button
+-            ref={headerRef}
+-            type="button"
+-            aria-expanded={!folded}
+-            aria-controls={panelId}
+-            onClick={onToggleFold}
+-            className={cn(
+-              "flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/60",
+-              folded ? "rounded-[20px]" : "rounded-t-[20px]",
+-            )}
+-          >
+-            {headerContent}
+-          </button>
+-        ) : (
+-          <span className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+-            {headerContent}
+-          </span>
+-        )}
+-      </h2>
+-      <div
+-        id={panelId}
+-        ref={panelRef}
+-        className={cn(
+-          "grid transition-[grid-template-rows] duration-240 ease-(--ease-in-out) motion-reduce:duration-0",
+-          folded ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
+-        )}
+-      >
+-        <div className="min-h-0 overflow-hidden" inert={folded}>
+-          <ul>{children}</ul>
+-        </div>
+-      </div>
+-    </section>
+-  );
+-}
+diff --git a/apps/web/src/features/shopping/components/InCart.tsx b/apps/web/src/features/shopping/components/InCart.tsx
+new file mode 100644
+index 0000000..8db9247
+--- /dev/null
++++ b/apps/web/src/features/shopping/components/InCart.tsx
+@@ -0,0 +1,75 @@
++import { useState, type ReactNode } from "react";
++
++import { CaretDownIcon } from "@/components/icons.ts";
++import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
++import { cn } from "cn";
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): everything ticked, in one place under the
++ * aisles instead of crossed out inside each of them. Folded to its 48px header by default, so it
++ * costs one row however much is in the trolley, and the header says what went in last and who
++ * ticked it. A tap opens it to untick something. The clear button shows only while it's open, or
++ * once everything is ticked, so a stray thumb mid-shop can't clear the list.
++ */
++export function InCart({
++  count,
++  last,
++  allTicked,
++  children,
++  action,
++}: {
++  /** Everything ticked, including ticks still settling in their aisle */
++  count: number;
++  /** The tick to show under the name (cartPreview): a housemate's latest, or off a trip your own */
++  last: { name: string; by: string | null } | null;
++  allTicked: boolean;
++  /** The ticked rows, latest first */
++  children: ReactNode;
++  /** Clear N ticked, or Done shopping */
++  action: ReactNode;
++}) {
++  const [open, setOpen] = useState(false);
++  return (
++    <Collapsible
++      open={open}
++      onOpenChange={setOpen}
++      render={<section aria-label="In cart" />}
++      className="mt-3 overflow-clip rounded-[20px] bg-card shadow-card"
++    >
++      <h2>
++        <CollapsibleTrigger
++          data-in-cart-trigger
++          className="flex min-h-12 w-full items-center gap-2.5 px-4 py-1.5 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/60"
++        >
++          <span className="min-w-0 flex-1">
++            <span className="block text-[0.9375rem] leading-5 font-[750]">
++              In cart{" "}
++              <span className="font-medium text-muted-foreground tabular-nums">· {count}</span>
++              <span className="sr-only"> items{open ? "" : ", open to untick or clear"}</span>
++            </span>
++            {last && !open && (
++              <span className="block truncate text-[0.8125rem] leading-5 text-muted-foreground">
++                Last in: {last.name}
++                {last.by && ` (${last.by})`}
++              </span>
++            )}
++          </span>
++          <CaretDownIcon
++            aria-hidden
++            weight="bold"
++            className={cn(
++              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-240 ease-(--ease-in-out) motion-reduce:duration-0",
++              open && "rotate-180",
++            )}
++          />
++        </CollapsibleTrigger>
++      </h2>
++      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-240 ease-(--ease-in-out) data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
++        <ul data-focus-zone className="border-t border-border">
++          {children}
++        </ul>
++      </CollapsibleContent>
++      {(open || allTicked) && <div className="border-t border-border px-3 pt-3 pb-3">{action}</div>}
++    </Collapsible>
++  );
++}
+diff --git a/apps/web/src/features/shopping/components/ShoppingItemRow.tsx b/apps/web/src/features/shopping/components/ShoppingItemRow.tsx
+index bfbb056..c205c2c 100644
+--- a/apps/web/src/features/shopping/components/ShoppingItemRow.tsx
++++ b/apps/web/src/features/shopping/components/ShoppingItemRow.tsx
+@@ -21,6 +21,7 @@ export function ShoppingItemRow({
+   settling = false,
+   unsynced = false,
+   isNew = false,
++  showAddedBy = true,
+   onToggle,
+   onEdit,
+ }: {
+@@ -32,29 +33,32 @@ export function ShoppingItemRow({
+   unsynced?: boolean;
+   /** A housemate added it after you left for the shop (newSinceTrip) */
+   isNew?: boolean;
++  /** PROTOTYPE: whether the avatar of who added it shows (showsAddedBy); the byline always says it */
++  showAddedBy?: boolean;
+   onToggle: (checked: boolean) => void;
+   /** Opens the sheet to change the amount, fix the name, or remove the item */
+   onEdit: () => void;
+ }) {
+   const nameId = useId();
+   const byId = useId();
+-  const { tickedBy, addedBy, byline } = whoDidIt(item, viewerId, { unsynced, isNew });
++  const { tickedBy, addedBy, byline } = whoDidIt(item, viewerId, { unsynced, isNew, showAddedBy });
+ 
+   return (
+     <li
++      data-item-id={item.id}
+       data-settling={settling ? (item.checked ? "checked" : "open") : undefined}
+       data-new={isNew || undefined}
+       // Inside a category card: pl-4 lines item text up with the header's icon chip; pr-[7px]
+       // puts the 26px tick circle (9px inside its 44px target) 16px from the card's edge, flush
+       // with the header count. In left-handed mode, text starts at 7 + 44 + 4 = 55px from left.
+-      className="relative flex min-h-12 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
++      className="relative flex min-h-11 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:pointer-events-none before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
+     >
+       <button
+         type="button"
+         onClick={onEdit}
+         aria-haspopup="dialog"
+         aria-label={`Edit ${item.name}${item.quantity ? `, ${item.quantity}` : ""}`}
+-        className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2.5 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
++        className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
+       >
+         <ItemName item={item} nameId={nameId} addedBy={addedBy} isNew={isNew} />
+         {item.quantity && (
+@@ -152,7 +156,7 @@ function NewMark() {
+ function whoDidIt(
+   item: ShoppingItem,
+   viewerId: string,
+-  { unsynced, isNew }: { unsynced: boolean; isNew: boolean },
++  { unsynced, isNew, showAddedBy }: { unsynced: boolean; isNew: boolean; showAddedBy: boolean },
+ ): {
+   tickedBy: string | null;
+   addedBy: ShoppingItem["addedBy"];
+@@ -167,5 +171,5 @@ function whoDidIt(
+   }
+   const added = addedByOther(item, viewerId);
+   const byline = isNew ? ["New since you left", added].filter(Boolean).join(". ") : added;
+-  return { tickedBy: null, addedBy: added ? item.addedBy : null, byline };
++  return { tickedBy: null, addedBy: added && showAddedBy ? item.addedBy : null, byline };
+ }
+diff --git a/apps/web/src/features/shopping/components/ShoppingListPage.tsx b/apps/web/src/features/shopping/components/ShoppingListPage.tsx
+index 3866778..d92d765 100644
+--- a/apps/web/src/features/shopping/components/ShoppingListPage.tsx
++++ b/apps/web/src/features/shopping/components/ShoppingListPage.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from "react";
++import { useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+ import { getRouteApi, useNavigate } from "@tanstack/react-router";
+ 
+ import { BackLink } from "@/components/BackLink.tsx";
+@@ -15,12 +15,11 @@ import { EmptyState } from "@/components/layout/EmptyState.tsx";
+ import { Fold } from "@/components/layout/Fold.tsx";
+ import { Button } from "@/components/ui/button";
+ import { tapFeedback } from "@/lib/haptics.ts";
+-import { useSettlingItems } from "@/lib/use-settling-items.ts";
++import { useKeptFocus } from "@/lib/use-kept-focus.ts";
+ 
+ import type { BuyAgainChipRow } from "../buy-again-chips.ts";
+ import type { Category } from "../categories.ts";
+ import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
+-import { useCategoryFolds } from "../category-folds.hooks.ts";
+ import type { ShoppingItem } from "../shopping.api.ts";
+ import {
+   useAisles,
+@@ -28,12 +27,14 @@ import {
+   usePendingToggleIds,
+   useShoppingList,
+ } from "../shopping.hooks.ts";
+-import { byCategory, groupItems, namesOf } from "../shopping-items.ts";
+-import { newSinceTrip, tripOf } from "../shopping-trip.ts";
++import { useShoppingCard } from "../shopping-card.hooks.ts";
++import { cartPreview, namesOf } from "../shopping-items.ts";
++import { newSinceTrip, showsAddedBy, tripOf } from "../shopping-trip.ts";
+ import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
+ import { BuyAgainChips } from "./BuyAgainChips.tsx";
+ import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
+-import { CategorySection } from "./CategorySection.tsx";
++import { AisleGroup } from "./AisleGroup.tsx";
++import { InCart } from "./InCart.tsx";
+ import { EditItemSheet } from "./EditItemSheet.tsx";
+ import { ListMenu } from "./ListMenu.tsx";
+ import { ListNotFound } from "./ListNotFound.tsx";
+@@ -55,15 +56,27 @@ const LAUNCHPAD_CHIPS = 10;
+  */
+ export function ShoppingListPage() {
+   const { listId } = routeApi.useParams();
++  // PROTOTYPE: a fresh page for each list, so what's held, seen and said on one (useShoppingCard)
++  // never carries over to the next when you go straight from list to list
++  return <ShoppingList key={listId} listId={listId} />;
++}
++
++function ShoppingList({ listId }: { listId: string }) {
+   const { user } = routeApi.useRouteContext();
+   const navigate = useNavigate();
+   const { list, gone, toggle, edit, remove, clearChecked, sortAisles } = useShoppingList(
+     listId,
+     user,
+   );
+-  // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
+-  // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
+-  const { settling, touched } = useSettlingItems();
++  const pageRef = useRef<HTMLDivElement>(null);
++  // In cart's button first; the first tick only when there's no cart
++  useKeptFocus(
++    pageRef,
++    (root) =>
++      root.querySelector<HTMLElement>("[data-in-cart-trigger]") ??
++      root.querySelector<HTMLElement>("[role='checkbox']"),
++    list.items.length > 0,
++  );
+   // Ticks saved here and not yet synced, so their mark can say so
+   const unsynced = usePendingToggleIds();
+   // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
+@@ -82,18 +95,12 @@ export function ShoppingListPage() {
+ 
+   // The household's moved items, in this list's own aisle order
+   const aisles = useAisles(list.aisleOrder);
+-  const aisleSections = byCategory(list.items, aisles);
+-  const sections = (aisleSections ?? [{ category: null, items: list.items }]).map(
+-    ({ category, items }) => {
+-      const { open, checked } = groupItems(items, settling);
+-      return {
+-        category,
+-        items: [...open, ...checked],
+-        left: open.filter((i) => !i.checked).length,
+-      };
+-    },
++  // PROTOTYPE (docs/proposals/shopping-list-density.md): one card of aisles, and In cart below
++  const { sections, cart, settling, tapped, listRef, announcement } = useShoppingCard(
++    list.items,
++    aisles,
++    user.id,
+   );
+-  const folds = useCategoryFolds(listId, sections, settling.size === 0);
+ 
+   if (gone) return <ListNotFound />;
+ 
+@@ -110,9 +117,10 @@ export function ShoppingListPage() {
+     unsynced: unsynced.has(item.id),
+     isNew: newIds.has(item.id),
+     viewerId: user.id,
++    showAddedBy: showsAddedBy({ onMyTrip: shopping, isNew: newIds.has(item.id) }),
+     onToggle: (isChecked: boolean) => {
+       if (shopping && isChecked) tapFeedback();
+-      touched(item.id);
++      tapped(item, isChecked);
+       toggle(item.id, isChecked);
+     },
+     onEdit: () => setEditingId(item.id),
+@@ -146,6 +154,9 @@ export function ShoppingListPage() {
+         meter={{ done: ticked.length, total: list.items.length }}
+       />
+ 
++      {/* Always there, so screen readers hear each change (see useShoppingCard) */}
++      <output className="sr-only">{announcement}</output>
++
+       <ShoppingTripBar
+         listId={list.id}
+         viewer={user}
+@@ -166,52 +177,41 @@ export function ShoppingListPage() {
+       </Fold>
+ 
+       {list.items.length > 0 ? (
+-        <div
+-          key={listId}
+-          className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+-        >
+-          {sections.map(({ category, items, left: sectionLeft }) => {
+-            return (
+-              <CategorySection
+-                key={category ?? "all"}
+-                category={category}
+-                left={sectionLeft}
+-                total={items.length}
+-                folded={folds.isFolded(category)}
+-                canFold={folds.canFold(category)}
+-                onToggleFold={() => category && folds.toggle(category)}
+-              >
+-                {items.map((item) => (
+-                  <ShoppingItemRow
+-                    key={item.id}
+-                    settling={settling.has(item.id)}
+-                    {...rowProps(item)}
+-                  />
+-                ))}
+-              </CategorySection>
+-            );
+-          })}
+-        </div>
++        <AislesAndCart
++          pageRef={pageRef}
++          listRef={listRef}
++          sections={sections}
++          cart={cart}
++          settling={settling}
++          rowProps={rowProps}
++          inCart={{
++            count: ticked.length,
++            last: cartPreview(cart, user.id, shopping),
++            allTicked: left === 0,
++          }}
++          action={
++            <ClearTicked
++              ticked={ticked}
++              allTicked={left === 0}
++              shopping={shopping}
++              listName={list.name}
++              onClear={() => {
++                clearChecked();
++                setFinished(left === 0);
++              }}
++            />
++          }
++        />
+       ) : finished || historyCount === 0 ? (
+         <EmptyState className="mt-6" icon={finished ? ConfettiIcon : BasketIcon}>
+           {finished ? "Shopping done. Nice one." : "Nothing to get. Add the first item below."}
+         </EmptyState>
+       ) : null}
+ 
+-      <SortAislesLink shown={aisleSections !== null} onOpen={() => setSheet("aisles")} />
+-
+-      {ticked.length > 0 && (
+-        <ClearTicked
+-          ticked={ticked}
+-          allTicked={left === 0}
+-          shopping={shopping}
+-          listName={list.name}
+-          onClear={() => {
+-            clearChecked();
+-            setFinished(left === 0);
+-          }}
+-        />
+-      )}
++      <SortAislesLink
++        shown={left > 0 && sections.some((section) => section.category !== null)}
++        onOpen={() => setSheet("aisles")}
++      />
+ 
+       <AisleOrderSheet
+         open={sheet === "aisles"}
+@@ -321,31 +321,81 @@ function ClearTicked({
+   const finishes = shopping && allTicked;
+   return (
+     <>
+-      {allTicked && (
+-        <p className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
++      {/* On your trip the bar above already says it */}
++      {allTicked && !shopping && (
++        <p className="mb-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
+           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
+           Everything's in the basket
+         </p>
+       )}
+-      <div className="mt-6">
+-        <Button
+-          size="xl"
+-          variant={finishes ? "default" : "secondary"}
+-          className="w-full"
+-          onClick={onClear}
+-        >
+-          {finishes ? "Done shopping" : `Clear ${ticked.length} ticked`}
+-        </Button>
+-        <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
+-          {shopping && !finishes && "Also ends your trip. "}
+-          Takes {namesOf(ticked.map((item) => item.name))} off {listName} for everyone
+-          {finishes ? " and ends your trip" : ""}. Buy again still remembers them.
+-        </p>
+-      </div>
++      <Button
++        size="xl"
++        variant={finishes ? "default" : "secondary"}
++        className="w-full"
++        onClick={onClear}
++      >
++        {finishes ? "Done shopping" : `Clear ${ticked.length} ticked`}
++      </Button>
++      <p className="mt-2 truncate px-2 text-center text-[0.8125rem] text-muted-foreground">
++        {finishes || shopping
++          ? "Clears them for everyone and ends your trip"
++          : "Clears them for everyone"}
++        <span className="sr-only">
++          : {namesOf(ticked.map((item) => item.name))} off {listName}. Buy again still remembers
++          them
++        </span>
++      </p>
+     </>
+   );
+ }
+ 
++/** PROTOTYPE: the aisles on one card, and In cart below it */
++function AislesAndCart({
++  pageRef,
++  listRef,
++  sections,
++  cart,
++  settling,
++  rowProps,
++  inCart,
++  action,
++}: {
++  pageRef: RefObject<HTMLDivElement | null>;
++  listRef: RefObject<HTMLDivElement | null>;
++  sections: { category: Category | null; items: ShoppingItem[]; left: number }[];
++  cart: ShoppingItem[];
++  settling: ReadonlySet<string>;
++  rowProps: (item: ShoppingItem) => Omit<ComponentProps<typeof ShoppingItemRow>, "settling">;
++  inCart: { count: number; last: { name: string; by: string | null } | null; allTicked: boolean };
++  action: ReactNode;
++}) {
++  const row = (item: ShoppingItem) => (
++    <ShoppingItemRow key={item.id} settling={settling.has(item.id)} {...rowProps(item)} />
++  );
++  return (
++    <div ref={pageRef}>
++      {sections.length > 0 && (
++        <div
++          ref={listRef}
++          data-focus-zone
++          className="mt-3 overflow-clip rounded-[20px] bg-card shadow-card lg:mt-4 [&>div:first-child>h2]:border-t-0"
++        >
++          {sections.map(({ category, items, left }) => (
++            <AisleGroup key={category ?? "all"} category={category} left={left}>
++              {items.map(row)}
++            </AisleGroup>
++          ))}
++        </div>
++      )}
++      {cart.length > 0 && (
++        <InCart {...inCart} action={action}>
++          {cart.map(row)}
++        </InCart>
++      )}
++    </div>
++  );
++}
++
+ /**
+  * Empty-list launchpad: lets you kick off a weekly shop right on the canvas with wrapped regulars,
+  * a one-tap "Add all" shortcut, or the full aisle-grouped Buy again sheet.
+diff --git a/apps/web/src/features/shopping/components/ShoppingTripBar.tsx b/apps/web/src/features/shopping/components/ShoppingTripBar.tsx
+index f1fa5e0..53f52d2 100644
+--- a/apps/web/src/features/shopping/components/ShoppingTripBar.tsx
++++ b/apps/web/src/features/shopping/components/ShoppingTripBar.tsx
+@@ -75,12 +75,7 @@ function MyTrip({
+   const screenOn = useWakeLock(!allTicked);
+   // What screen readers hear as it changes. Not the screen lock: the browser lets it go each time
+   // the phone locks and it's taken again on return, which would be read out on every unlock.
+-  const news =
+-    newCount > 0
+-      ? `${newCount} new since you left`
+-      : allTicked
+-        ? "All ticked. Done shopping is below"
+-        : "";
++  const news = newCount > 0 ? `${newCount} new since you left` : allTicked ? "All ticked" : "";
+ 
+   return (
+     <div className="flex items-center gap-3 px-1 pt-3">
+diff --git a/apps/web/src/features/shopping/shopping-card.hooks.ts b/apps/web/src/features/shopping/shopping-card.hooks.ts
+new file mode 100644
+index 0000000..7924951
+--- /dev/null
++++ b/apps/web/src/features/shopping/shopping-card.hooks.ts
+@@ -0,0 +1,131 @@
++import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
++
++import { useSettlingItems } from "@/lib/use-settling-items.ts";
++
++import type { Aisles } from "./aisles.ts";
++import type { ShoppingItem } from "./shopping.api.ts";
++import { cardAndCart, cartAnnouncement, housemateHolds } from "./shopping-items.ts";
++
++const NO_HOLDS: ReadonlyMap<string, string> = new Map();
++
++/** How long after the cart changes screen readers hear it (see useAnnouncement) */
++const ANNOUNCE_AFTER = 150;
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): a list as one card of aisles with In cart
++ * below it (`cardAndCart`), and the timing around it. Ticks stay where they are for a moment, so a
++ * wrong one can be taken back in place, then fold away into the cart together; an aisle with
++ * nothing left folds away with them. A housemate's tick is held the same way, so rows don't move
++ * under your thumb, and an untick made in the cart stays there, in its place, until it settles.
++ * Screen readers hear where things went (`cartAnnouncement`).
++ *
++ * One list per mount: the page is keyed on the list, so nothing carries over from another list.
++ */
++export function useShoppingCard(items: ShoppingItem[], aisles: Aisles, viewerId: string) {
++  const { settling, touched, holdOthers, listRef } = useSettlingItems({ steady: true });
++  // Unticks made in the cart, with when they'd been ticked, so they keep their place there
++  const [heldInCart, setHeldInCart] = useState<ReadonlyMap<string, string>>(NO_HOLDS);
++  if (settling.size === 0 && heldInCart.size > 0) setHeldInCart(NO_HOLDS);
++  const others = useHousemateTicksHeld(items, viewerId, settling, holdOthers);
++  const held = others.size === 0 ? settling : new Set([...settling, ...others]);
++  const { sections, cart } = cardAndCart(items, aisles, held, heldInCart);
++  // The aisles card is on the page only while something's on it
++  useAisleLabelHeight(listRef, sections.length > 0);
++  const announcement = useAnnouncement(items, cart, viewerId);
++  return {
++    sections,
++    cart,
++    settling: held,
++    listRef,
++    announcement,
++    /** A tick or untick here: held in place, and an untick made in the cart stays there meanwhile */
++    tapped: (item: ShoppingItem, checked: boolean) => {
++      if (!checked && item.checkedAt && cart.includes(item)) {
++        const tickedAt = item.checkedAt;
++        setHeldInCart((before) => new Map(before).set(item.id, tickedAt));
++      }
++      touched(item.id);
++    },
++  };
++}
++
++/**
++ * Holds each tick a housemate makes, as if it were a tap here. Which ones is worked out while
++ * rendering (`housemateHolds`), so the row is never in the cart for a moment, not even for the
++ * announcement; the hold's timer is started once the page has updated. They're let go when the
++ * wait they joined is over.
++ */
++function useHousemateTicksHeld(
++  items: ShoppingItem[],
++  viewerId: string,
++  settling: ReadonlySet<string>,
++  hold: (itemId: string) => void,
++): ReadonlySet<string> {
++  const [state, setState] = useState(() => housemateHolds(null, items, viewerId, false));
++  const next = housemateHolds(state, items, viewerId, settling.size > 0);
++  if (next !== state) setState(next);
++  const held = next.held;
++  const handedOver = useRef(new Set<string>());
++  useLayoutEffect(() => {
++    if (held.size === 0) handedOver.current.clear();
++    for (const id of held) {
++      if (handedOver.current.has(id)) continue;
++      handedOver.current.add(id);
++      hold(id);
++    }
++  }, [held, hold]);
++  return held;
++}
++
++/**
++ * The last thing said about the cart, worked out when what's in it changes. It's said a moment
++ * after the change, once useKeptFocus has moved focus: VoiceOver can drop a polite message that
++ * lands in the same frame as a focus move.
++ */
++function useAnnouncement(items: ShoppingItem[], cart: ShoppingItem[], viewerId: string): string {
++  const ids = cart.map((item) => item.id);
++  const [state, setState] = useState({ ids, pending: "" });
++  // Each saying flips a zero-width space at its end, so the same words twice in a row ("3 moved
++  // to In cart") are still a change, and said twice
++  const [said, setSaid] = useState({ text: "", flip: false });
++  if (ids.join() !== state.ids.join())
++    setState({ ids, pending: cartAnnouncement(state.ids, cart, items, viewerId) });
++  useEffect(() => {
++    if (!state.pending) return;
++    const later = setTimeout(
++      () => setSaid((last) => ({ text: state.pending, flip: !last.flip })),
++      ANNOUNCE_AFTER,
++    );
++    return () => clearTimeout(later);
++  }, [state]);
++  return said.text && `${said.text}${said.flip ? "​" : ""}`;
++}
++
++/**
++ * The tallest aisle label's height, as `--aisle-label-h` on <html>, so the page's scroll-padding
++ * keeps focus clear of a pinned label even when large text wraps it onto two lines. Nothing on a
++ * short viewport, where labels don't stick (AisleGroup.tsx). Starts again whenever the aisles card
++ * comes back (an emptied list filled again).
++ */
++function useAisleLabelHeight(listRef: RefObject<HTMLElement | null>, hasList: boolean) {
++  useEffect(() => {
++    const list = listRef.current;
++    if (!hasList || !list) return;
++    const root = document.documentElement;
++    const short = window.matchMedia("(max-height: 31.25rem)");
++    const sync = () => {
++      const labels = [...list.querySelectorAll<HTMLElement>("[data-aisle-label]")];
++      const tallest = short.matches ? 0 : Math.max(0, ...labels.map((label) => label.offsetHeight));
++      root.style.setProperty("--aisle-label-h", `${tallest}px`);
++    };
++    sync();
++    const observer = new ResizeObserver(sync);
++    observer.observe(list);
++    short.addEventListener("change", sync);
++    return () => {
++      observer.disconnect();
++      short.removeEventListener("change", sync);
++      root.style.removeProperty("--aisle-label-h");
++    };
++  }, [listRef, hasList]);
++}
+diff --git a/apps/web/src/features/shopping/shopping-items.test.ts b/apps/web/src/features/shopping/shopping-items.test.ts
+index 2c41ae9..28fae2b 100644
+--- a/apps/web/src/features/shopping/shopping-items.test.ts
++++ b/apps/web/src/features/shopping/shopping-items.test.ts
+@@ -1,6 +1,14 @@
+ import { describe, expect, it } from "vitest";
+ 
+-import { groupItems, namesOf } from "./shopping-items.ts";
++import { USUAL_AISLES } from "./aisles.ts";
++import {
++  cardAndCart,
++  cartAnnouncement,
++  cartPreview,
++  namesOf,
++  housemateHolds,
++  newHousemateTicks,
++} from "./shopping-items.ts";
+ import type { ShoppingItem } from "./shopping.api.ts";
+ 
+ function item(id: string, createdAt: string, checkedAt: string | null = null): ShoppingItem {
+@@ -16,40 +24,155 @@ function item(id: string, createdAt: string, checkedAt: string | null = null): S
+   };
+ }
+ 
+-describe("grouping shopping items", () => {
+-  it("puts what's left A to Z and the cart latest first, comparing times rather than text", () => {
+-    // "…13:00:00Z" sorts after "…13:00:00.5Z" as text, but is earlier
+-    const { open, checked } = groupItems([
+-      item("milk", "2026-11-01T13:00:00Z"),
+-      item("Bread", "2026-11-01T13:00:00.5Z"),
+-      item("eggs", "2026-11-01T12:00:00Z"),
+-      item("checked-first", "2026-11-01T12:00:00Z", "2026-11-01T13:00:00.25Z"),
+-      item("checked-last", "2026-11-01T12:00:00Z", "2026-11-01T13:00:01Z"),
++describe("namesOf", () => {
++  it("names up to three, then counts the rest", () => {
++    expect(namesOf(["Bananas", "Lemons"])).toBe("Bananas, Lemons");
++    expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
++      "Bananas, Lemons, Oat milk and 2 more",
++    );
++  });
++});
++
++const at = "2026-11-01T12:00:00Z";
++const names = (rows: ShoppingItem[]) => rows.map((row) => row.id);
++
++describe("the card and the cart", () => {
++  it("puts what's to get under its aisle and what's ticked in the cart, latest first", () => {
++    const { sections, cart } = cardAndCart(
++      [
++        item("milk", at),
++        item("bananas", at),
++        item("apples", at, "2026-11-01T13:00:00Z"),
++        item("eggs", at, "2026-11-01T13:05:00Z"),
++      ],
++      USUAL_AISLES,
++      new Set(),
++    );
++    expect(sections.map((s) => [s.category, names(s.items), s.left])).toEqual([
++      ["Produce", ["bananas"], 1],
++      ["Dairy & Eggs", ["milk"], 1],
+     ]);
+-    expect(open.map((entry) => entry.id)).toEqual(["Bread", "eggs", "milk"]);
+-    expect(checked.map((entry) => entry.id)).toEqual(["checked-last", "checked-first"]);
++    expect(names(cart)).toEqual(["eggs", "apples"]);
+   });
+ 
+-  it("keeps items ticked off just now in their place among the open ones", () => {
+-    const { open, checked } = groupItems(
++  it("keeps a tick that's still settling in its aisle, and leaves out an aisle with nothing left", () => {
++    const { sections, cart } = cardAndCart(
++      [item("milk", at), item("bananas", at, at), item("lemons", at, at)],
++      USUAL_AISLES,
++      new Set(["bananas"]),
++    );
++    expect(sections.map((s) => [s.category, names(s.items), s.left])).toEqual([
++      ["Produce", ["bananas"], 0],
++      ["Dairy & Eggs", ["milk"], 1],
++    ]);
++    expect(names(cart)).toEqual(["lemons"]);
++  });
++
++  it("keeps an untick made in the cart there, in its place, while it settles", () => {
++    const { sections, cart } = cardAndCart(
+       [
+-        item("bread", "2026-11-01T13:00:00Z"),
+-        item("milk", "2026-11-01T13:00:01Z", "2026-11-01T13:05:00Z"),
+-        item("eggs", "2026-11-01T13:00:02Z"),
+-        item("apples", "2026-11-01T12:00:00Z", "2026-11-01T13:04:00Z"),
++        item("milk", at),
++        // Added long ago, so by when it was added it would sink to the bottom
++        item("bananas", "2026-10-01T12:00:00Z"),
++        item("eggs", at, "2026-11-01T13:04:00Z"),
++        item("bread", at, "2026-11-01T13:03:00Z"),
+       ],
+-      new Set(["milk"]),
++      USUAL_AISLES,
++      new Set(["bananas"]),
++      new Map([["bananas", "2026-11-01T13:05:00Z"]]),
+     );
+-    expect(open.map((entry) => entry.id)).toEqual(["bread", "eggs", "milk"]);
+-    expect(checked.map((entry) => entry.id)).toEqual(["apples"]);
++    expect(sections.map((s) => names(s.items))).toEqual([["milk"]]);
++    expect(names(cart)).toEqual(["bananas", "eggs", "bread"]);
++  });
++
++  it("gives a list with one aisle no label", () => {
++    const { sections } = cardAndCart([item("milk", at), item("eggs", at)], USUAL_AISLES, new Set());
++    expect(sections.map((s) => s.category)).toEqual([null]);
+   });
+ });
+ 
+-describe("namesOf", () => {
+-  it("names up to three, then counts the rest", () => {
+-    expect(namesOf(["Bananas", "Lemons"])).toBe("Bananas, Lemons");
+-    expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
+-      "Bananas, Lemons, Oat milk and 2 more",
+-    );
++describe("what screen readers hear as the cart changes", () => {
++  const milk = item("milk", at, at);
++  const eggs = item("eggs", at, at);
++
++  it("names one item moved in, or counts several", () => {
++    expect(cartAnnouncement([], [milk], [milk], "me")).toBe("milk moved to In cart");
++    expect(cartAnnouncement([], [milk, eggs], [milk, eggs], "me")).toBe("2 moved to In cart");
++  });
++
++  it("says when an item goes back on the list", () => {
++    expect(cartAnnouncement(["milk"], [], [item("milk", at)], "me")).toBe("milk back on the list");
++  });
++
++  it("says nothing for items cleared off the list", () => {
++    expect(cartAnnouncement(["milk", "eggs"], [], [], "me")).toBe("");
++  });
++});
++
++const me = { id: "me", name: "Sam Lee" };
++const noor = { id: "noor", name: "Noor Haddad" };
++const tickedBy = (id: string, by: { id: string; name: string }, checkedAt = at) => ({
++  ...item(id, at, checkedAt),
++  checkedBy: by,
++});
++
++describe("a housemate's ticks to hold", () => {
++  it("holds what someone else just ticked", () => {
++    expect(newHousemateTicks(new Set(), [tickedBy("milk", noor)], "me")).toEqual(["milk"]);
++  });
++
++  it("holds nothing on first load, for your own ticks from another device, or for what was already ticked", () => {
++    expect(newHousemateTicks(null, [tickedBy("milk", noor)], "me")).toEqual([]);
++    expect(newHousemateTicks(new Set(), [tickedBy("milk", me)], "me")).toEqual([]);
++    expect(newHousemateTicks(new Set(["milk"]), [tickedBy("milk", noor)], "me")).toEqual([]);
++  });
++
++  it("holds nothing for an untick or a removal", () => {
++    expect(newHousemateTicks(new Set(["milk"]), [item("milk", at)], "me")).toEqual([]);
++    expect(newHousemateTicks(new Set(["milk"]), [], "me")).toEqual([]);
++  });
++});
++
++describe("In cart's preview", () => {
++  const mine = tickedBy("eggs", me, "2026-11-01T13:10:00Z");
++  const theirs = tickedBy("milk", noor, "2026-11-01T13:00:00Z");
++
++  it("shows a housemate's latest tick even when yours came after", () => {
++    expect(cartPreview([mine, theirs], "me", false)).toEqual({ name: "milk", by: "Noor" });
++  });
++
++  it("shows your own latest off a trip, and nothing of yours on it", () => {
++    expect(cartPreview([mine], "me", false)).toEqual({ name: "eggs", by: null });
++    expect(cartPreview([mine], "me", true)).toBeNull();
++  });
++});
++
++describe("what screen readers hear for a housemate's tick", () => {
++  it("says who put it in the cart", () => {
++    const milk = tickedBy("milk", noor);
++    expect(cartAnnouncement([], [milk], [milk], "me")).toBe("Noor put milk in the cart");
++  });
++});
++
++describe("holding a housemate's ticks over time", () => {
++  const milk = item("milk", at);
++
++  it("holds nothing at first, then a housemate's new tick, until the wait it joined ends", () => {
++    const first = housemateHolds(null, [milk], "me", false);
++    expect([...first.held]).toEqual([]);
++
++    const ticked = housemateHolds(first, [tickedBy("milk", noor)], "me", false);
++    expect([...ticked.held]).toEqual(["milk"]);
++
++    const waiting = housemateHolds(ticked, [tickedBy("milk", noor)], "me", true);
++    expect([...waiting.held]).toEqual(["milk"]);
++
++    const done = housemateHolds(waiting, [tickedBy("milk", noor)], "me", false);
++    expect([...done.held]).toEqual([]);
++  });
++
++  it("returns the same value when nothing changed, so rendering doesn't loop", () => {
++    const first = housemateHolds(null, [milk], "me", false);
++    expect(housemateHolds(first, [milk], "me", false)).toBe(first);
+   });
+ });
+diff --git a/apps/web/src/features/shopping/shopping-items.ts b/apps/web/src/features/shopping/shopping-items.ts
+index 5dfa350..78a51cb 100644
+--- a/apps/web/src/features/shopping/shopping-items.ts
++++ b/apps/web/src/features/shopping/shopping-items.ts
+@@ -24,20 +24,6 @@ function alphabetical(a: ShoppingItem, b: ShoppingItem): number {
+   return byName.compare(a.name, b.name) || a.id.localeCompare(b.id);
+ }
+ 
+-/**
+- * Splits a list into what's left to buy (A to Z) and what's in the cart (latest first, so a
+- * tick you just made is easy to find).
+- * Items in `settling` were just ticked off here: they stay in place among the open ones for now.
+- */
+-export function groupItems(items: ShoppingItem[], settling: ReadonlySet<string> = new Set()) {
+-  const inCart = (item: ShoppingItem) => item.checked && !settling.has(item.id);
+-  const open = items.filter((item) => !inCart(item)).toSorted(alphabetical);
+-  const checked = items
+-    .filter(inCart)
+-    .toSorted((a, b) => newestFirst(a.checkedAt ?? a.createdAt, b.checkedAt ?? b.createdAt));
+-  return { open, checked };
+-}
+-
+ /**
+  * Items under their aisle, in the list's walking order, leaving out empty ones. Null when nothing
+  * is recognised (a list for the hardware store, say), so the list shows no headings at all.
+@@ -51,6 +37,138 @@ export function byCategory(
+   return sections.length === 0 || onlyOther ? null : sections;
+ }
+ 
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): what goes on the list's one card, aisle by
++ * aisle, and what's in the cart below it.
++ *
++ * An aisle holds what's still to get, plus ticks still settling where they were tapped (`held`:
++ * yours, and a housemate's held the same way so rows don't move under your thumb). Everything
++ * else ticked is in the cart, latest first, along with unticks made there that are still settling
++ * (`heldInCart`, with when each had been ticked), so a row doesn't jump out from under, or along
++ * from, the finger that unticked it. Aisles with
++ * nothing in them are left out. A list with one aisle, or none recognised, gets no label at all
++ * (category null).
++ */
++export function cardAndCart(
++  items: ShoppingItem[],
++  aisles: Aisles,
++  held: ReadonlySet<string>,
++  heldInCart: ReadonlyMap<string, string> = new Map(),
++): {
++  sections: { category: Category | null; items: ShoppingItem[]; left: number }[];
++  cart: ShoppingItem[];
++} {
++  const inCart = (item: ShoppingItem) =>
++    held.has(item.id) ? heldInCart.has(item.id) : item.checked;
++  const onCard = items.filter((item) => !inCart(item));
++  const grouped = byCategory(onCard, aisles) ?? [{ category: null, items: onCard }];
++  const sections = grouped
++    .filter((section) => section.items.length > 0)
++    .map(({ category, items: inAisle }) => ({
++      category,
++      items: inAisle.toSorted(alphabetical),
++      left: inAisle.filter((item) => !item.checked).length,
++    }));
++  // An untick held in the cart has lost its checkedAt; it keeps the place it had when tapped
++  const tickedAt = (item: ShoppingItem) =>
++    item.checkedAt ?? heldInCart.get(item.id) ?? item.createdAt;
++  const cart = items.filter(inCart).toSorted((a, b) => newestFirst(tickedAt(a), tickedAt(b)));
++  if (sections.length === 1 && sections[0]) sections[0] = { ...sections[0], category: null };
++  return { sections, cart };
++}
++
++/**
++ * PROTOTYPE: the items someone else just ticked off, since `before` (the ids that were ticked last
++ * time), to hold where they are rather than move rows under the viewer's thumb. Nothing on first
++ * load (`before` null), nothing for the viewer's own ticks from another device (they were tapped
++ * there, not here, but they're the viewer's own), unticks or removals.
++ */
++export function newHousemateTicks(
++  before: ReadonlySet<string> | null,
++  items: ShoppingItem[],
++  viewerId: string,
++): string[] {
++  if (!before) return [];
++  return items
++    .filter((item) => item.checked && !before.has(item.id))
++    .filter((item) => item.checkedBy !== null && item.checkedBy.id !== viewerId)
++    .map((item) => item.id);
++}
++
++/** What useShoppingCard keeps about a housemate's ticks: what was ticked, and what's held */
++export type HousemateHolds = {
++  readonly key: string;
++  readonly ticked: ReadonlySet<string>;
++  /** A housemate's ticks held where they are until the wait they joined is over */
++  readonly held: ReadonlySet<string>;
++  /** Whether a wait was running last time */
++  readonly waiting: boolean;
++};
++
++/**
++ * PROTOTYPE: the next HousemateHolds, given the items now and whether a wait is running. Returns
++ * `previous` itself when nothing changed. Starts (`previous` null) holding nothing. New ticks by a
++ * housemate are held (`newHousemateTicks`); once the wait they joined ends, they're let go.
++ */
++export function housemateHolds(
++  previous: HousemateHolds | null,
++  items: ShoppingItem[],
++  viewerId: string,
++  waiting: boolean,
++): HousemateHolds {
++  const checked = items.filter((item) => item.checked).map((item) => item.id);
++  const key = checked.join();
++  if (!previous) return { key, ticked: new Set(checked), held: new Set(), waiting };
++  const fresh = key === previous.key ? [] : newHousemateTicks(previous.ticked, items, viewerId);
++  // The wait they joined is over: they've folded away with the rest
++  const letGo = previous.waiting && !waiting;
++  if (key === previous.key && !letGo && waiting === previous.waiting) return previous;
++  const kept = letGo ? [] : [...previous.held];
++  return { key, ticked: new Set(checked), held: new Set([...kept, ...fresh]), waiting };
++}
++
++/**
++ * The tick In cart's header shows under its name: the latest by a housemate, so yours can't hide
++ * theirs; or, off your own trip, your own latest when no one else has ticked anything. On your
++ * trip your own ticks are what you just did, so it shows only housemates'.
++ */
++export function cartPreview(
++  cart: ShoppingItem[],
++  viewerId: string,
++  onMyTrip: boolean,
++): { name: string; by: string | null } | null {
++  const theirs = cart.find((item) => item.checkedBy && item.checkedBy.id !== viewerId);
++  if (theirs?.checkedBy) return { name: theirs.name, by: firstName(theirs.checkedBy.name) };
++  const latest = cart[0];
++  return latest && !onMyTrip ? { name: latest.name, by: null } : null;
++}
++
++/**
++ * PROTOTYPE: what screen readers hear when the cart changes, so an item that leaves where it was
++ * doesn't just vanish: "Eggs moved to In cart", "3 moved to In cart", "Eggs back on the list".
++ * Nothing for items cleared off the list (their toast says it).
++ */
++export function cartAnnouncement(
++  before: readonly string[],
++  cart: ShoppingItem[],
++  items: ShoppingItem[],
++  viewerId: string,
++): string {
++  const now = new Set(cart.map((item) => item.id));
++  const added = cart.filter((item) => !before.includes(item.id));
++  const back = items.filter((item) => before.includes(item.id) && !now.has(item.id));
++  const [moved, ...more] = added.length > 0 ? added : back;
++  if (!moved) return "";
++  if (added.length === 0)
++    return `${more.length > 0 ? more.length + 1 : moved.name} back on the list`;
++  if (more.length > 0) return `${more.length + 1} moved to In cart`;
++  // A housemate's tick says who, so it doesn't seem to move by itself
++  const by = moved.checkedBy && moved.checkedBy.id !== viewerId ? moved.checkedBy : null;
++  return by
++    ? `${firstName(by.name)} put ${moved.name} in the cart`
++    : `${moved.name} moved to In cart`;
++}
++
+ /** "Bananas, Lemons, Oat milk and 2 more" */
+ export function namesOf(names: string[], shown = 3): string {
+   if (names.length <= shown) return names.join(", ");
+diff --git a/apps/web/src/features/shopping/shopping-trip.test.ts b/apps/web/src/features/shopping/shopping-trip.test.ts
+index 929226c..1caf0b6 100644
+--- a/apps/web/src/features/shopping/shopping-trip.test.ts
++++ b/apps/web/src/features/shopping/shopping-trip.test.ts
+@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import { changeFailed, inform } from "@/lib/feedback.ts";
+ 
+ import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
+-import { newSinceTrip, tripCommands, tripOf } from "./shopping-trip.ts";
++import { newSinceTrip, showsAddedBy, tripCommands, tripOf } from "./shopping-trip.ts";
+ import { listQuery } from "./shopping.queries.ts";
+ 
+ const api = vi.hoisted(() => ({
+@@ -200,3 +200,14 @@ describe("ending a trip", () => {
+     expect(changeFailed).toHaveBeenCalledWith(err, "Couldn't end your trip. Try again.");
+   });
+ });
++
++describe("showsAddedBy", () => {
++  it("shows who added it, except on your own trip", () => {
++    expect(showsAddedBy({ onMyTrip: false, isNew: false })).toBe(true);
++    expect(showsAddedBy({ onMyTrip: true, isNew: false })).toBe(false);
++  });
++
++  it("keeps it on items new since you left", () => {
++    expect(showsAddedBy({ onMyTrip: true, isNew: true })).toBe(true);
++  });
++});
+diff --git a/apps/web/src/features/shopping/shopping-trip.ts b/apps/web/src/features/shopping/shopping-trip.ts
+index 8e33ffb..ae6657b 100644
+--- a/apps/web/src/features/shopping/shopping-trip.ts
++++ b/apps/web/src/features/shopping/shopping-trip.ts
+@@ -26,6 +26,15 @@ export function tripOf(
+   return { trip, mine: trip?.shopper?.id === viewerId };
+ }
+ 
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): whether a row shows who added it. On your
++ * own trip it's noise on nearly every row of a two-person household, so only items New since you
++ * left keep it, where who added it is the point. Screen readers and the edit sheet always say it.
++ */
++export function showsAddedBy({ onMyTrip, isNew }: { onMyTrip: boolean; isNew: boolean }): boolean {
++  return !onMyTrip || isNew;
++}
++
+ export interface TripCommands {
+   /** Tells the household the viewer is going shopping. Never rejects: a failure ends in a notice. */
+   start: () => Promise<void>;
+diff --git a/apps/web/src/lib/settle-timing.test.ts b/apps/web/src/lib/settle-timing.test.ts
+new file mode 100644
+index 0000000..f954fa5
+--- /dev/null
++++ b/apps/web/src/lib/settle-timing.test.ts
+@@ -0,0 +1,44 @@
++import { describe, expect, it } from "vitest";
++
++import {
++  HOLD_AT_LEAST_MS,
++  SETTLE_AFTER_MS,
++  splitAtViewTop,
++  waitForOthers,
++} from "./settle-timing.ts";
++
++describe("waiting for someone else's change", () => {
++  it("starts a wait of its own when none is running", () => {
++    expect(waitForOthers(null)).toBe(SETTLE_AFTER_MS);
++  });
++
++  it("joins a running wait instead of making it longer", () => {
++    expect(waitForOthers(2_000)).toBeNull();
++    expect(waitForOthers(HOLD_AT_LEAST_MS)).toBeNull();
++  });
++
++  it("stays at least a moment when the running wait is about to end", () => {
++    expect(waitForOthers(300)).toBe(HOLD_AT_LEAST_MS);
++  });
++});
++
++const part = (name: string, top: number, height = 44) => ({ part: name, top, height });
++
++describe("rows leaving above the view", () => {
++  it("folds what's in view where it is", () => {
++    expect(splitAtViewTop([part("milk", 300)], 120)).toEqual({ fold: ["milk"], scrollBack: 0 });
++  });
++
++  it("takes what's above at once and scrolls back by its height", () => {
++    expect(
++      splitAtViewTop([part("milk", -200), part("eggs", 50, 76), part("tea", 400)], 120),
++    ).toEqual({
++      fold: ["tea"],
++      scrollBack: 120,
++    });
++  });
++
++  it("counts a row under the header or a pinned label as above", () => {
++    expect(splitAtViewTop([part("milk", 100)], 120).scrollBack).toBe(44);
++  });
++});
+diff --git a/apps/web/src/lib/settle-timing.ts b/apps/web/src/lib/settle-timing.ts
+new file mode 100644
+index 0000000..a90d930
+--- /dev/null
++++ b/apps/web/src/lib/settle-timing.ts
+@@ -0,0 +1,37 @@
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): when rows held in place by
++ * useSettlingItems fold away, worked out without the DOM or timers so it can be tested.
++ */
++
++/** How long after the last tap held rows stay put before they fold away */
++export const SETTLE_AFTER_MS = 2_500;
++/** The least time a row someone else changed stays where it is, so it's seen */
++export const HOLD_AT_LEAST_MS = 1_200;
++
++/**
++ * How long to wait, from now, after someone else's change is held, or null to keep the wait
++ * that's running. It joins a running wait, so a housemate ticking often can't keep your own
++ * ticks from folding; it gets a wait of its own when none is running, and is topped up to
++ * HOLD_AT_LEAST_MS when the running one is about to end.
++ */
++export function waitForOthers(leftOfRunning: number | null): number | null {
++  if (leftOfRunning === null) return SETTLE_AFTER_MS;
++  return leftOfRunning >= HOLD_AT_LEAST_MS ? null : HOLD_AT_LEAST_MS;
++}
++
++/**
++ * Which leaving parts of the list fold where they are, and how far the page should scroll back
++ * for the ones that go from above the top of what's visible (`visibleTop`: under the stuck
++ * header and the pinned label there count as hidden). A part that's even partly hidden counts as
++ * above: it goes at once, and the scroll keeps what's below it where it was.
++ */
++export function splitAtViewTop<Part>(
++  parts: readonly { part: Part; top: number; height: number }[],
++  visibleTop: number,
++): { fold: Part[]; scrollBack: number } {
++  const above = parts.filter(({ top }) => top < visibleTop);
++  return {
++    fold: parts.filter(({ top }) => top >= visibleTop).map(({ part }) => part),
++    scrollBack: above.reduce((sum, { height }) => sum + height, 0),
++  };
++}
+diff --git a/apps/web/src/lib/use-kept-focus.browser.test.tsx b/apps/web/src/lib/use-kept-focus.browser.test.tsx
+new file mode 100644
+index 0000000..ba5aa1f
+--- /dev/null
++++ b/apps/web/src/lib/use-kept-focus.browser.test.tsx
+@@ -0,0 +1,103 @@
++import { useRef, useState } from "react";
++import { describe, expect, it } from "vitest";
++import { render } from "vitest-browser-react";
++
++import { useKeptFocus } from "./use-kept-focus.ts";
++
++const rows = (ids: string[]) =>
++  ids.map((id) => (
++    <li key={id} data-item-id={id}>
++      <input type="checkbox" aria-label={id} />
++    </li>
++  ));
++
++// PROTOTYPE (docs/proposals/shopping-list-density.md): a list in two zones, as the shopping page
++// has them (the aisles card and In cart), whose rows can be moved or removed from outside
++function Lists({
++  initial,
++  cartOpen = false,
++}: {
++  initial: { list: string[]; cart: string[] };
++  /** In cart is folded by default, and its rows aren't on the page */
++  cartOpen?: boolean;
++}) {
++  const [state, setState] = useState(initial);
++  const root = useRef<HTMLDivElement>(null);
++  useKeptFocus(root, (page) => page.querySelector<HTMLElement>("[data-in-cart-trigger]"));
++  const move = (id: string, to: "list" | "cart" | null) =>
++    setState(({ list, cart }) => ({
++      list: [...list.filter((each) => each !== id), ...(to === "list" ? [id] : [])],
++      cart: [...cart.filter((each) => each !== id), ...(to === "cart" ? [id] : [])],
++    }));
++  return (
++    <>
++      <div ref={root}>
++        {state.list.length > 0 && <ul data-focus-zone>{rows(state.list)}</ul>}
++        <button type="button" data-in-cart-trigger>
++          In cart
++        </button>
++        {cartOpen && state.cart.length > 0 && <ul data-focus-zone>{rows(state.cart)}</ul>}
++      </div>
++      {/* Outside the list, as a housemate's change or the settle timer would be */}
++      <button type="button" onClick={() => move("milk", "cart")}>
++        milk to cart
++      </button>
++      <button type="button" onClick={() => move("eggs", "cart")}>
++        eggs to cart
++      </button>
++      <button type="button" onClick={() => move("eggs", "list")}>
++        eggs back
++      </button>
++      <button type="button" onClick={() => move("milk", null)}>
++        remove milk
++      </button>
++    </>
++  );
++}
++
++/** Focuses a row's tick, then makes the change from outside without moving focus */
++async function focusThen(screen: Awaited<ReturnType<typeof render>>, row: string, change: string) {
++  const tick = screen.getByRole("checkbox", { name: row }).element();
++  const button = screen.getByRole("button", { name: change }).element();
++  if (!(tick instanceof HTMLElement) || !(button instanceof HTMLElement)) throw new Error("No row");
++  tick.focus();
++  button.click();
++}
++
++describe("useKeptFocus", () => {
++  it("moves focus to the next row's tick when the focused row folds into the cart", async () => {
++    const screen = await render(<Lists initial={{ list: ["milk", "bread", "eggs"], cart: [] }} />);
++    await focusThen(screen, "milk", "milk to cart");
++    await expect.element(screen.getByRole("checkbox", { name: "bread" })).toHaveFocus();
++  });
++
++  it("moves to the previous row when the last one goes", async () => {
++    const screen = await render(<Lists initial={{ list: ["bread", "milk"], cart: [] }} />);
++    await focusThen(screen, "milk", "milk to cart");
++    await expect.element(screen.getByRole("checkbox", { name: "bread" })).toHaveFocus();
++  });
++
++  it("moves to In cart's button when the aisles card empties", async () => {
++    const screen = await render(<Lists initial={{ list: ["milk"], cart: [] }} />);
++    await focusThen(screen, "milk", "milk to cart");
++    await expect.element(screen.getByRole("button", { name: "In cart" })).toHaveFocus();
++  });
++
++  it("follows an item unticked out of an emptied cart back to its aisle", async () => {
++    const screen = await render(<Lists initial={{ list: ["bread"], cart: ["eggs"] }} cartOpen />);
++    await focusThen(screen, "eggs", "eggs back");
++    await expect.element(screen.getByRole("checkbox", { name: "eggs" })).toHaveFocus();
++  });
++
++  it("moves on when a housemate removes the focused row", async () => {
++    const screen = await render(<Lists initial={{ list: ["milk", "bread"], cart: [] }} />);
++    await focusThen(screen, "milk", "remove milk");
++    await expect.element(screen.getByRole("checkbox", { name: "bread" })).toHaveFocus();
++  });
++
++  it("leaves focus alone when the focused row stays", async () => {
++    const screen = await render(<Lists initial={{ list: ["milk", "eggs"], cart: [] }} />);
++    await focusThen(screen, "milk", "eggs to cart");
++    await expect.element(screen.getByRole("checkbox", { name: "milk" })).toHaveFocus();
++  });
++});
+diff --git a/apps/web/src/lib/use-kept-focus.ts b/apps/web/src/lib/use-kept-focus.ts
+new file mode 100644
+index 0000000..ce21524
+--- /dev/null
++++ b/apps/web/src/lib/use-kept-focus.ts
+@@ -0,0 +1,62 @@
++import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): keeps keyboard and screen-reader focus on
++ * the list when the row holding it goes away (it folded into the cart, came back out of it, or a
++ * housemate removed it), instead of letting it drop to <body>.
++ *
++ * Rows are `li[data-item-id]` inside a `[data-focus-zone]` (the aisles card, the cart). When the
++ * focused row goes, focus moves to the next row's tick in the same zone, else the one before, else
++ * the same item wherever it is now, else `fallback` (In cart's button, say). It runs after React
++ * has changed the page and before the browser paints, so nothing is announced in between.
++ */
++export function useKeptFocus(
++  rootRef: RefObject<HTMLElement | null>,
++  fallback: (root: HTMLElement) => HTMLElement | null,
++  /** Whether the root is on the page now, so listening starts again when it comes back */
++  present = true,
++) {
++  const last = useRef<{ id: string; others: string[]; element: Element } | null>(null);
++
++  useEffect(() => {
++    const root = rootRef.current;
++    if (!present || !root) return;
++    const onFocusIn = (event: FocusEvent) => {
++      const target = event.target instanceof Element ? event.target : null;
++      const row = target?.closest("li[data-item-id]");
++      const zone = row?.closest("[data-focus-zone]");
++      if (!target || !(row instanceof HTMLElement) || !zone) {
++        last.current = null;
++        return;
++      }
++      const ids = [...zone.querySelectorAll<HTMLElement>("li[data-item-id]")].map(
++        (each) => each.dataset.itemId ?? "",
++      );
++      const at = ids.indexOf(row.dataset.itemId ?? "");
++      last.current = {
++        id: row.dataset.itemId ?? "",
++        element: target,
++        others: [...ids.slice(at + 1), ...ids.slice(0, at).toReversed()],
++      };
++    };
++    root.addEventListener("focusin", onFocusIn);
++    return () => root.removeEventListener("focusin", onFocusIn);
++  }, [rootRef, present]);
++
++  // After every render: did the row with focus just go?
++  useLayoutEffect(() => {
++    const root = rootRef.current;
++    const was = last.current;
++    const active = document.activeElement;
++    // Only when the focused control itself left the page: a tap on empty space also leaves focus
++    // on <body>, and that's the person's choice
++    if (!root || !was || was.element.isConnected || (active && active !== document.body)) return;
++    last.current = null;
++    const tickOf = (id: string) =>
++      root.querySelector<HTMLElement>(
++        `li[data-item-id="${CSS.escape(id)}"] :is([role="checkbox"], input[type="checkbox"])`,
++      );
++    const target = [...was.others, was.id].map(tickOf).find(Boolean) ?? fallback(root);
++    target?.focus();
++  });
++}
+diff --git a/apps/web/src/lib/use-settling-items.ts b/apps/web/src/lib/use-settling-items.ts
+index 3d12cc3..153f27a 100644
+--- a/apps/web/src/lib/use-settling-items.ts
++++ b/apps/web/src/lib/use-settling-items.ts
+@@ -1,7 +1,7 @@
+ import { useEffect, useLayoutEffect, useRef, useState } from "react";
+ 
+-// How long after the last tap ticked rows stay put before moving to where done things go
+-const SETTLE_AFTER = Temporal.Duration.from({ milliseconds: 2_500 });
++import { SETTLE_AFTER_MS, splitAtViewTop, waitForOthers } from "./settle-timing.ts";
++
+ // How long settled rows take to fold away, so it's clear where they went
+ const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+ 
+@@ -15,14 +15,32 @@ const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+  * the list marked `data-settle-group` (a category with its heading) folds away as one when every
+  * row in it is leaving.
+  */
+-export function useSettlingItems() {
++export function useSettlingItems({ steady = false }: SettleOptions = {}) {
+   const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
+   const listRef = useRef<HTMLDivElement>(null);
+   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+   const leaving = useRef<Animation[]>([]);
++  // When the running wait ends, in performance.now() time
++  const due = useRef(0);
++  // How far the page scrolls back once rows above the view have gone (steady only), and where it
++  // was scrolled to last, read as it scrolls: the fold takes 300ms, and a flick meanwhile counts
++  const scrollBack = useRef(0);
++  const lastScrollY = useRef(0);
++  const settleNow = useRef(() => {});
++  const waitAgain = useRef(() => {});
+ 
+   useEffect(() => () => clearTimeout(timer.current), []);
+ 
++  /** Starts the wait afresh, or for `ms`, putting back anything already folding away */
++  function wait(ms = SETTLE_AFTER_MS) {
++    for (const animation of leaving.current) animation.cancel();
++    leaving.current = [];
++    scrollBack.current = 0;
++    clearTimeout(timer.current);
++    due.current = performance.now() + ms;
++    timer.current = setTimeout(() => settleNow.current(), ms);
++  }
++
+   // Folded rows keep their folded look until the list has updated, so they don't flash back
+   // before they go. Most are gone by then. One that stays where it was (a repeating chore whose
+   // next date is in the same group) would stay folded for good, so the look is dropped here,
+@@ -31,8 +49,36 @@ export function useSettlingItems() {
+     if (settling.size > 0) return;
+     for (const animation of leaving.current) animation.cancel();
+     leaving.current = [];
++    // Rows that went from above the view would pull what you're looking at up (iOS Safari has no
++    // scroll anchoring), so the page goes back to where it was less their height. scrollTo, not
++    // scrollBy: at the foot of the page the browser has already clamped it.
++    if (scrollBack.current > 0)
++      window.scrollTo({
++        top: Math.max(0, lastScrollY.current - scrollBack.current),
++        behavior: "instant",
++      });
++    scrollBack.current = 0;
+   }, [settling]);
+ 
++  // Steady: nothing folds while a finger is on the screen or the page is moving. A press or a
++  // scroll restarts a running wait, so a row never goes from under a reaching thumb.
++  useEffect(() => {
++    if (!steady) return;
++    const scrolled = () => {
++      lastScrollY.current = window.scrollY;
++      busy();
++    };
++    const busy = () => {
++      if (timer.current !== undefined) waitAgain.current();
++    };
++    window.addEventListener("pointerdown", busy, { passive: true });
++    window.addEventListener("scroll", scrolled, { passive: true });
++    return () => {
++      window.removeEventListener("pointerdown", busy);
++      window.removeEventListener("scroll", scrolled);
++    };
++  }, [steady]);
++
+   /**
+    * Call on every tick or untick: each one restarts the wait. An untick keeps the item held too:
+    * the list only learns it's unticked a moment later, and letting go first would flash it into
+@@ -40,15 +86,44 @@ export function useSettlingItems() {
+    */
+   function touched(itemId: string) {
+     // A tap while rows fold away puts them back and waits again
+-    for (const animation of leaving.current) animation.cancel();
+-    leaving.current = [];
+     setSettling((current) => new Set(current).add(itemId));
+-    clearTimeout(timer.current);
+-    timer.current = setTimeout(() => void settle(), SETTLE_AFTER.total("milliseconds"));
++    wait();
++  }
++
++  /**
++   * Holds a row someone else changed (a housemate's tick) where it is, without making your own
++   * ticks wait longer (waitForOthers).
++   */
++  function holdOthers(itemId: string) {
++    setSettling((current) => new Set(current).add(itemId));
++    const running = timer.current === undefined ? null : due.current - performance.now();
++    const ms = waitForOthers(running);
++    if (ms !== null) wait(ms);
+   }
+ 
++  // The latest settle and wait, for the timer and the window listeners, which outlive a render
++  useLayoutEffect(() => {
++    settleNow.current = () => void settle();
++    waitAgain.current = () => wait();
++  });
++
+   async function settle() {
+-    const parts = leavingParts(listRef.current);
++    timer.current = undefined;
++    const all = leavingParts(listRef.current);
++    // Steady: parts hidden above the view go at once and the page scrolls back by their height
++    // (splitAtViewTop); only the rest fold where you can see them
++    const { fold: parts, scrollBack: back } = steady
++      ? splitAtViewTop(
++          all.map((part) => ({
++            part,
++            top: part.getBoundingClientRect().top,
++            height: part.offsetHeight,
++          })),
++          visibleTop(),
++        )
++      : { fold: all, scrollBack: 0 };
++    scrollBack.current = back;
++    lastScrollY.current = window.scrollY;
+     const animate =
+       parts.length > 0 &&
+       document.visibilityState === "visible" &&
+@@ -81,7 +156,23 @@ export function useSettlingItems() {
+     setSettling(new Set());
+   }
+ 
+-  return { settling, touched, listRef };
++  return { settling, touched, holdOthers, listRef };
++}
++
++type SettleOptions = {
++  /**
++   * PROTOTYPE (docs/proposals/shopping-list-density.md): for a list whose rows leave it (the
++   * shopping list's aisles): a press or a scroll restarts the wait, and rows that leave from above
++   * the view don't pull it up. Needs the page's stuck header to set `--compact-header-bottom`.
++   */
++  steady?: boolean;
++};
++
++/** Where what you can see starts: under the stuck header and a pinned aisle label */
++function visibleTop(): number {
++  const style = getComputedStyle(document.documentElement);
++  const px = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
++  return px("--compact-header-bottom") + px("--aisle-label-h");
+ }
+ 
+ /** The ticked rows that fold away, with a whole group in place of its rows when all of them go */
+diff --git a/apps/web/src/styles/globals.css b/apps/web/src/styles/globals.css
+index 72e9379..9ae0cd3 100644
+--- a/apps/web/src/styles/globals.css
++++ b/apps/web/src/styles/globals.css
+@@ -472,6 +472,14 @@
+     --toast-bottom: calc(7.875rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+   }
+ }
++/* PROTOTYPE (docs/proposals/shopping-list-density.md): on a shopping list, what scrolls into view
++   for focus or scrollIntoView lands clear of the stuck header, the tallest pinned aisle label
++   (both measured: CompactHeader, useShoppingCard) and the dock, so nothing focused hides under
++   them (WCAG 2.2, 2.4.11). Only where there are labels; other pages are as they were. */
++:root:has([data-aisle-label]) {
++  scroll-padding-block: calc(var(--compact-header-bottom, 0px) + var(--aisle-label-h, 0px) + 0.5rem)
++    var(--toast-bottom, 0px);
++}
+ /* A toast glides with the dock when it folds on scroll, rather than jumping */
+ [data-sonner-toaster][data-y-position="bottom"] {
+   transition: bottom 240ms var(--ease-in-out);
+@@ -864,7 +872,7 @@
+  * a moment (data-flash) so the eye finds it.
+  */
+ li[data-new] {
+-  scroll-margin-block: 7rem;
++  scroll-margin-block: 0.5rem;
+   transition: background-color 600ms var(--ease-out);
+ }
+ li[data-new][data-flash] {
+diff --git a/e2e/scenes.ts b/e2e/scenes.ts
+index cb400aa..6363ce9 100644
+--- a/e2e/scenes.ts
++++ b/e2e/scenes.ts
+@@ -3,6 +3,9 @@
+ // and says when to capture. A scene is a file in e2e/scenes, listed in SCENES below by name.
+ import type { Page } from "@playwright/test";
+ 
++import { aisleScroll } from "./scenes/aisle-scroll.ts";
++import { housemateTicks } from "./scenes/housemate-ticks.ts";
++import { longList } from "./scenes/long-list.ts";
+ import { shoppingTrip } from "./scenes/shopping-trip.ts";
+ 
+ export type SceneContext = {
+@@ -15,9 +18,10 @@ export type SceneContext = {
+   housemate: (does?: "add") => Promise<{ action: string; item: string }>;
+   /**
+    * Captures the page as it is now, without moving or reloading it: a screenshot in light and
+-   * dark named `<scene>-<name>`, or with --tap-targets, a measure of its controls
++   * dark named `<scene>-<name>`, or with --tap-targets, a measure of its controls. With `viewport`,
++   * only what a phone shows at its own height (where sticky labels stay put), not the whole page
+    */
+-  shot: (name: string) => Promise<void>;
++  shot: (name: string, options?: { viewport?: boolean }) => Promise<void>;
+ };
+ 
+ /** Signed in to a fresh demo household on a phone (or desktop with --desktop), on the overview */
+@@ -25,5 +29,8 @@ export type Scene = (page: Page, context: SceneContext) => Promise<void>;
+ 
+ /** Every scene, by the name --scene takes; `pnpm screenshots --tap-targets` plays them all */
+ export const SCENES: Record<string, Scene> = {
++  "aisle-scroll": aisleScroll,
++  "housemate-ticks": housemateTicks,
++  "long-list": longList,
+   "shopping-trip": shoppingTrip,
+ };
+diff --git a/e2e/scenes/aisle-scroll.ts b/e2e/scenes/aisle-scroll.ts
+new file mode 100644
+index 0000000..81ba78c
+--- /dev/null
++++ b/e2e/scenes/aisle-scroll.ts
+@@ -0,0 +1,85 @@
++// PROTOTYPE (docs/proposals/shopping-list-density.md): Groceries at phone height, at the top and
++// scrolled so Dairy & Eggs' label is pinned under the header, right- and left-handed; then at
++// desktop width (checked, not shot), and on a short viewport where labels don't stick. Each fails unless the label
++// sits where it should.
++import type { Page } from "@playwright/test";
++
++import type { Scene } from "../scenes.ts";
++
++export const aisleScroll: Scene = async (page, { firstList, shot }) => {
++  if (!firstList) throw new Error("The demo has no list");
++  await page.goto(firstList);
++  await page.getByRole("main").waitFor();
++  // A longer list, so a middle aisle can be scrolled up to the header
++  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
++  for (const name of ["Rice", "Lentils", "Crisps", "Biscuits", "Bin bags", "Shampoo"]) {
++    await field.fill(name);
++    await field.press("Enter");
++  }
++  await field.blur();
++
++  for (const hand of ["right", "left"] as const) {
++    if (hand === "left") {
++      // Through the setting, as a person would (Household › Appearance)
++      await page.goto("/household/appearance");
++      await page.getByRole("switch", { name: /Left-handed layout/ }).click();
++      await page.goto(firstList);
++      await page.getByRole("main").waitFor();
++    }
++    await page.evaluate(() => window.scrollTo(0, 0));
++    await shot(`top-${hand}`, { viewport: true });
++    await pinDairy(page);
++    // Checked before the shot: with --tap-targets, measuring scrolls back to the top
++    await expectPinned(page, true);
++    await shot(`scrolled-${hand}`, { viewport: true });
++  }
++
++  // Desktop width: the header floats 1rem down, and the label pins under it there
++  const phone = page.viewportSize() ?? { width: 412, height: 839 };
++  await page.setViewportSize({ width: 1280, height: 800 });
++  await pinDairy(page);
++  // No shot here: --tap-targets measures shots, and its 44px rule is for phones (a desktop's
++  // sidebar links are mouse targets).
++  await expectPinned(page, true);
++
++  // Landscape, big text or zoom: too little height to give any to a pinned label
++  await page.setViewportSize({ width: phone.width, height: 480 });
++  await pinDairy(page);
++  await expectPinned(page, false);
++  await shot("short-left", { viewport: true });
++  await page.setViewportSize(phone);
++};
++
++/** Dairy & Eggs' label up under the header, its first row scrolled beneath it */
++async function pinDairy(page: Page) {
++  await page.evaluate(() => {
++    const label = [...document.querySelectorAll("main h2")].find((h) =>
++      h.textContent?.startsWith("Dairy"),
++    );
++    const header = Number.parseFloat(
++      getComputedStyle(document.documentElement).getPropertyValue("--compact-header-bottom"),
++    );
++    if (label) window.scrollTo(0, label.getBoundingClientRect().top + window.scrollY - header + 30);
++  });
++  await page.waitForTimeout(200);
++}
++
++/** Pinned: the label's top is the header's bottom. Not: it scrolled away with its aisle. */
++async function expectPinned(page: Page, pinned: boolean) {
++  const { labelTop, headerBottom } = await page.evaluate(() => {
++    const label = [...document.querySelectorAll("main h2")].find((h) =>
++      h.textContent?.startsWith("Dairy"),
++    );
++    return {
++      labelTop: label?.getBoundingClientRect().top,
++      headerBottom: document.querySelector("header")?.getBoundingClientRect().bottom,
++    };
++  });
++  if (labelTop === undefined || headerBottom === undefined)
++    throw new Error("No Dairy & Eggs label or header to measure");
++  const atHeader = Math.abs(labelTop - headerBottom) <= 1;
++  if (atHeader !== pinned)
++    throw new Error(
++      `Dairy & Eggs' label should ${pinned ? "" : "not "}be pinned under the header: its top is ${labelTop}, the header's bottom ${headerBottom}`,
++    );
++}
+diff --git a/e2e/scenes/housemate-ticks.ts b/e2e/scenes/housemate-ticks.ts
+new file mode 100644
+index 0000000..16529f8
+--- /dev/null
++++ b/e2e/scenes/housemate-ticks.ts
+@@ -0,0 +1,61 @@
++// PROTOTYPE (docs/proposals/shopping-list-density.md): Noor ticks something on Groceries while
++// you have it open. Their tick stays in place, crossed out with their name, then folds away into
++// In cart with yours, so nothing moves under your thumb mid-tap.
++import type { Scene } from "../scenes.ts";
++
++export const housemateTicks: Scene = async (page, { firstList, housemate, shot }) => {
++  if (!firstList) throw new Error("The demo has no list");
++  await page.goto(firstList);
++  await page.getByRole("main").waitFor();
++  const { item } = await housemate();
++  await page.getByRole("checkbox", { name: item, checked: true }).waitFor();
++  await shot("held-in-place", { viewport: true });
++  await page.waitForTimeout(3_500);
++  await shot("folded-into-cart", { viewport: true });
++
++  // Scrolled down to the last aisle, Noor ticks something you've already passed: what you're
++  // looking at mustn't move when it folds away above you
++  // A longer list, so Produce (where Noor ticks next) can be scrolled out of view above
++  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
++  for (const name of [
++    "rice",
++    "lentils",
++    "crisps",
++    "biscuits",
++    "bin bags",
++    "shampoo",
++    "toothpaste",
++  ]) {
++    await field.fill(name);
++    await field.press("Enter");
++  }
++  await field.blur();
++  // Without Chromium's scroll anchoring, as on iOS Safari, which has none
++  await page.evaluate(() => {
++    document.documentElement.style.overflowAnchor = "none";
++    document.body.style.overflowAnchor = "none";
++    // Dairy & Eggs at the top, Produce above the view
++    const dairy = [...document.querySelectorAll("main h2")].find((h) =>
++      h.textContent?.startsWith("Dairy"),
++    );
++    window.scrollTo(0, (dairy?.getBoundingClientRect().top ?? 0) + window.scrollY);
++    // The open row nearest the middle of the screen, to watch
++    const rows = [...document.querySelectorAll<HTMLElement>("main li[data-item-id]")];
++    const middle = window.innerHeight / 2;
++    const nearest = rows.toSorted(
++      (a, b) =>
++        Math.abs(a.getBoundingClientRect().top - middle) -
++        Math.abs(b.getBoundingClientRect().top - middle),
++    )[0];
++    nearest?.setAttribute("data-probe", "");
++  });
++  const last = page.locator("li[data-probe]");
++  const before = await last.boundingBox();
++  const ticked = await housemate();
++  await page.getByRole("checkbox", { name: ticked.item, checked: true }).waitFor();
++  await page.waitForTimeout(3_500);
++  const after = await last.boundingBox();
++  if (!before || !after || Math.abs(before.y - after.y) > 1)
++    throw new Error(`A fold above the view moved the list: ${before?.y} → ${after?.y}`);
++  await shot("folded-above-view", { viewport: true });
++};
+diff --git a/e2e/scenes/long-list.ts b/e2e/scenes/long-list.ts
+new file mode 100644
+index 0000000..5d2a480
+--- /dev/null
++++ b/e2e/scenes/long-list.ts
+@@ -0,0 +1,47 @@
++// PROTOTYPE (docs/proposals/shopping-list-density.md): a big weekly shop, 40 items over 10
++// aisles, to measure the page and the first screen at a size where density matters most.
++import type { Scene } from "../scenes.ts";
++
++const MORE = [
++  "carrots",
++  "onions",
++  "garlic",
++  "apples",
++  "baguette",
++  "croissants",
++  "chicken thighs",
++  "salmon",
++  "mince",
++  "butter",
++  "yoghurt",
++  "mozzarella",
++  "rice",
++  "olive oil",
++  "tinned tomatoes",
++  "lentils",
++  "frozen berries",
++  "fish fingers",
++  "crisps",
++  "biscuits",
++  "orange juice",
++  "bin bags",
++  "washing up liquid",
++  "shampoo",
++  "toothpaste",
++];
++
++export const longList: Scene = async (page, { firstList, shot }) => {
++  if (!firstList) throw new Error("The demo has no list");
++  await page.goto(firstList);
++  await page.getByRole("main").waitFor();
++  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
++  for (const name of MORE) {
++    await field.fill(name);
++    await field.press("Enter");
++  }
++  await field.blur();
++  await page.evaluate(() => window.scrollTo(0, 0));
++  await page.waitForTimeout(500);
++  await shot("page");
++  await shot("first-screen", { viewport: true });
++};
+diff --git a/e2e/screenshots.ts b/e2e/screenshots.ts
+index fa611a3..d2389a4 100644
+--- a/e2e/screenshots.ts
++++ b/e2e/screenshots.ts
+@@ -343,12 +343,17 @@ async function screenshots(
+     await hideDemoBanner(context);
+     const files: string[] = [];
+     if (scene) {
+-      await playScene(page, scene, firstList, async (shotName) => {
++      await playScene(page, scene, firstList, async (shotName, shotOptions) => {
+         for (const colorScheme of SCHEMES) {
+           await page.emulateMedia({ colorScheme });
+           const suffix = [colorScheme, desktop && "desktop"].filter(Boolean).join(".");
+           const file = path.join(out, `${scene}-${shotName}.${suffix}.png`);
+-          await captureHere(page, file);
++          if (shotOptions?.viewport) {
++            await page.waitForTimeout(300);
++            await page.screenshot({ path: file, animations: "disabled" });
++          } else {
++            await captureHere(page, file);
++          }
+           files.push(file);
+         }
+       });
