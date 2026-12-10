@@ -30,7 +30,7 @@
     "knip": "knip",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "check": "pnpm format:check && pnpm lint --deny-warnings && pnpm typecheck && pnpm test:invariants && pnpm knip",
+    "check": "pnpm format:check && pnpm lint --deny-warnings && pnpm typecheck && pnpm test:invariants && pnpm knip && node scripts/check-stamp.mjs",
     "check:fix": "pnpm format && pnpm check",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
