@@ -38,4 +38,15 @@ describe("AislePicker", () => {
     await expect.element(screen.getByRole("radio", { name: /Pantry/ })).toBeChecked();
     await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
   });
+
+  it("closes on a tap on the aisle already chosen", async () => {
+    const screen = await render(<Picker />);
+    const toggle = screen.getByRole("button", { name: /Aisle/ });
+    await toggle.click();
+
+    await screen.getByText("Dairy & Eggs", { exact: true }).last().click();
+
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(toggle).toHaveAccessibleName("Aisle Dairy & Eggs");
+  });
 });

@@ -35,3 +35,6 @@ dist-ssr
 # Playwright (pnpm test:e2e)
 test-results
 playwright-report
+
+# Vitest browser mode attachments and failure screenshots
+.vitest/

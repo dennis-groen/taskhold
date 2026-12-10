@@ -232,7 +232,7 @@ function EditItemForm({
 function aisleNote(name: string, picked: Category | null, now: Category): string | null {
   const usual = categorize(name);
   if (picked === null || picked === now) {
-    return now === usual ? null : `Your household moved ${name} here. Usual aisle: ${usual}.`;
+    return now === usual ? null : `Your household moved ${name} here. It usually goes in ${usual}.`;
   }
   return picked === usual
     ? `${name} goes back to ${usual}, its usual aisle, on every list, for everyone.`

@@ -118,8 +118,10 @@ export function AislePicker({
                     onKeyDown={(event) => {
                       byArrow.current = event.key.startsWith("Arrow");
                     }}
-                    onChange={() => {
-                      onPick(option);
+                    onChange={() => onPick(option)}
+                    // Every pick ends in a click, the aisle already chosen too ("keep it"): a tap
+                    // or Space closes, an arrow key doesn't
+                    onClick={() => {
                       if (!byArrow.current) close();
                       byArrow.current = false;
                     }}

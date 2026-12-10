@@ -204,7 +204,7 @@ function AisleRow({
             onClick={() => onMove("top")}
             className={cn(
               MOVE_BUTTON,
-              "relative mr-2 size-9 bg-muted text-muted-foreground after:absolute after:-inset-1 hover:bg-muted/70",
+              "relative mr-2 size-9 text-muted-foreground ring-1 ring-border ring-inset after:absolute after:-inset-1",
             )}
           >
             <ArrowLineUpIcon weight="bold" className="size-4" />
