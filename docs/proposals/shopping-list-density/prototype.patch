@@ -1,0 +1,409 @@
+diff --git a/apps/web/src/features/shopping/components/AisleGroup.tsx b/apps/web/src/features/shopping/components/AisleGroup.tsx
+new file mode 100644
+index 0000000..a03356c
+--- /dev/null
++++ b/apps/web/src/features/shopping/components/AisleGroup.tsx
+@@ -0,0 +1,51 @@
++import { useId, type ReactNode } from "react";
++
++import type { Category } from "../categories.ts";
++import { CATEGORY_ICONS } from "../category-icons.ts";
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): one aisle on the list's single card. Its
++ * label is a slim line that sticks under the list's header while you scroll through the aisle, so
++ * you always know where you are without every aisle spending a card and a 48px header. Only items
++ * still to get are here: ticked ones settle, then fold away to In cart, and an aisle with nothing
++ * left folds away with them (`data-settle-group`, see useSettlingItems).
++ */
++export function AisleGroup({
++  category,
++  left,
++  children,
++}: {
++  category: Category | null;
++  left: number;
++  children: ReactNode;
++}) {
++  const labelId = useId();
++
++  if (category === null) {
++    return (
++      <section aria-label="To buy" data-settle-group className="overflow-clip">
++        <ul>{children}</ul>
++      </section>
++    );
++  }
++
++  const Icon = CATEGORY_ICONS[category];
++  return (
++    // overflow-clip, not hidden: it folds the group when it leaves without becoming a scroller,
++    // which would stop the label sticking
++    <section aria-labelledby={labelId} data-settle-group className="overflow-clip">
++      <h2
++        id={labelId}
++        className="sticky top-[calc(env(safe-area-inset-top)+5.375rem)] z-10 flex h-8 items-center gap-2 border-y border-border bg-background pr-4 pl-4 text-[0.8125rem] font-[750] tracking-[-0.005em] text-muted-foreground [font-stretch:112%] ticks-left:pl-[55px] lg:top-[6.375rem]"
++      >
++        <Icon aria-hidden weight="duotone" className="size-4 shrink-0 text-area-fg" />
++        <span className="min-w-0 truncate">{category}</span>
++        <span className="ml-auto shrink-0 tabular-nums" aria-hidden>
++          {left}
++        </span>
++        <span className="sr-only">, {left} to get</span>
++      </h2>
++      <ul>{children}</ul>
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/shopping/components/InCart.tsx b/apps/web/src/features/shopping/components/InCart.tsx
+new file mode 100644
+index 0000000..a3ccc44
+--- /dev/null
++++ b/apps/web/src/features/shopping/components/InCart.tsx
+@@ -0,0 +1,61 @@
++import { useId, useState, type ReactNode } from "react";
++
++import { BasketIcon, CaretDownIcon } from "@/components/icons.ts";
++import { Fold } from "@/components/layout/Fold.tsx";
++import { cn } from "cn";
++
++/**
++ * PROTOTYPE (docs/proposals/shopping-list-density.md): everything ticked, in one place under the
++ * aisles instead of crossed out inside each of them. Folded to its 48px header by default, so it
++ * costs one row however much is in the trolley; a tap opens it to untick something.
++ */
++export function InCart({
++  count,
++  children,
++  action,
++}: {
++  count: number;
++  /** The ticked rows, latest first */
++  children: ReactNode;
++  /** Clear N ticked, or Done shopping, right under the header */
++  action: ReactNode;
++}) {
++  const [open, setOpen] = useState(false);
++  const panelId = useId();
++  return (
++    <section aria-labelledby={`${panelId}-h`} className="mt-3 rounded-[20px] bg-card shadow-card">
++      <h2 id={`${panelId}-h`}>
++        <button
++          type="button"
++          aria-expanded={open}
++          aria-controls={panelId}
++          onClick={() => setOpen(!open)}
++          className={cn(
++            "flex min-h-12 w-full items-center gap-2.5 px-4 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/60",
++            open ? "rounded-t-[20px]" : "rounded-[20px]",
++          )}
++        >
++          <BasketIcon aria-hidden weight="duotone" className="size-5 shrink-0 text-area-fg" />
++          <span className="text-[0.9375rem] font-[780] [font-stretch:112%]">In cart</span>
++          <span className="ml-auto text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
++            {count}
++          </span>
++          <CaretDownIcon
++            aria-hidden
++            weight="bold"
++            className={cn(
++              "size-3.5 text-muted-foreground transition-transform duration-240 ease-(--ease-in-out) motion-reduce:duration-0",
++              open && "rotate-180",
++            )}
++          />
++        </button>
++      </h2>
++      <div id={panelId}>
++        <Fold open={open} speed="slow">
++          <ul className="border-t border-border">{children}</ul>
++        </Fold>
++      </div>
++      <div className="px-3 pb-3">{action}</div>
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/shopping/components/ShoppingItemRow.tsx b/apps/web/src/features/shopping/components/ShoppingItemRow.tsx
+index bfbb056..f6f1044 100644
+--- a/apps/web/src/features/shopping/components/ShoppingItemRow.tsx
++++ b/apps/web/src/features/shopping/components/ShoppingItemRow.tsx
+@@ -21,6 +21,7 @@ export function ShoppingItemRow({
+   settling = false,
+   unsynced = false,
+   isNew = false,
++  quietAddedBy = false,
+   onToggle,
+   onEdit,
+ }: {
+@@ -32,6 +33,8 @@ export function ShoppingItemRow({
+   unsynced?: boolean;
+   /** A housemate added it after you left for the shop (newSinceTrip) */
+   isNew?: boolean;
++  /** PROTOTYPE: on your own trip, who added it is left to screen readers and the sheet, except on New items */
++  quietAddedBy?: boolean;
+   onToggle: (checked: boolean) => void;
+   /** Opens the sheet to change the amount, fix the name, or remove the item */
+   onEdit: () => void;
+@@ -47,16 +50,21 @@ export function ShoppingItemRow({
+       // Inside a category card: pl-4 lines item text up with the header's icon chip; pr-[7px]
+       // puts the 26px tick circle (9px inside its 44px target) 16px from the card's edge, flush
+       // with the header count. In left-handed mode, text starts at 7 + 44 + 4 = 55px from left.
+-      className="relative flex min-h-12 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
++      className="relative flex min-h-11 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:pointer-events-none before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
+     >
+       <button
+         type="button"
+         onClick={onEdit}
+         aria-haspopup="dialog"
+         aria-label={`Edit ${item.name}${item.quantity ? `, ${item.quantity}` : ""}`}
+-        className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2.5 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
++        className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
+       >
+-        <ItemName item={item} nameId={nameId} addedBy={addedBy} isNew={isNew} />
++        <ItemName
++          item={item}
++          nameId={nameId}
++          addedBy={quietAddedBy && !isNew ? null : addedBy}
++          isNew={isNew}
++        />
+         {item.quantity && (
+           <span
+             className={cn(
+diff --git a/apps/web/src/features/shopping/components/ShoppingListPage.tsx b/apps/web/src/features/shopping/components/ShoppingListPage.tsx
+index 3866778..d6eccca 100644
+--- a/apps/web/src/features/shopping/components/ShoppingListPage.tsx
++++ b/apps/web/src/features/shopping/components/ShoppingListPage.tsx
+@@ -20,7 +20,6 @@ import { useSettlingItems } from "@/lib/use-settling-items.ts";
+ import type { BuyAgainChipRow } from "../buy-again-chips.ts";
+ import type { Category } from "../categories.ts";
+ import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
+-import { useCategoryFolds } from "../category-folds.hooks.ts";
+ import type { ShoppingItem } from "../shopping.api.ts";
+ import {
+   useAisles,
+@@ -33,7 +32,8 @@ import { newSinceTrip, tripOf } from "../shopping-trip.ts";
+ import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
+ import { BuyAgainChips } from "./BuyAgainChips.tsx";
+ import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
+-import { CategorySection } from "./CategorySection.tsx";
++import { AisleGroup } from "./AisleGroup.tsx";
++import { InCart } from "./InCart.tsx";
+ import { EditItemSheet } from "./EditItemSheet.tsx";
+ import { ListMenu } from "./ListMenu.tsx";
+ import { ListNotFound } from "./ListNotFound.tsx";
+@@ -63,7 +63,9 @@ export function ShoppingListPage() {
+   );
+   // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
+   // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
+-  const { settling, touched } = useSettlingItems();
++  // PROTOTYPE: ticked rows fold away into In cart once quiet, and an aisle with nothing left
++  // folds away with them
++  const { settling, touched, listRef } = useSettlingItems();
+   // Ticks saved here and not yet synced, so their mark can say so
+   const unsynced = usePendingToggleIds();
+   // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
+@@ -83,17 +85,13 @@ export function ShoppingListPage() {
+   // The household's moved items, in this list's own aisle order
+   const aisles = useAisles(list.aisleOrder);
+   const aisleSections = byCategory(list.items, aisles);
+-  const sections = (aisleSections ?? [{ category: null, items: list.items }]).map(
+-    ({ category, items }) => {
+-      const { open, checked } = groupItems(items, settling);
+-      return {
+-        category,
+-        items: [...open, ...checked],
+-        left: open.filter((i) => !i.checked).length,
+-      };
+-    },
+-  );
+-  const folds = useCategoryFolds(listId, sections, settling.size === 0);
++  const sections = (aisleSections ?? [{ category: null, items: list.items }])
++    .map(({ category, items }) => {
++      const { open } = groupItems(items, settling);
++      return { category, items: open, left: open.filter((i) => !i.checked).length };
++    })
++    .filter(({ items }) => items.length > 0);
++  const inCart = groupItems(list.items, settling).checked;
+ 
+   if (gone) return <ListNotFound />;
+ 
+@@ -166,32 +164,49 @@ export function ShoppingListPage() {
+       </Fold>
+ 
+       {list.items.length > 0 ? (
+-        <div
+-          key={listId}
+-          className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+-        >
+-          {sections.map(({ category, items, left: sectionLeft }) => {
+-            return (
+-              <CategorySection
+-                key={category ?? "all"}
+-                category={category}
+-                left={sectionLeft}
+-                total={items.length}
+-                folded={folds.isFolded(category)}
+-                canFold={folds.canFold(category)}
+-                onToggleFold={() => category && folds.toggle(category)}
+-              >
+-                {items.map((item) => (
+-                  <ShoppingItemRow
+-                    key={item.id}
+-                    settling={settling.has(item.id)}
+-                    {...rowProps(item)}
+-                  />
+-                ))}
+-              </CategorySection>
+-            );
+-          })}
+-        </div>
++        <>
++          {sections.length > 0 && (
++            <div
++              key={listId}
++              ref={listRef}
++              className="mt-3 rounded-[20px] bg-card shadow-card transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none [&>section:first-child]:rounded-t-[20px] [&>section:first-child>h2]:rounded-t-[20px] [&>section:first-child>h2]:border-t-0 [&>section:last-child]:rounded-b-[20px]"
++            >
++              {sections.map(({ category, items, left: sectionLeft }) => (
++                <AisleGroup key={category ?? "all"} category={category} left={sectionLeft}>
++                  {items.map((item) => (
++                    <ShoppingItemRow
++                      key={item.id}
++                      settling={settling.has(item.id)}
++                      quietAddedBy={shopping}
++                      {...rowProps(item)}
++                    />
++                  ))}
++                </AisleGroup>
++              ))}
++            </div>
++          )}
++          {inCart.length > 0 && (
++            <InCart
++              count={inCart.length}
++              action={
++                <ClearTicked
++                  ticked={ticked}
++                  allTicked={left === 0}
++                  shopping={shopping}
++                  listName={list.name}
++                  onClear={() => {
++                    clearChecked();
++                    setFinished(left === 0);
++                  }}
++                />
++              }
++            >
++              {inCart.map((item) => (
++                <ShoppingItemRow key={item.id} {...rowProps(item)} />
++              ))}
++            </InCart>
++          )}
++        </>
+       ) : finished || historyCount === 0 ? (
+         <EmptyState className="mt-6" icon={finished ? ConfettiIcon : BasketIcon}>
+           {finished ? "Shopping done. Nice one." : "Nothing to get. Add the first item below."}
+@@ -200,18 +215,6 @@ export function ShoppingListPage() {
+ 
+       <SortAislesLink shown={aisleSections !== null} onOpen={() => setSheet("aisles")} />
+ 
+-      {ticked.length > 0 && (
+-        <ClearTicked
+-          ticked={ticked}
+-          allTicked={left === 0}
+-          shopping={shopping}
+-          listName={list.name}
+-          onClear={() => {
+-            clearChecked();
+-            setFinished(left === 0);
+-          }}
+-        />
+-      )}
+ 
+       <AisleOrderSheet
+         open={sheet === "aisles"}
+@@ -322,12 +325,12 @@ function ClearTicked({
+   return (
+     <>
+       {allTicked && (
+-        <p className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
++        <p className="mt-1 mb-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
+           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
+           Everything's in the basket
+         </p>
+       )}
+-      <div className="mt-6">
++      <div className="pt-1">
+         <Button
+           size="xl"
+           variant={finishes ? "default" : "secondary"}
+diff --git a/apps/web/src/styles/globals.css b/apps/web/src/styles/globals.css
+index 72e9379..e0a127c 100644
+--- a/apps/web/src/styles/globals.css
++++ b/apps/web/src/styles/globals.css
+@@ -864,7 +864,7 @@
+  * a moment (data-flash) so the eye finds it.
+  */
+ li[data-new] {
+-  scroll-margin-block: 7rem;
++  scroll-margin-block: 8.5rem 7rem;
+   transition: background-color 600ms var(--ease-out);
+ }
+ li[data-new][data-flash] {
+diff --git a/e2e/scenes.ts b/e2e/scenes.ts
+index cb400aa..bbdcef5 100644
+--- a/e2e/scenes.ts
++++ b/e2e/scenes.ts
+@@ -3,6 +3,7 @@
+ // and says when to capture. A scene is a file in e2e/scenes, listed in SCENES below by name.
+ import type { Page } from "@playwright/test";
+ 
++import { aisleScroll } from "./scenes/aisle-scroll.ts";
+ import { shoppingTrip } from "./scenes/shopping-trip.ts";
+ 
+ export type SceneContext = {
+@@ -25,5 +26,6 @@ export type Scene = (page: Page, context: SceneContext) => Promise<void>;
+ 
+ /** Every scene, by the name --scene takes; `pnpm screenshots --tap-targets` plays them all */
+ export const SCENES: Record<string, Scene> = {
++  "aisle-scroll": aisleScroll,
+   "shopping-trip": shoppingTrip,
+ };
+diff --git a/e2e/scenes/aisle-scroll.ts b/e2e/scenes/aisle-scroll.ts
+new file mode 100644
+index 0000000..faa9796
+--- /dev/null
++++ b/e2e/scenes/aisle-scroll.ts
+@@ -0,0 +1,33 @@
++// PROTOTYPE (docs/proposals/shopping-list-density.md): Groceries at phone height, scrolled into the
++// middle so the sticky aisle label shows, in light and dark, right- and left-handed. Saves
++// viewport-sized shots straight to test-results/screenshots/aisle-scroll/, since `shot` saves the
++// whole page, where nothing sticks.
++import type { Scene } from "../scenes.ts";
++
++const OUT = "test-results/screenshots/aisle-scroll";
++
++export const aisleScroll: Scene = async (page, { firstList }) => {
++  if (!firstList) throw new Error("The demo has no list");
++  for (const hand of ["right", "left"] as const) {
++    await page.evaluate((side) => localStorage.setItem("taskhold:ticks", side), hand);
++    await page.goto(firstList);
++    await page.getByRole("main").waitFor();
++    await page.evaluate(() => document.fonts.ready);
++    for (const colorScheme of ["light", "dark"] as const) {
++      await page.emulateMedia({ colorScheme });
++      await page.evaluate(() => window.scrollTo(0, 0));
++      await page.waitForTimeout(300);
++      await page.screenshot({ path: `${OUT}/top.${hand}.${colorScheme}.png` });
++      // Half-way through Dairy & Eggs, so its label is stuck under the header
++      await page.evaluate(() => {
++        const label = [...document.querySelectorAll("main h2")].find((h) =>
++          h.textContent?.startsWith("Dairy"),
++        );
++        if (label) window.scrollTo(0, label.getBoundingClientRect().top + window.scrollY - 60);
++      });
++      await page.waitForTimeout(300);
++      await page.screenshot({ path: `${OUT}/scrolled.${hand}.${colorScheme}.png` });
++    }
++  }
++  await page.evaluate(() => localStorage.removeItem("taskhold:ticks"));
++};
