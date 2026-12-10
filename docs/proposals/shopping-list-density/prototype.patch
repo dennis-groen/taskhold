@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/layout/AreaHeader.tsx b/apps/web/src/components/layout/AreaHeader.tsx
-index e3d37a8..342cdcb 100644
+index e3d37a8..cc524b2 100644
 --- a/apps/web/src/components/layout/AreaHeader.tsx
 +++ b/apps/web/src/components/layout/AreaHeader.tsx
 @@ -210,8 +210,12 @@ export function CompactHeader({
@@ -16,7 +16,7 @@ index e3d37a8..342cdcb 100644
        <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
          {back}
          <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
-@@ -228,3 +232,30 @@ export function CompactHeader({
+@@ -228,3 +232,34 @@ export function CompactHeader({
      </header>
    );
  }
@@ -40,13 +40,357 @@ index e3d37a8..342cdcb 100644
 +    sync();
 +    const observer = new ResizeObserver(sync);
 +    observer.observe(header);
++    // At lg the header floats 1rem down without changing size, which the observer wouldn't see
++    const wide = window.matchMedia("(min-width: 64rem)");
++    wide.addEventListener("change", sync);
 +    return () => {
 +      observer.disconnect();
++      wide.removeEventListener("change", sync);
 +      root.style.removeProperty("--compact-header-bottom");
 +    };
 +  }, []);
 +  return ref;
 +}
+diff --git a/apps/web/src/features/shopping/category-folds.hooks.ts b/apps/web/src/features/shopping/category-folds.hooks.ts
+deleted file mode 100644
+index 334d662..0000000
+--- a/apps/web/src/features/shopping/category-folds.hooks.ts
++++ /dev/null
+@@ -1,27 +0,0 @@
+-import { useState } from "react";
+-
+-import type { Category } from "./categories.ts";
+-import { cardFold, foldCards, tapCard, type CategoryFolds } from "./category-folds.ts";
+-import type { ShoppingItem } from "./shopping.api.ts";
+-
+-/**
+- * Which category cards on a list are folded (see category-folds.ts), kept up with the list's
+- * sections and whether this device is quiet (no tick still settling).
+- */
+-export function useCategoryFolds(
+-  listId: string,
+-  sections: readonly { category: Category | null; items: readonly ShoppingItem[] }[],
+-  quiet: boolean,
+-) {
+-  const [state, setState] = useState<CategoryFolds | null>(null);
+-  // Worked out while rendering, so a list opened with all-ticked cards starts folded with no flash
+-  const folds = foldCards(state, listId, sections, quiet);
+-  if (folds !== state) setState(folds);
+-
+-  return {
+-    isFolded: (category: Category | null) => cardFold(folds, category).folded,
+-    canFold: (category: Category | null) => cardFold(folds, category).canFold,
+-    toggle: (category: Category) =>
+-      setState((prev) => tapCard(foldCards(prev, listId, sections, quiet), category)),
+-  };
+-}
+diff --git a/apps/web/src/features/shopping/category-folds.test.ts b/apps/web/src/features/shopping/category-folds.test.ts
+deleted file mode 100644
+index eeaeba8..0000000
+--- a/apps/web/src/features/shopping/category-folds.test.ts
++++ /dev/null
+@@ -1,194 +0,0 @@
+-import { describe, expect, it } from "vitest";
+-
+-import type { Category } from "./categories.ts";
+-import { cardFold, foldCards, tapCard, type CategoryFolds } from "./category-folds.ts";
+-import type { ShoppingItem } from "./shopping.api.ts";
+-
+-function item(name: string, checked = false): ShoppingItem {
+-  return {
+-    id: name,
+-    name,
+-    quantity: null,
+-    checked,
+-    addedBy: null,
+-    checkedBy: null,
+-    checkedAt: checked ? "2026-11-01T13:00:00Z" : null,
+-    createdAt: "2026-11-01T12:00:00Z",
+-  };
+-}
+-
+-const ticked = (name: string) => item(name, true);
+-
+-function card(category: Category | null, ...items: ShoppingItem[]) {
+-  return { category, items };
+-}
+-
+-describe("opening a list", () => {
+-  it("starts with its all-ticked cards folded, even while a tick is settling", () => {
+-    const folds = foldCards(
+-      null,
+-      "weekly",
+-      [card("Produce", ticked("apples")), card("Bakery", item("bread"), ticked("rolls"))],
+-      false,
+-    );
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: true, canFold: true });
+-    expect(cardFold(folds, "Bakery")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+-
+-function foldedOf(folds: CategoryFolds, categories: Category[]): Category[] {
+-  return categories.filter((category) => cardFold(folds, category).folded);
+-}
+-
+-describe("which cards count as all ticked", () => {
+-  it("never folds the headerless card or a card with no items", () => {
+-    const folds = foldCards(
+-      null,
+-      "hardware",
+-      [card(null, ticked("screws"), ticked("glue")), card("Produce")],
+-      true,
+-    );
+-    expect(cardFold(folds, null)).toEqual({ folded: false, canFold: false });
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+-
+-describe("folding as items are ticked", () => {
+-  it("folds newly all-ticked cards once this device is quiet, but leaves a peeked one open", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [
+-        card("Produce", item("apples")),
+-        card("Bakery", ticked("bread")),
+-        card("Meat & Fish", ticked("salmon")),
+-      ],
+-      true,
+-    );
+-    folds = tapCard(folds, "Bakery");
+-    const sections = [
+-      card("Produce", ticked("apples")),
+-      card("Bakery", ticked("bread")),
+-      card("Meat & Fish", ticked("salmon")),
+-    ];
+-    folds = foldCards(folds, "weekly", sections, false);
+-    expect(foldedOf(folds, ["Produce", "Bakery", "Meat & Fish"])).toEqual(["Meat & Fish"]);
+-
+-    folds = foldCards(folds, "weekly", sections, true);
+-    expect(foldedOf(folds, ["Produce", "Bakery", "Meat & Fish"])).toEqual([
+-      "Produce",
+-      "Meat & Fish",
+-    ]);
+-    expect(cardFold(folds, "Bakery")).toEqual({ folded: false, canFold: true });
+-  });
+-
+-  it("never newly folds a card while this device is mid-tap, even if a housemate finishes another aisle", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [
+-        card("Produce", item("apples")),
+-        card("Dairy & Eggs", item("milk")),
+-        card("Meat & Fish", ticked("salmon")),
+-      ],
+-      true,
+-    );
+-    folds = foldCards(
+-      folds,
+-      "weekly",
+-      [
+-        card("Produce", ticked("apples")),
+-        card("Dairy & Eggs", ticked("milk")),
+-        card("Meat & Fish", ticked("salmon")),
+-      ],
+-      false,
+-    );
+-    expect(foldedOf(folds, ["Produce", "Dairy & Eggs", "Meat & Fish"])).toEqual(["Meat & Fish"]);
+-  });
+-
+-  it("unfolds a card at once when an item in it is unticked or added, even while busy", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [
+-        card("Meat & Fish", ticked("salmon")),
+-        card("Pantry", ticked("rice")),
+-        card("Bakery", ticked("bread")),
+-      ],
+-      true,
+-    );
+-    folds = foldCards(
+-      folds,
+-      "weekly",
+-      [
+-        card("Meat & Fish", item("salmon")),
+-        card("Pantry", ticked("rice")),
+-        card("Bakery", ticked("bread"), item("rolls")),
+-      ],
+-      false,
+-    );
+-    expect(foldedOf(folds, ["Meat & Fish", "Pantry", "Bakery"])).toEqual(["Pantry"]);
+-    expect(cardFold(folds, "Meat & Fish")).toEqual({ folded: false, canFold: false });
+-  });
+-
+-  it("forgets a peek once the card is no longer all ticked, so it folds again next time", () => {
+-    let folds = foldCards(null, "weekly", [card("Meat & Fish", ticked("salmon"))], true);
+-    folds = tapCard(folds, "Meat & Fish");
+-    folds = foldCards(folds, "weekly", [card("Meat & Fish", item("salmon"))], false);
+-    folds = foldCards(folds, "weekly", [card("Meat & Fish", ticked("salmon"))], true);
+-    expect(cardFold(folds, "Meat & Fish")).toEqual({ folded: true, canFold: true });
+-  });
+-
+-  it("returns the same folds when nothing changed", () => {
+-    const sections = [card("Produce", ticked("apples")), card("Bakery", item("bread"))];
+-    const folds = foldCards(null, "weekly", sections, true);
+-    expect(foldCards(folds, "weekly", sections, true)).toBe(folds);
+-    expect(foldCards(folds, "weekly", sections, false)).toBe(folds);
+-  });
+-});
+-
+-describe("switching lists", () => {
+-  it("starts again from the other list's all-ticked cards, with no peeks carried over", () => {
+-    let folds = foldCards(
+-      null,
+-      "weekly",
+-      [card("Produce", ticked("apples")), card("Bakery", ticked("bread"))],
+-      true,
+-    );
+-    folds = tapCard(folds, "Produce");
+-    folds = foldCards(
+-      folds,
+-      "party",
+-      [card("Produce", ticked("limes")), card("Bakery", item("buns"))],
+-      false,
+-    );
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: true, canFold: true });
+-    expect(cardFold(folds, "Bakery")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+-
+-describe("tapping a card's header", () => {
+-  const sections = [card("Produce", ticked("apples"), ticked("lemons"))];
+-
+-  it("opens a folded card for a peek, keeping the fold control, and folds it again on a second tap", () => {
+-    let folds = foldCards(null, "weekly", sections, true);
+-    folds = tapCard(folds, "Produce");
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: true });
+-
+-    folds = foldCards(folds, "weekly", sections, true);
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: true });
+-
+-    folds = tapCard(folds, "Produce");
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: true, canFold: true });
+-  });
+-
+-  it("neither folds nor offers to fold a peeked card once an item in it is unticked", () => {
+-    let folds = foldCards(null, "weekly", sections, true);
+-    folds = tapCard(folds, "Produce");
+-    folds = foldCards(folds, "weekly", [card("Produce", ticked("apples"), item("lemons"))], true);
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: false });
+-
+-    folds = tapCard(folds, "Produce");
+-    expect(cardFold(folds, "Produce")).toEqual({ folded: false, canFold: false });
+-  });
+-});
+diff --git a/apps/web/src/features/shopping/category-folds.ts b/apps/web/src/features/shopping/category-folds.ts
+deleted file mode 100644
+index 527dfdb..0000000
+--- a/apps/web/src/features/shopping/category-folds.ts
++++ /dev/null
+@@ -1,101 +0,0 @@
+-import type { Category } from "./categories.ts";
+-import type { ShoppingItem } from "./shopping.api.ts";
+-
+-/**
+- * Which category cards on a shopping list are folded to their header. A value: each function
+- * returns the next one. Callers only pass it back in; what's inside is this module's business.
+- */
+-export type CategoryFolds = {
+-  readonly listId: string;
+-  /** Cards with a category whose items are all ticked, as last worked out */
+-  readonly allTicked: ReadonlySet<Category>;
+-  /** All-ticked cards folded to their header */
+-  readonly folded: ReadonlySet<Category>;
+-  /** All-ticked cards the shopper tapped open to peek inside */
+-  readonly peeked: ReadonlySet<Category>;
+-};
+-
+-type Card = { category: Category | null; items: readonly ShoppingItem[] };
+-
+-/**
+- * The folds for `sections` of `listId`, carried on from `previous`. Returns `previous` itself when
+- * nothing changed.
+- *
+- * A list opened (or switched to) with all-ticked cards starts with them folded, so there's no
+- * flash. After that, a card unfolds the moment an item in it is unticked or added (even mid-tap),
+- * and a peek is forgotten once the card is no longer all ticked. Newly all-ticked cards only fold
+- * once this device is quiet (no tick still settling), so a housemate finishing another aisle never
+- * moves rows under your thumb.
+- */
+-export function foldCards(
+-  previous: CategoryFolds | null,
+-  listId: string,
+-  sections: readonly Card[],
+-  quiet: boolean,
+-): CategoryFolds {
+-  const allTicked = allTickedOf(sections);
+-  const current =
+-    previous?.listId === listId
+-      ? previous
+-      : { listId, allTicked, folded: allTicked, peeked: new Set<Category>() };
+-  const peeked = new Set([...current.peeked].filter((category) => allTicked.has(category)));
+-  const candidates = quiet ? allTicked : current.folded;
+-  const folded = new Set(
+-    [...candidates].filter((category) => allTicked.has(category) && !peeked.has(category)),
+-  );
+-  if (
+-    previous &&
+-    previous.listId === listId &&
+-    sameCategories(previous.allTicked, allTicked) &&
+-    sameCategories(previous.folded, folded) &&
+-    sameCategories(previous.peeked, peeked)
+-  ) {
+-    return previous;
+-  }
+-  return { listId, allTicked, folded, peeked };
+-}
+-
+-/** A tap on a card's header: opens a folded card for a peek, or folds a peeked one that's still all ticked */
+-export function tapCard(folds: CategoryFolds, category: Category): CategoryFolds {
+-  const folded = new Set(folds.folded);
+-  const peeked = new Set(folds.peeked);
+-  if (folded.has(category)) {
+-    folded.delete(category);
+-    peeked.add(category);
+-  } else {
+-    peeked.delete(category);
+-    if (folds.allTicked.has(category)) folded.add(category);
+-  }
+-  return { ...folds, folded, peeked };
+-}
+-
+-/**
+- * What a card's header shows: whether it's folded, and whether it has the fold control (when
+- * folded, or when all ticked and open for a peek). The headerless card never folds.
+- */
+-export function cardFold(
+-  folds: CategoryFolds,
+-  category: Category | null,
+-): { folded: boolean; canFold: boolean } {
+-  if (category === null) return { folded: false, canFold: false };
+-  const folded = folds.folded.has(category);
+-  return {
+-    folded,
+-    canFold: folded || (folds.allTicked.has(category) && folds.peeked.has(category)),
+-  };
+-}
+-
+-/** Cards that have a category and items, every one of them ticked */
+-function allTickedOf(sections: readonly Card[]): ReadonlySet<Category> {
+-  return new Set(
+-    sections.flatMap(({ category, items }) =>
+-      category !== null && items.length > 0 && items.every((item) => item.checked)
+-        ? [category]
+-        : [],
+-    ),
+-  );
+-}
+-
+-function sameCategories(a: ReadonlySet<Category>, b: ReadonlySet<Category>): boolean {
+-  return a.size === b.size && [...a].every((category) => b.has(category));
+-}
 diff --git a/apps/web/src/features/shopping/components/AisleGroup.tsx b/apps/web/src/features/shopping/components/AisleGroup.tsx
 new file mode 100644
 index 0000000..138d459
@@ -108,6 +452,149 @@ index 0000000..138d459
 +    </div>
 +  );
 +}
+diff --git a/apps/web/src/features/shopping/components/CategorySection.tsx b/apps/web/src/features/shopping/components/CategorySection.tsx
+deleted file mode 100644
+index 54be19d..0000000
+--- a/apps/web/src/features/shopping/components/CategorySection.tsx
++++ /dev/null
+@@ -1,137 +0,0 @@
+-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+-
+-import { CaretDownIcon, CheckCircleIcon } from "@/components/icons.ts";
+-import { cn } from "cn";
+-
+-import type { Category } from "../categories.ts";
+-import { CATEGORY_ICONS } from "../category-icons.ts";
+-
+-/**
+- * One supermarket category as its own card on the warm canvas, so aisles separate at a glance.
+- * Once every item in the section is ticked and settled, the header becomes a button that folds
+- * the rows away until tapped. Lists with no recognised categories render a headerless card.
+- */
+-export function CategorySection({
+-  category,
+-  left,
+-  total,
+-  folded,
+-  canFold,
+-  onToggleFold,
+-  children,
+-}: {
+-  category: Category | null;
+-  left: number;
+-  total: number;
+-  folded: boolean;
+-  /** True once the section has settled into all-ticked state and can be toggled open/closed */
+-  canFold: boolean;
+-  onToggleFold: () => void;
+-  children: ReactNode;
+-}) {
+-  const panelId = useId();
+-  const headerRef = useRef<HTMLButtonElement>(null);
+-  const panelRef = useRef<HTMLDivElement>(null);
+-
+-  // If keyboard or screen-reader focus is still on the checkbox that just triggered an auto-fold,
+-  // move focus onto the header button before `inert` drops it to <body>.
+-  useLayoutEffect(() => {
+-    if (folded && panelRef.current?.contains(document.activeElement)) {
+-      headerRef.current?.focus({ preventScroll: true });
+-    }
+-  }, [folded]);
+-
+-  if (category === null) {
+-    return (
+-      <section aria-label="To buy" className="overflow-clip rounded-[20px] bg-card shadow-card">
+-        <ul>{children}</ul>
+-      </section>
+-    );
+-  }
+-
+-  const CategoryIcon = CATEGORY_ICONS[category];
+-  const muted = canFold;
+-  const done = left === 0;
+-
+-  const headerContent = (
+-    <>
+-      <span className="flex min-w-0 items-center gap-2.5">
+-        <span
+-          aria-hidden
+-          className={cn(
+-            "grid size-7 shrink-0 place-items-center rounded-[9px] transition-colors duration-200 ease-(--ease-out)",
+-            muted ? "bg-muted text-muted-foreground" : "bg-area-tint text-area-fg",
+-          )}
+-        >
+-          <CategoryIcon weight="bold" className="size-4" />
+-        </span>
+-        <span
+-          className={cn(
+-            "truncate text-[0.9375rem] font-[780] tracking-[-0.01em] transition-colors duration-200 ease-(--ease-out) [font-stretch:112%]",
+-            muted && "text-muted-foreground",
+-          )}
+-        >
+-          {category}
+-        </span>
+-      </span>
+-      {done ? (
+-        <span className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+-          <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
+-          <span>{total} ticked</span>
+-          {canFold && (
+-            <CaretDownIcon
+-              aria-hidden
+-              weight="bold"
+-              className={cn(
+-                "size-3.5 transition-transform duration-240 ease-(--ease-in-out) motion-reduce:duration-0",
+-                !folded && "rotate-180",
+-              )}
+-            />
+-          )}
+-        </span>
+-      ) : (
+-        <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+-          {left} left
+-        </span>
+-      )}
+-    </>
+-  );
+-
+-  return (
+-    <section className="overflow-clip rounded-[20px] bg-card shadow-card">
+-      <h2>
+-        {canFold ? (
+-          <button
+-            ref={headerRef}
+-            type="button"
+-            aria-expanded={!folded}
+-            aria-controls={panelId}
+-            onClick={onToggleFold}
+-            className={cn(
+-              "flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/60",
+-              folded ? "rounded-[20px]" : "rounded-t-[20px]",
+-            )}
+-          >
+-            {headerContent}
+-          </button>
+-        ) : (
+-          <span className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+-            {headerContent}
+-          </span>
+-        )}
+-      </h2>
+-      <div
+-        id={panelId}
+-        ref={panelRef}
+-        className={cn(
+-          "grid transition-[grid-template-rows] duration-240 ease-(--ease-in-out) motion-reduce:duration-0",
+-          folded ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
+-        )}
+-      >
+-        <div className="min-h-0 overflow-hidden" inert={folded}>
+-          <ul>{children}</ul>
+-        </div>
+-      </div>
+-    </section>
+-  );
+-}
 diff --git a/apps/web/src/features/shopping/components/InCart.tsx b/apps/web/src/features/shopping/components/InCart.tsx
 new file mode 100644
 index 0000000..8db9247
@@ -254,7 +741,7 @@ index bfbb056..c205c2c 100644
 +  return { tickedBy: null, addedBy: added && showAddedBy ? item.addedBy : null, byline };
  }
 diff --git a/apps/web/src/features/shopping/components/ShoppingListPage.tsx b/apps/web/src/features/shopping/components/ShoppingListPage.tsx
-index 3866778..d1533d4 100644
+index 3866778..d92d765 100644
 --- a/apps/web/src/features/shopping/components/ShoppingListPage.tsx
 +++ b/apps/web/src/features/shopping/components/ShoppingListPage.tsx
 @@ -1,4 +1,4 @@
@@ -295,7 +782,19 @@ index 3866778..d1533d4 100644
  import { EditItemSheet } from "./EditItemSheet.tsx";
  import { ListMenu } from "./ListMenu.tsx";
  import { ListNotFound } from "./ListNotFound.tsx";
-@@ -61,9 +62,10 @@ export function ShoppingListPage() {
+@@ -55,15 +56,27 @@ const LAUNCHPAD_CHIPS = 10;
+  */
+ export function ShoppingListPage() {
+   const { listId } = routeApi.useParams();
++  // PROTOTYPE: a fresh page for each list, so what's held, seen and said on one (useShoppingCard)
++  // never carries over to the next when you go straight from list to list
++  return <ShoppingList key={listId} listId={listId} />;
++}
++
++function ShoppingList({ listId }: { listId: string }) {
+   const { user } = routeApi.useRouteContext();
+   const navigate = useNavigate();
+   const { list, gone, toggle, edit, remove, clearChecked, sortAisles } = useShoppingList(
      listId,
      user,
    );
@@ -303,13 +802,18 @@ index 3866778..d1533d4 100644
 -  // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
 -  const { settling, touched } = useSettlingItems();
 +  const pageRef = useRef<HTMLDivElement>(null);
-+  useKeptFocus(pageRef, (root) =>
-+    root.querySelector<HTMLElement>("[data-in-cart-trigger], [role='checkbox']"),
++  // In cart's button first; the first tick only when there's no cart
++  useKeptFocus(
++    pageRef,
++    (root) =>
++      root.querySelector<HTMLElement>("[data-in-cart-trigger]") ??
++      root.querySelector<HTMLElement>("[role='checkbox']"),
++    list.items.length > 0,
 +  );
    // Ticks saved here and not yet synced, so their mark can say so
    const unsynced = usePendingToggleIds();
    // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
-@@ -82,18 +84,12 @@ export function ShoppingListPage() {
+@@ -82,18 +95,12 @@ export function ShoppingListPage() {
  
    // The household's moved items, in this list's own aisle order
    const aisles = useAisles(list.aisleOrder);
@@ -333,7 +837,7 @@ index 3866778..d1533d4 100644
  
    if (gone) return <ListNotFound />;
  
-@@ -110,9 +106,10 @@ export function ShoppingListPage() {
+@@ -110,9 +117,10 @@ export function ShoppingListPage() {
      unsynced: unsynced.has(item.id),
      isNew: newIds.has(item.id),
      viewerId: user.id,
@@ -345,7 +849,7 @@ index 3866778..d1533d4 100644
        toggle(item.id, isChecked);
      },
      onEdit: () => setEditingId(item.id),
-@@ -146,6 +143,9 @@ export function ShoppingListPage() {
+@@ -146,6 +154,9 @@ export function ShoppingListPage() {
          meter={{ done: ticked.length, total: list.items.length }}
        />
  
@@ -355,7 +859,7 @@ index 3866778..d1533d4 100644
        <ShoppingTripBar
          listId={list.id}
          viewer={user}
-@@ -166,52 +166,41 @@ export function ShoppingListPage() {
+@@ -166,52 +177,41 @@ export function ShoppingListPage() {
        </Fold>
  
        {list.items.length > 0 ? (
@@ -437,7 +941,7 @@ index 3866778..d1533d4 100644
  
        <AisleOrderSheet
          open={sheet === "aisles"}
-@@ -321,31 +310,81 @@ function ClearTicked({
+@@ -321,31 +321,81 @@ function ClearTicked({
    const finishes = shopping && allTicked;
    return (
      <>
@@ -556,19 +1060,19 @@ index f1fa5e0..53f52d2 100644
      <div className="flex items-center gap-3 px-1 pt-3">
 diff --git a/apps/web/src/features/shopping/shopping-card.hooks.ts b/apps/web/src/features/shopping/shopping-card.hooks.ts
 new file mode 100644
-index 0000000..fbcce9d
+index 0000000..7924951
 --- /dev/null
 +++ b/apps/web/src/features/shopping/shopping-card.hooks.ts
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,131 @@
 +import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 +
 +import { useSettlingItems } from "@/lib/use-settling-items.ts";
 +
 +import type { Aisles } from "./aisles.ts";
 +import type { ShoppingItem } from "./shopping.api.ts";
-+import { cardAndCart, cartAnnouncement, newHousemateTicks } from "./shopping-items.ts";
++import { cardAndCart, cartAnnouncement, housemateHolds } from "./shopping-items.ts";
 +
-+const NONE: ReadonlySet<string> = new Set();
++const NO_HOLDS: ReadonlyMap<string, string> = new Map();
 +
 +/** How long after the cart changes screen readers hear it (see useAnnouncement) */
 +const ANNOUNCE_AFTER = 150;
@@ -578,46 +1082,65 @@ index 0000000..fbcce9d
 + * below it (`cardAndCart`), and the timing around it. Ticks stay where they are for a moment, so a
 + * wrong one can be taken back in place, then fold away into the cart together; an aisle with
 + * nothing left folds away with them. A housemate's tick is held the same way, so rows don't move
-+ * under your thumb, and an untick made in the cart stays there until it settles. Screen readers
-+ * hear where things went (`cartAnnouncement`).
++ * under your thumb, and an untick made in the cart stays there, in its place, until it settles.
++ * Screen readers hear where things went (`cartAnnouncement`).
++ *
++ * One list per mount: the page is keyed on the list, so nothing carries over from another list.
 + */
 +export function useShoppingCard(items: ShoppingItem[], aisles: Aisles, viewerId: string) {
 +  const { settling, touched, holdOthers, listRef } = useSettlingItems({ steady: true });
-+  const [heldInCart, setHeldInCart] = useState<ReadonlySet<string>>(NONE);
-+  if (settling.size === 0 && heldInCart.size > 0) setHeldInCart(NONE);
-+  useHousemateTicksHeld(items, viewerId, holdOthers);
-+  useAisleLabelHeight(listRef);
-+  const { sections, cart } = cardAndCart(items, aisles, settling, heldInCart);
++  // Unticks made in the cart, with when they'd been ticked, so they keep their place there
++  const [heldInCart, setHeldInCart] = useState<ReadonlyMap<string, string>>(NO_HOLDS);
++  if (settling.size === 0 && heldInCart.size > 0) setHeldInCart(NO_HOLDS);
++  const others = useHousemateTicksHeld(items, viewerId, settling, holdOthers);
++  const held = others.size === 0 ? settling : new Set([...settling, ...others]);
++  const { sections, cart } = cardAndCart(items, aisles, held, heldInCart);
++  // The aisles card is on the page only while something's on it
++  useAisleLabelHeight(listRef, sections.length > 0);
 +  const announcement = useAnnouncement(items, cart, viewerId);
 +  return {
 +    sections,
 +    cart,
-+    settling,
++    settling: held,
 +    listRef,
 +    announcement,
 +    /** A tick or untick here: held in place, and an untick made in the cart stays there meanwhile */
 +    tapped: (item: ShoppingItem, checked: boolean) => {
-+      if (!checked && cart.includes(item)) setHeldInCart((held) => new Set(held).add(item.id));
++      if (!checked && item.checkedAt && cart.includes(item)) {
++        const tickedAt = item.checkedAt;
++        setHeldInCart((before) => new Map(before).set(item.id, tickedAt));
++      }
 +      touched(item.id);
 +    },
 +  };
 +}
 +
 +/**
-+ * Holds each tick a housemate makes, as if it were a tap here. Runs before the browser paints, so
-+ * the row never flashes into the cart first.
++ * Holds each tick a housemate makes, as if it were a tap here. Which ones is worked out while
++ * rendering (`housemateHolds`), so the row is never in the cart for a moment, not even for the
++ * announcement; the hold's timer is started once the page has updated. They're let go when the
++ * wait they joined is over.
 + */
 +function useHousemateTicksHeld(
 +  items: ShoppingItem[],
 +  viewerId: string,
++  settling: ReadonlySet<string>,
 +  hold: (itemId: string) => void,
-+) {
-+  const seen = useRef<ReadonlySet<string> | null>(null);
++): ReadonlySet<string> {
++  const [state, setState] = useState(() => housemateHolds(null, items, viewerId, false));
++  const next = housemateHolds(state, items, viewerId, settling.size > 0);
++  if (next !== state) setState(next);
++  const held = next.held;
++  const handedOver = useRef(new Set<string>());
 +  useLayoutEffect(() => {
-+    const before = seen.current;
-+    seen.current = new Set(items.filter((item) => item.checked).map((item) => item.id));
-+    for (const id of newHousemateTicks(before, items, viewerId)) hold(id);
-+  });
++    if (held.size === 0) handedOver.current.clear();
++    for (const id of held) {
++      if (handedOver.current.has(id)) continue;
++      handedOver.current.add(id);
++      hold(id);
++    }
++  }, [held, hold]);
++  return held;
 +}
 +
 +/**
@@ -641,18 +1164,19 @@ index 0000000..fbcce9d
 +    );
 +    return () => clearTimeout(later);
 +  }, [state]);
-+  return said.text && `${said.text}${said.flip ? "\u200B" : ""}`;
++  return said.text && `${said.text}${said.flip ? "​" : ""}`;
 +}
 +
 +/**
 + * The tallest aisle label's height, as `--aisle-label-h` on <html>, so the page's scroll-padding
 + * keeps focus clear of a pinned label even when large text wraps it onto two lines. Nothing on a
-+ * short viewport, where labels don't stick (AisleGroup.tsx).
++ * short viewport, where labels don't stick (AisleGroup.tsx). Starts again whenever the aisles card
++ * comes back (an emptied list filled again).
 + */
-+function useAisleLabelHeight(listRef: RefObject<HTMLElement | null>) {
++function useAisleLabelHeight(listRef: RefObject<HTMLElement | null>, hasList: boolean) {
 +  useEffect(() => {
 +    const list = listRef.current;
-+    if (!list) return;
++    if (!hasList || !list) return;
 +    const root = document.documentElement;
 +    const short = window.matchMedia("(max-height: 31.25rem)");
 +    const sync = () => {
@@ -669,10 +1193,10 @@ index 0000000..fbcce9d
 +      short.removeEventListener("change", sync);
 +      root.style.removeProperty("--aisle-label-h");
 +    };
-+  }, [listRef]);
++  }, [listRef, hasList]);
 +}
 diff --git a/apps/web/src/features/shopping/shopping-items.test.ts b/apps/web/src/features/shopping/shopping-items.test.ts
-index 2c41ae9..fe57cb4 100644
+index 2c41ae9..28fae2b 100644
 --- a/apps/web/src/features/shopping/shopping-items.test.ts
 +++ b/apps/web/src/features/shopping/shopping-items.test.ts
 @@ -1,6 +1,14 @@
@@ -684,17 +1208,34 @@ index 2c41ae9..fe57cb4 100644
 +  cardAndCart,
 +  cartAnnouncement,
 +  cartPreview,
-+  groupItems,
 +  namesOf,
++  housemateHolds,
 +  newHousemateTicks,
 +} from "./shopping-items.ts";
  import type { ShoppingItem } from "./shopping.api.ts";
  
  function item(id: string, createdAt: string, checkedAt: string | null = null): ShoppingItem {
-@@ -53,3 +61,118 @@ describe("namesOf", () => {
-     );
-   });
- });
+@@ -16,40 +24,155 @@ function item(id: string, createdAt: string, checkedAt: string | null = null): S
+   };
+ }
+ 
+-describe("grouping shopping items", () => {
+-  it("puts what's left A to Z and the cart latest first, comparing times rather than text", () => {
+-    // "…13:00:00Z" sorts after "…13:00:00.5Z" as text, but is earlier
+-    const { open, checked } = groupItems([
+-      item("milk", "2026-11-01T13:00:00Z"),
+-      item("Bread", "2026-11-01T13:00:00.5Z"),
+-      item("eggs", "2026-11-01T12:00:00Z"),
+-      item("checked-first", "2026-11-01T12:00:00Z", "2026-11-01T13:00:00.25Z"),
+-      item("checked-last", "2026-11-01T12:00:00Z", "2026-11-01T13:00:01Z"),
++describe("namesOf", () => {
++  it("names up to three, then counts the rest", () => {
++    expect(namesOf(["Bananas", "Lemons"])).toBe("Bananas, Lemons");
++    expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
++      "Bananas, Lemons, Oat milk and 2 more",
++    );
++  });
++});
 +
 +const at = "2026-11-01T12:00:00Z";
 +const names = (rows: ShoppingItem[]) => rows.map((row) => row.id);
@@ -714,10 +1255,14 @@ index 2c41ae9..fe57cb4 100644
 +    expect(sections.map((s) => [s.category, names(s.items), s.left])).toEqual([
 +      ["Produce", ["bananas"], 1],
 +      ["Dairy & Eggs", ["milk"], 1],
-+    ]);
+     ]);
+-    expect(open.map((entry) => entry.id)).toEqual(["Bread", "eggs", "milk"]);
+-    expect(checked.map((entry) => entry.id)).toEqual(["checked-last", "checked-first"]);
 +    expect(names(cart)).toEqual(["eggs", "apples"]);
-+  });
-+
+   });
+ 
+-  it("keeps items ticked off just now in their place among the open ones", () => {
+-    const { open, checked } = groupItems(
 +  it("keeps a tick that's still settling in its aisle, and leaves out an aisle with nothing left", () => {
 +    const { sections, cart } = cardAndCart(
 +      [item("milk", at), item("bananas", at, at), item("lemons", at, at)],
@@ -731,23 +1276,42 @@ index 2c41ae9..fe57cb4 100644
 +    expect(names(cart)).toEqual(["lemons"]);
 +  });
 +
-+  it("keeps an untick made in the cart there while it settles", () => {
++  it("keeps an untick made in the cart there, in its place, while it settles", () => {
 +    const { sections, cart } = cardAndCart(
-+      [item("milk", at), item("bananas", at)],
+       [
+-        item("bread", "2026-11-01T13:00:00Z"),
+-        item("milk", "2026-11-01T13:00:01Z", "2026-11-01T13:05:00Z"),
+-        item("eggs", "2026-11-01T13:00:02Z"),
+-        item("apples", "2026-11-01T12:00:00Z", "2026-11-01T13:04:00Z"),
++        item("milk", at),
++        // Added long ago, so by when it was added it would sink to the bottom
++        item("bananas", "2026-10-01T12:00:00Z"),
++        item("eggs", at, "2026-11-01T13:04:00Z"),
++        item("bread", at, "2026-11-01T13:03:00Z"),
+       ],
+-      new Set(["milk"]),
 +      USUAL_AISLES,
 +      new Set(["bananas"]),
-+      new Set(["bananas"]),
-+    );
++      new Map([["bananas", "2026-11-01T13:05:00Z"]]),
+     );
+-    expect(open.map((entry) => entry.id)).toEqual(["bread", "eggs", "milk"]);
+-    expect(checked.map((entry) => entry.id)).toEqual(["apples"]);
 +    expect(sections.map((s) => names(s.items))).toEqual([["milk"]]);
-+    expect(names(cart)).toEqual(["bananas"]);
++    expect(names(cart)).toEqual(["bananas", "eggs", "bread"]);
 +  });
 +
 +  it("gives a list with one aisle no label", () => {
 +    const { sections } = cardAndCart([item("milk", at), item("eggs", at)], USUAL_AISLES, new Set());
 +    expect(sections.map((s) => s.category)).toEqual([null]);
-+  });
-+});
-+
+   });
+ });
+ 
+-describe("namesOf", () => {
+-  it("names up to three, then counts the rest", () => {
+-    expect(namesOf(["Bananas", "Lemons"])).toBe("Bananas, Lemons");
+-    expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
+-      "Bananas, Lemons, Oat milk and 2 more",
+-    );
 +describe("what screen readers hear as the cart changes", () => {
 +  const milk = item("milk", at, at);
 +  const eggs = item("eggs", at, at);
@@ -810,11 +1374,55 @@ index 2c41ae9..fe57cb4 100644
 +    expect(cartAnnouncement([], [milk], [milk], "me")).toBe("Noor put milk in the cart");
 +  });
 +});
++
++describe("holding a housemate's ticks over time", () => {
++  const milk = item("milk", at);
++
++  it("holds nothing at first, then a housemate's new tick, until the wait it joined ends", () => {
++    const first = housemateHolds(null, [milk], "me", false);
++    expect([...first.held]).toEqual([]);
++
++    const ticked = housemateHolds(first, [tickedBy("milk", noor)], "me", false);
++    expect([...ticked.held]).toEqual(["milk"]);
++
++    const waiting = housemateHolds(ticked, [tickedBy("milk", noor)], "me", true);
++    expect([...waiting.held]).toEqual(["milk"]);
++
++    const done = housemateHolds(waiting, [tickedBy("milk", noor)], "me", false);
++    expect([...done.held]).toEqual([]);
++  });
++
++  it("returns the same value when nothing changed, so rendering doesn't loop", () => {
++    const first = housemateHolds(null, [milk], "me", false);
++    expect(housemateHolds(first, [milk], "me", false)).toBe(first);
+   });
+ });
 diff --git a/apps/web/src/features/shopping/shopping-items.ts b/apps/web/src/features/shopping/shopping-items.ts
-index 5dfa350..f9aff7a 100644
+index 5dfa350..78a51cb 100644
 --- a/apps/web/src/features/shopping/shopping-items.ts
 +++ b/apps/web/src/features/shopping/shopping-items.ts
-@@ -51,6 +51,104 @@ export function byCategory(
+@@ -24,20 +24,6 @@ function alphabetical(a: ShoppingItem, b: ShoppingItem): number {
+   return byName.compare(a.name, b.name) || a.id.localeCompare(b.id);
+ }
+ 
+-/**
+- * Splits a list into what's left to buy (A to Z) and what's in the cart (latest first, so a
+- * tick you just made is easy to find).
+- * Items in `settling` were just ticked off here: they stay in place among the open ones for now.
+- */
+-export function groupItems(items: ShoppingItem[], settling: ReadonlySet<string> = new Set()) {
+-  const inCart = (item: ShoppingItem) => item.checked && !settling.has(item.id);
+-  const open = items.filter((item) => !inCart(item)).toSorted(alphabetical);
+-  const checked = items
+-    .filter(inCart)
+-    .toSorted((a, b) => newestFirst(a.checkedAt ?? a.createdAt, b.checkedAt ?? b.createdAt));
+-  return { open, checked };
+-}
+-
+ /**
+  * Items under their aisle, in the list's walking order, leaving out empty ones. Null when nothing
+  * is recognised (a list for the hardware store, say), so the list shows no headings at all.
+@@ -51,6 +37,138 @@ export function byCategory(
    return sections.length === 0 || onlyOther ? null : sections;
  }
  
@@ -825,7 +1433,8 @@ index 5dfa350..f9aff7a 100644
 + * An aisle holds what's still to get, plus ticks still settling where they were tapped (`held`:
 + * yours, and a housemate's held the same way so rows don't move under your thumb). Everything
 + * else ticked is in the cart, latest first, along with unticks made there that are still settling
-+ * (`heldInCart`), so a row doesn't jump out from under the finger that unticked it. Aisles with
++ * (`heldInCart`, with when each had been ticked), so a row doesn't jump out from under, or along
++ * from, the finger that unticked it. Aisles with
 + * nothing in them are left out. A list with one aisle, or none recognised, gets no label at all
 + * (category null).
 + */
@@ -833,7 +1442,7 @@ index 5dfa350..f9aff7a 100644
 +  items: ShoppingItem[],
 +  aisles: Aisles,
 +  held: ReadonlySet<string>,
-+  heldInCart: ReadonlySet<string> = new Set(),
++  heldInCart: ReadonlyMap<string, string> = new Map(),
 +): {
 +  sections: { category: Category | null; items: ShoppingItem[]; left: number }[];
 +  cart: ShoppingItem[];
@@ -849,9 +1458,10 @@ index 5dfa350..f9aff7a 100644
 +      items: inAisle.toSorted(alphabetical),
 +      left: inAisle.filter((item) => !item.checked).length,
 +    }));
-+  const cart = items
-+    .filter(inCart)
-+    .toSorted((a, b) => newestFirst(a.checkedAt ?? a.createdAt, b.checkedAt ?? b.createdAt));
++  // An untick held in the cart has lost its checkedAt; it keeps the place it had when tapped
++  const tickedAt = (item: ShoppingItem) =>
++    item.checkedAt ?? heldInCart.get(item.id) ?? item.createdAt;
++  const cart = items.filter(inCart).toSorted((a, b) => newestFirst(tickedAt(a), tickedAt(b)));
 +  if (sections.length === 1 && sections[0]) sections[0] = { ...sections[0], category: null };
 +  return { sections, cart };
 +}
@@ -872,6 +1482,38 @@ index 5dfa350..f9aff7a 100644
 +    .filter((item) => item.checked && !before.has(item.id))
 +    .filter((item) => item.checkedBy !== null && item.checkedBy.id !== viewerId)
 +    .map((item) => item.id);
++}
++
++/** What useShoppingCard keeps about a housemate's ticks: what was ticked, and what's held */
++export type HousemateHolds = {
++  readonly key: string;
++  readonly ticked: ReadonlySet<string>;
++  /** A housemate's ticks held where they are until the wait they joined is over */
++  readonly held: ReadonlySet<string>;
++  /** Whether a wait was running last time */
++  readonly waiting: boolean;
++};
++
++/**
++ * PROTOTYPE: the next HousemateHolds, given the items now and whether a wait is running. Returns
++ * `previous` itself when nothing changed. Starts (`previous` null) holding nothing. New ticks by a
++ * housemate are held (`newHousemateTicks`); once the wait they joined ends, they're let go.
++ */
++export function housemateHolds(
++  previous: HousemateHolds | null,
++  items: ShoppingItem[],
++  viewerId: string,
++  waiting: boolean,
++): HousemateHolds {
++  const checked = items.filter((item) => item.checked).map((item) => item.id);
++  const key = checked.join();
++  if (!previous) return { key, ticked: new Set(checked), held: new Set(), waiting };
++  const fresh = key === previous.key ? [] : newHousemateTicks(previous.ticked, items, viewerId);
++  // The wait they joined is over: they've folded away with the rest
++  const letGo = previous.waiting && !waiting;
++  if (key === previous.key && !letGo && waiting === previous.waiting) return previous;
++  const kept = letGo ? [] : [...previous.held];
++  return { key, ticked: new Set(checked), held: new Set([...kept, ...fresh]), waiting };
 +}
 +
 +/**
@@ -1171,10 +1813,10 @@ index 0000000..ba5aa1f
 +});
 diff --git a/apps/web/src/lib/use-kept-focus.ts b/apps/web/src/lib/use-kept-focus.ts
 new file mode 100644
-index 0000000..8ba1c72
+index 0000000..ce21524
 --- /dev/null
 +++ b/apps/web/src/lib/use-kept-focus.ts
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,62 @@
 +import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 +
 +/**
@@ -1190,12 +1832,14 @@ index 0000000..8ba1c72
 +export function useKeptFocus(
 +  rootRef: RefObject<HTMLElement | null>,
 +  fallback: (root: HTMLElement) => HTMLElement | null,
++  /** Whether the root is on the page now, so listening starts again when it comes back */
++  present = true,
 +) {
 +  const last = useRef<{ id: string; others: string[]; element: Element } | null>(null);
 +
 +  useEffect(() => {
 +    const root = rootRef.current;
-+    if (!root) return;
++    if (!present || !root) return;
 +    const onFocusIn = (event: FocusEvent) => {
 +      const target = event.target instanceof Element ? event.target : null;
 +      const row = target?.closest("li[data-item-id]");
@@ -1216,7 +1860,7 @@ index 0000000..8ba1c72
 +    };
 +    root.addEventListener("focusin", onFocusIn);
 +    return () => root.removeEventListener("focusin", onFocusIn);
-+  }, [rootRef]);
++  }, [rootRef, present]);
 +
 +  // After every render: did the row with focus just go?
 +  useLayoutEffect(() => {
@@ -1236,7 +1880,7 @@ index 0000000..8ba1c72
 +  });
 +}
 diff --git a/apps/web/src/lib/use-settling-items.ts b/apps/web/src/lib/use-settling-items.ts
-index 3d12cc3..c1c3390 100644
+index 3d12cc3..153f27a 100644
 --- a/apps/web/src/lib/use-settling-items.ts
 +++ b/apps/web/src/lib/use-settling-items.ts
 @@ -1,7 +1,7 @@
@@ -1249,7 +1893,7 @@ index 3d12cc3..c1c3390 100644
  // How long settled rows take to fold away, so it's clear where they went
  const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
  
-@@ -15,14 +15,30 @@ const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+@@ -15,14 +15,32 @@ const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
   * the list marked `data-settle-group` (a category with its heading) folds away as one when every
   * row in it is leaving.
   */
@@ -1261,8 +1905,10 @@ index 3d12cc3..c1c3390 100644
    const leaving = useRef<Animation[]>([]);
 +  // When the running wait ends, in performance.now() time
 +  const due = useRef(0);
-+  // What the page scrolls back to once rows above the view have gone (steady only)
-+  const scrollBackTo = useRef<number | null>(null);
++  // How far the page scrolls back once rows above the view have gone (steady only), and where it
++  // was scrolled to last, read as it scrolls: the fold takes 300ms, and a flick meanwhile counts
++  const scrollBack = useRef(0);
++  const lastScrollY = useRef(0);
 +  const settleNow = useRef(() => {});
 +  const waitAgain = useRef(() => {});
  
@@ -1272,7 +1918,7 @@ index 3d12cc3..c1c3390 100644
 +  function wait(ms = SETTLE_AFTER_MS) {
 +    for (const animation of leaving.current) animation.cancel();
 +    leaving.current = [];
-+    scrollBackTo.current = null;
++    scrollBack.current = 0;
 +    clearTimeout(timer.current);
 +    due.current = performance.now() + ms;
 +    timer.current = setTimeout(() => settleNow.current(), ms);
@@ -1281,37 +1927,44 @@ index 3d12cc3..c1c3390 100644
    // Folded rows keep their folded look until the list has updated, so they don't flash back
    // before they go. Most are gone by then. One that stays where it was (a repeating chore whose
    // next date is in the same group) would stay folded for good, so the look is dropped here,
-@@ -31,8 +47,29 @@ export function useSettlingItems() {
+@@ -31,8 +49,36 @@ export function useSettlingItems() {
      if (settling.size > 0) return;
      for (const animation of leaving.current) animation.cancel();
      leaving.current = [];
 +    // Rows that went from above the view would pull what you're looking at up (iOS Safari has no
 +    // scroll anchoring), so the page goes back to where it was less their height. scrollTo, not
 +    // scrollBy: at the foot of the page the browser has already clamped it.
-+    if (scrollBackTo.current !== null)
-+      window.scrollTo({ top: Math.max(0, scrollBackTo.current), behavior: "instant" });
-+    scrollBackTo.current = null;
++    if (scrollBack.current > 0)
++      window.scrollTo({
++        top: Math.max(0, lastScrollY.current - scrollBack.current),
++        behavior: "instant",
++      });
++    scrollBack.current = 0;
    }, [settling]);
  
 +  // Steady: nothing folds while a finger is on the screen or the page is moving. A press or a
 +  // scroll restarts a running wait, so a row never goes from under a reaching thumb.
 +  useEffect(() => {
 +    if (!steady) return;
++    const scrolled = () => {
++      lastScrollY.current = window.scrollY;
++      busy();
++    };
 +    const busy = () => {
 +      if (timer.current !== undefined) waitAgain.current();
 +    };
 +    window.addEventListener("pointerdown", busy, { passive: true });
-+    window.addEventListener("scroll", busy, { passive: true });
++    window.addEventListener("scroll", scrolled, { passive: true });
 +    return () => {
 +      window.removeEventListener("pointerdown", busy);
-+      window.removeEventListener("scroll", busy);
++      window.removeEventListener("scroll", scrolled);
 +    };
 +  }, [steady]);
 +
    /**
     * Call on every tick or untick: each one restarts the wait. An untick keeps the item held too:
     * the list only learns it's unticked a moment later, and letting go first would flash it into
-@@ -40,15 +77,43 @@ export function useSettlingItems() {
+@@ -40,15 +86,44 @@ export function useSettlingItems() {
     */
    function touched(itemId: string) {
      // A tap while rows fold away puts them back and waits again
@@ -1346,7 +1999,7 @@ index 3d12cc3..c1c3390 100644
 +    const all = leavingParts(listRef.current);
 +    // Steady: parts hidden above the view go at once and the page scrolls back by their height
 +    // (splitAtViewTop); only the rest fold where you can see them
-+    const { fold: parts, scrollBack } = steady
++    const { fold: parts, scrollBack: back } = steady
 +      ? splitAtViewTop(
 +          all.map((part) => ({
 +            part,
@@ -1356,11 +2009,12 @@ index 3d12cc3..c1c3390 100644
 +          visibleTop(),
 +        )
 +      : { fold: all, scrollBack: 0 };
-+    scrollBackTo.current = scrollBack > 0 ? window.scrollY - scrollBack : null;
++    scrollBack.current = back;
++    lastScrollY.current = window.scrollY;
      const animate =
        parts.length > 0 &&
        document.visibilityState === "visible" &&
-@@ -81,7 +146,23 @@ export function useSettlingItems() {
+@@ -81,7 +156,23 @@ export function useSettlingItems() {
      setSettling(new Set());
    }
  
