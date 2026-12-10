@@ -8,15 +8,15 @@ The list page (`/lists/:listId`) is the screen people use most, and they use it 
 
 Measured on the demo household at phone size (412 × 839 CSS px, `pnpm screenshots`):
 
-| | Today | What it costs |
-| --- | --- | --- |
-| Groceries, 17 items (14 to get, 3 ticked, 8 aisles) | **1,744px** page, **2.1 screens** | the aisles alone are ~1,240px |
-| Aisle card | 48px header (28px icon chip, title, "N left") + 12px gap + card padding | ~60px per aisle before its first item; 8 aisles ≈ 480px |
-| Single-item aisle (Pantry, Frozen, Household on Groceries) | 108px for one 48px row | 55% of the card is header |
-| Row | 48px (`min-h-12`) | the tap target needs 44px |
-| Ticked item | stays crossed out in its aisle (Dairy & Eggs carries 2 ticked rows) | ticked rows sit between you and the next thing to get |
-| Added-by avatar | on 11 of 14 open rows in a two-person household | the most common mark on the page says the least during your own trip |
-| Clear / Done shopping | after every card, the Sort link and a 2-line hint | the last thing on a long page |
+|                                                            | Today                                                                   | What it costs                                                        |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Groceries, 17 items (14 to get, 3 ticked, 8 aisles)        | **1,744px** page, **2.1 screens**                                       | the aisles alone are ~1,240px                                        |
+| Aisle card                                                 | 48px header (28px icon chip, title, "N left") + 12px gap + card padding | ~60px per aisle before its first item; 8 aisles ≈ 480px              |
+| Single-item aisle (Pantry, Frozen, Household on Groceries) | 108px for one 48px row                                                  | 55% of the card is header                                            |
+| Row                                                        | 48px (`min-h-12`)                                                       | the tap target needs 44px                                            |
+| Ticked item                                                | stays crossed out in its aisle (Dairy & Eggs carries 2 ticked rows)     | ticked rows sit between you and the next thing to get                |
+| Added-by avatar                                            | on 11 of 14 open rows in a two-person household                         | the most common mark on the page says the least during your own trip |
+| Clear / Done shopping                                      | after every card, the Sort link and a 2-line hint                       | the last thing on a long page                                        |
 
 Screenshots: [before, light](shopping-list-density/before-list.light.png) · [before, dark](shopping-list-density/before-list.dark.png) · [trip, before](shopping-list-density/before-trip-new-since-you-left.light.png) · [trip all ticked, before](shopping-list-density/before-trip-all-ticked.light.png).
 
@@ -92,18 +92,18 @@ Every control keeps 44px: ticks 44 × 44, edit buttons 44px tall, In cart's head
 
 ## What changes, by file
 
-| File | Change |
-| --- | --- |
-| `features/shopping/components/ShoppingListPage.tsx` | One card with `listRef` from `useSettlingItems`; open items per aisle; In cart below; no `useCategoryFolds` |
-| `components/AisleGroup.tsx` (new, replaces `CategorySection.tsx`) | Section with the sticky label, `data-settle-group` |
-| `components/InCart.tsx` (new) | The In cart disclosure with Clear / Done shopping |
-| `components/ShoppingItemRow.tsx` | 44px rows, `before:pointer-events-none`, `quietAddedBy` |
-| `category-folds.ts`, `.hooks.ts`, `.test.ts` | Deleted (folding is replaced by aisles leaving) |
-| `shopping-items.ts` | `groupItems` stays; a small `aisleSections()` helper moves the page's per-aisle open/cart split there, with tests |
-| `styles/globals.css` | `li[data-new]` scroll margin |
-| `e2e/scenes/aisle-scroll.ts` (new) | Phone-height shots with a label pinned, right- and left-handed |
-| `e2e/scenes/shopping-trip.ts` | Comment update (aisles leave rather than fold) |
-| `docs/features.md`, `apps/web/DESIGN.md` | Shopping lists rules and the `ShoppingItemRow` entry |
+| File                                                              | Change                                                                                                            |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `features/shopping/components/ShoppingListPage.tsx`               | One card with `listRef` from `useSettlingItems`; open items per aisle; In cart below; no `useCategoryFolds`       |
+| `components/AisleGroup.tsx` (new, replaces `CategorySection.tsx`) | Section with the sticky label, `data-settle-group`                                                                |
+| `components/InCart.tsx` (new)                                     | The In cart disclosure with Clear / Done shopping                                                                 |
+| `components/ShoppingItemRow.tsx`                                  | 44px rows, `before:pointer-events-none`, `quietAddedBy`                                                           |
+| `category-folds.ts`, `.hooks.ts`, `.test.ts`                      | Deleted (folding is replaced by aisles leaving)                                                                   |
+| `shopping-items.ts`                                               | `groupItems` stays; a small `aisleSections()` helper moves the page's per-aisle open/cart split there, with tests |
+| `styles/globals.css`                                              | `li[data-new]` scroll margin                                                                                      |
+| `e2e/scenes/aisle-scroll.ts` (new)                                | Phone-height shots with a label pinned, right- and left-handed                                                    |
+| `e2e/scenes/shopping-trip.ts`                                     | Comment update (aisles leave rather than fold)                                                                    |
+| `docs/features.md`, `apps/web/DESIGN.md`                          | Shopping lists rules and the `ShoppingItemRow` entry                                                              |
 
 What stays: aisle order and Sort aisles, item sorting (A–Z, ticked latest first), the edit sheet, quick add and Buy again, trip mode, live updates, offline ticks and their `MemberMark`, toasts and Undo.
 
@@ -125,4 +125,4 @@ A throwaway prototype of this design was built in the web app to take the "after
 ## Appendix: review rounds
 
 | Round | Product/UX (one-handed) | Visual design | Accessibility | Engineering |
-| --- | --- | --- | --- | --- |
+| ----- | ----------------------- | ------------- | ------------- | ----------- |
