@@ -17,7 +17,7 @@ When a hook or component decides _when_ or _what_ happens (timers, guards, state
 
 - **Never mock internal collaborators.** API tests run against real Postgres (`taskhold_test`) through the real Hono app and real Better Auth sessions. Command and change tests run against a real `QueryClient`. Browser tests render against a real Chromium DOM.
 - **Stub only true external boundaries:** outbound HTTP/RPC calls in web command tests, Web Push delivery, or browser capabilities that require external hardware/services.
-- **Prefer explicit inputs over global stubs.** Pass the current instant or clock as a parameter (as `chore-schedule.ts` and `new-version.ts` do) instead of monkey-patching globals.
+- **Prefer explicit inputs over global stubs.** Pass the current instant or clock as a parameter (as `chore-schedule.ts` and `version-switch.ts` do) instead of monkey-patching globals.
 
 ## What earns a test its place
 

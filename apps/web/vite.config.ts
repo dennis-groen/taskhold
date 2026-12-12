@@ -20,7 +20,7 @@ const allowedHosts = process.env.VITE_ALLOWED_HOSTS?.split(",")
 /**
  * Writes the files the service worker downloads, with their sizes, next to it as sw-files.json:
  * while a new version downloads, the What's new page counts them in Cache Storage to show how far
- * along it is (components/NewVersionSwitch.tsx). Changes nothing the service worker does. `plugin`
+ * along it is (lib/new-version-worker.ts). Changes nothing the service worker does. `plugin`
  * learns where the build goes; `transform` is Workbox's last step, which writes the list there.
  */
 function swFileList(): { plugin: Plugin; transform: ManifestTransform } {
@@ -62,7 +62,7 @@ export default defineConfig({
     // and change all the time.
     swFiles.plugin,
     VitePWA({
-      // components/NewVersionSwitch.tsx decides when an open app switches to a new version: never
+      // lib/version-switch.ts decides when an open app switches to a new version: never
       // while someone is looking at it
       registerType: "prompt",
       injectRegister: false,
@@ -76,7 +76,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         // The first service worker takes over pages already open, so a later update can reload them.
-        // Later new versions still wait for NewVersionSwitch.
+        // Later new versions still wait for lib/version-switch.ts.
         clientsClaim: true,
         // Shows chore reminders (public/push-handler.js)
         importScripts: ["/push-handler.js"],
