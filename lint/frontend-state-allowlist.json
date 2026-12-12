@@ -38,10 +38,5 @@
     "file": "apps/web/src/features/shopping/components/ShoppingTripBar.tsx",
     "maxModuleState": 1,
     "reason": "Pre-existing lastShown for the New since you left link; move the cycling into shopping-trip.ts with tests."
-  },
-  {
-    "file": "apps/web/src/lib/use-wake-lock.ts",
-    "maxCarried": 3,
-    "reason": "Pre-existing requesting, sentinel and stopped guards, where code review found three bugs; move them into a plain tested module."
   }
 ]
