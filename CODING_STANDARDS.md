@@ -4,7 +4,7 @@ Rules for reviewing a diff. Each one is a judgement call: anything a fixed patte
 
 ## Older apps
 
-An open app only switches to a new version when it comes back after a while in the background (see `apps/web/src/components/NewVersionSwitch.tsx`), so the previous web build keeps talking to the new API for hours, or days on a tab that stays open. Every change to what the API sends or accepts has to work for that **older app**.
+An open app only switches to a new version when it comes back after a while in the background (see `apps/web/src/lib/version-switch.ts`), so the previous web build keeps talking to the new API for hours, or days on a tab that stays open. Every change to what the API sends or accepts has to work for that **older app**.
 
 When a response shape changes, read it through main's web code (`git show main:<file>`) and answer both:
 
@@ -34,7 +34,7 @@ The repo is public and anyone can open a demo, so read every new route and job a
 
 ## Decisions live in plain modules
 
-When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it. `local/frontend-state` enforces a ceiling of 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter per web file, and in hooks and components 1 `let` that a callback changes and none at module level (the guards in `lib/use-wake-lock.ts` were three such, and code review found three bugs in them), with a shrink-only allowlist in `lint/frontend-state-allowlist.json` for pre-existing files.
+When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it; it now lives in `lib/version-switch.ts`, tested with a fake service worker and clock (`NewVersionWorker`, like `PushDevice` in `lib/push-device.ts`). `local/frontend-state` enforces a ceiling of 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter per web file, and in hooks and components 1 `let` that a callback changes and none at module level (the guards in `lib/use-wake-lock.ts` were three such, and code review found three bugs in them), with a shrink-only allowlist in `lint/frontend-state-allowlist.json` for pre-existing files.
 
 ## Docs follow the rules
 

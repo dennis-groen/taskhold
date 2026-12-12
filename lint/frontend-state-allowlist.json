@@ -5,12 +5,6 @@
     "reason": "Pre-existing offlineSince kept at module level so the offline row's timing survives remounts; move it into connection-row.ts."
   },
   {
-    "file": "apps/web/src/components/NewVersionSwitch.tsx",
-    "maxCarried": 3,
-    "maxModuleState": 2,
-    "reason": "Pre-existing switch-on-return flags (takenOverElsewhere, switching, reloaded); move them into new-version.ts with tests."
-  },
-  {
     "file": "apps/web/src/features/chores/components/ChoreForm.tsx",
     "maxUseState": 8,
     "reason": "Pre-existing form field states (title, cadence, due date, repeat kind/unit/days); shrink as form state consolidates."
