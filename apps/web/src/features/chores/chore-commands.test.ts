@@ -8,7 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 
 import type { Chore, ChoreInput, RepeatInput } from "./chores.api.ts";
 import { choreChanges } from "./chores.changes.ts";
-import { manageChoreCommands } from "./chore-commands.ts";
+import { choresOnScreen, manageChoreCommands, watchHeld } from "./chore-commands.ts";
 import { choresQuery } from "./chores.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -50,6 +50,12 @@ function appClient(chores: Chore[] = [bins]) {
 
 function shown(queryClient: QueryClient, id = "bins") {
   return queryClient.getQueryData(choresQuery().queryKey)?.find((chore) => chore.id === id);
+}
+
+/** The ids of the chores on screen: those in the cache, without the ones held for Undo */
+function onScreen(queryClient: QueryClient) {
+  const cached = queryClient.getQueryData(choresQuery().queryKey) ?? [];
+  return choresOnScreen(queryClient, cached).map((chore) => chore.id);
 }
 
 /** What the last Undo toast offered: its text, Undo, and what runs once it closes without Undo */
@@ -109,15 +115,67 @@ describe("saving a chore", () => {
 });
 
 describe("deleting chores", () => {
-  it("waits for the Undo toast to close before sending the delete", async () => {
-    manageChoreCommands(appClient(), members).remove(bins);
+  it("takes the chore off the screen at once, before anything is sent", () => {
+    const queryClient = appClient();
+    manageChoreCommands(queryClient, members).remove(bins);
 
+    expect(onScreen(queryClient)).toEqual([]);
     expect(lastOffer().message).toBe("Bins out deleted");
     expect(api.deleteChore).not.toHaveBeenCalled();
+  });
+
+  it("shows it again on Undo, and never sends the delete", async () => {
+    const queryClient = appClient();
+    manageChoreCommands(queryClient, members).remove(bins);
+
+    lastOffer().undo();
+
+    expect(onScreen(queryClient)).toEqual(["bins"]);
+    await Promise.resolve();
+    expect(api.deleteChore).not.toHaveBeenCalled();
+  });
+
+  it("sends the delete once the toast closes, keeping it off the screen until that's saved", async () => {
+    const queryClient = appClient();
+    let saved!: () => void;
+    api.deleteChore.mockReturnValue(new Promise((resolve) => (saved = () => resolve({}))));
+    const watched = vi.fn();
+    watchHeld(queryClient, watched);
+    manageChoreCommands(queryClient, members).remove(bins);
+
     lastOffer().close();
     await vi.waitFor(() => expect(api.deleteChore).toHaveBeenCalledExactlyOnceWith("bins"), {
       interval: 1,
     });
+    expect(onScreen(queryClient)).toEqual([]);
+
+    watched.mockClear();
+    saved();
+    await vi.waitFor(() => expect(watched).toHaveBeenCalled(), { interval: 1 });
+    expect(shown(queryClient)).toBeUndefined();
+    // Let go of: were it in the cache again, it would show
+    queryClient.setQueryData(choresQuery().queryKey, [bins]);
+    expect(onScreen(queryClient)).toEqual(["bins"]);
+  });
+
+  it("keeps it off the screen when a housemate's refetch brings it back meanwhile", () => {
+    const queryClient = appClient();
+    manageChoreCommands(queryClient, members).remove(bins);
+    lastOffer().close();
+
+    queryClient.setQueryData(choresQuery().queryKey, [bins]);
+
+    expect(onScreen(queryClient)).toEqual([]);
+  });
+
+  it("shows it again when the delete fails", async () => {
+    const queryClient = appClient();
+    api.deleteChore.mockRejectedValue(new Error("Server error"));
+    manageChoreCommands(queryClient, members).remove(bins);
+
+    lastOffer().close();
+
+    await vi.waitFor(() => expect(onScreen(queryClient)).toEqual(["bins"]), { interval: 1 });
   });
 
   it("clears the done chores one by one, and counts them", async () => {
@@ -125,11 +183,31 @@ describe("deleting chores", () => {
       { ...bins, done: true },
       { ...bins, id: "plants", done: true },
     ];
-    manageChoreCommands(appClient(done), members).clearDone(done);
+    const queryClient = appClient([...done, { ...bins, id: "dishes" }]);
+    manageChoreCommands(queryClient, members).clearDone(done);
 
     expect(lastOffer().message).toBe("2 chores cleared");
+    expect(onScreen(queryClient)).toEqual(["dishes"]);
     lastOffer().close();
     await vi.waitFor(() => expect(api.deleteChore).toHaveBeenCalledTimes(2), { interval: 1 });
+    expect(api.deleteChore).toHaveBeenCalledWith("bins");
+    expect(api.deleteChore).toHaveBeenCalledWith("plants");
     expect(api.clearDoneChores).not.toHaveBeenCalled();
+  });
+
+  it("holds a chore only on the client it was deleted on", () => {
+    const deletedOn = appClient();
+    const other = appClient();
+    manageChoreCommands(deletedOn, members).remove(bins);
+
+    expect(onScreen(deletedOn)).toEqual([]);
+    expect(onScreen(other)).toEqual(["bins"]);
+  });
+
+  it("gives back the same list when nothing on it is held, so renders stay stable", () => {
+    const queryClient = appClient();
+    const chores = [bins];
+
+    expect(choresOnScreen(queryClient, chores)).toBe(chores);
   });
 });

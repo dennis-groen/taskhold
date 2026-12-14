@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 
 import { dueGroup, today } from "@/lib/dates.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
@@ -7,11 +8,13 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import type { Chore } from "./chores.api.ts";
 import {
   choreActionCommands,
+  choresOnScreen,
+  heldVersion,
   manageChoreCommands,
+  watchHeld,
   type ChoreActionCommands,
   type ManageChoreCommands,
 } from "./chore-commands.ts";
-import { useWithoutHeld } from "./chore-delete-hold.ts";
 import { choreChanges } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
 
@@ -19,6 +22,16 @@ import { choresQuery } from "./chores.queries.ts";
 export function useChores(): Chore[] {
   const { data: all } = useSuspenseQuery(choresQuery());
   return useWithoutHeld(all);
+}
+
+/** `chores` without the ones deleted and waiting out their Undo (chore-commands.ts) */
+function useWithoutHeld(chores: Chore[]): Chore[] {
+  const queryClient = useQueryClient();
+  useSyncExternalStore(
+    (onChange) => watchHeld(queryClient, onChange),
+    () => heldVersion(queryClient),
+  );
+  return choresOnScreen(queryClient, chores);
 }
 
 /**
