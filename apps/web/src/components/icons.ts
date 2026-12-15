@@ -82,6 +82,7 @@ export {
   UserCircleIcon,
   UserMinusIcon,
   UserPlusIcon,
+  UsersThreeIcon,
   WarningCircleIcon,
   WifiHighIcon,
   XIcon,

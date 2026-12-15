@@ -21,13 +21,26 @@ import { ChoreSheet } from "./ChoreSheet.tsx";
 
 type Filter = "all" | "mine";
 
-/** Chores look a week ahead less than to-dos do: what isn't late or today is just upcoming */
-const CHORE_GROUPS: { label: string; groups: DueGroup[] }[] = [
+/**
+ * Chores look a week ahead less than to-dos do: what isn't late or today is just upcoming. Chores
+ * held while people are away wait in a group of their own, after what's coming up.
+ */
+const CHORE_GROUPS: { label: string; groups: DueGroup[] | "held" }[] = [
   { label: "Overdue", groups: ["overdue"] },
   { label: "Today", groups: ["today"] },
   { label: "Upcoming", groups: ["week", "later"] },
+  { label: "Waiting", groups: "held" },
   { label: "No date", groups: ["anytime"] },
 ];
+
+/** The chores of `open` in a group, soonest first: a held chore's day can be later than its place */
+function inGroupOf(open: Chore[], groups: DueGroup[] | "held", today: string): Chore[] {
+  const chosen =
+    groups === "held"
+      ? open.filter((chore) => chore.held)
+      : open.filter((chore) => !chore.held && groups.includes(dueGroup(chore.dueOn, today)));
+  return chosen.toSorted((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""));
+}
 
 /** What most households share, offered while there are no chores yet */
 const STARTERS = [
@@ -42,7 +55,7 @@ const STARTERS = [
 /**
  * The household's chores, grouped by when they're due. The slab counts what's late and what's due
  * today; the ring on the right of each row marks it done. Adding happens in the dock's field. A
- * chore held while people are away sits on the day it comes back, and says so.
+ * chore held while people are away waits in its own group, with the day it comes back.
  */
 export function ChoresPage({
   viewer,
@@ -78,7 +91,8 @@ export function ChoresPage({
     touched(chore.id, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
 
-  const due = chores.filter((chore) => !chore.done);
+  const due = chores.filter((chore) => !chore.done && !chore.held);
+  const waiting = chores.filter((chore) => !chore.done && chore.held).length;
   const overdue = due.filter((chore) => dueGroup(chore.dueOn, today) === "overdue").length;
   const dueToday = due.filter((chore) => dueGroup(chore.dueOn, today) === "today").length;
   const mine = due.filter((chore) => chore.assignee?.id === viewer.id).length;
@@ -132,6 +146,7 @@ export function ChoresPage({
                 {overdue > 0 && <Count value={overdue}>overdue</Count>}
                 <Count value={dueToday}>today</Count>
                 <Count value={due.length - overdue - dueToday}>upcoming</Count>
+                {waiting > 0 && <Count value={waiting}>waiting</Count>}
               </>
             )}
           </>
@@ -152,7 +167,7 @@ export function ChoresPage({
 
       <div ref={listRef} className="-mx-4 pt-1 sm:-mx-6 lg:mx-0">
         {CHORE_GROUPS.map(({ label, groups }) => {
-          const inGroup = open.filter((chore) => groups.includes(dueGroup(chore.dueOn, today)));
+          const inGroup = inGroupOf(open, groups, today);
           if (inGroup.length === 0) return null;
           const left = inGroup.filter((chore) => !settling.has(chore.id)).length;
           return (
@@ -171,7 +186,7 @@ export function ChoresPage({
                 {inGroup.map((chore) => (
                   <ChoreRow
                     key={chore.id}
-                    soon={label === "Upcoming" || label === "No date"}
+                    soon={label !== "Overdue" && label !== "Today"}
                     {...rowProps(chore)}
                   />
                 ))}

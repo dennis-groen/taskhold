@@ -54,7 +54,7 @@ export function awayCommands(queryClient: QueryClient): AwayCommands {
     },
     cancel: (tripId) => {
       if (!find(tripId)) return;
-      start(awayChanges.cancel, tripId, { message: "Time away cancelled" });
+      start(awayChanges.cancel, tripId, { message: "Time away called off" });
     },
   };
 }

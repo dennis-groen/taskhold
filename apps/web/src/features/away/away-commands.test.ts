@@ -130,7 +130,7 @@ describe("cancelling time away", () => {
     awayCommands(queryClient).cancel("christmas");
 
     expect(trips(queryClient)).toEqual([]);
-    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Time away cancelled");
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Time away called off");
     await settled();
     expect(api.deleteTrip).toHaveBeenLastCalledWith("christmas");
 

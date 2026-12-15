@@ -7,7 +7,7 @@ import { youOrFirstName } from "@/lib/shared-with.ts";
 import { daysBetween, pastDateLabel, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
 
-import { heldUntil, midSentence, repeatLabel } from "../chore-dates.ts";
+import { heldUntil, midSentence, onDay, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
@@ -162,20 +162,23 @@ function duePart(chore: Chore, today: string): ReactNode[] {
 }
 
 /**
- * Held while people are away (GLOSSARY.md: Held): the day it comes back, with a suitcase, in the
- * area's colour so it reads as waiting rather than due. Screen readers hear whose return it waits
- * for; the chore's sheet says it in full.
+ * Held while people are away (GLOSSARY.md: Held): a suitcase and the day it comes back. Screen
+ * readers hear whose return it waits for and that day; the chore's sheet says it in full.
  */
 function heldPart(chore: Chore, today: string, viewerId: string): ReactNode[] {
   const back = chore.dueOn ? (rowDueLabel(chore.dueOn, today) ?? "today") : null;
   return [
-    <span
-      key="held"
-      className="inline-flex items-center gap-1 font-[650] text-area-fg tabular-nums"
-    >
-      <SuitcaseRollingIcon aria-hidden weight="bold" className="size-[15px] shrink-0" />
-      <span className="sr-only">{heldUntil(chore, viewerId)}:</span>
-      {back ? `Back ${midSentence(back)}` : "Waiting"}
+    <span key="held" className="inline-flex items-center gap-1 tabular-nums">
+      <SuitcaseRollingIcon
+        aria-hidden
+        weight="bold"
+        className="size-[15px] shrink-0 text-area-fg"
+      />
+      <span className="sr-only">
+        {heldUntil(chore, viewerId)}
+        {back && `, due ${onDay(back)}`}
+      </span>
+      <span aria-hidden>{back ? `Back ${midSentence(back)}` : "Waiting"}</span>
     </span>,
   ];
 }

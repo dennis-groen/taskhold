@@ -137,13 +137,19 @@ function daysOf(rule: RepeatInput): string {
 }
 
 /**
- * A held chore's line (GLOSSARY.md: Held): whose return it waits for. "Waits till you're back",
- * "Waits till Sam's back", or for a chore nobody is assigned to, "Waits till you're all back"
+ * A held chore's line (GLOSSARY.md: Held): whose return it waits for. "Waits until you're back",
+ * "Waits until Sam's back", or for a chore nobody is assigned to, "Waits until you're all back"
  */
 export function heldUntil(chore: { assignee: PersonSummary | null }, viewerId: string): string {
-  if (!chore.assignee) return "Waits till you're all back";
-  if (chore.assignee.id === viewerId) return "Waits till you're back";
-  return `Waits till ${firstName(chore.assignee.name)}'s back`;
+  if (!chore.assignee) return "Waits until you're all back";
+  if (chore.assignee.id === viewerId) return "Waits until you're back";
+  return `Waits until ${firstName(chore.assignee.name)}'s back`;
+}
+
+/** "tomorrow", "today", or "on Mon 22 Dec": a due label as it reads after a verb */
+export function onDay(label: string): string {
+  const mid = midSentence(label);
+  return mid === label ? `on ${label}` : mid;
 }
 
 /** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */

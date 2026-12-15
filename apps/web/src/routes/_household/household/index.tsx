@@ -24,6 +24,7 @@ const THEME_NAMES: Record<ThemeChoice, string> = { light: "Light", dark: "Dark",
  */
 function HouseholdRoute() {
   const { user, demoEndsAt } = householdRoute.useRouteContext();
+  const household = householdRoute.useLoaderData();
   const { choice } = useTheme();
 
   return (
@@ -32,7 +33,7 @@ function HouseholdRoute() {
       houseInfo={<HouseInfoLink />}
       settings={
         <>
-          <AwayLink viewerId={user.id} />
+          <AwayLink viewerId={user.id} members={household.members} />
           <NotificationsLink />
           <SettingLink
             to="/household/appearance"

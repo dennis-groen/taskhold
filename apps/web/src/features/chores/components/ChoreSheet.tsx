@@ -19,7 +19,7 @@ import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import { canUndoNewest, choreActions } from "../chore-actions.ts";
-import { heldUntil, midSentence, repeatLabel } from "../chore-dates.ts";
+import { heldUntil, onDay, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
@@ -196,8 +196,8 @@ function ReadView({
             className="mt-0.5 size-5 shrink-0 text-area-fg"
           />
           <span>
-            {heldUntil(chore, viewer.id)}, so it isn't due until{" "}
-            {midSentence(rowDueLabel(chore.dueOn, today) ?? "today")}.
+            {heldUntil(chore, viewer.id)}, so it's due{" "}
+            {onDay(rowDueLabel(chore.dueOn, today) ?? "Today")}. Anyone at home can still do it.
           </span>
         </p>
       )}

@@ -204,6 +204,7 @@ export function SettingButton({
   tone = "accent",
   liveSub = false,
   iconClassName,
+  chevron = false,
   className,
   ...props
 }: Omit<ComponentProps<"button">, "title"> & {
@@ -212,6 +213,8 @@ export function SettingButton({
   sub?: ReactNode;
   tone?: RowTone;
   liveSub?: boolean;
+  /** A caret at the end, for a row that opens something to look at and change */
+  chevron?: boolean;
   /** Added to the icon's classes, e.g. to spin it while the button's action runs */
   iconClassName?: string;
 }) {
@@ -234,6 +237,13 @@ export function SettingButton({
         liveSub={liveSub}
         iconClassName={iconClassName}
       />
+      {chevron && (
+        <CaretRightIcon
+          aria-hidden
+          weight="bold"
+          className="-mr-1 size-4 shrink-0 text-muted-foreground"
+        />
+      )}
     </button>
   );
 }

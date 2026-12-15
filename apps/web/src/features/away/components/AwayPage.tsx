@@ -1,11 +1,18 @@
 import { useState } from "react";
 
-import { PlusIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
+import {
+  BellSlashIcon,
+  CalendarBlankIcon,
+  ClockCounterClockwiseIcon,
+  PlusIcon,
+  SuitcaseRollingIcon,
+  UsersThreeIcon,
+} from "@/components/icons.ts";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton, SettingRow } from "@/components/layout/SettingRow.tsx";
-import { GroupNote } from "@/components/layout/SettingsPage.tsx";
 import { Button } from "@/components/ui/button";
 import { today as todayOnDevice } from "@/lib/dates.ts";
+import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import { isOver, isUnderWay, tripHeadline, tripWhen } from "../away-text.ts";
 import type { Trip } from "../away.api.ts";
@@ -13,7 +20,7 @@ import { useTrips } from "../away.hooks.ts";
 import { TripSheet, type Member } from "./TripSheet.tsx";
 
 /**
- * Time away (GLOSSARY.md: Away): the household's trips still to come or under way, a way to plan
+ * Time away (GLOSSARY.md: Away): the household's trips under way and coming up, a way to plan
  * one, and what being away does. Only the people on a trip can change it; the rest see it.
  */
 export function AwayPage({ viewerId, members }: { viewerId: string; members: Member[] }) {
@@ -21,6 +28,9 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
   const trips = useTrips();
   const [open, setOpen] = useState<Trip | "new" | null>(null);
   const shown = trips.filter((trip) => !isOver(trip, today));
+  const now = shown.filter((trip) => isUnderWay(trip, today));
+  const later = shown.filter((trip) => !isUnderWay(trip, today));
+  const rows = { members, viewerId, today, onOpen: setOpen };
 
   return (
     <>
@@ -28,27 +38,17 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
         <Intro onPlan={() => setOpen("new")} />
       ) : (
         <>
-          <GroupHeading>Planned</GroupHeading>
+          {now.length > 0 && (
+            <>
+              <GroupHeading>Now</GroupHeading>
+              <Group>
+                <TripRows trips={now} {...rows} />
+              </Group>
+            </>
+          )}
+          <GroupHeading>Coming up</GroupHeading>
           <Group>
-            {shown.map((trip) => {
-              const words = {
-                title: tripHeadline(trip, members, viewerId, today),
-                sub: tripWhen(trip, today),
-              };
-              return trip.memberIds.includes(viewerId) ? (
-                <SettingButton
-                  key={trip.id}
-                  icon={SuitcaseRollingIcon}
-                  tone="plain"
-                  aria-haspopup="dialog"
-                  onClick={() => setOpen(trip)}
-                  {...words}
-                />
-              ) : (
-                // Only the people away change it
-                <SettingRow key={trip.id} icon={SuitcaseRollingIcon} {...words} />
-              );
-            })}
+            <TripRows trips={later} {...rows} />
             <SettingButton
               icon={PlusIcon}
               title="Plan time away"
@@ -56,20 +56,27 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
               onClick={() => setOpen("new")}
             />
           </Group>
-          {shown.some((trip) => isUnderWay(trip, today)) && (
-            <GroupNote>Home early? Open your time away and tap I'm home.</GroupNote>
-          )}
         </>
       )}
 
       <GroupHeading>While you're away</GroupHeading>
       <Group>
-        <ul className="flex flex-col gap-2 px-4 py-3 text-[0.9375rem] text-pretty">
-          <li>Chores assigned to you wait until your first day home.</li>
-          <li>Chores for anyone carry on while someone is home, and wait once everyone is away.</li>
-          <li>You get no reminders.</li>
-          <li>Nothing is skipped, so their history stays as it was.</li>
-        </ul>
+        <SettingRow
+          icon={CalendarBlankIcon}
+          title="Your chores wait"
+          sub="They're due on your first day home."
+        />
+        <SettingRow
+          icon={UsersThreeIcon}
+          title="Shared chores carry on"
+          sub="While anyone is home. They wait once everyone's away."
+        />
+        <SettingRow icon={BellSlashIcon} title="No reminders" sub="Not on the days you're away." />
+        <SettingRow
+          icon={ClockCounterClockwiseIcon}
+          title="Nothing is skipped"
+          sub="Their history stays as it was."
+        />
       </Group>
 
       <TripSheet
@@ -84,18 +91,54 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
   );
 }
 
+/** A row per trip: the people on it open it to change it; the rest only see it */
+function TripRows({
+  trips,
+  members,
+  viewerId,
+  today,
+  onOpen,
+}: {
+  trips: Trip[];
+  members: PersonSummary[];
+  viewerId: string;
+  today: string;
+  onOpen: (trip: Trip) => void;
+}) {
+  return trips.map((trip) => {
+    const words = {
+      title: tripHeadline(trip, members, viewerId, today),
+      sub: tripWhen(trip, today),
+    };
+    return trip.memberIds.includes(viewerId) ? (
+      <SettingButton
+        key={trip.id}
+        icon={SuitcaseRollingIcon}
+        tone="plain"
+        chevron
+        aria-haspopup="dialog"
+        onClick={() => onOpen(trip)}
+        {...words}
+      />
+    ) : (
+      <SettingRow key={trip.id} icon={SuitcaseRollingIcon} {...words} />
+    );
+  });
+}
+
 /** Nothing planned: what it's for, and the one thing to do */
 function Intro({ onPlan }: { onPlan: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center">
-      <span className="flex size-14 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
-        <SuitcaseRollingIcon className="size-7" weight="duotone" aria-hidden />
+      <span className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
+        <SuitcaseRollingIcon className="size-6" weight="duotone" aria-hidden />
       </span>
-      <h2 className="text-[1.375rem] font-[800] tracking-[-0.01em]">Going away?</h2>
-      <p className="max-w-[32ch] text-[0.9375rem] leading-6 text-pretty text-muted-foreground">
+      <h2 className="text-[1.25rem] font-[800] tracking-[-0.01em]">Going away?</h2>
+      <p className="max-w-[30ch] text-[0.9375rem] leading-6 text-pretty text-muted-foreground">
         Set the days you're away. Your chores wait until you're back, so there's nothing to skip.
       </p>
       <Button size="xl" className="mt-2 w-full max-w-xs" onClick={onPlan} aria-haspopup="dialog">
+        <PlusIcon weight="bold" aria-hidden />
         Plan time away
       </Button>
     </div>

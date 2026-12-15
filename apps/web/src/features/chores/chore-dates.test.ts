@@ -6,6 +6,7 @@ import {
   fixedDayChoices,
   fixedDueOn,
   heldUntil,
+  onDay,
   repeatLabel,
   sameRepeat,
 } from "./chore-dates.ts";
@@ -75,8 +76,15 @@ describe("heldUntil", () => {
   const sam = { id: "sam", name: "Sam Lee" };
 
   it("says whose return a held chore waits for", () => {
-    expect(heldUntil({ assignee: me }, "me")).toBe("Waits till you're back");
-    expect(heldUntil({ assignee: sam }, "me")).toBe("Waits till Sam's back");
-    expect(heldUntil({ assignee: null }, "me")).toBe("Waits till you're all back");
+    expect(heldUntil({ assignee: me }, "me")).toBe("Waits until you're back");
+    expect(heldUntil({ assignee: sam }, "me")).toBe("Waits until Sam's back");
+    expect(heldUntil({ assignee: null }, "me")).toBe("Waits until you're all back");
+  });
+});
+
+describe("onDay", () => {
+  it("reads a due label after a verb", () => {
+    expect(onDay("Tomorrow")).toBe("tomorrow");
+    expect(onDay("Mon 22 Dec")).toBe("on Mon 22 Dec");
   });
 });

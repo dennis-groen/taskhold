@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+
+import type { Trip } from "./away.api.ts";
+import { whatsWrong } from "./trip-rules.ts";
+
+const today = "2026-12-15";
+const members = [
+  { id: "me", name: "Dennis Groen", image: null },
+  { id: "sam", name: "Sam Lee", image: null },
+];
+const ours: Trip = {
+  id: "t1",
+  firstDay: "2026-12-12",
+  lastDay: "2026-12-20",
+  memberIds: ["me", "sam"],
+};
+const context = { trip: null, trips: [ours], members, viewerId: "me", today };
+
+describe("whatsWrong", () => {
+  it("takes days from today on with the planner going", () => {
+    const input = { firstDay: "2026-12-22", lastDay: "2026-12-24", memberIds: ["me"] };
+    expect(whatsWrong(input, context)).toBeNull();
+  });
+
+  it("asks for a first day from today on", () => {
+    const input = { firstDay: "2026-12-14", lastDay: "2026-12-24", memberIds: ["me"] };
+    expect(whatsWrong(input, context)?.field).toBe("firstDay");
+  });
+
+  it("keeps the planner on their own time away", () => {
+    const input = { firstDay: "2026-12-22", lastDay: "2026-12-24", memberIds: ["sam"] };
+    expect(whatsWrong(input, context)?.field).toBe("who");
+    const edited = { ...ours, memberIds: ["sam"] };
+    expect(whatsWrong(edited, { ...context, trip: ours })).toEqual({
+      field: "who",
+      message: "Keep yourself on it. Someone else going can take you off.",
+    });
+  });
+
+  it("says who is away twice, by the first day or, under way, by the last", () => {
+    const clash = { firstDay: "2026-12-18", lastDay: "2026-12-24", memberIds: ["me", "sam"] };
+    expect(whatsWrong(clash, context)).toEqual({
+      field: "firstDay",
+      message: "You're already away on some of those days.",
+    });
+    const later: Trip = {
+      id: "t2",
+      firstDay: "2026-12-26",
+      lastDay: "2026-12-28",
+      memberIds: ["sam"],
+    };
+    const longer = { ...ours, lastDay: "2026-12-27" };
+    expect(whatsWrong(longer, { ...context, trip: ours, trips: [ours, later] })).toEqual({
+      field: "lastDay",
+      message: "Sam is already away on some of those days.",
+    });
+  });
+});

@@ -10,23 +10,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { daysBetween, shortDate } from "@/lib/dates.ts";
 import { formFocusTarget } from "@/lib/form-focus.ts";
-import { firstName, youOrFirstName } from "@/lib/shared-with.ts";
-import { useFieldErrors, type FieldErrors, type FieldProblem } from "@/lib/use-field-errors.ts";
+import { youOrFirstName } from "@/lib/shared-with.ts";
+import { useFieldErrors, type FieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { homeDay, isUnderWay, tripHeadline, whatWaits } from "../away-text.ts";
 import type { Trip, TripInput } from "../away.api.ts";
 import { useAwayCommands } from "../away.hooks.ts";
+import { whatsWrong, type TripField } from "../trip-rules.ts";
 
 export type Member = { id: string; name: string; image: string | null };
-
-/** The longest time away the API takes */
-const MAX_DAYS = 366;
 
 /**
  * Plans time away, or changes it: the first and last day away and who's going, with what that does
  * to the chores said as it's picked. A trip under way can be ended ("I'm home"), one still to come
- * cancelled. `trip` is "new" to plan one; null keeps the sheet closed.
+ * called off. `trip` is "new" to plan one; null keeps the sheet closed.
  */
 export function TripSheet({
   trip,
@@ -71,8 +69,6 @@ export function TripSheet({
   );
 }
 
-type TripField = "firstDay" | "lastDay" | "who";
-
 function TripForm({
   trip,
   trips,
@@ -91,7 +87,7 @@ function TripForm({
   onDone: () => void;
 }) {
   const commands = useAwayCommands();
-  const [firstDay, setFirstDay] = useState(trip?.firstDay ?? "");
+  const [firstDay, setFirstDay] = useState(trip?.firstDay ?? today);
   const [lastDay, setLastDay] = useState(trip?.lastDay ?? "");
   const [memberIds, setMemberIds] = useState(trip?.memberIds ?? [viewerId]);
   const errors = useFieldErrors<TripField>();
@@ -120,14 +116,12 @@ function TripForm({
 
   return (
     <>
-      <SheetEyebrow icon={SuitcaseRollingIcon}>
-        {trip ? "Time away · shared" : "Plan time away"}
-      </SheetEyebrow>
+      <SheetEyebrow icon={SuitcaseRollingIcon}>Time away</SheetEyebrow>
       <SheetHeader className="pt-1 pb-0">
         <DrawerTitle className="text-[1.75rem] leading-[1.1]">
           {trip ? tripHeadline(trip, members, viewerId, today) : "When are you away?"}
         </DrawerTitle>
-        <DrawerDescription className="text-sm text-muted-foreground">
+        <DrawerDescription className="sr-only">
           Chores wait for whoever is away, and reminders stop until they're home.
         </DrawerDescription>
       </SheetHeader>
@@ -153,7 +147,7 @@ function TripForm({
         />
 
         {members.length > 1 && (
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex flex-col gap-2" {...errors.describe("who")}>
             <legend className="mb-2 text-sm font-semibold">Who's going</legend>
             <div className="flex flex-wrap gap-2">
               {members.map((member) => (
@@ -213,25 +207,36 @@ function DaysFields({
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor={ids.first}>First day away</Label>
-          <Input
-            id={ids.first}
-            name="firstDay"
-            type="date"
-            value={firstDay}
-            min={underWay ? undefined : today}
-            // Days gone by can't change; I'm home ends it
-            disabled={underWay}
-            onChange={(event) => {
-              const first = event.target.value;
-              // The last day follows when it would be before the first
-              onChange({ firstDay: first, lastDay: !lastDay || first > lastDay ? first : lastDay });
-            }}
-            {...errors.describe("firstDay")}
-            className="h-12 rounded-xl px-3 text-base tabular-nums md:text-base"
-          />
-        </div>
+        {underWay ? (
+          // Days gone by can't change; I'm home ends it
+          <div className="flex min-w-0 flex-col gap-2">
+            <span className="text-sm leading-none font-semibold">First day away</span>
+            <span className="flex h-12 items-center text-base text-muted-foreground tabular-nums">
+              {shortDate(firstDay)}
+            </span>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-2">
+            <Label htmlFor={ids.first}>First day away</Label>
+            <Input
+              id={ids.first}
+              name="firstDay"
+              type="date"
+              value={firstDay}
+              min={today}
+              onChange={(event) => {
+                const first = event.target.value;
+                // The last day follows when it would be before the first
+                onChange({
+                  firstDay: first,
+                  lastDay: lastDay && first > lastDay ? first : lastDay,
+                });
+              }}
+              {...errors.describe("firstDay")}
+              className="h-12 rounded-xl px-3 text-base tabular-nums md:text-base"
+            />
+          </div>
+        )}
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={ids.last}>Last day away</Label>
           <Input
@@ -242,12 +247,16 @@ function DaysFields({
             min={firstDay || today}
             onChange={(event) => onChange({ firstDay, lastDay: event.target.value })}
             {...errors.describe("lastDay")}
+            // The day home is read with the last day, after any message about it
+            aria-describedby={[errors.describe("lastDay")["aria-describedby"], ids.home]
+              .filter(Boolean)
+              .join(" ")}
             className="h-12 rounded-xl px-3 text-base tabular-nums md:text-base"
           />
         </div>
       </div>
       <FieldError error={errors.messageFor("firstDay") ?? errors.messageFor("lastDay")} />
-      <p id={ids.home} aria-live="polite" className="text-sm text-muted-foreground">
+      <p id={ids.home} className="text-sm text-muted-foreground">
         {days > 0
           ? `Home again ${shortDate(homeDay({ lastDay }))} · ${days === 1 ? "1 day" : `${days} days`} away`
           : "Pick the first and last day you're away."}
@@ -256,7 +265,7 @@ function DaysFields({
   );
 }
 
-/** Under way: I'm home, which ends it today. Still to come: cancel it. Both with Undo. */
+/** Under way: I'm home (we're home), which ends it today. Still to come: call it off. Both with Undo. */
 function EndButton({
   trip,
   underWay,
@@ -279,7 +288,7 @@ function EndButton({
         onDone();
       }}
     >
-      I'm home
+      {trip.memberIds.length > 1 ? "We're home" : "I'm home"}
     </Button>
   ) : (
     <Button
@@ -291,55 +300,7 @@ function EndButton({
         onDone();
       }}
     >
-      Cancel it
+      Call it off
     </Button>
   );
-}
-
-/**
- * Why the trip can't be saved yet, or null. Checked here, with the same rules the API has, so the
- * message sits with the field rather than in a notice after the sheet has closed.
- */
-function whatsWrong(
-  input: TripInput,
-  {
-    trip,
-    trips,
-    members,
-    viewerId,
-    today,
-  }: { trip: Trip | null; trips: Trip[]; members: Member[]; viewerId: string; today: string },
-): FieldProblem<TripField> | null {
-  const { firstDay, lastDay, memberIds } = input;
-  if (!firstDay) return { field: "firstDay", message: "Pick the first day you're away." };
-  if (!lastDay) return { field: "lastDay", message: "Pick the last day you're away." };
-  if (firstDay < today && firstDay !== trip?.firstDay) {
-    return { field: "firstDay", message: "Pick a first day from today on." };
-  }
-  if (lastDay < today) return { field: "lastDay", message: "Pick a last day from today on." };
-  if (lastDay < firstDay) {
-    return { field: "lastDay", message: "The last day can't be before the first." };
-  }
-  if (daysBetween(firstDay, lastDay) >= MAX_DAYS) {
-    return { field: "lastDay", message: "Time away can last a year at most." };
-  }
-  if (memberIds.length === 0) return { field: "who", message: "Pick who's going." };
-  if (!trip && !memberIds.includes(viewerId)) {
-    return { field: "who", message: "Put yourself on it: everyone plans their own time away." };
-  }
-  const clash = trips.find(
-    (other) =>
-      other.id !== trip?.id &&
-      other.firstDay <= lastDay &&
-      firstDay <= other.lastDay &&
-      other.memberIds.some((id) => memberIds.includes(id)),
-  );
-  if (clash) {
-    const who = members.find(
-      (member) => clash.memberIds.includes(member.id) && memberIds.includes(member.id),
-    );
-    const name = !who || who.id === viewerId ? "You're" : `${firstName(who.name)} is`;
-    return { field: "firstDay", message: `${name} already away on some of those days.` };
-  }
-  return null;
 }
