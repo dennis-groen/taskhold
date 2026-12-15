@@ -1,87 +1,93 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type RefObject } from "react";
 
-// How long after the last tap ticked rows stay put before moving to where done things go
-const SETTLE_AFTER = Temporal.Duration.from({ milliseconds: 2_500 });
-// How long settled rows take to fold away, so it's clear where they went
-const LEAVE = { duration: 300, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+import { createSettling, LEAVE, type Fold, type SettleClock } from "./settling.ts";
+
+const browserClock: SettleClock = {
+  after: (run, ms) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+};
 
 /**
- * Rows this person just ticked off (shopping items, chores, to-dos), which stay where they are
- * (crossed out) until they stop tapping for a moment, then fold away together: to the cart, or
- * to Done. A wrong tick can be taken back where
- * it is, and rows don't shift under the next tap.
+ * Rows this person just ticked off, held in place for a moment before they fold away together
+ * (the rules are in `settling.ts`). This plugs in the browser's clock and a Web Animations fold.
  *
  * Put `listRef` on the list, and `data-settling` on rows whose id is in `settling`. A part of
  * the list marked `data-settle-group` (a category with its heading) folds away as one when every
- * row in it is leaving.
+ * row in it is leaving. `touched` holds a row (in a look of its own, if given: `shown` puts it in
+ * place of the item) and `letGo` drops that look.
  */
-export function useSettlingItems() {
-  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
-  const listRef = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const leaving = useRef<Animation[]>([]);
+export function useSettlingItems<T extends { id: string } = { id: string }>() {
+  // One store per mount, with the list it folds
+  const [{ store, listRef, rows }] = useState(() => {
+    const list: RefObject<HTMLDivElement | null> = { current: null };
+    const fold = rowFold(list);
+    return { store: createSettling<T>(browserClock, fold.fold), listRef: list, rows: fold };
+  });
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => store.stop, [store]);
 
   // Folded rows keep their folded look until the list has updated, so they don't flash back
   // before they go. Most are gone by then. One that stays where it was (a repeating chore whose
   // next date is in the same group) would stay folded for good, so the look is dropped here,
   // after the update and before the browser paints.
   useLayoutEffect(() => {
-    if (settling.size > 0) return;
-    for (const animation of leaving.current) animation.cancel();
-    leaving.current = [];
-  }, [settling]);
+    if (snapshot.quiet) rows.dropFolded();
+  }, [snapshot, rows]);
 
-  /**
-   * Call on every tick or untick: each one restarts the wait. An untick keeps the item held too:
-   * the list only learns it's unticked a moment later, and letting go first would flash it into
-   * the cart.
-   */
-  function touched(itemId: string) {
-    // A tap while rows fold away puts them back and waits again
-    for (const animation of leaving.current) animation.cancel();
-    leaving.current = [];
-    setSettling((current) => new Set(current).add(itemId));
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => void settle(), SETTLE_AFTER.total("milliseconds"));
+  return {
+    settling: snapshot.ids,
+    quiet: snapshot.quiet,
+    touched: store.touch,
+    letGo: store.letGo,
+    shown: store.shown,
+    isHeld: (id: string) => snapshot.looks.has(id),
+    listRef,
+  };
+}
+
+/**
+ * Folds the leaving rows of the list away with Web Animations; at once when there's nothing to
+ * fold, the page is hidden, or reduced motion is on. `dropFolded` takes the folded look off rows
+ * once the list has moved them.
+ */
+function rowFold(list: { readonly current: HTMLElement | null }): {
+  fold: Fold;
+  dropFolded: () => void;
+} {
+  let leaving: Animation[] = [];
+  function dropFolded() {
+    for (const animation of leaving) animation.cancel();
+    leaving = [];
   }
-
-  async function settle() {
-    const parts = leavingParts(listRef.current);
+  function fold(): ReturnType<Fold> {
+    const parts = leavingParts(list.current);
     const animate =
       parts.length > 0 &&
       document.visibilityState === "visible" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (animate) {
-      const animations = parts.map((part) =>
-        part.animate(
-          [
-            // Rows have a minimum height, so that has to fold too
-            { height: `${part.offsetHeight}px`, minHeight: "0px", opacity: 1 },
-            // The text fades a little before the row has folded, so nothing overlaps
-            { opacity: 0, offset: 0.7 },
-            { height: "0px", minHeight: "0px", opacity: 0 },
-          ],
-          { ...LEAVE, fill: "forwards" },
-        ),
-      );
-      leaving.current = animations;
-      try {
-        await Promise.race([
-          Promise.all(animations.map((animation) => animation.finished)),
-          // A browser pauses animations in a hidden page; the items move to the cart regardless
-          new Promise((resolve) => setTimeout(resolve, LEAVE.duration + 200)),
-        ]);
-      } catch {
-        // Cancelled by another tap, which starts a new wait
-        return;
-      }
-    }
-    setSettling(new Set());
+    if (!animate) return { done: Promise.resolve(), cancel: () => {} };
+    leaving = parts.map((part) =>
+      part.animate(
+        [
+          // Rows have a minimum height, so that has to fold too
+          { height: `${part.offsetHeight}px`, minHeight: "0px", opacity: 1 },
+          // The text fades a little before the row has folded, so nothing overlaps
+          { opacity: 0, offset: 0.7 },
+          { height: "0px", minHeight: "0px", opacity: 0 },
+        ],
+        { ...LEAVE, fill: "forwards" },
+      ),
+    );
+    return {
+      done: Promise.all(leaving.map((animation) => animation.finished)).then(() => {}),
+      // A tap while rows fold away puts them back
+      cancel: dropFolded,
+    };
   }
-
-  return { settling, touched, listRef };
+  return { fold, dropFolded };
 }
 
 /** The ticked rows that fold away, with a whole group in place of its rows when all of them go */

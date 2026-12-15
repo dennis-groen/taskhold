@@ -22,7 +22,7 @@ export function TodoRow({
 }: {
   todo: Todo;
   today: string;
-  /** Just ticked or unticked here, and held in place for a moment (lib/use-settling-items.ts) */
+  /** Just ticked or unticked here, and held in place for a moment (lib/settling.ts) */
   settling?: boolean;
   /** Ticked or unticked on this phone and still waiting to sync: its box says so */
   unsynced?: boolean;

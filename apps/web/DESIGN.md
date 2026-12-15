@@ -91,7 +91,7 @@ Phosphor only, imported from `components/icons.ts` (lint blocks direct imports o
 ## Motion
 
 - 150–300ms using `--ease-out`, `--ease-out-quint`, `--ease-drawer` (sheets), and `--ease-in-out` (layout moves like the left-handed preview). Motion only shows a change of state.
-- The signature moment is ticking something off: the check pops in (`check-pop`), then the line draws through the words (`tick-label`). The row holds in place for 2.5s (`lib/use-settling-items.ts`) on Shopping, Chores and Personal alike, so a slip can be untapped where it is before it folds away to the cart, Done or its next due date.
+- The signature moment is ticking something off: the check pops in (`check-pop`), then the line draws through the words (`tick-label`). The row holds in place for 2.5s (`lib/settling.ts`) on Shopping, Chores and Personal alike, so a slip can be untapped where it is before it folds away to the cart, Done or its next due date.
 - A shopping item that was just added lights up once (`row-fresh`), and `ShopDock` previews which aisle it will land in while typing.
 - Everything respects `prefers-reduced-motion`: fades stay so state changes remain visible, but nothing slides, scales or spins, and sheets fade instead of sliding (unlayered rules at the end of `globals.css`).
 
