@@ -22,6 +22,7 @@ import { Route as HouseholdChoresIndexRouteImport } from './routes/_household/ch
 import { Route as HouseholdHouseholdIndexRouteImport } from './routes/_household/household/index'
 import { Route as HouseholdHouseholdAccountRouteImport } from './routes/_household/household/account'
 import { Route as HouseholdHouseholdAppearanceRouteImport } from './routes/_household/household/appearance'
+import { Route as HouseholdHouseholdAwayRouteImport } from './routes/_household/household/away'
 import { Route as HouseholdHouseholdInfoRouteImport } from './routes/_household/household/info'
 import { Route as HouseholdHouseholdNotificationsRouteImport } from './routes/_household/household/notifications'
 import { Route as HouseholdHouseholdWhatsNewRouteImport } from './routes/_household/household/whats-new'
@@ -96,6 +97,11 @@ const HouseholdHouseholdAppearanceRoute =
     path: '/household/appearance',
     getParentRoute: () => HouseholdRoute,
   } as any)
+const HouseholdHouseholdAwayRoute = HouseholdHouseholdAwayRouteImport.update({
+  id: '/household/away',
+  path: '/household/away',
+  getParentRoute: () => HouseholdRoute,
+} as any)
 const HouseholdHouseholdInfoRoute = HouseholdHouseholdInfoRouteImport.update({
   id: '/household/info',
   path: '/household/info',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof OnboardingIndexRoute
   '/household/account': typeof HouseholdHouseholdAccountRoute
   '/household/appearance': typeof HouseholdHouseholdAppearanceRoute
+  '/household/away': typeof HouseholdHouseholdAwayRoute
   '/household/info': typeof HouseholdHouseholdInfoRoute
   '/household/notifications': typeof HouseholdHouseholdNotificationsRoute
   '/household/whats-new': typeof HouseholdHouseholdWhatsNewRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingIndexRoute
   '/household/account': typeof HouseholdHouseholdAccountRoute
   '/household/appearance': typeof HouseholdHouseholdAppearanceRoute
+  '/household/away': typeof HouseholdHouseholdAwayRoute
   '/household/info': typeof HouseholdHouseholdInfoRoute
   '/household/notifications': typeof HouseholdHouseholdNotificationsRoute
   '/household/whats-new': typeof HouseholdHouseholdWhatsNewRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/onboarding/': typeof OnboardingIndexRoute
   '/_household/household/account': typeof HouseholdHouseholdAccountRoute
   '/_household/household/appearance': typeof HouseholdHouseholdAppearanceRoute
+  '/_household/household/away': typeof HouseholdHouseholdAwayRoute
   '/_household/household/info': typeof HouseholdHouseholdInfoRoute
   '/_household/household/notifications': typeof HouseholdHouseholdNotificationsRoute
   '/_household/household/whats-new': typeof HouseholdHouseholdWhatsNewRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/household/account'
     | '/household/appearance'
+    | '/household/away'
     | '/household/info'
     | '/household/notifications'
     | '/household/whats-new'
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/household/account'
     | '/household/appearance'
+    | '/household/away'
     | '/household/info'
     | '/household/notifications'
     | '/household/whats-new'
@@ -253,6 +264,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/_household/household/account'
     | '/_household/household/appearance'
+    | '/_household/household/away'
     | '/_household/household/info'
     | '/_household/household/notifications'
     | '/_household/household/whats-new'
@@ -364,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HouseholdHouseholdAppearanceRouteImport
       parentRoute: typeof HouseholdRoute
     }
+    '/_household/household/away': {
+      id: '/_household/household/away'
+      path: '/household/away'
+      fullPath: '/household/away'
+      preLoaderRoute: typeof HouseholdHouseholdAwayRouteImport
+      parentRoute: typeof HouseholdRoute
+    }
     '/_household/household/info': {
       id: '/_household/household/info'
       path: '/household/info'
@@ -421,6 +440,7 @@ interface HouseholdRouteChildren {
   HouseholdInviteRoute: typeof HouseholdInviteRoute
   HouseholdHouseholdAccountRoute: typeof HouseholdHouseholdAccountRoute
   HouseholdHouseholdAppearanceRoute: typeof HouseholdHouseholdAppearanceRoute
+  HouseholdHouseholdAwayRoute: typeof HouseholdHouseholdAwayRoute
   HouseholdHouseholdInfoRoute: typeof HouseholdHouseholdInfoRoute
   HouseholdHouseholdNotificationsRoute: typeof HouseholdHouseholdNotificationsRoute
   HouseholdHouseholdWhatsNewRoute: typeof HouseholdHouseholdWhatsNewRoute
@@ -437,6 +457,7 @@ const HouseholdRouteChildren: HouseholdRouteChildren = {
   HouseholdInviteRoute: HouseholdInviteRoute,
   HouseholdHouseholdAccountRoute: HouseholdHouseholdAccountRoute,
   HouseholdHouseholdAppearanceRoute: HouseholdHouseholdAppearanceRoute,
+  HouseholdHouseholdAwayRoute: HouseholdHouseholdAwayRoute,
   HouseholdHouseholdInfoRoute: HouseholdHouseholdInfoRoute,
   HouseholdHouseholdNotificationsRoute: HouseholdHouseholdNotificationsRoute,
   HouseholdHouseholdWhatsNewRoute: HouseholdHouseholdWhatsNewRoute,

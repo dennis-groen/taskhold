@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { FixedRepeatInput, RepeatInput } from "./chores.api.ts";
-import { anchored, fixedDayChoices, fixedDueOn, repeatLabel, sameRepeat } from "./chore-dates.ts";
+import {
+  anchored,
+  fixedDayChoices,
+  fixedDueOn,
+  heldUntil,
+  repeatLabel,
+  sameRepeat,
+} from "./chore-dates.ts";
 
 describe("chore repeats", () => {
   // The rules themselves are the API's (chore-schedule.ts) and tested there
@@ -60,5 +67,16 @@ describe("chore repeats", () => {
     ).toBe(true);
     expect(sameRepeat({ kind: "rolling", every: 1, unit: "week" }, fixed)).toBe(false);
     expect(sameRepeat(null, null)).toBe(true);
+  });
+});
+
+describe("heldUntil", () => {
+  const me = { id: "me", name: "Dennis Groen" };
+  const sam = { id: "sam", name: "Sam Lee" };
+
+  it("says whose return a held chore waits for", () => {
+    expect(heldUntil({ assignee: me }, "me")).toBe("Waits till you're back");
+    expect(heldUntil({ assignee: sam }, "me")).toBe("Waits till Sam's back");
+    expect(heldUntil({ assignee: null }, "me")).toBe("Waits till you're all back");
   });
 });

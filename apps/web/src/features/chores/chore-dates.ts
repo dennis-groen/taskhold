@@ -8,6 +8,7 @@ import {
 } from "@taskhold/api/chore-schedule";
 
 import { today } from "@/lib/dates.ts";
+import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Chore, FixedRepeatInput, Repeat, RepeatInput } from "./chores.api.ts";
 
@@ -133,4 +134,14 @@ function kindOf(rule: RepeatInput): "rolling" | "fixed" {
 
 function daysOf(rule: RepeatInput): string {
   return rule.kind === "fixed" ? rule.days.join() : "";
+}
+
+/**
+ * A held chore's line (GLOSSARY.md: Held): whose return it waits for. "Waits till you're back",
+ * "Waits till Sam's back", or for a chore nobody is assigned to, "Waits till you're all back"
+ */
+export function heldUntil(chore: { assignee: PersonSummary | null }, viewerId: string): string {
+  if (!chore.assignee) return "Waits till you're all back";
+  if (chore.assignee.id === viewerId) return "Waits till you're back";
+  return `Waits till ${firstName(chore.assignee.name)}'s back`;
 }

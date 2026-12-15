@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
@@ -41,14 +41,18 @@ const STARTERS = [
 
 /**
  * The household's chores, grouped by when they're due. The slab counts what's late and what's due
- * today; the ring on the right of each row marks it done. Adding happens in the dock's field.
+ * today; the ring on the right of each row marks it done. Adding happens in the dock's field. A
+ * chore held while people are away sits on the day it comes back, and says so.
  */
 export function ChoresPage({
   viewer,
   members,
+  notice,
 }: {
   viewer: { id: string; name: string };
   members: Member[];
+  /** Under the slab, over the list: time away, which another feature owns */
+  notice?: ReactNode;
 }) {
   const chores = useChores();
   const actions = useChoreActions(viewer);
@@ -133,6 +137,8 @@ export function ChoresPage({
           </>
         }
       />
+
+      {notice}
 
       {chores.length === 0 ? (
         <Starters onPick={(starter) => add({ ...starter, dueOn: today, assigneeId: null })} />

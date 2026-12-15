@@ -2,6 +2,7 @@ import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { PaletteIcon, SparkleIcon, UserCircleIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
+import { AwayLink } from "@/features/away/components/AwayLink.tsx";
 import { EndDemoButton } from "@/features/demo/components/EndDemoButton.tsx";
 import { HouseInfoLink } from "@/features/house-info/components/HouseInfoLink.tsx";
 import { HouseholdOverviewPage } from "@/features/households/components/HouseholdOverviewPage.tsx";
@@ -31,6 +32,7 @@ function HouseholdRoute() {
       houseInfo={<HouseInfoLink />}
       settings={
         <>
+          <AwayLink viewerId={user.id} />
           <NotificationsLink />
           <SettingLink
             to="/household/appearance"

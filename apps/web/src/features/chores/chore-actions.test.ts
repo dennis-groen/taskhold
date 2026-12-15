@@ -15,6 +15,7 @@ const weekly: Chore = {
   assignee: null,
   lastCompletion: null,
   done: false,
+  held: false,
 };
 
 const entry = (completedOn: string, skipped: boolean, createdAt = `${completedOn}T08:00:00Z`) => ({

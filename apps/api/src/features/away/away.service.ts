@@ -31,10 +31,10 @@ import {
 const MAX_TRIPS = 50;
 
 /**
- * Trips change when chores come due, so a change to one is announced as a change to chores: every
- * app refetches its chores, older ones included, and sees the held due dates
+ * Trips change when chores come due, so a change to one is announced as a change to chores too:
+ * every app refetches its chores, older ones included, and sees the held due dates
  */
-const writeAway = householdsService.householdWrites("chores");
+const writeAway = householdsService.householdWrites("away", "chores");
 
 export async function getTrips(userId: string): Promise<Trip[]> {
   const household = await householdsService.getMembershipOf(userId);

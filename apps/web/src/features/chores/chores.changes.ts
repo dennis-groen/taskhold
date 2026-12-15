@@ -156,6 +156,8 @@ export const choreChanges = {
         assignee,
         lastCompletion: null,
         done: false,
+        // Time away holds it only once the API says so, after the add is saved
+        held: false,
       },
     ],
   }),
@@ -206,6 +208,8 @@ export function markedDone(chore: Chore, person: PersonSummary, on: string): Cho
     dueOn: done.dueOn,
     done: chore.repeat === null,
     lastCompletion: shownEntry(person, on, false),
+    // Done from the day it came due; whether time away holds its next date is the API's to say
+    held: false,
   };
 }
 
@@ -213,7 +217,12 @@ export function markedDone(chore: Chore, person: PersonSummary, on: string): Cho
 function skipped(chore: Chore, person: PersonSummary, on: string): Chore {
   const moved = choreActions(chore, on).skip;
   if (!moved) return chore;
-  return { ...chore, dueOn: moved.dueOn, lastCompletion: shownEntry(person, on, true) };
+  return {
+    ...chore,
+    dueOn: moved.dueOn,
+    lastCompletion: shownEntry(person, on, true),
+    held: false,
+  };
 }
 
 /** The chore after an edit, by the API's own rules: a chore that stops repeating starts over */

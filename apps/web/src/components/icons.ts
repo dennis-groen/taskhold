@@ -74,6 +74,7 @@ export {
   SnowflakeIcon,
   SparkleIcon,
   SprayBottleIcon,
+  SuitcaseRollingIcon,
   SunIcon,
   TagIcon,
   TrashIcon,

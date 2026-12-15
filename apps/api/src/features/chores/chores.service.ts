@@ -53,7 +53,7 @@ const HISTORY_LENGTH = 10;
 export const writeChores = householdsService.householdWrites("chores");
 
 /** Writes the server makes to a household's chores on its own */
-const upkeepChores = householdsService.householdUpkeep("chores");
+const upkeepChores = householdsService.householdUpkeep("chores", "away");
 
 export async function getChores(userId: string): Promise<Chore[]> {
   const household = await householdsService.getMembershipOf(userId);
@@ -347,7 +347,8 @@ export async function settleEndedTrips(
           changed += 1;
         }
         await awayService.deleteTrips([...endedIds], tx);
-        if (changed > 0) announce();
+        // Trips went, so time away changed whether or not a chore did
+        announce();
         return changed;
       })) ?? 0;
   }

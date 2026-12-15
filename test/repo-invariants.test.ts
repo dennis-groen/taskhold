@@ -210,7 +210,7 @@ describe("repository invariants", () => {
 
   it("covers every householdWrites topic in .oxlintrc.json's household-service override", () => {
     const source = readText("apps/api/src/features/households/households.service.ts");
-    const match = source.match(/export function householdWrites\(topic: ([^)]+)\)/);
+    const match = source.match(/export function householdWrites\(\s*topic: ([^,)]+)/);
     expect(match, "householdWrites signature not found in households.service.ts").not.toBeNull();
     const topics = [...(match?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
     expect(topics.length).toBeGreaterThan(0);
@@ -518,6 +518,10 @@ function frontendStateEntryProblems(
 const OFFLINE_CHANGE_KEYS = {
   version: "2",
   keys: [
+    "away/cancel",
+    "away/change",
+    "away/end",
+    "away/set",
     "chores/add",
     "chores/clear-done",
     "chores/complete",

@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from "react";
 
-import { RepeatIcon } from "@/components/icons.ts";
+import { RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { youOrFirstName } from "@/lib/shared-with.ts";
-import { daysBetween, pastDateLabel, rowDueLabel } from "@/lib/dates.ts";
+import { daysBetween, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
 import { cn } from "cn";
 
-import { repeatLabel } from "../chore-dates.ts";
+import { heldUntil, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
@@ -131,7 +131,7 @@ function choreSubParts(
   if (chore.done) {
     return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
   }
-  const sub: ReactNode[] = [...duePart(chore, today)];
+  const sub: ReactNode[] = chore.held ? heldPart(chore, viewerId) : [...duePart(chore, today)];
   if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
   return [...sub, ...repeatPart(chore)];
@@ -156,6 +156,26 @@ function duePart(chore: Chore, today: string): ReactNode[] {
     <span key="due" className={cn("tabular-nums", overdue && "font-[650] text-destructive")}>
       {due}
     </span>,
+  ];
+}
+
+/**
+ * Held while people are away (GLOSSARY.md: Held): whose return it waits for, and the day it comes
+ * back, in the area's colour so it reads as paused rather than due
+ */
+function heldPart(chore: Chore, viewerId: string): ReactNode[] {
+  return [
+    <span key="held" className="inline-flex min-w-0 items-center gap-1 font-[650] text-area-fg">
+      <SuitcaseRollingIcon aria-hidden weight="bold" className="size-[15px] shrink-0" />
+      <span className="truncate">{heldUntil(chore, viewerId)}</span>
+    </span>,
+    ...(chore.dueOn
+      ? [
+          <span key="due" className="tabular-nums">
+            {shortDate(chore.dueOn)}
+          </span>,
+        ]
+      : []),
   ];
 }
 
