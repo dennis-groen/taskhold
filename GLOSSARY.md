@@ -96,8 +96,12 @@ Moving a due chore to tomorrow. Only the due date changes; nothing goes in its h
 _Avoid_: postpone, snooze
 
 **Away**:
-A stretch of days, with a set first and last day, when a member isn't home. It ends by itself, and can be ended early or moved while it lasts. An away member gets no reminders until their first day home.
+A stretch of days, with a set first and last day, when one or more members aren't home. One member sets it for everyone going, and any of them can move it or end it early. It ends by itself. An away member gets no reminders until their first day home.
 _Avoid_: holiday, vacation, pause, snooze
+
+**Held**:
+A chore that doesn't come due while the people it waits for are away: one assigned to an away member, or any chore once every member is away. A held chore due by the last day away comes back due on the first day home, a fixed one on its first fixed day from then. Nothing goes in its history. Anyone at home can still do it.
+_Avoid_: paused, frozen, suspended
 
 **History**:
 The times a chore was marked done or skipped, newest first. Undo takes back the newest. A chore that stops repeating starts over with an empty history.
