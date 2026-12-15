@@ -31,16 +31,17 @@ export function AwayBanner({
   const headline = tripHeadline(trip, members, viewerId, today);
   const chores = waiting === 1 ? "1 chore waits" : `${waiting} chores wait`;
   const line = waiting > 0 ? `${when} · ${chores}` : when;
+  const spoken = waiting > 0 ? `${when}, ${chores}` : when;
   const action = trip.memberIds.includes(viewerId) ? "Change" : "See";
   return (
     <Link
       to="/household/away"
-      aria-label={`${headline}. ${line}. ${action} time away`}
+      aria-label={`${headline}. ${spoken}. ${action} time away`}
       className="mx-1 mt-3 flex min-h-16 items-center gap-3 rounded-2xl bg-area-tint py-2.5 pr-3 pl-3 outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-70"
     >
       <span
         aria-hidden
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-area-fg"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-card/70 text-area-fg"
       >
         <SuitcaseRollingIcon weight="duotone" className="size-[22px]" />
       </span>

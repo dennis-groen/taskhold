@@ -445,7 +445,10 @@ function toChore(
   away: Away,
 ): Chore {
   const schedule = scheduleOf(record, latest);
-  const { dueOn, held } = heldDueOn({ ...schedule, assigneeId: record.assignee?.id ?? null }, away);
+  const { dueOn, held, heldFrom } = heldDueOn(
+    { ...schedule, assigneeId: record.assignee?.id ?? null },
+    away,
+  );
   return {
     id: record.id,
     name: record.name,
@@ -455,6 +458,7 @@ function toChore(
     lastCompletion: latest && toCompletion(latest),
     done: isDone(schedule),
     held,
+    heldFrom,
   };
 }
 

@@ -166,6 +166,11 @@ export type Held = {
   dueOn: Temporal.PlainDate | null;
   /** Whether a trip that hasn't ended yet holds it */
   held: boolean;
+  /**
+   * While it's held: the first day of the time away that holds it. A due date from then until
+   * `dueOn` would be held too, as would any before it once that day has come.
+   */
+  heldFrom: Temporal.PlainDate | null;
 };
 
 /**
@@ -184,7 +189,8 @@ export function heldDueOn(
     chore.assigneeId && memberIds.includes(chore.assigneeId) ? [chore.assigneeId] : memberIds;
   let dueOn = chore.dueOn;
   let held = false;
-  if (!dueOn || people.length === 0) return { dueOn, held };
+  let heldFrom: Temporal.PlainDate | null = null;
+  if (!dueOn || people.length === 0) return { dueOn, held, heldFrom };
 
   for (const away of awayTogether(people, trips)) {
     const inIt = before(dueOn, away.lastDay, true) && !before(dueOn, away.firstDay);
@@ -192,8 +198,9 @@ export function heldDueOn(
     if (!inIt && !overdueWhenLeft) continue;
     dueOn = comeBack(chore.repeat, away.lastDay);
     held = !before(away.lastDay, today);
+    heldFrom = held ? away.firstDay : null;
   }
-  return { dueOn, held };
+  return { dueOn, held, heldFrom };
 }
 
 /** The runs of days, in order, when every one of `people` is away */

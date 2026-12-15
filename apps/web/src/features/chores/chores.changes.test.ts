@@ -32,6 +32,7 @@ const bins: Chore = {
   lastCompletion: null,
   done: false,
   held: false,
+  heldFrom: null,
 };
 
 function appClient(chores: Chore[] = [bins]) {

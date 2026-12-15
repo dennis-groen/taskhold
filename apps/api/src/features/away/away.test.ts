@@ -176,6 +176,69 @@ describe("ending a trip early", () => {
   });
 });
 
+describe("coming home alone", () => {
+  it("ends it for the asker only: their days so far become their own trip", async () => {
+    const { me, partner } = await couple();
+    const trip = await tripOf(me, {
+      firstDay: inDays(-1),
+      lastDay: inDays(10),
+      memberIds: [me.id, partner.id],
+    });
+    const ownTripId = randomUUID();
+    const send = () =>
+      me.api.away[":tripId"].end.$post({
+        param: { tripId: trip.id },
+        json: { today: inDays(1), ownTripId },
+      });
+    const ended = await send();
+    expect((await json(ended, 200)).trip).toMatchObject({
+      id: ownTripId,
+      firstDay: inDays(-1),
+      lastDay: inDays(0),
+      memberIds: [me.id],
+    });
+    // Sent twice, as an offline change can be, it gives the same answer
+    expect((await json(await send(), 200)).trip).toMatchObject({ id: ownTripId });
+    expect(await tripsOf(partner)).toMatchObject([
+      { id: trip.id, lastDay: inDays(10), memberIds: [partner.id] },
+      { id: ownTripId, lastDay: inDays(0), memberIds: [me.id] },
+    ]);
+  });
+
+  it("can be taken back: the asker is on the trip again", async () => {
+    const { me, partner } = await couple();
+    const trip = await tripOf(me, {
+      firstDay: inDays(-1),
+      lastDay: inDays(10),
+      memberIds: [me.id, partner.id],
+    });
+    const ownTripId = randomUUID();
+    await me.api.away[":tripId"].end.$post({
+      param: { tripId: trip.id },
+      json: { today: inDays(1), ownTripId },
+    });
+    const rejoin = () =>
+      me.api.away[":tripId"].rejoin.$post({ param: { tripId: trip.id }, json: { ownTripId } });
+    expect((await json(await rejoin(), 200)).trip.memberIds.toSorted()).toEqual(
+      [me.id, partner.id].toSorted(),
+    );
+    expect(await tripsOf(me)).toHaveLength(1);
+    // Twice does the same as once
+    expect((await rejoin()).status).toBe(200);
+  });
+
+  it("can't put someone back on a trip they didn't leave", async () => {
+    const { me, partner } = await couple();
+    const trip = await tripOf(partner, { firstDay: inDays(-1), lastDay: inDays(10) });
+    const mine = await tripOf(me, { firstDay: inDays(12), lastDay: inDays(14) });
+    const attempt = await me.api.away[":tripId"].rejoin.$post({
+      param: { tripId: trip.id },
+      json: { ownTripId: mine.id },
+    });
+    expect(await errorCode(attempt, 403)).toBe("NOT_ON_THIS_TRIP");
+  });
+});
+
 describe("another household's trips", () => {
   it("look like trips that don't exist", async () => {
     const { me } = await couple();

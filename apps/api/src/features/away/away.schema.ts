@@ -61,7 +61,16 @@ export const updateTripBody = dayChecks(
 export const endTripBody = z.object({
   /** What day it is where the person is: their first day home */
   today: plainDateInputSchema,
+  /**
+   * Ends it for the person asking alone, when others are on it: their days away so far become a
+   * trip of their own with this id (from the app, so a second copy finds it). Older apps leave it
+   * out and end it for everyone.
+   */
+  ownTripId: z.uuid().optional(),
 });
+
+/** Takes back coming home alone: `ownTripId` is the trip it made */
+export const rejoinTripBody = z.object({ ownTripId: z.uuid() });
 
 export const tripParam = z.object({
   tripId: z.string().min(1).max(64),

@@ -147,7 +147,7 @@ function TripForm({
         />
 
         {members.length > 1 && (
-          <fieldset className="flex flex-col gap-2" {...errors.describe("who")}>
+          <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold">Who's going</legend>
             <div className="flex flex-wrap gap-2">
               {members.map((member) => (
@@ -158,6 +158,7 @@ function TripForm({
                   variant="chip"
                   aria-pressed={memberIds.includes(member.id)}
                   onClick={() => toggle(member.id)}
+                  {...errors.describe("who")}
                   className="has-data-[slot=avatar]:pl-1.5"
                 >
                   <UserAvatar name={member.name} image={member.image} size="sm" />
@@ -169,18 +170,21 @@ function TripForm({
           </fieldset>
         )}
 
-        {memberIds.length > 0 && (
-          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-pretty">
-            {whatWaits(memberIds, members, viewerId)}
-          </p>
-        )}
+        {/* Said as people are picked, so it's always there to be read out */}
+        <p
+          aria-live="polite"
+          className="rounded-xl bg-muted px-4 py-3 text-sm text-pretty empty:hidden"
+        >
+          {memberIds.length > 0 && whatWaits(memberIds, members, viewerId)}
+        </p>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" size="xl" className="flex-1">
-            {trip ? "Save" : "Plan time away"}
-          </Button>
-          {trip && <EndButton trip={trip} underWay={underWay} today={today} onDone={onDone} />}
-        </div>
+        <FormActions
+          trip={trip}
+          underWay={underWay}
+          today={today}
+          viewerId={viewerId}
+          onDone={onDone}
+        />
       </form>
     </>
   );
@@ -265,16 +269,70 @@ function DaysFields({
   );
 }
 
-/** Under way: I'm home (we're home), which ends it today. Still to come: call it off. Both with Undo. */
+/** Save, and for a trip already set, the ways to end it */
+function FormActions({
+  trip,
+  underWay,
+  today,
+  viewerId,
+  onDone,
+}: {
+  trip: Trip | null;
+  underWay: boolean;
+  today: string;
+  viewerId: string;
+  onDone: () => void;
+}) {
+  const commands = useAwayCommands();
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" size="xl" className="flex-1">
+          {trip ? "Save" : "Plan time away"}
+        </Button>
+        {trip && (
+          <EndButton
+            trip={trip}
+            underWay={underWay}
+            today={today}
+            viewerId={viewerId}
+            onDone={onDone}
+          />
+        )}
+      </div>
+      {trip && underWay && trip.memberIds.length > 1 && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          className="-mt-3 self-center"
+          onClick={() => {
+            commands.comeHome(trip.id, today);
+            onDone();
+          }}
+        >
+          Everyone's home
+        </Button>
+      )}
+    </>
+  );
+}
+
+/**
+ * Under way: I'm home, which ends it today for the viewer (the others stay away; Everyone's home
+ * ends it for all). Still to come: call it off. Both with Undo.
+ */
 function EndButton({
   trip,
   underWay,
   today,
+  viewerId,
   onDone,
 }: {
   trip: Trip;
   underWay: boolean;
   today: string;
+  viewerId: string;
   onDone: () => void;
 }) {
   const commands = useAwayCommands();
@@ -284,11 +342,12 @@ function EndButton({
       variant="outline"
       size="xl"
       onClick={() => {
-        commands.comeHome(trip.id, today);
+        if (trip.memberIds.length > 1) commands.comeHomeAlone(trip.id, today, viewerId);
+        else commands.comeHome(trip.id, today);
         onDone();
       }}
     >
-      {trip.memberIds.length > 1 ? "We're home" : "I'm home"}
+      I'm home
     </Button>
   ) : (
     <Button

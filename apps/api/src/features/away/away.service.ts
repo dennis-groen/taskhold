@@ -120,25 +120,103 @@ export function endTrip(
 ): Promise<Trip | null> {
   annotate("away", { trip_id: tripId });
   if (!couldBeToday(today)) throw implausibleToday();
+  return writeAway(userId, async (scope) =>
+    endTripIn(scope, await tripOn(scope, tripId, userId), today),
+  );
+}
+
+async function endTripIn(
+  scope: HouseholdScope,
+  current: Trip,
+  today: Temporal.PlainDate,
+): Promise<Trip | null> {
+  const ref = { householdId: scope.householdId, tripId: current.id };
+  if (!before(current.firstDay, today)) {
+    await awayRepo.deleteTrip(ref, scope.tx);
+    annotate("away", { ended: "before_it_started" });
+    scope.changed();
+    return null;
+  }
+  const yesterday = today.subtract({ days: 1 });
+  if (!before(yesterday, current.lastDay)) return current;
+  await awayRepo.updateTrip(ref, { lastDay: yesterday }, scope.tx);
+  scope.changed();
+  return { ...current, lastDay: yesterday };
+}
+
+/**
+ * Comes home early alone (GLOSSARY.md: Away): the asker comes off a trip others are still on, and
+ * their days away so far become a trip of their own, `ownTripId`, which it answers. Alone on the
+ * trip, it's ending it. Sent again, it answers the trip it made.
+ */
+export function comeHomeAlone(
+  userId: string,
+  tripId: string,
+  today: Temporal.PlainDate,
+  ownTripId: string,
+): Promise<Trip | null> {
+  annotate("away", { trip_id: tripId, alone: true });
+  if (!couldBeToday(today)) throw implausibleToday();
   return writeAway(userId, async (scope) => {
     const { householdId, tx } = scope;
     const ref = { householdId, tripId };
-    const current = await tripOn(scope, tripId, userId);
-    if (!before(current.firstDay, today)) {
-      await awayRepo.deleteTrip(ref, tx);
-      annotate("away", { ended: "before_it_started" });
-      scope.changed();
-      return null;
+    const own = { householdId, tripId: ownTripId };
+    const current = await awayRepo.findTrip(ref, tx);
+    if (!current?.memberIds.includes(userId)) {
+      // Already done: the trip it made, if it made one
+      const made = await awayRepo.findTrip(own, tx);
+      if (made?.memberIds.includes(userId)) return made;
+      throw current ? notOnThisTrip() : tripNotFound();
     }
+    const others = current.memberIds.filter((id) => id !== userId);
+    if (others.length === 0) return endTripIn(scope, current, today);
+
+    await awayRepo.setMembers(ref, others, tx);
+    scope.changed();
+    // Not started yet: they're simply not going
+    if (!before(current.firstDay, today)) return null;
     const yesterday = today.subtract({ days: 1 });
-    if (before(yesterday, current.lastDay)) {
-      await awayRepo.updateTrip(ref, { lastDay: yesterday }, tx);
-      scope.changed();
+    const lastDay = before(yesterday, current.lastDay) ? yesterday : current.lastDay;
+    const inserted = await awayRepo.insertTrip(
+      { id: ownTripId, householdId, firstDay: current.firstDay, lastDay },
+      tx,
+    );
+    if (!inserted) throw tripIdTaken();
+    await awayRepo.setMembers(own, [userId], tx);
+    return { id: ownTripId, firstDay: current.firstDay, lastDay, memberIds: [userId] };
+  });
+}
+
+/**
+ * Takes back coming home alone: the trip it made goes, and the asker is on `tripId` again. Only
+ * a trip of theirs alone that started with it, as coming home alone makes, can be folded back.
+ */
+export function rejoinTrip(userId: string, tripId: string, ownTripId: string): Promise<Trip> {
+  annotate("away", { trip_id: tripId });
+  return writeAway(userId, async (scope) => {
+    const { householdId, tx } = scope;
+    const ref = { householdId, tripId };
+    const own = { householdId, tripId: ownTripId };
+    const current = await awayRepo.findTrip(ref, tx);
+    if (!current) throw tripNotFound();
+    const made = await awayRepo.findTrip(own, tx);
+    if (!made) {
+      // Already taken back
+      if (current.memberIds.includes(userId)) return current;
+      throw notOnThisTrip();
     }
-    return {
-      ...current,
-      lastDay: before(yesterday, current.lastDay) ? yesterday : current.lastDay,
-    };
+    const split =
+      made.memberIds.length === 1 &&
+      made.memberIds[0] === userId &&
+      made.firstDay.equals(current.firstDay) &&
+      !before(current.lastDay, made.lastDay);
+    if (!split) throw notOnThisTrip();
+    await awayRepo.deleteTrip(own, tx);
+    const memberIds = [...current.memberIds, userId];
+    await checkTrip(scope, { ...current, memberIds });
+    await awayRepo.setMembers(ref, memberIds, tx);
+    scope.changed();
+    return { ...current, memberIds };
   });
 }
 

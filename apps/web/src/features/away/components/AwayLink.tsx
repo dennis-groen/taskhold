@@ -4,7 +4,7 @@ import { today as todayOnDevice } from "@/lib/dates.ts";
 
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import { isOver, isUnderWay, tripHeadline, tripWhen } from "../away-text.ts";
+import { isOver, tripHeadline, tripWhen } from "../away-text.ts";
 import { useTrips } from "../away.hooks.ts";
 
 /**
@@ -19,14 +19,6 @@ export function AwayLink({ viewerId, members }: { viewerId: string; members: Per
     ? next.memberIds.includes(viewerId)
       ? tripWhen(next, today)
       : `${tripHeadline(next, members, viewerId, today)} · ${tripWhen(next, today)}`
-    : "Pause your chores while you're out";
-  return (
-    <SettingLink
-      to="/household/away"
-      icon={SuitcaseRollingIcon}
-      title="Away"
-      sub={sub}
-      value={next?.memberIds.includes(viewerId) && isUnderWay(next, today) ? "Away now" : undefined}
-    />
-  );
+    : "Chores wait while you're out";
+  return <SettingLink to="/household/away" icon={SuitcaseRollingIcon} title="Away" sub={sub} />;
 }

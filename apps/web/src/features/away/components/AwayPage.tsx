@@ -31,6 +31,15 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
   const now = shown.filter((trip) => isUnderWay(trip, today));
   const later = shown.filter((trip) => !isUnderWay(trip, today));
   const rows = { members, viewerId, today, onOpen: setOpen };
+  // Under the last group of trips
+  const plan = (
+    <SettingButton
+      icon={PlusIcon}
+      title="Plan time away"
+      aria-haspopup="dialog"
+      onClick={() => setOpen("new")}
+    />
+  );
 
   return (
     <>
@@ -43,19 +52,19 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
               <GroupHeading>Now</GroupHeading>
               <Group>
                 <TripRows trips={now} {...rows} />
+                {later.length === 0 && plan}
               </Group>
             </>
           )}
-          <GroupHeading>Coming up</GroupHeading>
-          <Group>
-            <TripRows trips={later} {...rows} />
-            <SettingButton
-              icon={PlusIcon}
-              title="Plan time away"
-              aria-haspopup="dialog"
-              onClick={() => setOpen("new")}
-            />
-          </Group>
+          {later.length > 0 && (
+            <>
+              <GroupHeading>Coming up</GroupHeading>
+              <Group>
+                <TripRows trips={later} {...rows} />
+                {plan}
+              </Group>
+            </>
+          )}
         </>
       )}
 
@@ -71,11 +80,15 @@ export function AwayPage({ viewerId, members }: { viewerId: string; members: Mem
           title="Shared chores carry on"
           sub="While anyone is home. They wait once everyone's away."
         />
-        <SettingRow icon={BellSlashIcon} title="No reminders" sub="Not on the days you're away." />
+        <SettingRow
+          icon={BellSlashIcon}
+          title="No reminders"
+          sub="They start again on your first day home."
+        />
         <SettingRow
           icon={ClockCounterClockwiseIcon}
-          title="Nothing is skipped"
-          sub="Their history stays as it was."
+          title="History stays as it was"
+          sub="Nothing is marked as skipped."
         />
       </Group>
 

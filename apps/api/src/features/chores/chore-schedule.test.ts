@@ -213,7 +213,11 @@ describe("heldDueOn", () => {
     );
 
   it("brings a chore due while its assignee is away back on their first day home", () => {
-    expect(held({}, [christmas])).toEqual({ dueOn: date("2027-01-04"), held: true });
+    expect(held({}, [christmas])).toEqual({
+      dueOn: date("2027-01-04"),
+      held: true,
+      heldFrom: date("2026-12-20"),
+    });
   });
 
   it("counts the trip's first and last day as away", () => {
@@ -225,10 +229,12 @@ describe("heldDueOn", () => {
     expect(held({ dueOn: date("2027-01-04") }, [christmas])).toEqual({
       dueOn: date("2027-01-04"),
       held: false,
+      heldFrom: null,
     });
     expect(held({ dueOn: date("2026-12-19") }, [christmas])).toEqual({
       dueOn: date("2026-12-19"),
       held: false,
+      heldFrom: null,
     });
   });
 
@@ -238,11 +244,16 @@ describe("heldDueOn", () => {
     expect(held(overdue, [christmas], "2026-12-21")).toEqual({
       dueOn: date("2027-01-04"),
       held: true,
+      heldFrom: date("2026-12-20"),
     });
   });
 
   it("keeps the date home after the trip but no longer calls it held", () => {
-    expect(held({}, [christmas], "2027-01-05")).toEqual({ dueOn: date("2027-01-04"), held: false });
+    expect(held({}, [christmas], "2027-01-05")).toEqual({
+      dueOn: date("2027-01-04"),
+      held: false,
+      heldFrom: null,
+    });
   });
 
   it("doesn't hold a chore assigned to someone who is home", () => {
@@ -295,6 +306,10 @@ describe("heldDueOn", () => {
 
   it("brings a one-off chore with a date back on the first day home, and leaves one without", () => {
     expect(held({ repeat: null }, [christmas]).dueOn).toEqual(date("2027-01-04"));
-    expect(held({ repeat: null, dueOn: null }, [christmas])).toEqual({ dueOn: null, held: false });
+    expect(held({ repeat: null, dueOn: null }, [christmas])).toEqual({
+      dueOn: null,
+      held: false,
+      heldFrom: null,
+    });
   });
 });

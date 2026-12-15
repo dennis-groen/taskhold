@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   updateTrip: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   endTrip: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   deleteTrip: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  comeHomeAlone: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  rejoinTrip: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./away.api.ts", () => ({ ...api, fetchTrips: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
@@ -121,6 +123,27 @@ describe("coming home early", () => {
     await settled();
     expect(trips(queryClient)).toMatchObject([{ id: "now", lastDay: "2026-12-18" }]);
     expect(api.updateTrip).toHaveBeenLastCalledWith("now", { lastDay: "2026-12-18" });
+  });
+});
+
+describe("coming home early alone", () => {
+  it("takes the person off; their days so far become their own trip, with Undo", async () => {
+    const queryClient = appClient([underWay]);
+    awayCommands(queryClient).comeHomeAlone("now", today, "me");
+
+    const own = trips(queryClient)?.find((trip) => trip.id !== "now");
+    expect(trips(queryClient)).toEqual([
+      { ...underWay, memberIds: ["sam"] },
+      { id: own?.id, firstDay: "2026-12-12", lastDay: "2026-12-14", memberIds: ["me"] },
+    ]);
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Welcome back");
+    await settled();
+    expect(api.comeHomeAlone).toHaveBeenLastCalledWith("now", today, own?.id);
+
+    undoLast();
+    await settled();
+    expect(trips(queryClient)).toEqual([{ ...underWay, memberIds: ["sam", "me"] }]);
+    expect(api.rejoinTrip).toHaveBeenLastCalledWith("now", own?.id);
   });
 });
 

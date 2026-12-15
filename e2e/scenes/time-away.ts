@@ -41,7 +41,7 @@ export const timeAway: Scene = async (page, { shot }) => {
   await page.getByRole("button", { name: /Hoover the living room/ }).click();
   await page
     .getByRole("dialog")
-    .getByText(/so it.s due/)
+    .getByText(/Anyone at home can still do it/)
     .waitFor();
   await page.waitForTimeout(400);
   await shot("held-chore");
@@ -50,7 +50,7 @@ export const timeAway: Scene = async (page, { shot }) => {
 
   await page.getByRole("link", { name: /You and Noor are away/ }).click();
   await page.getByRole("button", { name: /You and Noor are away/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "We're home" }).waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "I'm home" }).waitFor();
   await page.waitForTimeout(400);
   await shot("change-sheet");
 };

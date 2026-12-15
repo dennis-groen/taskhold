@@ -122,6 +122,11 @@ export const choreSchema = choreRecordSchema
      * back, which is all an app from before time away shows.
      */
     held: z.boolean(),
+    /**
+     * While it's held, the first day of the time away holding it, so an app can tell whether a
+     * next due date would be held too (chore-schedule.ts: Held). Null otherwise.
+     */
+    heldFrom: plainDateSchema.nullable(),
   });
 
 export const choreDetailSchema = choreSchema.extend({ history: z.array(choreCompletionSchema) });

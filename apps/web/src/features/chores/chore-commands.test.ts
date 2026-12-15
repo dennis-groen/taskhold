@@ -34,6 +34,7 @@ const bins: Chore = {
   lastCompletion: null,
   done: false,
   held: false,
+  heldFrom: null,
 };
 const asInput = (chore: Chore): ChoreInput => ({
   name: chore.name,

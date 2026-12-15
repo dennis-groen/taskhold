@@ -521,6 +521,8 @@ const OFFLINE_CHANGE_KEYS = {
     "away/cancel",
     "away/change",
     "away/end",
+    "away/leave",
+    "away/rejoin",
     "away/set",
     "chores/add",
     "chores/clear-done",

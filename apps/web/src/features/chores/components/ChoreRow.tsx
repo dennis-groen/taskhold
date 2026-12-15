@@ -20,6 +20,7 @@ export function ChoreRow({
   today,
   viewerId,
   soon = false,
+  backShown,
   settling = false,
   unsynced = false,
   justDone,
@@ -32,6 +33,8 @@ export function ChoreRow({
   viewerId: string;
   /** Not due yet: the ring is quieter, so today's and late chores stand out */
   soon?: boolean;
+  /** Held, under a heading that already says the day it comes back: the row needn't */
+  backShown?: boolean;
   /** Just ticked or unticked here, and held in place for a moment (lib/settling.ts) */
   settling?: boolean;
   /** Marked done on this phone and still waiting to sync: its tick says so */
@@ -45,7 +48,7 @@ export function ChoreRow({
   const nameId = useId();
   const subId = useId();
   const doneBy = chore.lastCompletion?.completedBy;
-  const sub = choreSubParts(chore, today, viewerId, justDone);
+  const sub = choreSubParts(chore, { today, viewerId, backShown: backShown === true }, justDone);
 
   return (
     <li
@@ -114,8 +117,7 @@ function TickMark({
  */
 function choreSubParts(
   chore: Chore,
-  today: string,
-  viewerId: string,
+  { today, viewerId, backShown }: { today: string; viewerId: string; backShown: boolean },
   justDone: { dueOn: string | null } | undefined,
 ): ReactNode[] {
   if (justDone) {
@@ -132,7 +134,7 @@ function choreSubParts(
     return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
   }
   const sub: ReactNode[] = chore.held
-    ? heldPart(chore, today, viewerId)
+    ? heldPart(chore, today, viewerId, backShown)
     : [...duePart(chore, today)];
   if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
@@ -165,8 +167,8 @@ function duePart(chore: Chore, today: string): ReactNode[] {
  * Held while people are away (GLOSSARY.md: Held): a suitcase and the day it comes back. Screen
  * readers hear whose return it waits for and that day; the chore's sheet says it in full.
  */
-function heldPart(chore: Chore, today: string, viewerId: string): ReactNode[] {
-  const back = chore.dueOn ? (rowDueLabel(chore.dueOn, today) ?? "today") : null;
+function heldPart(chore: Chore, today: string, viewerId: string, backShown: boolean): ReactNode[] {
+  const back = chore.dueOn ? (rowDueLabel(chore.dueOn, today) ?? "Today") : null;
   return [
     <span key="held" className="inline-flex items-center gap-1 tabular-nums">
       <SuitcaseRollingIcon
@@ -178,7 +180,7 @@ function heldPart(chore: Chore, today: string, viewerId: string): ReactNode[] {
         {heldUntil(chore, viewerId)}
         {back && `, due ${onDay(back)}`}
       </span>
-      <span aria-hidden>{back ? `Back ${midSentence(back)}` : "Waiting"}</span>
+      {!backShown && <span aria-hidden>{back ? `Back ${midSentence(back)}` : "Waiting"}</span>}
     </span>,
   ];
 }

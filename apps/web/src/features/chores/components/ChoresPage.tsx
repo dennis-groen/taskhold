@@ -3,11 +3,11 @@ import { useState, type ReactNode } from "react";
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
-import { dueGroup, today as todayOnDevice, type DueGroup } from "@/lib/dates.ts";
+import { dueGroup, rowDueLabel, today as todayOnDevice, type DueGroup } from "@/lib/dates.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
-import { repeatLabel } from "../chore-dates.ts";
+import { midSentence, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import {
   useChoreActions,
@@ -32,6 +32,13 @@ const CHORE_GROUPS: { label: string; groups: DueGroup[] | "held" }[] = [
   { label: "Waiting", groups: "held" },
   { label: "No date", groups: ["anytime"] },
 ];
+
+/** The day every one of `chores` is due, or null when they differ */
+function sharedDay(chores: Chore[]): string | null {
+  const [first, ...rest] = chores;
+  const day = first?.dueOn ?? null;
+  return day && rest.every((chore) => chore.dueOn === day) ? day : null;
+}
 
 /** The chores of `open` in a group, soonest first: a held chore's day can be later than its place */
 function inGroupOf(open: Chore[], groups: DueGroup[] | "held", today: string): Chore[] {
@@ -170,13 +177,18 @@ export function ChoresPage({
           const inGroup = inGroupOf(open, groups, today);
           if (inGroup.length === 0) return null;
           const left = inGroup.filter((chore) => !settling.has(chore.id)).length;
+          // Held chores that all come back the same day say it once, over them
+          const back = groups === "held" ? sharedDay(inGroup) : null;
+          const heading = back
+            ? `${label} · back ${midSentence(rowDueLabel(back, today) ?? "Today")}`
+            : label;
           return (
-            <section key={label} aria-label={label} data-settle-group className="overflow-hidden">
+            <section key={label} aria-label={heading} data-settle-group className="overflow-hidden">
               <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
                 <span
                   className={cn("text-sm font-[750]", label === "Overdue" && "text-destructive")}
                 >
-                  {label}
+                  {heading}
                 </span>
                 <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
                   {label === "Today" ? (left === 0 ? "All done" : `${left} left`) : inGroup.length}
@@ -187,6 +199,7 @@ export function ChoresPage({
                   <ChoreRow
                     key={chore.id}
                     soon={label !== "Overdue" && label !== "Today"}
+                    backShown={back !== null}
                     {...rowProps(chore)}
                   />
                 ))}

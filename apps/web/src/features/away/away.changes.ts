@@ -5,9 +5,11 @@
 import { defineChange } from "@/lib/offline-changes.ts";
 
 import {
+  comeHomeAlone,
   createTrip,
   deleteTrip,
   endTrip,
+  rejoinTrip,
   updateTrip,
   type Trip,
   type TripInput,
@@ -16,6 +18,9 @@ import { tripsQuery } from "./away.queries.ts";
 
 export type ChangeTrip = { tripId: string; changes: Partial<TripInput> };
 export type EndTrip = { tripId: string; today: string };
+/** Coming home alone: `memberId` is the person (the viewer), `ownTripId` the trip it makes */
+export type LeaveTrip = { tripId: string; today: string; memberId: string; ownTripId: string };
+export type RejoinTrip = { tripId: string; memberId: string; ownTripId: string };
 
 const theTrips = () => tripsQuery().queryKey;
 
@@ -51,9 +56,57 @@ const set = defineChange("away", "set", {
   failure: "Couldn't plan your time away. Check your connection and try again.",
 });
 
+// A second copy is folded back the same way, or finds it folded already
+const rejoin = defineChange("away", "rejoin", {
+  idempotent: true,
+  ordered: true,
+  send: ({ tripId, ownTripId }: RejoinTrip) => rejoinTrip(tripId, ownTripId),
+  target: theTrips,
+  describe: () => "Went back to being away",
+  apply: (list, { tripId, memberId, ownTripId }) =>
+    list.flatMap((trip) => {
+      if (trip.id === ownTripId) return [];
+      if (trip.id !== tripId || trip.memberIds.includes(memberId)) return [trip];
+      return [{ ...trip, memberIds: [...trip.memberIds, memberId] }];
+    }),
+  failure: "Couldn't put you back on your time away. Check your connection and try again.",
+});
+
 export const awayChanges = {
   set,
   change,
+  rejoin,
+
+  // Sent twice, the API answers with the trip the first one made
+  leave: defineChange("away", "leave", {
+    idempotent: true,
+    ordered: true,
+    send: ({ tripId, today, ownTripId }: LeaveTrip) => comeHomeAlone(tripId, today, ownTripId),
+    target: theTrips,
+    describe: () => "Came home early",
+    // As the API does: off the trip, and the days so far, if any, a trip of their own
+    apply: (list, { tripId, today, memberId, ownTripId }) => {
+      const trip = list.find((each) => each.id === tripId);
+      if (!trip?.memberIds.includes(memberId)) return list;
+      const rest = list.map((each) =>
+        each.id === tripId
+          ? { ...each, memberIds: each.memberIds.filter((id) => id !== memberId) }
+          : each,
+      );
+      if (trip.firstDay >= today) return rest;
+      const yesterday = dayBefore(today);
+      const lastDay = yesterday < trip.lastDay ? yesterday : trip.lastDay;
+      return inOrder([
+        ...rest,
+        { id: ownTripId, firstDay: trip.firstDay, lastDay, memberIds: [memberId] },
+      ]);
+    },
+    failure: "Couldn't end your time away. Check your connection and try again.",
+    undo: {
+      by: rejoin,
+      vars: ({ tripId, memberId, ownTripId }) => ({ tripId, memberId, ownTripId }),
+    },
+  }),
 
   // Ending it twice ends it on the same day
   end: defineChange("away", "end", {

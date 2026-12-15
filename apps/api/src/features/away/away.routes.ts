@@ -2,7 +2,13 @@
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as awayService from "./away.service.ts";
-import { createTripBody, endTripBody, tripParam, updateTripBody } from "./away.schema.ts";
+import {
+  createTripBody,
+  endTripBody,
+  rejoinTripBody,
+  tripParam,
+  updateTripBody,
+} from "./away.schema.ts";
 
 export const awayRoutes = protectedRouter()
   .get("/", async (c) => {
@@ -25,6 +31,21 @@ export const awayRoutes = protectedRouter()
   })
   .post("/:tripId/end", validate("param", tripParam), validate("json", endTripBody), async (c) => {
     const { tripId } = c.req.valid("param");
-    const trip = await awayService.endTrip(c.get("user").id, tripId, c.req.valid("json").today);
+    const { today, ownTripId } = c.req.valid("json");
+    const userId = c.get("user").id;
+    const trip = ownTripId
+      ? await awayService.comeHomeAlone(userId, tripId, today, ownTripId)
+      : await awayService.endTrip(userId, tripId, today);
     return c.json({ trip }, 200);
-  });
+  })
+  .post(
+    "/:tripId/rejoin",
+    validate("param", tripParam),
+    validate("json", rejoinTripBody),
+    async (c) => {
+      const { tripId } = c.req.valid("param");
+      const { ownTripId } = c.req.valid("json");
+      const trip = await awayService.rejoinTrip(c.get("user").id, tripId, ownTripId);
+      return c.json({ trip }, 200);
+    },
+  );

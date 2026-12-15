@@ -16,6 +16,11 @@ export type AwayCommands = {
   change: (tripId: string, input: TripInput) => void;
   /** Ends a trip under way: `today` is the first day home. With Undo. */
   comeHome: (tripId: string, today: string) => void;
+  /**
+   * Ends a trip under way for `memberId` alone, the others staying away: their days so far become
+   * a trip of their own. With Undo.
+   */
+  comeHomeAlone: (tripId: string, today: string, memberId: string) => void;
   /** Takes a trip off altogether, with Undo */
   cancel: (tripId: string) => void;
 };
@@ -50,6 +55,14 @@ export function awayCommands(queryClient: QueryClient): AwayCommands {
         awayChanges.end,
         { tripId, today },
         { message: "Welcome back", detail: "Chores that waited are due from today." },
+      );
+    },
+    comeHomeAlone: (tripId, today, memberId) => {
+      if (!find(tripId)?.memberIds.includes(memberId)) return;
+      start(
+        awayChanges.leave,
+        { tripId, today, memberId, ownTripId: crypto.randomUUID() },
+        { message: "Welcome back", detail: "Your chores that waited are due from today." },
       );
     },
     cancel: (tripId) => {

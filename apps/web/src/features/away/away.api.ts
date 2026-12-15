@@ -31,6 +31,34 @@ export async function endTrip(tripId: string, today: string): Promise<Trip | nul
   ).trip;
 }
 
+/**
+ * Comes home early alone, off a trip others are still on: the days so far become a trip of the
+ * person's own, `ownTripId`
+ */
+export async function comeHomeAlone(
+  tripId: string,
+  today: string,
+  ownTripId: string,
+): Promise<Trip | null> {
+  return (
+    await parseResponse(
+      away[":tripId"].end.$post({
+        param: { tripId: pathParam(tripId) },
+        json: { today, ownTripId },
+      }),
+    )
+  ).trip;
+}
+
+/** Takes back coming home alone: back on `tripId`, and `ownTripId` goes */
+export async function rejoinTrip(tripId: string, ownTripId: string): Promise<Trip> {
+  return (
+    await parseResponse(
+      away[":tripId"].rejoin.$post({ param: { tripId: pathParam(tripId) }, json: { ownTripId } }),
+    )
+  ).trip;
+}
+
 export async function deleteTrip(tripId: string): Promise<void> {
   await parseResponse(away[":tripId"].$delete({ param: { tripId: pathParam(tripId) } }));
 }

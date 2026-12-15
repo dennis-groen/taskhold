@@ -30,10 +30,30 @@ export function choreActions(chore: Chore, today: string): ChoreActions {
   const done = markDone(schedule, day);
   const skipped = skip(schedule, day);
   return {
-    markDone: done.kind === "done" ? { dueOn: done.dueOn?.toString() ?? null } : null,
-    skip: skipped.kind === "moved" ? { dueOn: skipped.dueOn.toString() } : null,
+    markDone:
+      done.kind === "done"
+        ? { dueOn: done.dueOn ? heldTill(chore, done.dueOn.toString(), today) : null }
+        : null,
+    skip:
+      skipped.kind === "moved" ? { dueOn: heldTill(chore, skipped.dueOn.toString(), today) } : null,
     putOff: canPutOff(schedule, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
   };
+}
+
+/**
+ * Whether a held chore's next due date would be held by the same time away (GLOSSARY.md: Held):
+ * one from its first day, or any before it once that day has come, that's earlier than the day
+ * home it's already shown on
+ */
+function heldAgain(chore: Chore, dueOn: string, today: string): boolean {
+  const { held, heldFrom, dueOn: home } = chore;
+  if (!held || !heldFrom || !home || dueOn >= home) return false;
+  return dueOn >= heldFrom || today >= heldFrom;
+}
+
+/** `dueOn`, or the held chore's day home when the time away would hold that date too */
+function heldTill(chore: Chore, dueOn: string, today: string): string {
+  return heldAgain(chore, dueOn, today) && chore.dueOn ? chore.dueOn : dueOn;
 }
 
 /** What the toast after `action` on `chore` says, or null when the action changes nothing */
