@@ -57,34 +57,21 @@ export function ChoresPage({
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
-  const { settling, touched, listRef } = useSettlingItems();
-  // How each just-ticked chore looked when it was ticked, shown done in its old place for a
-  // moment. A repeating chore is never "done" in the data: ticking it moves its due date on, so
-  // without this it would jump straight to another group and the tick would never be seen.
-  const [ticked, setTicked] = useState<ReadonlyMap<string, Chore>>(() => new Map());
+  // A just-ticked chore shows done in its old place for a moment (its look is held). A repeating
+  // chore is never "done" in the data: ticking it moves its due date on, so without the held
+  // look it would jump straight to another group and the tick would never be seen.
+  const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Chore>();
 
-  const onScreen = chores.map((chore) =>
-    settling.has(chore.id) ? (ticked.get(chore.id) ?? chore) : chore,
+  const onScreen = shown(chores).filter(
+    (chore) => filter === "all" || chore.assignee?.id === viewer.id,
   );
-  const shown = onScreen.filter((chore) => filter === "all" || chore.assignee?.id === viewer.id);
-  const open = shown.filter((chore) => !chore.done || settling.has(chore.id));
-  const done = shown.filter((chore) => chore.done && !settling.has(chore.id));
-
-  /** `asDone` is the chore as just ticked off; null lets go of a held one */
-  function hold(chore: Chore, asDone: Chore | null) {
-    setTicked((current) => {
-      const next = new Map(current);
-      if (asDone) next.set(chore.id, asDone);
-      else next.delete(chore.id);
-      return next;
-    });
-    touched(chore.id);
-  }
+  const open = onScreen.filter((chore) => !chore.done || settling.has(chore.id));
+  const done = onScreen.filter((chore) => chore.done && !settling.has(chore.id));
 
   function tick(chore: Chore) {
-    const after = actions.markDone(chore, today, () => hold(chore, null));
+    const after = actions.markDone(chore, today, () => letGo(chore.id));
     // Its old place and due date, but done, with this completion ("Done by you today")
-    hold(chore, { ...chore, done: true, lastCompletion: after.lastCompletion });
+    touched(chore.id, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
 
   const due = chores.filter((chore) => !chore.done);
@@ -95,19 +82,18 @@ export function ChoresPage({
   const rowProps = (chore: Chore) => ({
     chore,
     // Held after a tick here: the chore as it is now says when it's next due
-    justDone:
-      settling.has(chore.id) && ticked.has(chore.id)
-        ? {
-            dueOn: chore.repeat ? (chores.find((now) => now.id === chore.id)?.dueOn ?? null) : null,
-          }
-        : undefined,
+    justDone: isHeld(chore.id)
+      ? {
+          dueOn: chore.repeat ? (chores.find((now) => now.id === chore.id)?.dueOn ?? null) : null,
+        }
+      : undefined,
     today,
     viewerId: viewer.id,
     onComplete: () => tick(chore),
     settling: settling.has(chore.id),
     unsynced: unsynced.has(chore.id),
     onUndo: () => {
-      hold(chore, null);
+      letGo(chore.id);
       actions.undo(chore.id);
     },
     onOpen: () => setOpenId(chore.id),

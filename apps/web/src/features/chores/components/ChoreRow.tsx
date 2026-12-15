@@ -32,7 +32,7 @@ export function ChoreRow({
   viewerId: string;
   /** Not due yet: the ring is quieter, so today's and late chores stand out */
   soon?: boolean;
-  /** Just ticked or unticked here, and held in place for a moment (lib/use-settling-items.ts) */
+  /** Just ticked or unticked here, and held in place for a moment (lib/settling.ts) */
   settling?: boolean;
   /** Marked done on this phone and still waiting to sync: its tick says so */
   unsynced?: boolean;

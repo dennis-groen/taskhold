@@ -63,7 +63,7 @@ export function ShoppingListPage() {
   );
   // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
   // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
-  const { settling, touched } = useSettlingItems();
+  const { settling, quiet, touched } = useSettlingItems();
   // Ticks saved here and not yet synced, so their mark can say so
   const unsynced = usePendingToggleIds();
   // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
@@ -93,7 +93,7 @@ export function ShoppingListPage() {
       };
     },
   );
-  const folds = useCategoryFolds(listId, sections, settling.size === 0);
+  const folds = useCategoryFolds(listId, sections, quiet);
 
   if (gone) return <ListNotFound />;
 
