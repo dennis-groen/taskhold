@@ -173,7 +173,10 @@ function TripForm({
         {/* Said as people are picked, so it's always there to be read out */}
         <p
           aria-live="polite"
-          className="rounded-xl bg-muted px-4 py-3 text-sm text-pretty empty:hidden"
+          // sr-only rather than hidden while empty, so the first thing said in it is read out
+          className={cn(
+            memberIds.length > 0 ? "rounded-xl bg-muted px-4 py-3 text-sm text-pretty" : "sr-only",
+          )}
         >
           {memberIds.length > 0 && whatWaits(memberIds, members, viewerId)}
         </p>
@@ -213,12 +216,12 @@ function DaysFields({
       <div className="grid grid-cols-2 gap-3">
         {underWay ? (
           // Days gone by can't change; I'm home ends it
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className="text-sm leading-none font-semibold">First day away</span>
-            <span className="flex h-12 items-center text-base text-muted-foreground tabular-nums">
+          <dl className="flex min-w-0 flex-col gap-2">
+            <dt className="text-sm leading-none font-semibold">First day away</dt>
+            <dd className="flex h-12 items-center text-base text-muted-foreground tabular-nums">
               {shortDate(firstDay)}
-            </span>
-          </div>
+            </dd>
+          </dl>
         ) : (
           <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor={ids.first}>First day away</Label>
@@ -311,7 +314,7 @@ function FormActions({
             onDone();
           }}
         >
-          Everyone's home
+          We're all home
         </Button>
       )}
     </>
@@ -319,8 +322,9 @@ function FormActions({
 }
 
 /**
- * Under way: I'm home, which ends it today for the viewer (the others stay away; Everyone's home
- * ends it for all). Still to come: call it off. Both with Undo.
+ * Under way: I'm home, which ends it today for the viewer (the others stay away; We're all home
+ * ends it for all). Still to come: call it off, for everyone on it (one person not going unticks
+ * themselves). Both with Undo.
  */
 function EndButton({
   trip,
@@ -359,7 +363,7 @@ function EndButton({
         onDone();
       }}
     >
-      Call it off
+      {trip.memberIds.length > 1 ? "Call it off for everyone" : "Call it off"}
     </Button>
   );
 }

@@ -179,11 +179,16 @@ export function ChoresPage({
           const left = inGroup.filter((chore) => !settling.has(chore.id)).length;
           // Held chores that all come back the same day say it once, over them
           const back = groups === "held" ? sharedDay(inGroup) : null;
-          const heading = back
-            ? `${label} · back ${midSentence(rowDueLabel(back, today) ?? "Today")}`
-            : label;
+          const backOn = back && `back ${midSentence(rowDueLabel(back, today) ?? "Today")}`;
+          const heading = backOn ? `${label} · ${backOn}` : label;
           return (
-            <section key={label} aria-label={heading} data-settle-group className="overflow-hidden">
+            <section
+              key={label}
+              // A comma where the screen shows a dot, which some screen readers read out
+              aria-label={backOn ? `${label}, ${backOn}` : label}
+              data-settle-group
+              className="overflow-hidden"
+            >
               <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
                 <span
                   className={cn("text-sm font-[750]", label === "Overdue" && "text-destructive")}

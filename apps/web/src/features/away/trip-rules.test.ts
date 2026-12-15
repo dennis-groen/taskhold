@@ -27,14 +27,18 @@ describe("whatsWrong", () => {
     expect(whatsWrong(input, context)?.field).toBe("firstDay");
   });
 
-  it("keeps the planner on their own time away", () => {
+  it("keeps the planner on their own time away, until they come off one still to come", () => {
     const input = { firstDay: "2026-12-22", lastDay: "2026-12-24", memberIds: ["sam"] };
     expect(whatsWrong(input, context)?.field).toBe("who");
+    // Under way, coming off it is I'm home; before it starts, they're simply not going
     const edited = { ...ours, memberIds: ["sam"] };
     expect(whatsWrong(edited, { ...context, trip: ours })).toEqual({
       field: "who",
-      message: "Keep yourself on it. Someone else going can take you off.",
+      message: "Back already? Tap I'm home instead.",
     });
+    const coming: Trip = { ...ours, firstDay: "2026-12-22", lastDay: "2026-12-24" };
+    const notGoing = { ...coming, memberIds: ["sam"] };
+    expect(whatsWrong(notGoing, { ...context, trip: coming, trips: [coming] })).toBeNull();
   });
 
   it("says who is away twice, by the first day or, under way, by the last", () => {

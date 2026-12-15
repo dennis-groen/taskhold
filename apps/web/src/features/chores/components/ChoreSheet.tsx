@@ -19,7 +19,7 @@ import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import { canUndoNewest, choreActions } from "../chore-actions.ts";
-import { heldUntil, repeatLabel } from "../chore-dates.ts";
+import { heldUntil, repeatLabel, whoIsBack } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
@@ -294,6 +294,10 @@ function ChoreActionButtons({
           {marking.dueOn && (
             <span className="text-[0.8125rem] font-medium opacity-80">
               Next due {shortDate(marking.dueOn)}
+              {/* Done now, it still waits for the same return */}
+              {chore.held &&
+                marking.dueOn === chore.dueOn &&
+                `, when ${whoIsBack(chore, viewer.id)}`}
             </span>
           )}
         </Button>

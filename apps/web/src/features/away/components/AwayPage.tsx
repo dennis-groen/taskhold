@@ -12,7 +12,7 @@ import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton, SettingRow } from "@/components/layout/SettingRow.tsx";
 import { Button } from "@/components/ui/button";
 import { today as todayOnDevice } from "@/lib/dates.ts";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import { firstName, namesList, type PersonSummary } from "@/lib/shared-with.ts";
 
 import { isOver, isUnderWay, tripHeadline, tripWhen } from "../away-text.ts";
 import type { Trip } from "../away.api.ts";
@@ -134,9 +134,22 @@ function TripRows({
         {...words}
       />
     ) : (
-      <SettingRow key={trip.id} icon={SuitcaseRollingIcon} {...words} />
+      <SettingRow
+        key={trip.id}
+        icon={SuitcaseRollingIcon}
+        title={words.title}
+        sub={`${words.sub} · ${changedBy(trip, members)}`}
+      />
     );
   });
+}
+
+/** "Only Sam can change it", for the housemates who aren't on a trip */
+function changedBy(trip: Trip, members: PersonSummary[]): string {
+  const names = members
+    .filter((member) => trip.memberIds.includes(member.id))
+    .map((member) => firstName(member.name));
+  return `Only ${namesList(names)} can change it`;
 }
 
 /** Nothing planned: what it's for, and the one thing to do */

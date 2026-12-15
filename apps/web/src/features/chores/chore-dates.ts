@@ -141,9 +141,14 @@ function daysOf(rule: RepeatInput): string {
  * "Waits until Sam's back", or for a chore nobody is assigned to, "Waits until you're all back"
  */
 export function heldUntil(chore: { assignee: PersonSummary | null }, viewerId: string): string {
-  if (!chore.assignee) return "Waits until you're all back";
-  if (chore.assignee.id === viewerId) return "Waits until you're back";
-  return `Waits until ${firstName(chore.assignee.name)}'s back`;
+  return `Waits until ${whoIsBack(chore, viewerId)}`;
+}
+
+/** "you're back", "Sam's back" or "you're all back": the return a held chore waits for */
+export function whoIsBack(chore: { assignee: PersonSummary | null }, viewerId: string): string {
+  if (!chore.assignee) return "you're all back";
+  if (chore.assignee.id === viewerId) return "you're back";
+  return `${firstName(chore.assignee.name)}'s back`;
 }
 
 /** "tomorrow", "today", or "on Mon 22 Dec": a due label as it reads after a verb */

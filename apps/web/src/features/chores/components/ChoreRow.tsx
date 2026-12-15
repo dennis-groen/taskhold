@@ -133,12 +133,23 @@ function choreSubParts(
   if (chore.done) {
     return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
   }
-  const sub: ReactNode[] = chore.held
-    ? heldPart(chore, today, viewerId, backShown)
-    : [...duePart(chore, today)];
+  const held = chore.held && heldPart(chore, today, viewerId);
+  const sub: ReactNode[] = held ? (backShown ? [] : [held.shown]) : duePart(chore, today);
   if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
-  return [...sub, ...repeatPart(chore)];
+  const parts = [...sub, ...repeatPart(chore)];
+  // Under a heading with the day it comes back, the row only tells screen readers
+  if (held && backShown) {
+    const [first, ...rest] = parts;
+    return [
+      <span key="held" className="inline-flex items-center gap-1">
+        {held.spoken}
+        {first}
+      </span>,
+      ...rest,
+    ];
+  }
+  return parts;
 }
 
 function donePart(chore: Chore, today: string, viewerId: string): ReactNode[] {
@@ -164,25 +175,34 @@ function duePart(chore: Chore, today: string): ReactNode[] {
 }
 
 /**
- * Held while people are away (GLOSSARY.md: Held): a suitcase and the day it comes back. Screen
- * readers hear whose return it waits for and that day; the chore's sheet says it in full.
+ * Held while people are away (GLOSSARY.md: Held): a suitcase and the day it comes back, and what
+ * screen readers hear in their place, whose return it waits for and that day. The chore's sheet
+ * says it in full.
  */
-function heldPart(chore: Chore, today: string, viewerId: string, backShown: boolean): ReactNode[] {
+function heldPart(
+  chore: Chore,
+  today: string,
+  viewerId: string,
+): { shown: ReactNode; spoken: ReactNode } {
   const back = chore.dueOn ? (rowDueLabel(chore.dueOn, today) ?? "Today") : null;
-  return [
+  const spoken = (
+    <span key="spoken" className="sr-only">
+      {heldUntil(chore, viewerId)}
+      {back && `, due ${onDay(back)}`}:
+    </span>
+  );
+  const shown = (
     <span key="held" className="inline-flex items-center gap-1 tabular-nums">
       <SuitcaseRollingIcon
         aria-hidden
         weight="bold"
         className="size-[15px] shrink-0 text-area-fg"
       />
-      <span className="sr-only">
-        {heldUntil(chore, viewerId)}
-        {back && `, due ${onDay(back)}`}
-      </span>
-      {!backShown && <span aria-hidden>{back ? `Back ${midSentence(back)}` : "Waiting"}</span>}
-    </span>,
-  ];
+      {spoken}
+      <span aria-hidden>{back ? `Back ${midSentence(back)}` : "Waiting"}</span>
+    </span>
+  );
+  return { shown, spoken };
 }
 
 function repeatPart(chore: Chore): ReactNode[] {

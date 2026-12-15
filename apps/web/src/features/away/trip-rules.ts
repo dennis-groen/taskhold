@@ -44,14 +44,16 @@ function daysProblem({ firstDay, lastDay }: TripInput, { trip, today }: Context)
   return null;
 }
 
-function whoProblem({ memberIds }: TripInput, { trip, viewerId }: Context): Problem {
+function whoProblem({ memberIds }: TripInput, { trip, viewerId, today }: Context): Problem {
   if (memberIds.length === 0) return { field: "who", message: "Pick who's going." };
   if (!trip && !memberIds.includes(viewerId)) {
     return { field: "who", message: "Put yourself on it: everyone plans their own time away." };
   }
-  // Only the people on a trip can change it, so taking yourself off is for someone else to do
-  if (trip?.memberIds.includes(viewerId) && !memberIds.includes(viewerId)) {
-    return { field: "who", message: "Keep yourself on it. Someone else going can take you off." };
+  // Days already away can't be taken back: coming home early is I'm home
+  if (trip && isUnderWay(trip, today) && trip.memberIds.includes(viewerId)) {
+    if (!memberIds.includes(viewerId)) {
+      return { field: "who", message: "Back already? Tap I'm home instead." };
+    }
   }
   return null;
 }
