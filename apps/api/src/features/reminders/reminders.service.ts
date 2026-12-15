@@ -1,12 +1,14 @@
 // Daily reminders: one push notification a day, at the time each person picks in their own time
 // zone, listing their chores and to-dos that are due or overdue. Their chores are the ones
-// assigned to them or to nobody; their to-dos are their own, in a household or not. Each device
+// assigned to them or to nobody; their to-dos are their own, in a household or not. Someone away
+// gets none. Each device
 // subscribes on its own; the time is per person.
 import { transaction } from "../../db/db.ts";
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured, sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";
 import { annotate, describeError } from "../../lib/wide-event.ts";
 import * as authService from "../auth/auth.service.ts";
+import * as awayService from "../away/away.service.ts";
 import * as choresService from "../chores/chores.service.ts";
 import * as householdsService from "../households/households.service.ts";
 import * as todosService from "../todos/todos.service.ts";
@@ -148,6 +150,11 @@ async function remind(
   if (setting.lastSentOn && Temporal.PlainDate.compare(setting.lastSentOn, today) >= 0) return null;
   // Claimed before sending, so two instances (or a slow run overlapping the next) don't both send
   if (!(await remindersRepo.claimDay(setting.userId, today))) return null;
+  // Away means leave me alone: nothing until their first day home (GLOSSARY.md: Away)
+  if (await awayService.isAway(setting.userId, today)) {
+    annotate("reminders", { skipped_away: true });
+    return null;
+  }
 
   const chores = await choresService.findChoresToRemind(setting.userId);
   const todos = await todosService.findDueTodos(setting.userId, today);

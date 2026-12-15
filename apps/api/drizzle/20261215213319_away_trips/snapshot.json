@@ -1,0 +1,449 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5be152ed-f9f0-4c49-a1b6-817a7a1ccc0c",
+  "prevIds": [
+    "30aaf371-7db4-4138-85d8-4b8d5075fe06"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "away_member"
+      ],
+      "writes": [
+        "s|tbl|public.away_member",
+        "n|tbl|public.away_member",
+        "e|tbl|public.away_member",
+        "n|rel|public.away_member",
+        "n|type|public.away_member",
+        "n|rel|public.away_member_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "away_trip"
+      ],
+      "writes": [
+        "s|tbl|public.away_trip",
+        "n|tbl|public.away_trip",
+        "e|tbl|public.away_trip",
+        "n|rel|public.away_trip",
+        "n|type|public.away_trip",
+        "n|rel|public.away_trip_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "away_member",
+        "away_member_memberId_idx"
+      ],
+      "writes": [
+        "s|idx|public.away_member_memberId_idx",
+        "n|idx|public.away_member_memberId_idx",
+        "e|idx|public.away_member_memberId_idx",
+        "n|rel|public.away_member_memberId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.away_member",
+        "n|sch|public",
+        "n|col|public.away_member.member_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "away_trip",
+        "away_trip_householdId_idx"
+      ],
+      "writes": [
+        "s|idx|public.away_trip_householdId_idx",
+        "n|idx|public.away_trip_householdId_idx",
+        "e|idx|public.away_trip_householdId_idx",
+        "n|rel|public.away_trip_householdId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.away_trip",
+        "n|sch|public",
+        "n|col|public.away_trip.household_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "away_member"
+      ],
+      "writes": [
+        "s|fk|public.away_member.away_member_trip_id_away_trip_id_fkey",
+        "n|fk|public.away_member.away_member_trip_id_away_trip_id_fkey",
+        "e|fk|public.away_member.away_member_trip_id_away_trip_id_fkey",
+        "n|con|public.away_member.away_member_trip_id_away_trip_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.away_member",
+        "n|sch|public",
+        "n|tbl|public.away_trip",
+        "n|sch|public",
+        "n|col|public.away_member.trip_id",
+        "n|col|public.away_trip.id",
+        "e|uniqueness|public.away_trip.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "away_member"
+      ],
+      "writes": [
+        "s|fk|public.away_member.away_member_member_id_household_member_id_fkey",
+        "n|fk|public.away_member.away_member_member_id_household_member_id_fkey",
+        "e|fk|public.away_member.away_member_member_id_household_member_id_fkey",
+        "n|con|public.away_member.away_member_member_id_household_member_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.away_member",
+        "n|sch|public",
+        "n|tbl|public.household_member",
+        "n|sch|public",
+        "n|col|public.away_member.member_id",
+        "n|col|public.household_member.id",
+        "e|uniqueness|public.household_member.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "away_trip"
+      ],
+      "writes": [
+        "s|fk|public.away_trip.away_trip_household_id_household_id_fkey",
+        "n|fk|public.away_trip.away_trip_household_id_household_id_fkey",
+        "e|fk|public.away_trip.away_trip_household_id_household_id_fkey",
+        "n|con|public.away_trip.away_trip_household_id_household_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.away_trip",
+        "n|sch|public",
+        "n|tbl|public.household",
+        "n|sch|public",
+        "n|col|public.away_trip.household_id",
+        "n|col|public.household.id",
+        "e|uniqueness|public.household.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "away_member",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "away_trip",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_member",
+        "name": "trip_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_member",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "household_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "first_day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "last_day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_member",
+        "name": "away_member_memberId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "away_trip_householdId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "household_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_member",
+        "name": "away_member_trip_id_away_trip_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "trip_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "away_trip",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_member",
+        "name": "away_member_member_id_household_member_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "household_member",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "away_trip_household_id_household_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "household_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "household",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_member",
+        "name": "away_member_pkey",
+        "columns": [
+          "trip_id",
+          "member_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "away_trip_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "away_trip",
+        "name": "away_trip_days_check",
+        "value": "\"first_day\" <= \"last_day\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

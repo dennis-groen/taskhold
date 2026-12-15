@@ -246,6 +246,34 @@ describe("the daily summary", () => {
   });
 });
 
+describe("while away", () => {
+  it("sends an away member nothing, and the chores nobody's assigned to go to whoever's home", async () => {
+    const away = await signUp();
+    const home = await signUp();
+    await householdWith(away, home);
+    const today = utcToday();
+    await choreOf(away, { name: "Bins", dueOn: today });
+    await choreOf(away, { name: "Plants", dueOn: today, assigneeId: away.id });
+    await todoOf(away, "Call the dentist", today);
+    const trip = await away.api.away.$post({
+      json: {
+        firstDay: today.toString(),
+        lastDay: today.add({ days: 3 }).toString(),
+        memberIds: [away.id],
+      },
+    });
+    await json(trip, 201);
+    const awayPhone = await turnOn(away);
+    const homePhone = await turnOn(home);
+
+    const push = recorder();
+    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
+
+    expect(push.to(awayPhone)).toEqual([]);
+    expect(push.to(homePhone).map((s) => s.message.body)).toEqual(["Bins"]);
+  });
+});
+
 describe("devices", () => {
   it("are forgotten when the push service says they're gone", async () => {
     const person = await signUp();

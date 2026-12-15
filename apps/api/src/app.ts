@@ -4,6 +4,7 @@ import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 
 import { authRoutes } from "./features/auth/auth.routes.ts";
+import { awayRoutes } from "./features/away/away.routes.ts";
 import { demoRoutes } from "./features/demo/demo.routes.ts";
 import { choreRoutes } from "./features/chores/chores.routes.ts";
 import { houseInfoRoutes } from "./features/house-info/house-info.routes.ts";
@@ -63,6 +64,7 @@ export const app = new Hono()
   .route("/households", householdRoutes)
   .route("/shopping", shoppingRoutes)
   .route("/chores", choreRoutes)
+  .route("/away", awayRoutes)
   .route("/todos", todoRoutes)
   .route("/house-info", houseInfoRoutes)
   .route("/meals", mealRoutes)

@@ -117,6 +117,11 @@ export const choreSchema = choreRecordSchema
     repeat: repeatSchema,
     lastCompletion: choreCompletionSchema.nullable(),
     done: z.boolean(),
+    /**
+     * Whether time away holds it (chore-schedule.ts: heldDueOn). `dueOn` is then the day it comes
+     * back, which is all an app from before time away shows.
+     */
+    held: z.boolean(),
   });
 
 export const choreDetailSchema = choreSchema.extend({ history: z.array(choreCompletionSchema) });

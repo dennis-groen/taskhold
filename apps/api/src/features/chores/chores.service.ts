@@ -6,17 +6,20 @@
 import type { Executor } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
+import * as awayService from "../away/away.service.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import { remindsAbout, type DueThing } from "../reminders/reminder-summary.ts";
 import { couldBeToday } from "./client-today.ts";
 import {
   LAST_DAY,
+  heldDueOn,
   isDone,
   isFixedDay,
   markDone,
   skip,
   type ChoreSchedule,
+  type Trip,
 } from "./chore-schedule.ts";
 import * as choresRepo from "./chores.repo.ts";
 import {
@@ -49,12 +52,16 @@ const HISTORY_LENGTH = 10;
 /** Every write to a household's chores goes through here (see householdWrites) */
 export const writeChores = householdsService.householdWrites("chores");
 
+/** Writes the server makes to a household's chores on its own */
+const upkeepChores = householdsService.householdUpkeep("chores");
+
 export async function getChores(userId: string): Promise<Chore[]> {
   const household = await householdsService.getMembershipOf(userId);
   const records = await choresRepo.findChores(household.id);
   const latest = await choresRepo.findLatestCompletions(records.map((record) => record.id));
-  annotate("chores", { count: records.length });
-  return records.map((record) => toChore(record, latest.get(record.id) ?? null));
+  const away = await awayOf(household.id);
+  annotate("chores", { count: records.length, trips: away.trips.length });
+  return records.map((record) => toChore(record, latest.get(record.id) ?? null, away));
 }
 
 export async function getChore(userId: string, choreId: string): Promise<ChoreDetail> {
@@ -179,7 +186,7 @@ export async function completeChore(
     if (!current) throw choreNotFound();
 
     const [latest] = await choresRepo.findCompletions(choreId, 1, tx);
-    const schedule = scheduleOf(current, latest ?? null);
+    const schedule = await shownSchedule(householdId, current, latest ?? null, today);
     const done = markDone(schedule, today);
     annotate("chores", {
       repeats: schedule.repeat !== null,
@@ -215,7 +222,7 @@ export async function skipChore(
     const current = await choresRepo.lockChore(ref, tx);
     if (!current) throw choreNotFound();
     const [latest] = await choresRepo.findCompletions(choreId, 1, tx);
-    const skipped = skip(scheduleOf(current, latest ?? null), today);
+    const skipped = skip(await shownSchedule(householdId, current, latest ?? null, today), today);
     if (skipped.kind === "not-repeating") throw notRepeating();
     annotate("chores", { already_skipped: skipped.kind === "unchanged" });
     if (skipped.kind === "unchanged") return loadDetail(householdId, choreId, tx);
@@ -294,10 +301,58 @@ export async function findChoresToRemind(userId: string): Promise<DueThing[]> {
 
   const records = await choresRepo.findChores(household.id);
   const latest = await choresRepo.findLatestCompletions(records.map((record) => record.id));
+  const away = await awayOf(household.id);
   return records
-    .map((record) => toChore(record, latest.get(record.id) ?? null))
+    .map((record) => toChore(record, latest.get(record.id) ?? null, away))
     .filter((chore) => remindsAbout(chore, userId))
     .map(({ name, dueOn }) => ({ name, dueOn }));
+}
+
+/**
+ * Writes the due dates ended trips held into their chores, then deletes the trips, so nothing has
+ * to remember finished trips (docs/adr/0007). A trip counts as ended once its last day is over in
+ * every time zone. The dates written are the ones the API was already sending, so nobody sees a
+ * change. Runs from chores.scheduler.ts.
+ */
+export async function settleEndedTrips(
+  utcToday: Temporal.PlainDate,
+): Promise<{ trips: number; chores: number }> {
+  const ended = await awayService.findTripsEndedBefore(utcToday.subtract({ days: 1 }));
+  const households = new Map<string, Set<string>>();
+  for (const trip of ended) {
+    households.set(trip.householdId, (households.get(trip.householdId) ?? new Set()).add(trip.id));
+  }
+  let moved = 0;
+  for (const [householdId, endedIds] of households) {
+    moved +=
+      (await upkeepChores(householdId, async ({ tx, changed: announce }) => {
+        const all = await awayService.findTripsOf(householdId);
+        const away = {
+          trips: all.filter((trip) => endedIds.has(trip.id)),
+          memberIds: await householdsService.memberIdsOf(householdId),
+          today: utcToday,
+        };
+        let changed = 0;
+        for (const { id } of await choresRepo.findChores(householdId, tx)) {
+          // Locked like any other write to the chore, so a tap at the same time can't be lost
+          const ref = { householdId, choreId: id };
+          const current = await choresRepo.lockChore(ref, tx);
+          if (!current) continue;
+          const { dueOn } = heldDueOn(
+            { ...scheduleOf(current, null), assigneeId: current.assigneeId },
+            away,
+          );
+          if (!dueOn || !current.dueOn || dueOn.equals(current.dueOn)) continue;
+          await choresRepo.updateChore(ref, { dueOn }, tx);
+          changed += 1;
+        }
+        await awayService.deleteTrips([...endedIds], tx);
+        if (changed > 0) announce();
+        return changed;
+      })) ?? 0;
+  }
+  annotate("chores", { settled_trips: ended.length, settled_chores: moved });
+  return { trips: ended.length, chores: moved };
 }
 
 async function checkChore(
@@ -333,7 +388,7 @@ async function loadDetail(
   if (!record) throw choreNotFound();
   const history = await choresRepo.findCompletions(choreId, HISTORY_LENGTH, executor);
   return {
-    ...toChore(record, history[0] ?? null),
+    ...toChore(record, history[0] ?? null, await awayOf(householdId)),
     history: history.map(toCompletion),
   };
 }
@@ -347,18 +402,58 @@ function toValues(input: CreateChoreInput) {
   };
 }
 
+/** Who's away in a household, and when, as heldDueOn needs it */
+type Away = { trips: Trip[]; memberIds: string[]; today: Temporal.PlainDate };
+
+/**
+ * The household's trips and members. Today is the UTC date: the server can't know each reader's,
+ * so a held chore's flag can be a day out at the very start or end of a trip in far time zones.
+ */
+async function awayOf(
+  householdId: string,
+  today = Temporal.Now.plainDateISO("UTC"),
+): Promise<Away> {
+  const trips = await awayService.findTripsOf(householdId);
+  // Without trips nothing is held, and the members needn't be read
+  const memberIds = trips.length > 0 ? await householdsService.memberIdsOf(householdId) : [];
+  return { trips, memberIds, today };
+}
+
+/**
+ * The chore as the schedule rules see it, due on the day the app shows (a held chore's day home),
+ * so marking it done or skipping it moves on from that day, the way the app shows it before the
+ * API answers
+ */
+async function shownSchedule(
+  householdId: string,
+  chore: Parameters<typeof scheduleOf>[0] & { assigneeId: string | null },
+  latest: choresRepo.CompletionRecord | null,
+  today: Temporal.PlainDate,
+): Promise<ChoreSchedule> {
+  const schedule = scheduleOf(chore, latest);
+  const { dueOn } = heldDueOn(
+    { ...schedule, assigneeId: chore.assigneeId },
+    await awayOf(householdId, today),
+  );
+  return { ...schedule, dueOn };
+}
+
 function toChore(
   record: choresRepo.ChoreRecord,
   latest: choresRepo.CompletionRecord | null,
+  away: Away,
 ): Chore {
+  const schedule = scheduleOf(record, latest);
+  const { dueOn, held } = heldDueOn({ ...schedule, assigneeId: record.assignee?.id ?? null }, away);
   return {
     id: record.id,
     name: record.name,
     repeat: repeatOf(record),
-    dueOn: record.dueOn,
+    dueOn,
     assignee: record.assignee,
     lastCompletion: latest && toCompletion(latest),
-    done: isDone(scheduleOf(record, latest)),
+    done: isDone(schedule),
+    held,
   };
 }
 

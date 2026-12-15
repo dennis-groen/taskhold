@@ -105,6 +105,32 @@ export function householdWrites(topic: "chores" | "shopping" | "house-info" | "m
 }
 
 /**
+ * Like householdWrites, for work the server does on its own (no member asked for it): `work` runs
+ * in one transaction with the household held, and everyone hears about `topic` if it called
+ * `changed()`. A household that's gone answers null without running it.
+ */
+export function householdUpkeep(topic: "chores") {
+  return async function write<T>(
+    householdId: string,
+    work: (scope: Omit<HouseholdScope, "role">) => Promise<T>,
+  ): Promise<T | null> {
+    return transaction(async (tx) => {
+      if (!(await householdsRepo.shareHousehold(householdId, tx))) return null;
+      let changed = false;
+      const result = await work({
+        householdId,
+        tx,
+        changed: () => {
+          changed = true;
+        },
+      });
+      if (changed) await announce({ householdId, topic }, tx);
+      return result;
+    });
+  };
+}
+
+/**
  * The user's membership, with their household held until the transaction ends (see
  * householdsRepo.shareHousehold). Read again once held, because a leave or removal may have
  * committed while we waited.

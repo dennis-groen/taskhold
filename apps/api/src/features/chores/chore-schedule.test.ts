@@ -2,7 +2,16 @@
 // apply them; the web app shows the same results before the API answers.
 import { describe, expect, it } from "vitest";
 
-import { canPutOff, isDone, markDone, skip, type ChoreSchedule } from "./chore-schedule.ts";
+import {
+  canPutOff,
+  heldDueOn,
+  isDone,
+  markDone,
+  skip,
+  type ChoreSchedule,
+  type HeldChore,
+  type Trip,
+} from "./chore-schedule.ts";
 
 const date = (text: string) => Temporal.PlainDate.from(text);
 const today = date("2026-11-09");
@@ -188,5 +197,104 @@ describe("fixed repeats", () => {
   it("fails rather than searching forever for a rule with no possible day", () => {
     const never = { ...mondays, days: [8] };
     expect(() => markDone(chore({ repeat: never }), today)).toThrow();
+  });
+});
+
+describe("heldDueOn", () => {
+  const me = "me";
+  const sam = "sam";
+  const members = [me, sam];
+  /** Away 20 Dec to 3 Jan: home again on 4 Jan */
+  const christmas = { firstDay: date("2026-12-20"), lastDay: date("2027-01-03"), memberIds: [me] };
+  const held = (overrides: Partial<HeldChore>, trips: readonly Trip[], on = "2026-12-15") =>
+    heldDueOn(
+      { repeat: weekly, dueOn: date("2026-12-22"), assigneeId: me, ...overrides },
+      { trips, memberIds: members, today: date(on) },
+    );
+
+  it("brings a chore due while its assignee is away back on their first day home", () => {
+    expect(held({}, [christmas])).toEqual({ dueOn: date("2027-01-04"), held: true });
+  });
+
+  it("counts the trip's first and last day as away", () => {
+    expect(held({ dueOn: date("2026-12-20") }, [christmas]).dueOn).toEqual(date("2027-01-04"));
+    expect(held({ dueOn: date("2027-01-03") }, [christmas]).dueOn).toEqual(date("2027-01-04"));
+  });
+
+  it("leaves a chore due before or after the trip as it is", () => {
+    expect(held({ dueOn: date("2027-01-04") }, [christmas])).toEqual({
+      dueOn: date("2027-01-04"),
+      held: false,
+    });
+    expect(held({ dueOn: date("2026-12-19") }, [christmas])).toEqual({
+      dueOn: date("2026-12-19"),
+      held: false,
+    });
+  });
+
+  it("holds a chore that was overdue when they left, once the trip has started", () => {
+    const overdue = { dueOn: date("2026-12-10") };
+    expect(held(overdue, [christmas], "2026-12-15").dueOn).toEqual(date("2026-12-10"));
+    expect(held(overdue, [christmas], "2026-12-21")).toEqual({
+      dueOn: date("2027-01-04"),
+      held: true,
+    });
+  });
+
+  it("keeps the date home after the trip but no longer calls it held", () => {
+    expect(held({}, [christmas], "2027-01-05")).toEqual({ dueOn: date("2027-01-04"), held: false });
+  });
+
+  it("doesn't hold a chore assigned to someone who is home", () => {
+    expect(held({ assigneeId: sam }, [christmas]).held).toBe(false);
+  });
+
+  it("holds a chore assigned to nobody only while every member is away", () => {
+    expect(held({ assigneeId: null }, [christmas]).held).toBe(false);
+    const together = { ...christmas, memberIds: members };
+    expect(held({ assigneeId: null }, [together]).dueOn).toEqual(date("2027-01-04"));
+  });
+
+  it("holds a chore assigned to nobody for the days separate trips overlap", () => {
+    const samsTrip = {
+      firstDay: date("2026-12-22"),
+      lastDay: date("2027-01-01"),
+      memberIds: [sam],
+    };
+    expect(held({ assigneeId: null }, [christmas, samsTrip]).dueOn).toEqual(date("2027-01-02"));
+    expect(held({ assigneeId: null, dueOn: date("2026-12-21") }, [christmas, samsTrip]).held).toBe(
+      false,
+    );
+  });
+
+  it("treats a chore assigned to someone who left as assigned to nobody", () => {
+    expect(held({ assigneeId: "gone" }, [{ ...christmas, memberIds: members }]).held).toBe(true);
+    expect(held({ assigneeId: "gone" }, [christmas]).held).toBe(false);
+  });
+
+  it("joins trips that follow on from each other", () => {
+    const first = { ...christmas, lastDay: date("2026-12-27") };
+    const second = { ...christmas, firstDay: date("2026-12-28") };
+    expect(held({ dueOn: date("2026-12-26") }, [first, second]).dueOn).toEqual(date("2027-01-04"));
+  });
+
+  it("brings a fixed chore back on its first fixed day from the first day home", () => {
+    // Tuesdays; home on Monday 4 Jan
+    const tuesdays = {
+      kind: "fixed",
+      unit: "week",
+      every: 1,
+      days: [2],
+      anchor: date("2026-12-22"),
+    } as const;
+    expect(held({ repeat: tuesdays }, [christmas]).dueOn).toEqual(date("2027-01-05"));
+    expect(
+      held({ repeat: tuesdays }, [{ ...christmas, lastDay: date("2027-01-04") }]).dueOn,
+    ).toEqual(date("2027-01-05"));
+  });
+
+  it("brings a one-off chore with a date back on the first day home, and leaves one without", () => {
+    expect(held({ repeat: null }, [christmas]).dueOn).toEqual(date("2027-01-04"));
+    expect(held({ repeat: null, dueOn: null }, [christmas])).toEqual({ dueOn: null, held: false });
   });
 });

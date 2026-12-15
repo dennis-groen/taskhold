@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
 import { db } from "../../db/db.ts";
+import { awayMember, awayTrip } from "../away/away.table.ts";
+import { householdMember } from "../households/households.table.ts";
+import { eq } from "drizzle-orm";
 import { couldBeToday } from "./client-today.ts";
+import { settleEndedTrips } from "./chores.service.ts";
 import type { repeatInputSchema } from "./chores.schema.ts";
 import { chore as choreTable } from "./chores.table.ts";
 import {
@@ -438,5 +442,110 @@ describe("choosing the id", () => {
       json: { name: "One more", repeat: null, dueOn: null, assigneeId: null },
     });
     expect(await errorCode(oneMore, 409)).toBe("CHORE_LIMIT_REACHED");
+  });
+});
+
+const inDays = (days: number) => utcToday().add({ days });
+
+async function choresOf(person: TestUser) {
+  return (await json(await person.api.chores.$get(), 200)).chores;
+}
+
+async function awayFor(person: TestUser, memberIds: string[], firstDay: number, lastDay: number) {
+  const set = await person.api.away.$post({
+    json: {
+      firstDay: inDays(firstDay).toString(),
+      lastDay: inDays(lastDay).toString(),
+      memberIds,
+    },
+  });
+  return (await json(set, 201)).trip;
+}
+
+describe("while members are away", () => {
+  it("sends a held chore as due on the first day home, without changing its own date", async () => {
+    const owner = await signUp("Owner");
+    const partner = await signUp("Partner");
+    await householdWith(owner, partner);
+    const mine = await choreOf(owner, { dueOn: inDays(2).toString(), assigneeId: owner.id });
+    const theirs = await choreOf(owner, { dueOn: inDays(2).toString(), assigneeId: partner.id });
+    const trip = await awayFor(owner, [owner.id], 0, 5);
+
+    expect(await choresOf(partner)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: mine.id, dueOn: inDays(6).toString(), held: true }),
+        expect.objectContaining({ id: theirs.id, dueOn: inDays(2).toString(), held: false }),
+      ]),
+    );
+
+    // Coming home today gives it back its own date
+    const ended = await owner.api.away[":tripId"].end.$post({
+      param: { tripId: trip.id },
+      json: { today: inDays(0).toString() },
+    });
+    await json(ended, 200);
+    expect(await choresOf(partner)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: mine.id, dueOn: inDays(2).toString(), held: false }),
+      ]),
+    );
+  });
+
+  it("holds a chore assigned to nobody only once everyone is away", async () => {
+    const owner = await signUp("Owner");
+    const partner = await signUp("Partner");
+    await householdWith(owner, partner);
+    const anyone = await choreOf(owner, { dueOn: inDays(2).toString() });
+    await awayFor(owner, [owner.id], 0, 5);
+    expect(await choresOf(owner)).toMatchObject([{ id: anyone.id, held: false }]);
+
+    await awayFor(partner, [partner.id], 1, 3);
+    expect(await choresOf(owner)).toMatchObject([
+      { id: anyone.id, dueOn: inDays(4).toString(), held: true },
+    ]);
+  });
+
+  it("skips a held chore from the day it comes due, the day the app shows", async () => {
+    const owner = await signUp("Owner");
+    const partner = await signUp("Partner");
+    await householdWith(owner, partner);
+    const held = await choreOf(owner, { dueOn: inDays(2).toString(), assigneeId: owner.id });
+    await awayFor(owner, [owner.id], 0, 5);
+
+    const skipped = await skip(partner, held.id);
+    expect((await json(skipped, 200)).chore).toMatchObject({
+      dueOn: inDays(13).toString(),
+      held: false,
+    });
+  });
+
+  it("writes the dates a trip held into the chores once it's over everywhere, and forgets it", async () => {
+    const owner = await signUp("Owner");
+    await householdWith(owner);
+    const held = await choreOf(owner, { dueOn: inDays(-5).toString(), assigneeId: owner.id });
+    // Set as if from a week ago: the API won't take a trip starting in the past
+    const [membership] = await db
+      .select({ id: householdMember.id, householdId: householdMember.householdId })
+      .from(householdMember)
+      .where(eq(householdMember.userId, owner.id));
+    if (!membership) throw new Error("No membership");
+    const tripId = randomUUID();
+    await db.insert(awayTrip).values({
+      id: tripId,
+      householdId: membership.householdId,
+      firstDay: inDays(-10),
+      lastDay: inDays(-3),
+    });
+    await db.insert(awayMember).values({ tripId, memberId: membership.id });
+    expect(await choresOf(owner)).toMatchObject([{ id: held.id, dueOn: inDays(-2).toString() }]);
+
+    await settleEndedTrips(utcToday());
+
+    expect(await choresOf(owner)).toMatchObject([
+      { id: held.id, dueOn: inDays(-2).toString(), held: false },
+    ]);
+    expect(await db.select().from(awayTrip).where(eq(awayTrip.id, tripId))).toEqual([]);
+    const [stored] = await db.select().from(choreTable).where(eq(choreTable.id, held.id));
+    expect(stored?.dueOn).toEqual(inDays(-2));
   });
 });
