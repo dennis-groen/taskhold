@@ -43,6 +43,12 @@ export function whatsNewToastText(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "time-away",
+    date: "2026-12-15",
+    title: "Chores wait while you're away",
+    body: "Going on holiday? Plan your time away under Household, Away, and tick who's going. Your chores wait until your first day home, so there's nothing to skip, and you get no reminders while you're gone.",
+  },
+  {
     id: "shopping-aisles",
     date: "2026-12-10",
     title: "Your shop's aisles, your way",

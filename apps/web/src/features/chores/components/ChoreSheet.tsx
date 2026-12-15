@@ -8,7 +8,7 @@ import {
   SheetContent,
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
-import { BroomIcon, CheckIcon, PencilSimpleIcon } from "@/components/icons.ts";
+import { BroomIcon, CheckIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -19,7 +19,7 @@ import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import { canUndoNewest, choreActions } from "../chore-actions.ts";
-import { repeatLabel } from "../chore-dates.ts";
+import { heldUntil, midSentence, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
@@ -188,6 +188,19 @@ function ReadView({
         When it's due, who it's for, and who did it lately.
       </DrawerDescription>
       <ChoreFacts chore={chore} viewerId={viewer.id} today={today} />
+      {chore.held && !chore.done && chore.dueOn && (
+        <p className="mt-2 flex items-start gap-2.5 rounded-xl bg-area-tint px-3.5 py-3 text-[0.9375rem] text-pretty">
+          <SuitcaseRollingIcon
+            aria-hidden
+            weight="duotone"
+            className="mt-0.5 size-5 shrink-0 text-area-fg"
+          />
+          <span>
+            {heldUntil(chore, viewer.id)}, so it isn't due until{" "}
+            {midSentence(rowDueLabel(chore.dueOn, today) ?? "today")}.
+          </span>
+        </p>
+      )}
       <ChoreActionButtons
         chore={chore}
         viewer={viewer}

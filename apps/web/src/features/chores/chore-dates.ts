@@ -145,3 +145,8 @@ export function heldUntil(chore: { assignee: PersonSummary | null }, viewerId: s
   if (chore.assignee.id === viewerId) return "Waits till you're back";
   return `Waits till ${firstName(chore.assignee.name)}'s back`;
 }
+
+/** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */
+export function midSentence(label: string): string {
+  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label;
+}

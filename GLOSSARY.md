@@ -96,7 +96,7 @@ Moving a due chore to tomorrow. Only the due date changes; nothing goes in its h
 _Avoid_: postpone, snooze
 
 **Away**:
-A stretch of days, with a set first and last day, when one or more members aren't home. One member sets it for everyone going, and any of them can move it or end it early. It ends by itself. An away member gets no reminders until their first day home.
+A stretch of days, with a set first and last day, when one or more members aren't home. One member sets it for everyone going, and any of them can move it or end it early. It ends by itself. An away member gets no reminders until their first day home. In the code one stretch is a trip (`away_trip`), which has nothing to do with going shopping.
 _Avoid_: holiday, vacation, pause, snooze
 
 **Held**:

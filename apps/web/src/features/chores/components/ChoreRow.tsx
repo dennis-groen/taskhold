@@ -4,10 +4,10 @@ import { RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { youOrFirstName } from "@/lib/shared-with.ts";
-import { daysBetween, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { daysBetween, pastDateLabel, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
 
-import { heldUntil, repeatLabel } from "../chore-dates.ts";
+import { heldUntil, midSentence, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
@@ -131,7 +131,9 @@ function choreSubParts(
   if (chore.done) {
     return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
   }
-  const sub: ReactNode[] = chore.held ? heldPart(chore, viewerId) : [...duePart(chore, today)];
+  const sub: ReactNode[] = chore.held
+    ? heldPart(chore, today, viewerId)
+    : [...duePart(chore, today)];
   if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
   return [...sub, ...repeatPart(chore)];
@@ -160,22 +162,21 @@ function duePart(chore: Chore, today: string): ReactNode[] {
 }
 
 /**
- * Held while people are away (GLOSSARY.md: Held): whose return it waits for, and the day it comes
- * back, in the area's colour so it reads as paused rather than due
+ * Held while people are away (GLOSSARY.md: Held): the day it comes back, with a suitcase, in the
+ * area's colour so it reads as waiting rather than due. Screen readers hear whose return it waits
+ * for; the chore's sheet says it in full.
  */
-function heldPart(chore: Chore, viewerId: string): ReactNode[] {
+function heldPart(chore: Chore, today: string, viewerId: string): ReactNode[] {
+  const back = chore.dueOn ? (rowDueLabel(chore.dueOn, today) ?? "today") : null;
   return [
-    <span key="held" className="inline-flex min-w-0 items-center gap-1 font-[650] text-area-fg">
+    <span
+      key="held"
+      className="inline-flex items-center gap-1 font-[650] text-area-fg tabular-nums"
+    >
       <SuitcaseRollingIcon aria-hidden weight="bold" className="size-[15px] shrink-0" />
-      <span className="truncate">{heldUntil(chore, viewerId)}</span>
+      <span className="sr-only">{heldUntil(chore, viewerId)}:</span>
+      {back ? `Back ${midSentence(back)}` : "Waiting"}
     </span>,
-    ...(chore.dueOn
-      ? [
-          <span key="due" className="tabular-nums">
-            {shortDate(chore.dueOn)}
-          </span>,
-        ]
-      : []),
   ];
 }
 
@@ -210,9 +211,4 @@ function SubLine({ id, parts }: { id: string; parts: ReactNode[] }) {
       )}
     </span>
   );
-}
-
-/** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */
-function midSentence(label: string): string {
-  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label;
 }
