@@ -95,6 +95,10 @@ _Avoid_: completion
 Moving a due chore to tomorrow. Only the due date changes; nothing goes in its history. A fixed chore put off leaves its fixed day until it's next done or skipped.
 _Avoid_: postpone, snooze
 
+**Away**:
+A stretch of days, with a set first and last day, when a member isn't home. It ends by itself, and can be ended early or moved while it lasts. An away member gets no reminders until their first day home.
+_Avoid_: holiday, vacation, pause, snooze
+
 **History**:
 The times a chore was marked done or skipped, newest first. Undo takes back the newest. A chore that stops repeating starts over with an empty history.
 _Avoid_: completions
