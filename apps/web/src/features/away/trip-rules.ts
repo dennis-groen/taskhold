@@ -49,13 +49,18 @@ function whoProblem({ memberIds }: TripInput, { trip, viewerId, today }: Context
   if (!trip && !memberIds.includes(viewerId)) {
     return { field: "who", message: "Put yourself on it: everyone plans their own time away." };
   }
-  // Days already away can't be taken back: coming home early is I'm home
-  if (trip && isUnderWay(trip, today) && trip.memberIds.includes(viewerId)) {
-    if (!memberIds.includes(viewerId)) {
-      return { field: "who", message: "Back already? Tap I'm home instead." };
-    }
+  // Days already away can't be rewritten: coming home early is I'm home
+  if (trip && isUnderWay(trip, today) && !sameMembers(memberIds, trip.memberIds)) {
+    const message = memberIds.includes(viewerId)
+      ? "Who's going can't change once you've left."
+      : "Back already? Tap I'm home instead.";
+    return { field: "who", message };
   }
   return null;
+}
+
+function sameMembers(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
 }
 
 /** Someone going is already away on one of the days */

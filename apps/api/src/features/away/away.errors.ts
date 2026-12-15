@@ -42,3 +42,17 @@ export const daysOutOfOrder = () =>
     "AWAY_DAYS_OUT_OF_ORDER",
     "The last day away can't be before the first, and time away lasts a year at most.",
   );
+
+export const implausibleToday = () =>
+  new AppError(
+    "bad_request",
+    "INVALID_TODAY",
+    "Your device's date looks wrong. Check its date settings and try again.",
+  );
+
+export const alreadyAway = () =>
+  new AppError(
+    "bad_request",
+    "AWAY_ALREADY_STARTED",
+    "Days already away can't change. Come home early instead.",
+  );

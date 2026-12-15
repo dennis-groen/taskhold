@@ -4,14 +4,15 @@
 import type { Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
-import { couldBeToday } from "../chores/client-today.ts";
-import { implausibleToday } from "../chores/chores.errors.ts";
+import { couldBeToday } from "../../lib/client-today.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import * as awayRepo from "./away.repo.ts";
 import {
+  alreadyAway,
   awayWithoutYou,
   daysOutOfOrder,
+  implausibleToday,
   memberNotInHousehold,
   notOnThisTrip,
   overlaps,
@@ -34,7 +35,19 @@ const MAX_TRIPS = 50;
  * Trips change when chores come due, so a change to one is announced as a change to chores too:
  * every app refetches its chores, older ones included, and sees the held due dates
  */
-const writeAway = householdsService.householdWrites("away", "chores");
+const writeHousehold = householdsService.householdWrites("away", "chores");
+
+/**
+ * A write to time away. Each checks the household's other trips before it writes (no one away
+ * twice, the ceiling), so they take turns per household: householdWrites alone lets housemates'
+ * writes run at once.
+ */
+function writeAway<T>(userId: string, work: (scope: HouseholdScope) => Promise<T>): Promise<T> {
+  return writeHousehold(userId, async (scope) => {
+    await awayRepo.holdTrips(scope.householdId, scope.tx);
+    return work(scope);
+  });
+}
 
 export async function getTrips(userId: string): Promise<Trip[]> {
   const household = await householdsService.getMembershipOf(userId);
@@ -88,16 +101,7 @@ export function updateTrip(userId: string, tripId: string, edit: UpdateTripInput
       lastDay: edit.lastDay ?? current.lastDay,
       memberIds: edit.memberIds ?? current.memberIds,
     };
-    // Days already past can't be rewritten: ending a trip early is endTrip's
-    const today = earliestToday();
-    if (
-      (edit.firstDay && !edit.firstDay.equals(current.firstDay) && before(edit.firstDay, today)) ||
-      (edit.lastDay && before(edit.lastDay, today))
-    ) {
-      throw startsInThePast();
-    }
-    if (before(merged.lastDay, merged.firstDay)) throw daysOutOfOrder();
-    if (merged.firstDay.until(merged.lastDay).days >= MAX_TRIP_DAYS) throw daysOutOfOrder();
+    checkEdit(current, edit, merged);
     await checkTrip(scope, merged);
 
     await awayRepo.updateTrip(ref, { firstDay: merged.firstDay, lastDay: merged.lastDay }, tx);
@@ -177,6 +181,7 @@ export function comeHomeAlone(
     if (!before(current.firstDay, today)) return null;
     const yesterday = today.subtract({ days: 1 });
     const lastDay = before(yesterday, current.lastDay) ? yesterday : current.lastDay;
+    if ((await awayRepo.countTrips(householdId, tx)) >= MAX_TRIPS) throw tripLimitReached();
     const inserted = await awayRepo.insertTrip(
       { id: ownTripId, householdId, firstDay: current.firstDay, lastDay },
       tx,
@@ -230,6 +235,34 @@ export async function deleteTrip(userId: string, tripId: string): Promise<void> 
     if (!trip.memberIds.includes(userId)) throw notOnThisTrip();
     if (await awayRepo.deleteTrip(ref, scope.tx)) scope.changed();
   });
+}
+
+/**
+ * Whether the edit can be made. Days already past can't be rewritten: ending a trip early is
+ * endTrip's, and coming off one comeHomeAlone's.
+ */
+function checkEdit(current: Trip, edit: UpdateTripInput, merged: Trip): void {
+  // Under way: begun before today's UTC date, so in every time zone but the furthest west
+  if (before(current.firstDay, Temporal.Now.plainDateISO("UTC"))) {
+    const sameFirstDay = !edit.firstDay || edit.firstDay.equals(current.firstDay);
+    if (!sameFirstDay || (edit.memberIds && !sameMembers(edit.memberIds, current.memberIds))) {
+      throw alreadyAway();
+    }
+  }
+  const today = earliestToday();
+  const movedFirst = edit.firstDay && !edit.firstDay.equals(current.firstDay);
+  if (
+    (movedFirst && before(merged.firstDay, today)) ||
+    (edit.lastDay && before(edit.lastDay, today))
+  ) {
+    throw startsInThePast();
+  }
+  if (before(merged.lastDay, merged.firstDay)) throw daysOutOfOrder();
+  if (merged.firstDay.until(merged.lastDay).days >= MAX_TRIP_DAYS) throw daysOutOfOrder();
+}
+
+function sameMembers(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
 }
 
 /** The trip, for someone on it */

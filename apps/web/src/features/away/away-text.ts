@@ -61,6 +61,29 @@ export function tripWhen(trip: Days, today: string): string {
 }
 
 /**
+ * What the banner over Chores says, or null when no trip is under way or coming soon: the
+ * viewer's own time away first, since it's the one they can change. `line` has a dot between its
+ * parts, `spoken` a comma, which screen readers don't read out.
+ */
+export function choresBanner(
+  trips: Trip[],
+  household: { members: PersonSummary[]; viewerId: string; today: string; waiting: number },
+): { headline: string; line: string; spoken: string; action: "Change" | "See" } | null {
+  const { members, viewerId, today, waiting } = household;
+  const shown = trips.filter((trip) => shownOnChores(trip, today));
+  const trip = shown.find((each) => each.memberIds.includes(viewerId)) ?? shown[0];
+  if (!trip) return null;
+  const when = tripWhen(trip, today);
+  const chores = waiting === 1 ? "1 chore waits" : `${waiting} chores wait`;
+  return {
+    headline: tripHeadline(trip, members, viewerId, today),
+    line: waiting > 0 ? `${when} · ${chores}` : when,
+    spoken: waiting > 0 ? `${when}, ${chores}` : when,
+    action: trip.memberIds.includes(viewerId) ? "Change" : "See",
+  };
+}
+
+/**
  * What a trip with these people on it does to the household's chores, for the sheet that sets it:
  * "Chores assigned to you wait until you're back. Sam keeps the shared ones going."
  */

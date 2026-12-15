@@ -60,14 +60,14 @@ export function awayCommands(queryClient: QueryClient): AwayCommands {
     comeHomeAlone: (tripId, today, memberId) => {
       if (!find(tripId)?.memberIds.includes(memberId)) return;
       start(
-        awayChanges.leave,
+        awayChanges.comeHomeAlone,
         { tripId, today, memberId, ownTripId: crypto.randomUUID() },
         { message: "Welcome back", detail: "Your chores that waited are due from today." },
       );
     },
     cancel: (tripId) => {
       if (!find(tripId)) return;
-      start(awayChanges.cancel, tripId, { message: "Time away called off" });
+      start(awayChanges.cancel, { tripId }, { message: "Time away called off" });
     },
   };
 }

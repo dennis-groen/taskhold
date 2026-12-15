@@ -1,8 +1,7 @@
 // Daily reminders: one push notification a day, at the time each person picks in their own time
 // zone, listing their chores and to-dos that are due or overdue. Their chores are the ones
 // assigned to them or to nobody; their to-dos are their own, in a household or not. Someone away
-// gets none. Each device
-// subscribes on its own; the time is per person.
+// gets none. Each device subscribes on its own; the time is per person.
 import { transaction } from "../../db/db.ts";
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured, sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";

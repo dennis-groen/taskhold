@@ -78,7 +78,7 @@ export const awayChanges = {
   rejoin,
 
   // Sent twice, the API answers with the trip the first one made
-  leave: defineChange("away", "leave", {
+  comeHomeAlone: defineChange("away", "come-home-alone", {
     idempotent: true,
     ordered: true,
     send: ({ tripId, today, ownTripId }: LeaveTrip) => comeHomeAlone(tripId, today, ownTripId),
@@ -140,14 +140,14 @@ export const awayChanges = {
   cancel: defineChange("away", "cancel", {
     idempotent: true,
     ordered: true,
-    send: (tripId: string) => deleteTrip(tripId),
+    send: ({ tripId }: { tripId: string }) => deleteTrip(tripId),
     target: theTrips,
-    describe: () => "Cancelled time away",
-    apply: (list, tripId) => list.filter((trip) => trip.id !== tripId),
-    failure: "Couldn't cancel your time away. Check your connection and try again.",
+    describe: () => "Called off time away",
+    apply: (list, { tripId }) => list.filter((trip) => trip.id !== tripId),
+    failure: "Couldn't call off your time away. Check your connection and try again.",
     undo: {
       by: set,
-      vars: (tripId, before) => before?.find((trip) => trip.id === tripId) ?? null,
+      vars: ({ tripId }, before) => before?.find((trip) => trip.id === tripId) ?? null,
     },
   }),
 };

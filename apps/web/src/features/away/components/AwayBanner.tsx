@@ -4,7 +4,7 @@ import { CaretRightIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { today as todayOnDevice } from "@/lib/dates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import { shownOnChores, tripHeadline, tripWhen } from "../away-text.ts";
+import { choresBanner } from "../away-text.ts";
 import { useTrips } from "../away.hooks.ts";
 
 /**
@@ -22,17 +22,9 @@ export function AwayBanner({
   /** How many chores are held now */
   waiting: number;
 }) {
-  const today = todayOnDevice();
-  const shown = useTrips().filter((each) => shownOnChores(each, today));
-  // The viewer's own time away first: it's the one they can change
-  const trip = shown.find((each) => each.memberIds.includes(viewerId)) ?? shown[0];
-  if (!trip) return null;
-  const when = tripWhen(trip, today);
-  const headline = tripHeadline(trip, members, viewerId, today);
-  const chores = waiting === 1 ? "1 chore waits" : `${waiting} chores wait`;
-  const line = waiting > 0 ? `${when} · ${chores}` : when;
-  const spoken = waiting > 0 ? `${when}, ${chores}` : when;
-  const action = trip.memberIds.includes(viewerId) ? "Change" : "See";
+  const banner = choresBanner(useTrips(), { members, viewerId, today: todayOnDevice(), waiting });
+  if (!banner) return null;
+  const { headline, line, spoken, action } = banner;
   return (
     <Link
       to="/household/away"

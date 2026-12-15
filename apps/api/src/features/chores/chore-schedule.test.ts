@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canPutOff,
+  heldAgain,
   heldDueOn,
   isDone,
   markDone,
@@ -311,5 +312,25 @@ describe("heldDueOn", () => {
       held: false,
       heldFrom: null,
     });
+  });
+});
+
+describe("heldAgain", () => {
+  // Away from Sat 14 Nov until Sun 22 Nov: the chore is shown due Mon 23 Nov
+  const shown = { dueOn: date("2026-11-23"), heldFrom: date("2026-11-14") };
+
+  it("holds a next date from the first day away until the day home", () => {
+    expect(heldAgain(shown, date("2026-11-16"), date("2026-11-09"))).toBe(true);
+    expect(heldAgain(shown, date("2026-11-23"), date("2026-11-09"))).toBe(false);
+  });
+
+  it("holds an earlier one only once the time away has begun", () => {
+    expect(heldAgain(shown, date("2026-11-12"), date("2026-11-09"))).toBe(false);
+    expect(heldAgain(shown, date("2026-11-12"), date("2026-11-15"))).toBe(true);
+  });
+
+  it("holds nothing for a chore that isn't held", () => {
+    const free = { dueOn: date("2026-11-23"), heldFrom: null };
+    expect(heldAgain(free, date("2026-11-16"), date("2026-11-09"))).toBe(false);
   });
 });

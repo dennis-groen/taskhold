@@ -203,6 +203,21 @@ export function heldDueOn(
   return { dueOn, held, heldFrom };
 }
 
+/**
+ * Whether a held chore's next due date (after marking it done or skipping it on `today`) is held
+ * by the same time away, so it too comes due on the day home the chore is shown on now: a date
+ * from the first day away, or any before it once that day has come, earlier than the day home
+ */
+export function heldAgain(
+  shown: { dueOn: Temporal.PlainDate | null; heldFrom: Temporal.PlainDate | null },
+  next: Temporal.PlainDate,
+  today: Temporal.PlainDate,
+): boolean {
+  const { dueOn: home, heldFrom } = shown;
+  if (!home || !heldFrom || !before(next, home)) return false;
+  return !before(next, heldFrom) || !before(today, heldFrom);
+}
+
 /** The runs of days, in order, when every one of `people` is away */
 function awayTogether(
   people: readonly string[],

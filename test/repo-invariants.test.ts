@@ -352,7 +352,7 @@ describe("repository invariants", () => {
   });
 
   it("keeps offline change max age in sync between API client-today.ts and web offline-cache.ts", () => {
-    const apiSource = readText("apps/api/src/features/chores/client-today.ts");
+    const apiSource = readText("apps/api/src/lib/client-today.ts");
     const webSource = readText("apps/web/src/lib/offline-cache.ts");
 
     const apiDays = Number(apiSource.match(/const DAYS_A_CHANGE_CAN_WAIT = (\d+);/)?.[1]);
@@ -520,8 +520,8 @@ const OFFLINE_CHANGE_KEYS = {
   keys: [
     "away/cancel",
     "away/change",
+    "away/come-home-alone",
     "away/end",
-    "away/leave",
     "away/rejoin",
     "away/set",
     "chores/add",

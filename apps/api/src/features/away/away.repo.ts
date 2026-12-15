@@ -2,7 +2,7 @@
 // a household, so another household's trip reads as missing.
 import { and, asc, count, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 
-import { db, type Executor } from "../../db/db.ts";
+import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { Trip } from "./away.schema.ts";
 import { awayMember, awayTrip } from "./away.table.ts";
@@ -54,6 +54,16 @@ export async function countTrips(householdId: string, executor: Executor = db): 
     .from(awayTrip)
     .where(eq(awayTrip.householdId, householdId));
   return row?.total ?? 0;
+}
+
+/**
+ * Makes the household's writes to time away take turns until the transaction ends: each checks
+ * the other trips before it writes
+ */
+export async function holdTrips(householdId: string, tx: Transaction): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`away:${householdId}`}, 0))`,
+  );
 }
 
 /** Inserts the trip unless its id is taken. True when this call inserted it. */

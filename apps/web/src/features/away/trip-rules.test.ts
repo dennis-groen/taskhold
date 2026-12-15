@@ -36,6 +36,13 @@ describe("whatsWrong", () => {
       field: "who",
       message: "Back already? Tap I'm home instead.",
     });
+    const withSam = { ...ours, memberIds: ["me"] };
+    expect(
+      whatsWrong({ ...withSam, memberIds: ["me", "sam"] }, { ...context, trip: withSam }),
+    ).toEqual({
+      field: "who",
+      message: "Who's going can't change once you've left.",
+    });
     const coming: Trip = { ...ours, firstDay: "2026-12-22", lastDay: "2026-12-24" };
     const notGoing = { ...coming, memberIds: ["sam"] };
     expect(whatsWrong(notGoing, { ...context, trip: coming, trips: [coming] })).toBeNull();

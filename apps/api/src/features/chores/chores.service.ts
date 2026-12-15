@@ -10,7 +10,7 @@ import * as awayService from "../away/away.service.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import { remindsAbout, type DueThing } from "../reminders/reminder-summary.ts";
-import { couldBeToday } from "./client-today.ts";
+import { couldBeToday } from "../../lib/client-today.ts";
 import {
   LAST_DAY,
   heldDueOn,
@@ -21,6 +21,7 @@ import {
   type ChoreSchedule,
   type Trip,
 } from "./chore-schedule.ts";
+import { logger } from "../../lib/logger.ts";
 import * as choresRepo from "./chores.repo.ts";
 import {
   assigneeNotMember,
@@ -323,37 +324,53 @@ export async function settleEndedTrips(
     households.set(trip.householdId, (households.get(trip.householdId) ?? new Set()).add(trip.id));
   }
   let moved = 0;
+  let failed = 0;
   for (const [householdId, endedIds] of households) {
-    moved +=
-      (await upkeepChores(householdId, async ({ tx, changed: announce }) => {
-        const all = await awayService.findTripsOf(householdId);
-        const away = {
-          trips: all.filter((trip) => endedIds.has(trip.id)),
-          memberIds: await householdsService.memberIdsOf(householdId),
-          today: utcToday,
-        };
-        let changed = 0;
-        for (const { id } of await choresRepo.findChores(householdId, tx)) {
-          // Locked like any other write to the chore, so a tap at the same time can't be lost
-          const ref = { householdId, choreId: id };
-          const current = await choresRepo.lockChore(ref, tx);
-          if (!current) continue;
-          const { dueOn } = heldDueOn(
-            { ...scheduleOf(current, null), assigneeId: current.assigneeId },
-            away,
-          );
-          if (!dueOn || !current.dueOn || dueOn.equals(current.dueOn)) continue;
-          await choresRepo.updateChore(ref, { dueOn }, tx);
-          changed += 1;
-        }
-        await awayService.deleteTrips([...endedIds], tx);
-        // Trips went, so time away changed whether or not a chore did
-        announce();
-        return changed;
-      })) ?? 0;
+    // One household's failure is logged, and the others are still settled
+    try {
+      moved += (await settleHousehold(householdId, endedIds, utcToday)) ?? 0;
+    } catch (error) {
+      failed += 1;
+      logger.error({ err: error, householdId }, "Couldn't settle a household's ended trips");
+    }
   }
-  annotate("chores", { settled_trips: ended.length, settled_chores: moved });
+  annotate("chores", { settled_trips: ended.length, settled_chores: moved, settle_failed: failed });
   return { trips: ended.length, chores: moved };
+}
+
+/**
+ * Writes the dates `endedIds` held into the household's chores and deletes those trips. A chore
+ * is written only where the ended trips change its date: worked out with every trip, then with
+ * the ones still to come or under way, which hold it as before.
+ */
+function settleHousehold(
+  householdId: string,
+  endedIds: ReadonlySet<string>,
+  utcToday: Temporal.PlainDate,
+): Promise<number | null> {
+  return upkeepChores(householdId, async ({ tx, changed: announce }) => {
+    const trips = await awayService.findTripsOf(householdId);
+    const memberIds = await householdsService.memberIdsOf(householdId);
+    const withAll = { trips, memberIds, today: utcToday };
+    const withRest = { ...withAll, trips: trips.filter((trip) => !endedIds.has(trip.id)) };
+    let written = 0;
+    for (const { id } of await choresRepo.findChores(householdId, tx)) {
+      // Locked like any other write to the chore, so a tap at the same time can't be lost
+      const ref = { householdId, choreId: id };
+      const current = await choresRepo.lockChore(ref, tx);
+      if (!current) continue;
+      const chore = { ...scheduleOf(current, null), assigneeId: current.assigneeId };
+      const { dueOn } = heldDueOn(chore, withAll);
+      if (!dueOn || !current.dueOn || dueOn.equals(current.dueOn)) continue;
+      if (heldDueOn(chore, withRest).dueOn?.equals(dueOn)) continue;
+      await choresRepo.updateChore(ref, { dueOn }, tx);
+      written += 1;
+    }
+    await awayService.deleteTrips([...endedIds], tx);
+    // Trips went, so time away changed whether or not a chore did
+    announce();
+    return written;
+  });
 }
 
 async function checkChore(

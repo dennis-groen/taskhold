@@ -100,6 +100,38 @@ describe("setting a trip", () => {
   });
 });
 
+describe("housemates at the same moment", () => {
+  it("both put the same person away on the same days: one trip gets in", async () => {
+    const { me, partner } = await couple();
+    for (let start = 1; start <= 5; start++) {
+      const days = { firstDay: inDays(start * 10), lastDay: inDays(start * 10 + 2) };
+      const responses = await Promise.all([
+        me.api.away.$post({ json: { ...days, memberIds: [me.id, partner.id] } }),
+        partner.api.away.$post({ json: { ...days, memberIds: [partner.id] } }),
+      ]);
+      expect(responses.map((response) => response.status).toSorted((a, b) => a - b)).toEqual([
+        201, 409,
+      ]);
+    }
+    expect(await tripsOf(me)).toHaveLength(5);
+  });
+});
+
+describe("how many trips a household keeps", () => {
+  it("stops at 50, though a trip sent again at the ceiling still answers", async () => {
+    const { me } = await couple();
+    const ids = Array.from({ length: 50 }, () => randomUUID());
+    for (const [index, id] of ids.entries()) {
+      await tripOf(me, { id, firstDay: inDays(index * 2 + 1), lastDay: inDays(index * 2 + 1) });
+    }
+    const over = await me.api.away.$post({
+      json: { firstDay: inDays(200), lastDay: inDays(200), memberIds: [me.id] },
+    });
+    expect(await errorCode(over, 409)).toBe("AWAY_LIMIT_REACHED");
+    await tripOf(me, { id: ids[0], firstDay: inDays(1), lastDay: inDays(1) });
+  });
+});
+
 describe("changing a trip", () => {
   it("moves its dates and who's going, for anyone on it", async () => {
     const { me, partner } = await couple();
@@ -140,6 +172,24 @@ describe("changing a trip", () => {
       json: { lastDay: inDays(25) },
     });
     expect(await errorCode(onto, 409)).toBe("AWAY_OVERLAPS");
+  });
+});
+
+describe("a trip under way", () => {
+  it("keeps its first day and who's on it: only the days still to come change", async () => {
+    const { me, partner } = await couple();
+    const trip = await tripOf(me, {
+      firstDay: inDays(-1),
+      lastDay: inDays(10),
+      memberIds: [me.id, partner.id],
+    });
+    const param = { tripId: trip.id };
+    const moved = await me.api.away[":tripId"].$patch({ param, json: { firstDay: inDays(2) } });
+    expect(await errorCode(moved, 400)).toBe("AWAY_ALREADY_STARTED");
+    const without = await me.api.away[":tripId"].$patch({ param, json: { memberIds: [me.id] } });
+    expect(await errorCode(without, 400)).toBe("AWAY_ALREADY_STARTED");
+    const longer = await me.api.away[":tripId"].$patch({ param, json: { lastDay: inDays(12) } });
+    expect((await json(longer, 200)).trip).toMatchObject({ lastDay: inDays(12) });
   });
 });
 
@@ -258,6 +308,16 @@ describe("another household's trips", () => {
       json: { today: inDays(0) },
     });
     expect(await errorCode(ended, 404)).toBe("TRIP_NOT_FOUND");
+    const endedAlone = await outsider.api.away[":tripId"].end.$post({
+      param,
+      json: { today: inDays(0), ownTripId: randomUUID() },
+    });
+    expect(await errorCode(endedAlone, 404)).toBe("TRIP_NOT_FOUND");
+    const rejoined = await outsider.api.away[":tripId"].rejoin.$post({
+      param,
+      json: { ownTripId: randomUUID() },
+    });
+    expect(await errorCode(rejoined, 404)).toBe("TRIP_NOT_FOUND");
     expect((await outsider.api.away[":tripId"].$delete({ param })).status).toBe(204);
     expect(await tripsOf(me)).toHaveLength(1);
   });

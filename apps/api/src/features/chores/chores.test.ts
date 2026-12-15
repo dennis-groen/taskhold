@@ -4,11 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
 import { db } from "../../db/db.ts";
-import { awayMember, awayTrip } from "../away/away.table.ts";
-import { householdMember } from "../households/households.table.ts";
-import { eq } from "drizzle-orm";
-import { couldBeToday } from "./client-today.ts";
-import { settleEndedTrips } from "./chores.service.ts";
+import { couldBeToday } from "../../lib/client-today.ts";
 import type { repeatInputSchema } from "./chores.schema.ts";
 import { chore as choreTable } from "./chores.table.ts";
 import {
@@ -519,33 +515,20 @@ describe("while members are away", () => {
     });
   });
 
-  it("writes the dates a trip held into the chores once it's over everywhere, and forgets it", async () => {
+  it("keeps its own date when an app from before time away renames it", async () => {
     const owner = await signUp("Owner");
     await householdWith(owner);
-    const held = await choreOf(owner, { dueOn: inDays(-5).toString(), assigneeId: owner.id });
-    // Set as if from a week ago: the API won't take a trip starting in the past
-    const [membership] = await db
-      .select({ id: householdMember.id, householdId: householdMember.householdId })
-      .from(householdMember)
-      .where(eq(householdMember.userId, owner.id));
-    if (!membership) throw new Error("No membership");
-    const tripId = randomUUID();
-    await db.insert(awayTrip).values({
-      id: tripId,
-      householdId: membership.householdId,
-      firstDay: inDays(-10),
-      lastDay: inDays(-3),
-    });
-    await db.insert(awayMember).values({ tripId, memberId: membership.id });
-    expect(await choresOf(owner)).toMatchObject([{ id: held.id, dueOn: inDays(-2).toString() }]);
-
-    await settleEndedTrips(utcToday());
-
-    expect(await choresOf(owner)).toMatchObject([
-      { id: held.id, dueOn: inDays(-2).toString(), held: false },
-    ]);
-    expect(await db.select().from(awayTrip).where(eq(awayTrip.id, tripId))).toEqual([]);
-    const [stored] = await db.select().from(choreTable).where(eq(choreTable.id, held.id));
-    expect(stored?.dueOn).toEqual(inDays(-2));
+    const held = await choreOf(owner, { dueOn: inDays(2).toString(), assigneeId: owner.id });
+    const trip = await awayFor(owner, [owner.id], 0, 5);
+    // Such an app sends only what was changed, so the day home it shows isn't saved
+    await json(
+      await owner.api.chores[":choreId"].$patch({
+        param: { choreId: held.id },
+        json: { name: "Hoover" },
+      }),
+      200,
+    );
+    await owner.api.away[":tripId"].$delete({ param: { tripId: trip.id } });
+    expect(await choresOf(owner)).toMatchObject([{ name: "Hoover", dueOn: inDays(2).toString() }]);
   });
 });

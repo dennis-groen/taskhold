@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  choresBanner,
   dayRange,
   homeDay,
   shownOnChores,
@@ -89,5 +90,32 @@ describe("whatWaits", () => {
     expect(whatWaits(["sam"], members, "me")).toBe(
       "Chores assigned to Sam wait until they're back. You and Bo keep the shared ones going.",
     );
+  });
+});
+
+describe("the banner over Chores", () => {
+  const household = { members, viewerId: "me", today, waiting: 3 };
+  const samsTrip = { id: "s", firstDay: "2026-12-14", lastDay: "2026-12-16", memberIds: ["sam"] };
+
+  it("shows the viewer's own time away first, for them to change", () => {
+    expect(choresBanner([samsTrip, christmas], household)).toEqual({
+      headline: "You and Sam are going away",
+      line: "Sun 20 Dec – Sun 3 Jan · 3 chores wait",
+      spoken: "Sun 20 Dec – Sun 3 Jan, 3 chores wait",
+      action: "Change",
+    });
+  });
+
+  it("shows a housemate's to see, and says nothing of chores when none wait", () => {
+    expect(choresBanner([samsTrip], { ...household, waiting: 0 })).toMatchObject({
+      headline: "Sam is away",
+      line: "Back Thu 17 Dec",
+      action: "See",
+    });
+  });
+
+  it("shows nothing while no time away is under way or coming soon", () => {
+    const later = { ...christmas, firstDay: "2027-02-01", lastDay: "2027-02-02" };
+    expect(choresBanner([later], household)).toBeNull();
   });
 });
