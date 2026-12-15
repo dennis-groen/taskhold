@@ -15,6 +15,8 @@ const weekly: Chore = {
   assignee: null,
   lastCompletion: null,
   done: false,
+  held: false,
+  heldFrom: null,
 };
 
 const entry = (completedOn: string, skipped: boolean, createdAt = `${completedOn}T08:00:00Z`) => ({
@@ -26,6 +28,22 @@ const entry = (completedOn: string, skipped: boolean, createdAt = `${completedOn
 });
 
 describe("what can be done to a chore", () => {
+  it("keeps a held chore's next date at the day home while that date would be held too", () => {
+    // Away from Sat 14 Nov until Sun 22 Nov: the chore comes back Mon 23 Nov
+    const held: Chore = { ...weekly, dueOn: "2026-11-23", held: true, heldFrom: "2026-11-14" };
+    expect(choreActions(held, today)).toMatchObject({
+      markDone: { dueOn: "2026-11-23" },
+      skip: { dueOn: "2026-11-30" },
+    });
+    expect(actionToast(held, "markDone", today)?.detail).toBe("Next due Mon 23 Nov");
+    // Once the trip is under way, a date before it would be held as well
+    const later = "2026-11-15";
+    expect(choreActions(held, later).markDone).toEqual({ dueOn: "2026-11-23" });
+    // Before the trip, a date before it isn't
+    const early = { ...held, heldFrom: "2026-11-20" };
+    expect(choreActions(early, today).markDone).toEqual({ dueOn: "2026-11-16" });
+  });
+
   it("offers marking done, skipping and putting off a repeating chore due today", () => {
     expect(choreActions(weekly, today)).toEqual({
       markDone: { dueOn: "2026-11-16" },

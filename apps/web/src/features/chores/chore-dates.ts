@@ -8,6 +8,7 @@ import {
 } from "@taskhold/api/chore-schedule";
 
 import { today } from "@/lib/dates.ts";
+import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Chore, FixedRepeatInput, Repeat, RepeatInput } from "./chores.api.ts";
 
@@ -133,4 +134,30 @@ function kindOf(rule: RepeatInput): "rolling" | "fixed" {
 
 function daysOf(rule: RepeatInput): string {
   return rule.kind === "fixed" ? rule.days.join() : "";
+}
+
+/**
+ * A held chore's line (GLOSSARY.md: Held): whose return it waits for. "Waits until you're back",
+ * "Waits until Sam's back", or for a chore nobody is assigned to, "Waits until you're all back"
+ */
+export function heldUntil(chore: { assignee: PersonSummary | null }, viewerId: string): string {
+  return `Waits until ${whoIsBack(chore, viewerId)}`;
+}
+
+/** "you're back", "Sam's back" or "you're all back": the return a held chore waits for */
+export function whoIsBack(chore: { assignee: PersonSummary | null }, viewerId: string): string {
+  if (!chore.assignee) return "you're all back";
+  if (chore.assignee.id === viewerId) return "you're back";
+  return `${firstName(chore.assignee.name)}'s back`;
+}
+
+/** "tomorrow", "today", or "on Mon 22 Dec": a due label as it reads after a verb */
+export function onDay(label: string): string {
+  const mid = midSentence(label);
+  return mid === label ? `on ${label}` : mid;
+}
+
+/** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */
+export function midSentence(label: string): string {
+  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label;
 }

@@ -104,12 +104,15 @@ export async function findChore(
 export async function lockChore(
   ref: { householdId: string; choreId: string },
   tx: Transaction,
-): Promise<Pick<
-  ChoreRecord,
-  "id" | "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor" | "dueOn"
-> | null> {
+): Promise<
+  | (Pick<
+      ChoreRecord,
+      "id" | "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor" | "dueOn"
+    > & { assigneeId: string | null })
+  | null
+> {
   const rows = await tx
-    .select({ id: chore.id, ...repeatColumns, dueOn: chore.dueOn })
+    .select({ id: chore.id, ...repeatColumns, dueOn: chore.dueOn, assigneeId: chore.assigneeId })
     .from(chore)
     .where(and(eq(chore.id, ref.choreId), eq(chore.householdId, ref.householdId)))
     .for("update");

@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from "react";
 
-import { RepeatIcon } from "@/components/icons.ts";
+import { RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 import { daysBetween, pastDateLabel, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
 
-import { repeatLabel } from "../chore-dates.ts";
+import { heldUntil, midSentence, onDay, repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
@@ -20,6 +20,7 @@ export function ChoreRow({
   today,
   viewerId,
   soon = false,
+  backShown,
   settling = false,
   unsynced = false,
   justDone,
@@ -32,6 +33,8 @@ export function ChoreRow({
   viewerId: string;
   /** Not due yet: the ring is quieter, so today's and late chores stand out */
   soon?: boolean;
+  /** Held, under a heading that already says the day it comes back: the row needn't */
+  backShown?: boolean;
   /** Just ticked or unticked here, and held in place for a moment (lib/settling.ts) */
   settling?: boolean;
   /** Marked done on this phone and still waiting to sync: its tick says so */
@@ -45,7 +48,7 @@ export function ChoreRow({
   const nameId = useId();
   const subId = useId();
   const doneBy = chore.lastCompletion?.completedBy;
-  const sub = choreSubParts(chore, today, viewerId, justDone);
+  const sub = choreSubParts(chore, { today, viewerId, backShown: backShown === true }, justDone);
 
   return (
     <li
@@ -114,8 +117,7 @@ function TickMark({
  */
 function choreSubParts(
   chore: Chore,
-  today: string,
-  viewerId: string,
+  { today, viewerId, backShown }: { today: string; viewerId: string; backShown: boolean },
   justDone: { dueOn: string | null } | undefined,
 ): ReactNode[] {
   if (justDone) {
@@ -131,10 +133,23 @@ function choreSubParts(
   if (chore.done) {
     return [...donePart(chore, today, viewerId), ...repeatPart(chore)];
   }
-  const sub: ReactNode[] = [...duePart(chore, today)];
+  const held = chore.held && heldPart(chore, today, viewerId);
+  const sub: ReactNode[] = held ? (backShown ? [] : [held.shown]) : duePart(chore, today);
   if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
-  return [...sub, ...repeatPart(chore)];
+  const parts = [...sub, ...repeatPart(chore)];
+  // Under a heading with the day it comes back, the row only tells screen readers
+  if (held && backShown) {
+    const [first, ...rest] = parts;
+    return [
+      <span key="held" className="inline-flex items-center gap-1">
+        {held.spoken}
+        {first}
+      </span>,
+      ...rest,
+    ];
+  }
+  return parts;
 }
 
 function donePart(chore: Chore, today: string, viewerId: string): ReactNode[] {
@@ -157,6 +172,37 @@ function duePart(chore: Chore, today: string): ReactNode[] {
       {due}
     </span>,
   ];
+}
+
+/**
+ * Held while people are away (GLOSSARY.md: Held): a suitcase and the day it comes back, and what
+ * screen readers hear in their place, whose return it waits for and that day. The chore's sheet
+ * says it in full.
+ */
+function heldPart(
+  chore: Chore,
+  today: string,
+  viewerId: string,
+): { shown: ReactNode; spoken: ReactNode } {
+  const back = chore.dueOn ? (rowDueLabel(chore.dueOn, today) ?? "Today") : null;
+  const spoken = (
+    <span key="spoken" className="sr-only">
+      {heldUntil(chore, viewerId)}
+      {back && `, due ${onDay(back)}`}:
+    </span>
+  );
+  const shown = (
+    <span key="held" className="inline-flex items-center gap-1 tabular-nums">
+      <SuitcaseRollingIcon
+        aria-hidden
+        weight="bold"
+        className="size-[15px] shrink-0 text-area-fg"
+      />
+      {spoken}
+      <span aria-hidden>{back ? `Back ${midSentence(back)}` : "Waiting"}</span>
+    </span>
+  );
+  return { shown, spoken };
 }
 
 function repeatPart(chore: Chore): ReactNode[] {
@@ -190,9 +236,4 @@ function SubLine({ id, parts }: { id: string; parts: ReactNode[] }) {
       )}
     </span>
   );
-}
-
-/** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */
-function midSentence(label: string): string {
-  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label;
 }

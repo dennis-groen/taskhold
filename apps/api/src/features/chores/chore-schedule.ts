@@ -147,3 +147,114 @@ function later(a: Temporal.PlainDate | null, b: Temporal.PlainDate): Temporal.Pl
 function addRepeat(date: Temporal.PlainDate, { every, unit }: RollingRule): Temporal.PlainDate {
   return date.add(unit === "week" ? { weeks: every } : { days: every });
 }
+
+/**
+ * A stretch of days, first to last, when the members on it are away (GLOSSARY.md: Away). Days are
+ * the household's plain dates, like due dates.
+ */
+export type Trip = {
+  firstDay: Temporal.PlainDate;
+  lastDay: Temporal.PlainDate;
+  memberIds: readonly string[];
+};
+
+/** What holding needs to know about a chore */
+export type HeldChore = Pick<ChoreSchedule, "repeat" | "dueOn"> & { assigneeId: string | null };
+
+export type Held = {
+  /** The day the chore actually comes due: its own due date, unless it's held */
+  dueOn: Temporal.PlainDate | null;
+  /** Whether a trip that hasn't ended yet holds it */
+  held: boolean;
+  /**
+   * While it's held: the first day of the time away that holds it. A due date from then until
+   * `dueOn` would be held too, as would any before it once that day has come.
+   */
+  heldFrom: Temporal.PlainDate | null;
+};
+
+/**
+ * When the chore comes due, given the household's trips (docs/adr/0007). It waits for the people
+ * it's for: its assignee, or, for a chore assigned to nobody (or to someone who has left), every
+ * member. While they're all away it's held, and a chore due by their last day away (overdue ones
+ * included, once the trip has started) comes back due on their first day home, a fixed one on its
+ * first fixed day from then. The stored due date stays as the repeat rule set it.
+ */
+export function heldDueOn(
+  chore: HeldChore,
+  household: { trips: readonly Trip[]; memberIds: readonly string[]; today: Temporal.PlainDate },
+): Held {
+  const { trips, memberIds, today } = household;
+  const people =
+    chore.assigneeId && memberIds.includes(chore.assigneeId) ? [chore.assigneeId] : memberIds;
+  let dueOn = chore.dueOn;
+  let held = false;
+  let heldFrom: Temporal.PlainDate | null = null;
+  if (!dueOn || people.length === 0) return { dueOn, held, heldFrom };
+
+  for (const away of awayTogether(people, trips)) {
+    const inIt = before(dueOn, away.lastDay, true) && !before(dueOn, away.firstDay);
+    const overdueWhenLeft = before(dueOn, away.firstDay) && !before(today, away.firstDay);
+    if (!inIt && !overdueWhenLeft) continue;
+    dueOn = comeBack(chore.repeat, away.lastDay);
+    held = !before(away.lastDay, today);
+    heldFrom = held ? away.firstDay : null;
+  }
+  return { dueOn, held, heldFrom };
+}
+
+/**
+ * Whether a held chore's next due date (after marking it done or skipping it on `today`) is held
+ * by the same time away, so it too comes due on the day home the chore is shown on now: a date
+ * from the first day away, or any before it once that day has come, earlier than the day home
+ */
+export function heldAgain(
+  shown: { dueOn: Temporal.PlainDate | null; heldFrom: Temporal.PlainDate | null },
+  next: Temporal.PlainDate,
+  today: Temporal.PlainDate,
+): boolean {
+  const { dueOn: home, heldFrom } = shown;
+  if (!home || !heldFrom || !before(next, home)) return false;
+  return !before(next, heldFrom) || !before(today, heldFrom);
+}
+
+/** The runs of days, in order, when every one of `people` is away */
+function awayTogether(
+  people: readonly string[],
+  trips: readonly Trip[],
+): { firstDay: Temporal.PlainDate; lastDay: Temporal.PlainDate }[] {
+  const daysAway = people.map((person) => {
+    const days = new Set<string>();
+    for (const trip of trips) {
+      if (!trip.memberIds.includes(person)) continue;
+      for (let day = trip.firstDay; before(day, trip.lastDay, true); day = day.add({ days: 1 })) {
+        days.add(day.toString());
+      }
+    }
+    return days;
+  });
+  const [first = new Set<string>(), ...rest] = daysAway;
+  const together = [...first]
+    .filter((day) => rest.every((days) => days.has(day)))
+    .map((day) => Temporal.PlainDate.from(day))
+    .toSorted((a, b) => Temporal.PlainDate.compare(a, b));
+
+  const runs: { firstDay: Temporal.PlainDate; lastDay: Temporal.PlainDate }[] = [];
+  for (const day of together) {
+    const run = runs.at(-1);
+    if (run && run.lastDay.add({ days: 1 }).equals(day)) run.lastDay = day;
+    else runs.push({ firstDay: day, lastDay: day });
+  }
+  return runs;
+}
+
+/** The day a held chore comes due once they're home: the day after `lastDay`, or a fixed day */
+function comeBack(repeat: RepeatRule | null, lastDay: Temporal.PlainDate): Temporal.PlainDate {
+  return repeat?.kind === "fixed" ? nextFixedDay(repeat, lastDay) : lastDay.add({ days: 1 });
+}
+
+/** Whether `a` is before `b` (or the same day, with `orSame`) */
+function before(a: Temporal.PlainDate, b: Temporal.PlainDate, orSame = false): boolean {
+  const order = Temporal.PlainDate.compare(a, b);
+  return orSame ? order <= 0 : order < 0;
+}

@@ -3,6 +3,14 @@
 // there as type errors until the app handles it.
 
 /** The parts of the app a change can be in, which apps refetch as a whole */
-export const TOPICS = ["shopping", "chores", "todos", "house-info", "meals", "household"] as const;
+export const TOPICS = [
+  "shopping",
+  "chores",
+  "todos",
+  "house-info",
+  "meals",
+  "away",
+  "household",
+] as const;
 
 export type Topic = (typeof TOPICS)[number];

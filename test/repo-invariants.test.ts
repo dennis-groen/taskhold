@@ -210,7 +210,7 @@ describe("repository invariants", () => {
 
   it("covers every householdWrites topic in .oxlintrc.json's household-service override", () => {
     const source = readText("apps/api/src/features/households/households.service.ts");
-    const match = source.match(/export function householdWrites\(topic: ([^)]+)\)/);
+    const match = source.match(/export function householdWrites\(\s*topic: ([^,)]+)/);
     expect(match, "householdWrites signature not found in households.service.ts").not.toBeNull();
     const topics = [...(match?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
     expect(topics.length).toBeGreaterThan(0);
@@ -352,7 +352,7 @@ describe("repository invariants", () => {
   });
 
   it("keeps offline change max age in sync between API client-today.ts and web offline-cache.ts", () => {
-    const apiSource = readText("apps/api/src/features/chores/client-today.ts");
+    const apiSource = readText("apps/api/src/lib/client-today.ts");
     const webSource = readText("apps/web/src/lib/offline-cache.ts");
 
     const apiDays = Number(apiSource.match(/const DAYS_A_CHANGE_CAN_WAIT = (\d+);/)?.[1]);
@@ -518,6 +518,12 @@ function frontendStateEntryProblems(
 const OFFLINE_CHANGE_KEYS = {
   version: "2",
   keys: [
+    "away/cancel",
+    "away/change",
+    "away/come-home-alone",
+    "away/end",
+    "away/rejoin",
+    "away/set",
     "chores/add",
     "chores/clear-done",
     "chores/complete",

@@ -8,6 +8,7 @@ import { houseInfoChanges } from "./features/house-info/house-info.changes.ts";
 import { mealChanges } from "./features/meals/meals.changes.ts";
 import { shoppingChanges } from "./features/shopping/shopping.changes.ts";
 import { todoChanges } from "./features/todos/todos.changes.ts";
+import { awayChanges } from "./features/away/away.changes.ts";
 import { registerAllChanges } from "./lib/offline-changes.ts";
 import { routeTree } from "./routeTree.gen";
 
@@ -30,6 +31,7 @@ registerAllChanges(queryClient, {
   todos: todoChanges,
   "house-info": houseInfoChanges,
   meals: mealChanges,
+  away: awayChanges,
 });
 
 // React Query assumes it's online until the browser says otherwise. Opening the app without a

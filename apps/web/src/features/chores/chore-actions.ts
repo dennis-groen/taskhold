@@ -1,7 +1,7 @@
 // What a person can do to a chore right now, what each would do, and what the toast says after.
 // The schedule rules themselves come from the API (@taskhold/api/chore-schedule); this module is
 // the one place the web app asks them, so the sheet, the page, the hooks and the changes agree.
-import { canPutOff, markDone, skip } from "@taskhold/api/chore-schedule";
+import { canPutOff, heldAgain, markDone, skip } from "@taskhold/api/chore-schedule";
 
 import { rowDueLabel, shortDate } from "@/lib/dates.ts";
 
@@ -30,10 +30,24 @@ export function choreActions(chore: Chore, today: string): ChoreActions {
   const done = markDone(schedule, day);
   const skipped = skip(schedule, day);
   return {
-    markDone: done.kind === "done" ? { dueOn: done.dueOn?.toString() ?? null } : null,
-    skip: skipped.kind === "moved" ? { dueOn: skipped.dueOn.toString() } : null,
+    markDone:
+      done.kind === "done"
+        ? { dueOn: done.dueOn ? heldTill(chore, done.dueOn.toString(), today) : null }
+        : null,
+    skip:
+      skipped.kind === "moved" ? { dueOn: heldTill(chore, skipped.dueOn.toString(), today) } : null,
     putOff: canPutOff(schedule, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
   };
+}
+
+/** `dueOn`, or the held chore's day home when the time away would hold that date too */
+function heldTill(chore: Chore, dueOn: string, today: string): string {
+  const shown = {
+    dueOn: chore.dueOn ? Temporal.PlainDate.from(chore.dueOn) : null,
+    heldFrom: chore.held && chore.heldFrom ? Temporal.PlainDate.from(chore.heldFrom) : null,
+  };
+  const again = heldAgain(shown, Temporal.PlainDate.from(dueOn), Temporal.PlainDate.from(today));
+  return again && chore.dueOn ? chore.dueOn : dueOn;
 }
 
 /** What the toast after `action` on `chore` says, or null when the action changes nothing */

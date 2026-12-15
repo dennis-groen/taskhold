@@ -26,6 +26,7 @@ export const AREAS = [
   "todos",
   "house-info",
   "meals",
+  "away",
 ] as const satisfies readonly Topic[];
 
 export type Area = (typeof AREAS)[number];
@@ -266,6 +267,7 @@ const AREA_NAMES: Record<Area, string> = {
   todos: "To-dos",
   "house-info": "House info",
   meals: "Meals",
+  away: "Time away",
 };
 
 function isArea(value: unknown): value is Area {

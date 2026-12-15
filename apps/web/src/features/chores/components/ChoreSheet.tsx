@@ -8,7 +8,7 @@ import {
   SheetContent,
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
-import { BroomIcon, CheckIcon, PencilSimpleIcon } from "@/components/icons.ts";
+import { BroomIcon, CheckIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -19,7 +19,7 @@ import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import { canUndoNewest, choreActions } from "../chore-actions.ts";
-import { repeatLabel } from "../chore-dates.ts";
+import { heldUntil, repeatLabel, whoIsBack } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
@@ -188,6 +188,16 @@ function ReadView({
         When it's due, who it's for, and who did it lately.
       </DrawerDescription>
       <ChoreFacts chore={chore} viewerId={viewer.id} today={today} />
+      {chore.held && !chore.done && chore.dueOn && (
+        <p className="mt-2 flex items-start gap-2.5 rounded-xl bg-area-tint px-3.5 py-3 text-[0.9375rem] text-pretty">
+          <SuitcaseRollingIcon
+            aria-hidden
+            weight="duotone"
+            className="mt-0.5 size-5 shrink-0 text-area-fg"
+          />
+          <span>{heldUntil(chore, viewer.id)}. Anyone at home can still do it.</span>
+        </p>
+      )}
       <ChoreActionButtons
         chore={chore}
         viewer={viewer}
@@ -284,6 +294,10 @@ function ChoreActionButtons({
           {marking.dueOn && (
             <span className="text-[0.8125rem] font-medium opacity-80">
               Next due {shortDate(marking.dueOn)}
+              {/* Done now, it still waits for the same return */}
+              {chore.held &&
+                marking.dueOn === chore.dueOn &&
+                `, when ${whoIsBack(chore, viewer.id)}`}
             </span>
           )}
         </Button>
@@ -389,7 +403,14 @@ function ChoreHistory({
                   </span>
                 </span>
                 {undoable && (
-                  <Button variant="secondary" size="sm" onClick={onUndo}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    // A little more than sm's 44px: the row can sit on a fraction of a pixel, which
+                    // costs the hit area its edge (pnpm screenshots --tap-targets)
+                    className="after:-inset-y-2"
+                    onClick={onUndo}
+                  >
                     Undo
                   </Button>
                 )}

@@ -74,14 +74,22 @@ export type HouseholdScope = {
   changed: () => void;
 };
 
+/** The topics household writes announce. householdWrites spells them out too: a repo invariant reads them there. */
+type WriteTopic = "chores" | "shopping" | "house-info" | "meals" | "away";
+
 /**
  * Writes for a feature whose data belongs to a household and lives under `topic`. Each write runs
  * `work` in one transaction, for a member only: the household is held so nobody leaves or is
  * removed until it commits, and a member who left just before gets notInHousehold. If the work
  * called `changed()`, everyone in the household hears about `topic` when it commits; never when it
- * rolls back. Read results back on `scope.tx` too, so they see the write.
+ * rolls back. Read results back on `scope.tx` too, so they see the write. `also` are topics the
+ * same writes change too: time away changes when chores come due, so its writes are announced as
+ * changes to chores as well.
  */
-export function householdWrites(topic: "chores" | "shopping" | "house-info" | "meals") {
+export function householdWrites(
+  topic: "chores" | "shopping" | "house-info" | "meals" | "away",
+  ...also: WriteTopic[]
+) {
   return async function write<T>(
     userId: string,
     work: (scope: HouseholdScope) => Promise<T>,
@@ -98,7 +106,39 @@ export function householdWrites(topic: "chores" | "shopping" | "house-info" | "m
         },
       });
       // Delivered by Postgres only if the transaction commits
-      if (changed) await announce({ householdId: membership.id, topic }, tx);
+      if (changed) {
+        for (const each of [topic, ...also]) {
+          await announce({ householdId: membership.id, topic: each }, tx);
+        }
+      }
+      return result;
+    });
+  };
+}
+
+/**
+ * Like householdWrites, for work the server does on its own (no member asked for it): `work` runs
+ * in one transaction with the household held, and everyone hears about `topic` if it called
+ * `changed()`. A household that's gone answers null without running it.
+ */
+export function householdUpkeep(topic: WriteTopic, ...also: WriteTopic[]) {
+  return async function write<T>(
+    householdId: string,
+    work: (scope: Omit<HouseholdScope, "role">) => Promise<T>,
+  ): Promise<T | null> {
+    return transaction(async (tx) => {
+      if (!(await householdsRepo.shareHousehold(householdId, tx))) return null;
+      let changed = false;
+      const result = await work({
+        householdId,
+        tx,
+        changed: () => {
+          changed = true;
+        },
+      });
+      if (changed) {
+        for (const each of [topic, ...also]) await announce({ householdId, topic: each }, tx);
+      }
       return result;
     });
   };

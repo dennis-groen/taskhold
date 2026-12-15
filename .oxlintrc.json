@@ -235,6 +235,7 @@
       // way around it. An override replaces the rule's options rather than adding to them, hence
       // the repeats.
       "files": [
+        "apps/api/src/features/away/away.service.ts",
         "apps/api/src/features/chores/chores.service.ts",
         "apps/api/src/features/house-info/house-info.service.ts",
         "apps/api/src/features/meals/meals.service.ts",
@@ -610,6 +611,7 @@
       // so every write goes through a change in the feature's *.changes.ts
       "files": [
         "apps/web/src/features/shopping/components/*.tsx",
+        "apps/web/src/features/away/components/*.tsx",
         "apps/web/src/features/chores/components/*.tsx",
         "apps/web/src/features/todos/components/*.tsx",
         "apps/web/src/features/house-info/components/*.tsx",
