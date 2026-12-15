@@ -403,7 +403,14 @@ function ChoreHistory({
                   </span>
                 </span>
                 {undoable && (
-                  <Button variant="secondary" size="sm" onClick={onUndo}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    // A little more than sm's 44px: the row can sit on a fraction of a pixel, which
+                    // costs the hit area its edge (pnpm screenshots --tap-targets)
+                    className="after:-inset-y-2"
+                    onClick={onUndo}
+                  >
                     Undo
                   </Button>
                 )}
