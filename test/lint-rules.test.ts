@@ -87,6 +87,21 @@ const PROBES: Probe[] = [
     line: `import { announce } from "../live/live-changes.ts";`,
     expect: "Call scope.changed() inside householdWrites; it announces on commit.",
   },
+  {
+    file: `${API}/features/chores/shown-chores.ts`,
+    line: `import { eq } from "drizzle-orm";`,
+    expect: "Build queries in the chores repo.",
+  },
+  {
+    file: `${API}/features/chores/shown-chores.ts`,
+    line: `import { db } from "../../db/db.ts";`,
+    expect: "Reads run on the executor the caller passes.",
+  },
+  {
+    file: `${API}/features/chores/shown-chores.ts`,
+    line: `import { announce } from "../live/live-changes.ts";`,
+    expect: "Reading chores changes nothing to announce.",
+  },
 
   // API repos, tables and schemas, feature infrastructure, shared code
   {

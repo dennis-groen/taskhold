@@ -278,6 +278,47 @@
       }
     },
     {
+      // Part of the chores service: reads chores the way the API sends them, held by time away
+      // (docs/adr/0007), through the chores repo on the executor its caller passes. It only reads,
+      // so it can't open a transaction or announce a change.
+      "files": ["apps/api/src/features/chores/shown-chores.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["drizzle-orm", "drizzle-orm/*"],
+                "message": "Build queries in the chores repo."
+              },
+              {
+                "regex": "\\.table(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Build queries in the chores repo."
+              },
+              {
+                "regex": "/db/db(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Reads run on the executor the caller passes."
+              },
+              {
+                "regex": "/live/live-changes(\\.ts)?$",
+                "message": "Reading chores changes nothing to announce."
+              },
+              {
+                "regex": "\\.(routes|middleware)(\\.ts)?$",
+                "message": "Services can't depend on the HTTP layer."
+              },
+              {
+                "regex": "^\\.\\./[^/]+/[^/]+\\.(repo|routes)(\\.ts)?$",
+                "message": "Call the other feature's service, never its repo or routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/api/src/features/**/*.repo.ts"],
       "rules": {
         "no-restricted-imports": [
