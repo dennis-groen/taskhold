@@ -11,6 +11,8 @@ How tests are chosen, structured and reviewed in `taskhold`. [docs/development.m
 | **Browser Mode**    | `apps/web/src/**/*.browser.test.tsx`                                    | Headless Chromium (Vitest)        | Thin DOM-only wiring that Node can't reproduce: focus/blur order, ARIA links (`aria-describedby`, `aria-invalid`), keyboard shortcuts, `visualViewport`, or computed layout             |
 | **End-to-end**      | `e2e/`                                                                  | Built Docker image + Playwright   | Packaging, CSP, service worker installation, and live updates across the real built app                                                                                                 |
 
+A rule that must hold for every input, not only the cases someone thought of (dates, repeat rules, time away), gets [fast-check](https://fast-check.dev) properties beside its examples, as `chore-schedule.properties.test.ts` does, with a fixed seed so a failure is the same everywhere. `pnpm mutation` then shows which changes to the rule no test notices.
+
 When a hook or component decides _when_ or _what_ happens (timers, guards, state carried across events), keep the decision in a plain `.ts` module tested in Node ([CODING_STANDARDS.md](../CODING_STANDARDS.md#decisions-live-in-plain-modules)). Reach for `*.browser.test.tsx` only when the thing that could break is the browser itself — never to compensate for business logic left inside a component.
 
 ## Mock at system boundaries only

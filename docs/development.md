@@ -38,6 +38,8 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
   - The tests cover who can see and change what: other households and other people get 404s, the owner-only actions, and the invite-guess limit. They also cover the chore due-date and undo rules, retries with client-chosen ids, and moving a to-do to chores.
 - **Web** (`apps/web/src/**/*.test.ts`): unit tests for the date helpers, offline changes and the copy kept on the device (`lib/`), each feature's changes (`features/*/*.changes.test.ts`), and shopping's quick-add parsing, categories, sorting and buy-again ranking. The date helpers run twice, on native Temporal and on `temporal-polyfill`, because browsers without Temporal use the polyfill.
 - **Web browser mode** (`apps/web/src/**/*.browser.test.tsx`): `pnpm test:browser` runs targeted Vitest Browser Mode tests in headless Chromium for DOM-only wiring (focus, ARIA attributes, keyboard events) that Node unit tests can't exercise. See [docs/TESTING_STANDARDS.md](TESTING_STANDARDS.md) for what belongs here.
+- **Contract** (`apps/api/src/app.contract.test.ts`, `apps/web/src/offline-changes.contract.test.ts`): what older apps and changes waiting on phones rely on, kept in `contract/`. The web test sends every offline change's example variables through its real `send` and records the requests in `contract/offline-changes.json`; the API test writes every route's request schemas and the response shapes to `contract/api.json`, replays every recorded request (this branch's and main's) against the API, and fails on a change that would break an older app (`lib/contract.ts`) unless `contract/accepted-breaks.json` lists it with a reason and a test. Main's copies come from git: `CONTRACT_BASE`, else the merge base with `origin/main`. `pnpm contract:update` rewrites both files.
+- **Properties and mutants** (`chore-schedule.properties.test.ts`): the chore schedule and away-hold rules as [fast-check](https://fast-check.dev) properties, 1,000 made-up cases each from a fixed seed (`FC_RUNS=100000 pnpm test chore-schedule` for more). `pnpm mutation` runs [Stryker](https://stryker-mutator.io) over those rules with only their own tests (`apps/api/vitest.mutation.config.ts`, `stryker.config.json`) and fails under 98%; the four mutants left alive change nothing a test could see.
 - Vitest is installed once, at the workspace root.
 - **Browser** (`e2e/`, [Playwright](https://playwright.dev)): one smoke test of the production build in a phone-sized Chromium. It starts a demo, has a housemate tick an item and waits for the change to arrive over live updates, checks the service worker installs, and fails on any console error, so a Content Security Policy violation or a broken bundle shows up before the deploy. It runs against the Docker image rather than the dev server: `pnpm test:e2e` builds the image, starts it on port 3100 on a fresh `taskhold_e2e` database in the Docker Postgres (`e2e/serve-image.sh`), and stops it afterwards. Postgres must be running (`pnpm db:up`), and Playwright's browser installed once (`pnpm exec playwright install chromium`). Set `E2E_BASE_URL` to test an app that's already running instead.
 - **Screenshots** (`e2e/screenshots.ts`): `pnpm screenshots` saves every page of a demo household, as a Pixel 7 shows it, in light and dark. It takes about 20 seconds, with no Docker build: it builds the web app into a temp folder, starts the API from source on a free port to serve that build, with a fresh `taskhold_screenshots_<port>` database, and removes both afterwards. So it runs next to `pnpm dev`, and two runs don't collide. Pass paths to take only those (`pnpm screenshots /household/info`) and `--out <folder>` to choose where they go. Each image is as tall as the page, with fixed bars at its foot, and the demo's banner is hidden so the screens look as they do in a real household. It captures pages, not open sheets or other states a tap leads to.
@@ -47,7 +49,7 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`, in four jobs side by side. None waits on another, so a run takes as long as the slowest, the image job (about 75 seconds):
 
 - **Format, lint, typecheck, build:** `pnpm check`, then `pnpm db:generate` must produce no new files in `apps/api/drizzle`, so a `*.table.ts` change can't reach production without its migration. When a pull request changes a workflow, actionlint checks the workflows too. There's no `pnpm build` here: the image job builds the app exactly as production does.
-- **Tests:** `pnpm test:ci` (the repo invariants, then both apps' tests, failing if a package runs none) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test`.
+- **Tests:** `pnpm test:ci` (the repo invariants, then both apps' tests, failing if a package runs none) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test` and `CONTRACT_BASE=HEAD^1`, the commit before the merge, for the contract test.
 - **Browser tests and focus rings:** the Vitest Browser Mode tests (`test:browser:ci`), then `pnpm screenshots --focus-rings`.
 - **Docker image and browser test:** `docker build`, so a mistake in the `Dockerfile`'s copy list or `pnpm deploy` shows up before the merge rather than in Coolify. Then it starts the image on an empty Postgres 18 as production runs it, and runs the Playwright E2E test against it. On `main` it hands the image to the publish job, which pushes it to GHCR, where Coolify pulls it (`Dockerfile.prebuilt`). A failed run uploads the Playwright trace and prints the server's logs.
 
@@ -57,26 +59,28 @@ On a push to `main`, a fifth job deploys once all four pass (see [Deploying](ope
 
 ## Scripts
 
-| Command               | What it does                                           |
-| --------------------- | ------------------------------------------------------ |
-| `pnpm dev`            | Start both apps in watch mode                          |
-| `pnpm dev:api`        | Start only the API                                     |
-| `pnpm dev:web`        | Start only the frontend                                |
-| `pnpm build`          | Build all apps                                         |
-| `pnpm typecheck`      | Typecheck all apps, tests included                     |
-| `pnpm test`           | Run all tests (needs Postgres: `pnpm db:up`)           |
-| `pnpm test:web`       | Run only web tests (fast, no Postgres needed)          |
-| `pnpm test:browser`   | Run web DOM-only tests in headless Chromium            |
-| `pnpm test:api`       | Run only API tests (needs Postgres: `pnpm db:up`)      |
-| `pnpm test <feature>` | Run one feature's tests, e.g. `pnpm test chores`       |
-| `pnpm test:e2e`       | Build and start the Docker image, test it in a browser |
-| `pnpm screenshots`    | Phone screenshots of the demo, light and dark          |
-| `pnpm lint`           | Lint everything with oxlint                            |
-| `pnpm format`         | Format everything with oxfmt                           |
-| `pnpm check`          | Format check, lint, typecheck, repo invariants, `knip` |
-| `pnpm db:up`          | Start Postgres (Docker) and wait until healthy         |
-| `pnpm db:down`        | Stop Postgres (data is kept in a Docker volume)        |
-| `pnpm db:generate`    | Generate a migration from the Drizzle schema           |
-| `pnpm db:migrate`     | Apply pending migrations                               |
-| `pnpm db:studio`      | Open Drizzle Studio                                    |
-| `pnpm auth:generate`  | Regenerate the Better Auth Drizzle schema              |
+| Command                | What it does                                                    |
+| ---------------------- | --------------------------------------------------------------- |
+| `pnpm dev`             | Start both apps in watch mode                                   |
+| `pnpm dev:api`         | Start only the API                                              |
+| `pnpm dev:web`         | Start only the frontend                                         |
+| `pnpm build`           | Build all apps                                                  |
+| `pnpm typecheck`       | Typecheck all apps, tests included                              |
+| `pnpm test`            | Run all tests (needs Postgres: `pnpm db:up`)                    |
+| `pnpm test:web`        | Run only web tests (fast, no Postgres needed)                   |
+| `pnpm test:browser`    | Run web DOM-only tests in headless Chromium                     |
+| `pnpm test:api`        | Run only API tests (needs Postgres: `pnpm db:up`)               |
+| `pnpm test <feature>`  | Run one feature's tests, e.g. `pnpm test chores`                |
+| `pnpm test:e2e`        | Build and start the Docker image, test it in a browser          |
+| `pnpm screenshots`     | Phone screenshots of the demo, light and dark                   |
+| `pnpm contract:update` | Rewrite `contract/api.json` and `contract/offline-changes.json` |
+| `pnpm mutation`        | Mutation-test the chore schedule rules (Stryker)                |
+| `pnpm lint`            | Lint everything with oxlint                                     |
+| `pnpm format`          | Format everything with oxfmt                                    |
+| `pnpm check`           | Format check, lint, typecheck, repo invariants, `knip`          |
+| `pnpm db:up`           | Start Postgres (Docker) and wait until healthy                  |
+| `pnpm db:down`         | Stop Postgres (data is kept in a Docker volume)                 |
+| `pnpm db:generate`     | Generate a migration from the Drizzle schema                    |
+| `pnpm db:migrate`      | Apply pending migrations                                        |
+| `pnpm db:studio`       | Open Drizzle Studio                                             |
+| `pnpm auth:generate`   | Regenerate the Better Auth Drizzle schema                       |

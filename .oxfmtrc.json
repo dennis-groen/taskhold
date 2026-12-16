@@ -1,4 +1,10 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["pnpm-lock.yaml", "**/routeTree.gen.ts", "apps/api/drizzle/**"]
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "**/routeTree.gen.ts",
+    "apps/api/drizzle/**",
+    "contract/api.json",
+    "contract/offline-changes.json"
+  ]
 }

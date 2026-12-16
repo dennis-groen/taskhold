@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.mutation.config.ts"
+  },
+  "mutate": ["src/features/chores/chore-schedule.ts", "src/features/chores/shown-chores.ts:99-151"],
+  "coverageAnalysis": "perTest",
+  "reporters": ["clear-text", "progress"],
+  "thresholds": {
+    "high": 99,
+    "low": 98,
+    "break": 98
+  },
+  "tempDirName": "../../.data/stryker-tmp",
+  "cleanTempDir": "always",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "tsconfigFile": "tsconfig.stryker-none.json"
+}
