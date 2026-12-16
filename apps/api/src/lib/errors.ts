@@ -26,3 +26,15 @@ export class AppError extends Error {
     this.code = code;
   }
 }
+
+/**
+ * Whether error monitoring should report a thrown value. An `AppError` is an answer the client
+ * can act on (signed out, not found, reminders not set up), never a bug; anything else is
+ * reported unless it carries a 3xx or 4xx `status`, as Hono's `HTTPException` does.
+ */
+export function shouldReportError(error: unknown): boolean {
+  if (error instanceof AppError) return false;
+  const status =
+    typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
+  return !(typeof status === "number" && status >= 300 && status < 500);
+}
