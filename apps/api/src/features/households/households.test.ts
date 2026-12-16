@@ -1,10 +1,31 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, describe, expect, it } from "vitest";
 
-import { anonymous, errorCode, householdWith, json, signUp } from "../../../test/harness.ts";
-import { stopFeed } from "../live/live-changes.ts";
-import { householdWrites } from "./households.service.ts";
+import {
+  anonymous,
+  errorCode,
+  householdWith,
+  json,
+  signUp,
+  type TestUser,
+} from "../../../test/harness.ts";
+import { stopFeed, watch, type LiveChange } from "../live/live-changes.ts";
+import { householdUpkeep, householdWrites } from "./households.service.ts";
 
 afterAll(() => stopFeed());
+
+/** Collects every change announced from now on, until `stop` */
+async function listen() {
+  const heard: LiveChange[] = [];
+  const stop = await watch((event) => {
+    if (event.type === "change") heard.push(event.change);
+  });
+  return { heard, stop };
+}
+
+/** Gives an announcement a moment to arrive */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 describe("creating and joining", () => {
   it("makes the creator the owner, and anyone with the code a member", async () => {
@@ -311,5 +332,129 @@ describe("household writes", () => {
     await expect(write(member.id, async () => {})).rejects.toMatchObject({
       code: "NOT_IN_HOUSEHOLD",
     });
+  });
+});
+
+describe("leaving, in every way out", () => {
+  const waysOut: [string, (owner: TestUser, member: TestUser) => Promise<void>][] = [
+    [
+      "leaving",
+      async (_owner, member) => {
+        await json(await member.api.households.current.leave.$post(), 200);
+      },
+    ],
+    [
+      "being removed by the owner",
+      async (owner, member) => {
+        const removed = await owner.api.households.current.members[":userId"].$delete({
+          param: { userId: member.id },
+        });
+        await json(removed, 200);
+      },
+    ],
+    [
+      "deleting the account",
+      async (_owner, member) => {
+        expect((await member.api.viewer.$delete()).status).toBe(204);
+      },
+    ],
+  ];
+
+  it.each(waysOut)(
+    "%s stops the old invite code and tells the rest in House info",
+    async (_way, goOut) => {
+      const owner = await signUp("Ana");
+      const member = await signUp("Sam");
+      const { inviteCode: oldCode } = await householdWith(owner, member);
+
+      await goOut(owner, member);
+
+      const { household } = await json(await owner.api.households.current.$get(), 200);
+      expect(household.members.map((person) => person.id)).toEqual([owner.id]);
+      expect(household.inviteCode).not.toBe(oldCode);
+      const late = await signUp();
+      const withOld = await late.api.households.invites[":code"].accept.$post({
+        param: { code: oldCode },
+      });
+      expect(await errorCode(withOld, 404)).toBe("INVITE_NOT_FOUND");
+
+      const { departure } = await json(await owner.api["house-info"].$get(), 200);
+      expect(departure?.names).toEqual(["Sam"]);
+    },
+  );
+});
+
+describe("membership announcements", () => {
+  it("tells the household and the removed person about a removal", async () => {
+    const owner = await signUp();
+    const member = await signUp();
+    const household = await householdWith(owner, member);
+    const { heard, stop } = await listen();
+
+    const removed = await owner.api.households.current.members[":userId"].$delete({
+      param: { userId: member.id },
+    });
+    await json(removed, 200);
+    await settle();
+    stop();
+
+    expect(heard).toContainEqual({ householdId: household.id, topic: "household" });
+    expect(heard).toContainEqual({ userId: member.id, topic: "household" });
+  });
+});
+
+describe("household upkeep", () => {
+  const upkeep = householdUpkeep("chores", "away");
+
+  it("announces its topics when the work changed something and commits", async () => {
+    const owner = await signUp();
+    const household = await householdWith(owner);
+    const { heard, stop } = await listen();
+
+    const result = await upkeep(household.id, async ({ householdId, changed }) => {
+      changed();
+      return householdId;
+    });
+    await settle();
+    stop();
+
+    expect(result).toBe(household.id);
+    expect(
+      heard.filter((change) => "householdId" in change && change.householdId === household.id),
+    ).toEqual([
+      { householdId: household.id, topic: "chores" },
+      { householdId: household.id, topic: "away" },
+    ]);
+  });
+
+  it("announces nothing when the work changed nothing, or rolled back", async () => {
+    const owner = await signUp();
+    const household = await householdWith(owner);
+    const { heard, stop } = await listen();
+
+    await upkeep(household.id, async () => {});
+    await expect(
+      upkeep(household.id, async ({ changed }) => {
+        changed();
+        throw new Error("Rolled back");
+      }),
+    ).rejects.toThrow("Rolled back");
+    await settle();
+    stop();
+
+    expect(
+      heard.filter((change) => "householdId" in change && change.householdId === household.id),
+    ).toEqual([]);
+  });
+
+  it("answers null without running the work for a household that's gone", async () => {
+    let ran = false;
+    const result = await upkeep(randomUUID(), async () => {
+      ran = true;
+      return "done";
+    });
+
+    expect(result).toBeNull();
+    expect(ran).toBe(false);
   });
 });
