@@ -89,6 +89,8 @@ type Direction = {
   value: (value: string) => string;
   other: (allowed: string) => string;
   required: string;
+  /** A changed type, from `narrow`'s to `wide`'s */
+  type: (narrow: string, wide: string) => string;
 };
 
 const SENDS: Direction = {
@@ -96,6 +98,7 @@ const SENDS: Direction = {
   value: (value) => `no longer accepts ${value}, which older apps may send`,
   other: (allowed) => `accepts only ${allowed} now`,
   required: "now required, and older apps may not send it",
+  type: (sent, accepted) => `older apps send ${sent}, the API now takes ${accepted}`,
 };
 
 const READS: Direction = {
@@ -103,6 +106,7 @@ const READS: Direction = {
   value: (value) => `may now send ${value}, which older apps don't know`,
   other: (allowed) => `may now send more than ${allowed}, which is all older apps know`,
   required: "may now be missing, and older apps expect it",
+  type: (sent, read) => `may now send ${sent}, and older apps read ${read}`,
 };
 
 const ANNOTATIONS = new Set(["title", "description", "default", "examples", "deprecated", "id"]);
@@ -161,7 +165,7 @@ function withinOne(narrow: JsonSchema, wide: JsonSchema, at: string, way: Direct
   if (allowed.length > 0) return [`${at}: ${way.other(allowed.map(show).join(", "))}`];
   if (wide.type !== undefined && narrow.type !== wide.type) {
     const widened = narrow.type === "integer" && wide.type === "number";
-    if (!widened) return [`${at}: was ${show(narrow.type ?? "anything")}, is ${show(wide.type)}`];
+    if (!widened) return [`${at}: ${way.type(show(narrow.type ?? "anything"), show(wide.type))}`];
   }
   return [
     ...boundsWithin(narrow, wide, at),
