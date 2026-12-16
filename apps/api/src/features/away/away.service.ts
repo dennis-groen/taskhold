@@ -1,7 +1,7 @@
 // Business rules for time away (GLOSSARY.md: Away). Any member can see the household's trips; a
 // trip is set by someone on it, and only the people on it can change it. What a trip does to
 // chores is chore-schedule.ts's (heldDueOn).
-import type { Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
@@ -55,8 +55,8 @@ export async function getTrips(userId: string): Promise<Trip[]> {
 }
 
 /** The household's trips, for working out which chores are held */
-export function findTripsOf(householdId: string): Promise<Trip[]> {
-  return awayRepo.findTrips(householdId);
+export function findTripsOf(householdId: string, executor?: Executor): Promise<Trip[]> {
+  return awayRepo.findTrips(householdId, executor);
 }
 
 export function createTrip(userId: string, input: CreateTripInput): Promise<Trip> {

@@ -331,8 +331,8 @@ async function lockMembershipOf(userId: string, tx: Transaction, options = { own
   return membership;
 }
 
-async function getHousehold(householdId: string): Promise<Household> {
-  const household = await householdsRepo.findHouseholdById(householdId);
+async function getHousehold(householdId: string, executor?: Executor): Promise<Household> {
+  const household = await householdsRepo.findHouseholdById(householdId, executor);
   // Callers only pass ids they just read or wrote, so a miss means the data changed underneath us
   if (!household) throw new Error(`Household ${householdId} not found`);
 
@@ -416,8 +416,8 @@ async function membershipChanged(
 }
 
 /** The ids of everyone in the household */
-export async function memberIdsOf(householdId: string): Promise<string[]> {
-  const household = await getHousehold(householdId);
+export async function memberIdsOf(householdId: string, executor?: Executor): Promise<string[]> {
+  const household = await getHousehold(householdId, executor);
   return household.members.map((member) => member.id);
 }
 
