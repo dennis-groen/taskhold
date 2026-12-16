@@ -1,0 +1,975 @@
+[
+  {
+    "change": "away/cancel",
+    "vars": {
+      "tripId": "00000000-0000-4000-8000-000000000004"
+    },
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/away/00000000-0000-4000-8000-000000000004",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "away/change",
+    "vars": {
+      "tripId": "00000000-0000-4000-8000-000000000004",
+      "changes": {
+        "lastDay": "2026-12-22"
+      }
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/away/00000000-0000-4000-8000-000000000004",
+        "body": {
+          "lastDay": "2026-12-22"
+        }
+      }
+    ]
+  },
+  {
+    "change": "away/come-home-alone",
+    "vars": {
+      "tripId": "00000000-0000-4000-8000-000000000004",
+      "today": "2026-12-16",
+      "memberId": "user-1",
+      "ownTripId": "00000000-0000-4000-8000-000000000005"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/away/00000000-0000-4000-8000-000000000004/end",
+        "body": {
+          "today": "2026-12-16",
+          "ownTripId": "00000000-0000-4000-8000-000000000005"
+        }
+      }
+    ]
+  },
+  {
+    "change": "away/end",
+    "vars": {
+      "tripId": "00000000-0000-4000-8000-000000000004",
+      "today": "2026-12-16"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/away/00000000-0000-4000-8000-000000000004/end",
+        "body": {
+          "today": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "away/rejoin",
+    "vars": {
+      "tripId": "00000000-0000-4000-8000-000000000004",
+      "memberId": "user-1",
+      "ownTripId": "00000000-0000-4000-8000-000000000005"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/away/00000000-0000-4000-8000-000000000004/rejoin",
+        "body": {
+          "ownTripId": "00000000-0000-4000-8000-000000000005"
+        }
+      }
+    ]
+  },
+  {
+    "change": "away/set",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "firstDay": "2026-12-16",
+      "lastDay": "2026-12-20",
+      "memberIds": [
+        "user-1"
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/away",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "firstDay": "2026-12-16",
+          "lastDay": "2026-12-20",
+          "memberIds": [
+            "user-1"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/add",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Bins",
+      "repeat": {
+        "kind": "fixed",
+        "unit": "week",
+        "every": 1,
+        "days": [
+          2
+        ]
+      },
+      "dueOn": "2026-12-22",
+      "assigneeId": null,
+      "assignee": null
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/chores",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Bins",
+          "repeat": {
+            "kind": "fixed",
+            "unit": "week",
+            "every": 1,
+            "days": [
+              2
+            ]
+          },
+          "dueOn": "2026-12-22",
+          "assigneeId": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/clear-done",
+    "vars": null,
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/chores/clear-done",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "chores/complete",
+    "vars": {
+      "choreId": "00000000-0000-4000-8000-000000000003",
+      "on": "2026-12-16",
+      "by": {
+        "id": "user-1",
+        "name": "Ana"
+      }
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003/complete",
+        "body": {
+          "today": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/due-date",
+    "vars": {
+      "choreId": "00000000-0000-4000-8000-000000000003",
+      "dueOn": "2026-12-16"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003",
+        "body": {
+          "dueOn": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/edit",
+    "vars": {
+      "choreId": "00000000-0000-4000-8000-000000000003",
+      "changes": {
+        "name": "Bins out",
+        "repeat": {
+          "every": 2,
+          "unit": "week"
+        }
+      }
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003",
+        "body": {
+          "name": "Bins out",
+          "repeat": {
+            "every": 2,
+            "unit": "week"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/put-off",
+    "vars": {
+      "choreId": "00000000-0000-4000-8000-000000000003",
+      "dueOn": "2026-12-17"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003",
+        "body": {
+          "dueOn": "2026-12-17"
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/remove",
+    "vars": "00000000-0000-4000-8000-000000000003",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "chores/skip",
+    "vars": {
+      "choreId": "00000000-0000-4000-8000-000000000003",
+      "today": "2026-12-16",
+      "by": {
+        "id": "user-1",
+        "name": "Ana"
+      }
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003/skip",
+        "body": {
+          "today": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/undo",
+    "vars": "00000000-0000-4000-8000-000000000003",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003/undo",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "house-info/add",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "content": {
+        "kind": "wifi",
+        "fields": {
+          "network": "Home",
+          "password": "secret",
+          "security": "WPA"
+        },
+        "sensitive": false
+      },
+      "by": "user-1"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/house-info",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "kind": "wifi",
+          "fields": {
+            "network": "Home",
+            "password": "secret",
+            "security": "WPA"
+          },
+          "sensitive": false
+        }
+      }
+    ]
+  },
+  {
+    "change": "house-info/edit",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "content": {
+        "kind": "wifi",
+        "fields": {
+          "network": "Home",
+          "password": "secret",
+          "security": "WPA"
+        },
+        "sensitive": false
+      },
+      "by": "user-1"
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/house-info/00000000-0000-4000-8000-000000000006",
+        "body": {
+          "kind": "wifi",
+          "fields": {
+            "network": "Home",
+            "password": "secret",
+            "security": "WPA"
+          },
+          "sensitive": false
+        }
+      }
+    ]
+  },
+  {
+    "change": "house-info/leave-as-is",
+    "vars": {
+      "leftAt": "2026-12-16T10:00:00Z"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/house-info/departure/acknowledge",
+        "body": {
+          "leftAt": "2026-12-16T10:00:00Z"
+        }
+      }
+    ]
+  },
+  {
+    "change": "house-info/remove",
+    "vars": "00000000-0000-4000-8000-000000000006",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/house-info/00000000-0000-4000-8000-000000000006",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "house-info/restore",
+    "vars": [
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "kind": "wifi",
+        "fields": {
+          "network": "Home",
+          "password": "secret",
+          "security": "WPA"
+        },
+        "sensitive": false,
+        "title": "Wi-Fi",
+        "lines": [],
+        "updatedBy": "user-1",
+        "updatedAt": "2026-12-16T10:00:00Z",
+        "createdAt": "2026-12-15T10:00:00Z"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/house-info",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "kind": "wifi",
+          "fields": {
+            "network": "Home",
+            "password": "secret",
+            "security": "WPA"
+          },
+          "sensitive": false
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/clear",
+    "vars": "00000000-0000-4000-8000-000000000007",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/meals/planned/00000000-0000-4000-8000-000000000007",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "meals/edit",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Leek soup",
+      "ingredients": [
+        "leeks"
+      ],
+      "note": null
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/meals/00000000-0000-4000-8000-000000000008",
+        "body": {
+          "name": "Leek soup",
+          "ingredients": [
+            "leeks"
+          ],
+          "note": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/forget",
+    "vars": "00000000-0000-4000-8000-000000000008",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/meals/00000000-0000-4000-8000-000000000008",
+        "body": {
+          "forgotten": true
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/move",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "day": "2026-12-17"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/meals/planned/00000000-0000-4000-8000-000000000007",
+        "body": {
+          "day": "2026-12-17"
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/move-back",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "day": "2026-12-16"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/meals/planned/00000000-0000-4000-8000-000000000007",
+        "body": {
+          "day": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/plan",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "day": "2026-12-16",
+      "meal": {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "name": "Soup"
+      },
+      "cookId": null,
+      "cook": null
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/meals/planned",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "day": "2026-12-16",
+          "meal": {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Soup"
+          },
+          "cookId": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/remember",
+    "vars": "00000000-0000-4000-8000-000000000008",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/meals/00000000-0000-4000-8000-000000000008",
+        "body": {
+          "forgotten": false
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/restore-day",
+    "vars": {
+      "day": "2026-12-16",
+      "clearId": "00000000-0000-4000-8000-000000000007",
+      "was": {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "day": "2026-12-16",
+        "meal": {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Soup"
+        },
+        "cookId": null,
+        "cook": null
+      }
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/meals/planned",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "day": "2026-12-16",
+          "meal": {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Soup"
+          },
+          "cookId": null,
+          "replaces": "00000000-0000-4000-8000-000000000007"
+        }
+      }
+    ]
+  },
+  {
+    "change": "meals/set-cook",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "cook": {
+        "id": "user-1",
+        "name": "Ana",
+        "image": null
+      }
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/meals/planned/00000000-0000-4000-8000-000000000007",
+        "body": {
+          "cookId": "user-1"
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/add",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Milk",
+      "quantity": null,
+      "by": {
+        "id": "user-1",
+        "name": "Ana"
+      }
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/items",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Milk",
+          "quantity": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/aisle",
+    "vars": {
+      "name": "milk",
+      "label": "Milk",
+      "aisle": null
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/shopping/aisles",
+        "body": {
+          "name": "milk",
+          "aisle": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/aisle-order",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "order": null
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/aisle-order",
+        "body": {
+          "order": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/clear-checked",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/clear-checked",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "shopping/create-list",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Groceries"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/shopping/lists",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Groceries"
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/delete-list",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001"
+    },
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "shopping/edit",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "itemId": "00000000-0000-4000-8000-000000000002",
+      "changes": {
+        "name": "Oat milk",
+        "quantity": "2"
+      }
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000002",
+        "body": {
+          "name": "Oat milk",
+          "quantity": "2"
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/forget-history",
+    "vars": {
+      "names": [
+        "milk"
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/shopping/history/forget",
+        "body": {
+          "names": [
+            "milk"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/move-to-aisle",
+    "vars": {
+      "name": "milk",
+      "label": "Milk",
+      "aisle": "Dairy & Eggs"
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/shopping/aisles",
+        "body": {
+          "name": "milk",
+          "aisle": "Dairy & Eggs"
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/remove",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "itemId": "00000000-0000-4000-8000-000000000002"
+    },
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000002",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "shopping/rename-list",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "name": "Food"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001",
+        "body": {
+          "name": "Food"
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/restore",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "items": [
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Milk",
+          "quantity": null,
+          "checked": true,
+          "checkedAt": "2026-12-16T10:00:00Z",
+          "checkedBy": {
+            "id": "user-1",
+            "name": "Ana"
+          },
+          "addedBy": {
+            "id": "user-1",
+            "name": "Ana"
+          },
+          "createdAt": "2026-12-15T10:00:00Z"
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/items",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Milk",
+          "quantity": null
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000002",
+        "body": {
+          "checked": true
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/sort-aisles",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "order": [
+        "Produce",
+        "Dairy & Eggs"
+      ]
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/aisle-order",
+        "body": {
+          "order": [
+            "Produce",
+            "Dairy & Eggs"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/toggle",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "itemId": "00000000-0000-4000-8000-000000000002",
+      "checked": true,
+      "by": {
+        "id": "user-1",
+        "name": "Ana"
+      }
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000002",
+        "body": {
+          "checked": true
+        }
+      }
+    ]
+  },
+  {
+    "change": "todos/add",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Call the plumber",
+      "notes": null,
+      "dueOn": null
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "name": "Call the plumber",
+          "notes": null,
+          "dueOn": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "todos/clear-done",
+    "vars": null,
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos/clear-done",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "todos/edit",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Call the plumber today",
+      "notes": "Before noon",
+      "dueOn": "2026-12-16"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009",
+        "body": {
+          "name": "Call the plumber today",
+          "notes": "Before noon",
+          "dueOn": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "todos/move-to-chores",
+    "vars": "00000000-0000-4000-8000-000000000009",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009/move-to-chores",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "todos/remove",
+    "vars": "00000000-0000-4000-8000-000000000009",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009",
+        "body": null
+      }
+    ]
+  },
+  {
+    "change": "todos/restore",
+    "vars": [
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "name": "Call the plumber",
+        "notes": null,
+        "dueOn": null,
+        "done": true,
+        "doneAt": "2026-12-16T10:00:00Z",
+        "createdAt": "2026-12-15T10:00:00Z"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos",
+        "body": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "name": "Call the plumber",
+          "notes": null,
+          "dueOn": null
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009",
+        "body": {
+          "done": true
+        }
+      }
+    ]
+  },
+  {
+    "change": "todos/update",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "done": true
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009",
+        "body": {
+          "done": true
+        }
+      }
+    ]
+  }
+]

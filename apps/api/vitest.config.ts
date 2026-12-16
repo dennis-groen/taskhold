@@ -7,6 +7,12 @@ const databaseUrl =
 
 export default defineConfig({
   test: {
+    // Read in tests with inject(): src may not read process.env (env.ts validates the app's)
+    provide: {
+      // Main's commit for the contract test to compare with (app.contract.test.ts)
+      contractBase: process.env.CONTRACT_BASE ?? "",
+      propertyRuns: Number(process.env.FC_RUNS ?? 1_000),
+    },
     include: ["src/**/*.test.ts"],
     globalSetup: ["test/global-setup.ts"],
     // Set before any app module loads, so env.ts validates these instead of .env
