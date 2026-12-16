@@ -218,16 +218,28 @@ function propertiesWithin(narrow: JsonSchema, wide: JsonSchema, at: string, way:
 }
 
 function itemsWithin(narrow: JsonSchema, wide: JsonSchema, at: string, way: Direction) {
-  const problems: string[] = [];
-  if (wide.items !== undefined) {
-    problems.push(...within(asSchema(narrow.items), asSchema(wide.items), `${at}[]`, way));
-  }
+  const problems = [
+    ...extrasWithin(narrow.items, wide.items, `${at}[]`, way),
+    ...extrasWithin(narrow.additionalProperties, wide.additionalProperties, `${at}{}`, way),
+  ];
   const narrowPrefix = list(narrow.prefixItems);
   for (const [index, item] of list(wide.prefixItems).entries()) {
     const mine = asSchema(narrowPrefix[index] ?? narrow.items);
     problems.push(...within(mine, asSchema(item), `${at}[${index}]`, way));
   }
   return problems;
+}
+
+/**
+ * What else an array or object may hold (`items`, `additionalProperties`): a schema for each, or
+ * false for nothing more. Missing or true is anything.
+ */
+function extrasWithin(narrow: unknown, wide: unknown, at: string, way: Direction): string[] {
+  if (wide === undefined || wide === true || narrow === false) return [];
+  // Older apps ignore what they don't know in a response; only a request can be turned down for it
+  if (wide === false)
+    return way.request ? [`${at}: no more allowed, and older apps may send more`] : [];
+  return within(asSchema(narrow), asSchema(wide), at, way);
 }
 
 /** Keywords this comparison doesn't know: any difference counts, to be safe */

@@ -44,6 +44,20 @@ describe("breakingChanges", () => {
     expect(only).toContain(found);
   });
 
+  it("finds a changed value type in a record", () => {
+    const counts = z.object({ counts: z.record(z.string(), z.number()) });
+    const changed = z.object({ counts: z.record(z.string(), z.string()) });
+    expect(breakingChanges(contractOf(body, counts), contractOf(body, changed))).toEqual([
+      'response things.thingSchema.counts{}: may now send "string", and older apps read "number"',
+    ]);
+  });
+
+  it("finds a request that may no longer hold more than it names", () => {
+    expect(breakingChanges(base, contractOf(z.strictObject(body.shape), answer))).toEqual([
+      "request POST /things json{}: no more allowed, and older apps may send more",
+    ]);
+  });
+
   it("finds a route that's gone", () => {
     const app = new Hono().post("/other", (c) => c.body(null, 204));
     expect(breakingChanges(base, apiContract(app, { "things.thingSchema": answer }))).toContain(

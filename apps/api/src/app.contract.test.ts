@@ -212,13 +212,9 @@ describe("offline changes, as phones send them", () => {
     await householdWith(person);
   });
 
-  it("accepts every request, this app's and main's, as valid", async () => {
-    const entries = [
-      ...readJson(OFFLINE_FILE, offlineEntries),
-      ...(jsonAtBase(OFFLINE_FILE, offlineEntries) ?? []),
-    ];
-    expect(entries.length).toBeGreaterThan(0);
-    const refused: string[] = [];
+  /** The requests the API turns down as invalid (or fails on), each as "change: METHOD path" */
+  async function refused(entries: OfflineEntry[]): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
     for (const { change, requests } of entries) {
       for (const { method, path: url, body } of requests) {
         const response = await app.request(url, {
@@ -234,10 +230,29 @@ describe("offline changes, as phones send them", () => {
         // An error is fine (the ids are made up) as long as the API understood the request
         const code = response.ok ? null : errorCodeIn(text);
         if (response.status >= 500 || (!response.ok && (!code || code === "INVALID_REQUEST"))) {
-          refused.push(`${change}: ${method} ${url} → ${response.status} ${text.slice(0, 200)}`);
+          found.set(`${change}: ${method} ${url}`, `${response.status} ${text.slice(0, 200)}`);
         }
       }
     }
-    expect(refused).toEqual([]);
+    return found;
+  }
+
+  it("accepts every request this app's offline changes send as valid", async () => {
+    const entries = readJson(OFFLINE_FILE, offlineEntries);
+    expect(entries.length).toBeGreaterThan(0);
+    expect(Object.fromEntries(await refused(entries))).toEqual({});
+  });
+
+  it("still accepts main's requests, unless the break is accepted", async () => {
+    const accepted = new Set(readJson(ACCEPTED_FILE, acceptedBreaks).map((entry) => entry.break));
+    const refusals = await refused(jsonAtBase(OFFLINE_FILE, offlineEntries) ?? []);
+    const breaks = [...refusals]
+      .map(([request, answer]) => [`offline request from main ${request}: refused`, answer])
+      .filter(([each = ""]) => !accepted.has(each));
+    expect(
+      Object.fromEntries(breaks),
+      `Older apps and changes waiting on phones send these. Accept them in ${ACCEPTED_FILE} ` +
+        "(the key is the break) only with the reason and a test, as for other breaks",
+    ).toEqual({});
   });
 });
