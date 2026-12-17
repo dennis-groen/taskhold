@@ -95,23 +95,10 @@ export function householdWrites(
     work: (scope: HouseholdScope) => Promise<T>,
   ): Promise<T> {
     return transaction(async (tx) => {
-      const membership = await shareMembershipOf(userId, tx);
-      let changed = false;
-      const result = await work({
-        householdId: membership.id,
-        role: membership.role,
-        tx,
-        changed: () => {
-          changed = true;
-        },
-      });
-      // Delivered by Postgres only if the transaction commits
-      if (changed) {
-        for (const each of [topic, ...also]) {
-          await announce({ householdId: membership.id, topic: each }, tx);
-        }
-      }
-      return result;
+      const membership = await holdMembershipOf(userId, tx, { mode: "share" });
+      return runAnnounced(membership.id, [topic, ...also], tx, (changed) =>
+        work({ householdId: membership.id, role: membership.role, tx, changed }),
+      );
     });
   };
 }
@@ -128,34 +115,54 @@ export function householdUpkeep(topic: WriteTopic, ...also: WriteTopic[]) {
   ): Promise<T | null> {
     return transaction(async (tx) => {
       if (!(await householdsRepo.shareHousehold(householdId, tx))) return null;
-      let changed = false;
-      const result = await work({
-        householdId,
-        tx,
-        changed: () => {
-          changed = true;
-        },
-      });
-      if (changed) {
-        for (const each of [topic, ...also]) await announce({ householdId, topic: each }, tx);
-      }
-      return result;
+      return runAnnounced(householdId, [topic, ...also], tx, (changed) =>
+        work({ householdId, tx, changed }),
+      );
     });
   };
 }
 
 /**
- * The user's membership, with their household held until the transaction ends (see
- * householdsRepo.shareHousehold). Read again once held, because a leave or removal may have
- * committed while we waited.
+ * Runs `work` with a `changed()` callback, and if it was called, announces each topic to the
+ * household on `tx`: Postgres delivers them only if the transaction commits, never on a rollback.
  */
-async function shareMembershipOf(userId: string, tx: Transaction): Promise<Membership> {
+async function runAnnounced<T>(
+  householdId: string,
+  topics: WriteTopic[],
+  tx: Transaction,
+  work: (changed: () => void) => Promise<T>,
+): Promise<T> {
+  let changed = false;
+  const result = await work(() => {
+    changed = true;
+  });
+  if (changed) for (const topic of topics) await announce({ householdId, topic }, tx);
+  return result;
+}
+
+/**
+ * The user's membership, with their household held until the transaction ends: shared for writes
+ * to its data (householdsRepo.shareHousehold, holders don't wait for each other), or for update
+ * when changing who is in it or its invite code (householdsRepo.lockHousehold, one at a time).
+ * Read again once held, because a leave or removal may have committed while we waited. The only
+ * place a member's household is held; a household deleted meanwhile reads as notInHousehold.
+ */
+async function holdMembershipOf(
+  userId: string,
+  tx: Transaction,
+  options: { mode: "share" | "update"; ownerOnly?: boolean },
+): Promise<Membership> {
   const before = await householdsRepo.findMembershipByUserId(userId, tx);
-  if (!before || !(await householdsRepo.shareHousehold(before.householdId, tx))) {
-    throw notInHousehold();
-  }
+  if (!before) throw notInHousehold();
+  const held =
+    options.mode === "share"
+      ? await householdsRepo.shareHousehold(before.householdId, tx)
+      : (await householdsRepo.lockHousehold(before.householdId, tx)) !== null;
+  if (!held) throw notInHousehold();
+
   const membership = await findMembership(userId, tx);
   if (!membership || membership.id !== before.householdId) throw notInHousehold();
+  if (options.ownerOnly && membership.role !== "owner") throw ownerOnly();
   return membership;
 }
 
@@ -257,49 +264,30 @@ export async function leaveAnyHousehold(userId: string, tx: Transaction): Promis
 }
 
 async function leave(userId: string, tx: Transaction): Promise<{ householdDeleted: boolean }> {
-  const membership = await lockMembershipOf(userId, tx);
-  const { householdId } = membership;
-  await householdsRepo.deleteMember({ householdId, userId }, tx);
-  await membershipChanged({ householdId, userId }, tx);
-
-  const successor = await householdsRepo.findEarliestMember(householdId, tx);
-  if (!successor) {
-    await householdsRepo.deleteHousehold(householdId, tx);
-    annotate("household", { deleted: true });
-    return { householdDeleted: true };
-  }
-  // Every member can see the invite code, so the person who left would still know how to rejoin
-  await replaceInviteCode(householdId, tx);
-  await householdsRepo.insertDeparture({ householdId, userId }, tx);
+  const membership = await holdMembershipOf(userId, tx, { mode: "update" });
+  const out = await takeOut(membership.id, userId, tx);
+  if (!out.removed) throw notInHousehold();
+  if (out.householdDeleted) return { householdDeleted: true };
   if (membership.role === "owner") {
     await householdsRepo.setMemberRole(
-      { householdId, userId: successor.userId, role: "owner" },
+      { householdId: membership.id, userId: out.successor.userId, role: "owner" },
       tx,
     );
-    annotate("household", { new_owner_id: successor.userId });
+    annotate("household", { new_owner_id: out.successor.userId });
   }
   return { householdDeleted: false };
 }
 
-/**
- * Owner only: removes another member from the owner's household. The invite code is replaced
- * too: every member can see it, so the removed member would otherwise still know how to rejoin.
- */
+/** Owner only: removes another member from the owner's household, as takeOut describes */
 export async function removeMember(ownerId: string, memberId: string): Promise<Household> {
   if (ownerId === memberId) throw cannotRemoveSelf();
 
   const householdId = await transaction(async (tx) => {
-    const owner = await lockMembershipOf(ownerId, tx, { ownerOnly: true });
-    const removed = await householdsRepo.deleteMember(
-      { householdId: owner.householdId, userId: memberId },
-      tx,
-    );
-    if (!removed) throw memberNotFound();
-    await replaceInviteCode(owner.householdId, tx);
-    await householdsRepo.insertDeparture({ householdId: owner.householdId, userId: memberId }, tx);
-    await membershipChanged({ householdId: owner.householdId, userId: memberId }, tx);
+    const owner = await holdMembershipOf(ownerId, tx, { mode: "update", ownerOnly: true });
+    const out = await takeOut(owner.id, memberId, tx);
+    if (!out.removed) throw memberNotFound();
     annotate("household", { removed_member_id: memberId });
-    return owner.householdId;
+    return owner.id;
   });
   return getHousehold(householdId);
 }
@@ -307,28 +295,41 @@ export async function removeMember(ownerId: string, memberId: string): Promise<H
 /** Owner only: replaces the invite code, so the old code and link stop working */
 export async function regenerateInviteCode(ownerId: string): Promise<Household> {
   const householdId = await transaction(async (tx) => {
-    const owner = await lockMembershipOf(ownerId, tx, { ownerOnly: true });
-    await replaceInviteCode(owner.householdId, tx);
-    await membershipChanged({ householdId: owner.householdId }, tx);
-    return owner.householdId;
+    const owner = await holdMembershipOf(ownerId, tx, { mode: "update", ownerOnly: true });
+    await replaceInviteCode(owner.id, tx);
+    await membershipChanged({ householdId: owner.id }, tx);
+    return owner.id;
   });
   return getHousehold(householdId);
 }
 
 /**
- * Locks the user's household for the rest of the transaction and returns their membership,
- * read again after locking because another request may have changed it while we waited.
+ * Takes someone out of a household the caller holds for update, however they go: tells the
+ * household and the person, then deletes the household if nobody is left, or else replaces the
+ * invite code (every member can see it, so the person who went would still know how to rejoin)
+ * and records the departure, so House info can tell the rest which codes they knew.
  */
-async function lockMembershipOf(userId: string, tx: Transaction, options = { ownerOnly: false }) {
-  const before = await householdsRepo.findMembershipByUserId(userId, tx);
-  if (!before) throw notInHousehold();
+async function takeOut(
+  householdId: string,
+  userId: string,
+  tx: Transaction,
+): Promise<
+  | { removed: false }
+  | { removed: true; householdDeleted: true }
+  | { removed: true; householdDeleted: false; successor: { userId: string } }
+> {
+  if (!(await householdsRepo.deleteMember({ householdId, userId }, tx))) return { removed: false };
+  await membershipChanged({ householdId, userId }, tx);
 
-  await householdsRepo.lockHousehold(before.householdId, tx);
-  const membership = await householdsRepo.findMembershipByUserId(userId, tx);
-  if (!membership || membership.householdId !== before.householdId) throw notInHousehold();
-  annotate("household", { id: membership.householdId, role: membership.role });
-  if (options.ownerOnly && membership.role !== "owner") throw ownerOnly();
-  return membership;
+  const successor = await householdsRepo.findEarliestMember(householdId, tx);
+  if (!successor) {
+    await householdsRepo.deleteHousehold(householdId, tx);
+    annotate("household", { deleted: true });
+    return { removed: true, householdDeleted: true };
+  }
+  await replaceInviteCode(householdId, tx);
+  await householdsRepo.insertDeparture({ householdId, userId }, tx);
+  return { removed: true, householdDeleted: false, successor };
 }
 
 async function getHousehold(householdId: string, executor?: Executor): Promise<Household> {
