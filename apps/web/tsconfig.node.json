@@ -11,6 +11,9 @@
     "vite.config.ts",
     "vitest.config.ts",
     "vitest.browser.config.ts",
-    "content-security-policy.ts"
+    "content-security-policy.ts",
+    "app-chunks.ts",
+    "icon-weights.ts",
+    "offline-files.ts"
   ]
 }

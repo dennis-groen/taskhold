@@ -3,22 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // A stand-in for Sonner that keeps what's on screen. Like Sonner, dismissing a toast (or all of
 // them) calls its onDismiss.
 type Options = {
+  id: string;
   description?: string;
   duration?: number;
   action?: { label: string; onClick: () => void };
   onDismiss?: () => void;
 };
-type Shown = { id: number; message: string; type?: string; options: Options; open: boolean };
+type Shown = { id: string; message: string; type?: string; options: Options; open: boolean };
 
 const sonner = vi.hoisted(() => {
   const shown: Shown[] = [];
-  let nextId = 0;
   const create =
     (type?: string) =>
-    (message: string, options: Options): number => {
-      nextId += 1;
-      shown.push({ id: nextId, message, type, options, open: true });
-      return nextId;
+    (message: string, options: Options): string => {
+      shown.push({ id: options.id, message, type, options, open: true });
+      return options.id;
     };
   const close = (one: Shown) => {
     one.open = false;
@@ -27,7 +26,7 @@ const sonner = vi.hoisted(() => {
   const toast = Object.assign(create(), {
     info: create("info"),
     error: create("error"),
-    dismiss: (id?: number) => {
+    dismiss: (id?: string) => {
       for (const one of shown.filter((each) => each.open && (id === undefined || each.id === id))) {
         close(one);
       }
@@ -58,6 +57,9 @@ beforeEach(async () => {
   sonner.shown.length = 0;
   vi.resetModules();
   feedback = await import("./feedback.ts");
+  // Sonner loads on first use in the app; here it's there before the first toast, as once the
+  // Toaster has loaded
+  await feedback.loadToasts();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -78,6 +80,23 @@ describe("how long a toast stays", () => {
     expect(onScreen()).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(onScreen()).toHaveLength(0);
+  });
+});
+
+describe("before Sonner has loaded", () => {
+  it("shows what was asked for, in order, once it arrives", async () => {
+    vi.resetModules();
+    feedback = await import("./feedback.ts");
+    const onCommit = vi.fn();
+    feedback.offerUndo("Bins out deleted", () => {}, { onCommit });
+    feedback.notify("Groceries deleted");
+    expect(onScreen()).toEqual([]);
+
+    await feedback.loadToasts();
+    expect(onScreen()).toEqual(["Groceries deleted"]);
+    expect(onCommit).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(4_000);
+    expect(onScreen()).toEqual([]);
   });
 });
 
@@ -144,6 +163,7 @@ describe("pausing while someone reads it", () => {
     });
     vi.resetModules();
     feedback = await import("./feedback.ts");
+    await feedback.loadToasts();
   });
   afterEach(() => vi.unstubAllGlobals());
 

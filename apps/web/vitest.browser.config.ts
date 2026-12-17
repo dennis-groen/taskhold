@@ -8,6 +8,8 @@ import { defineConfig } from "vitest/config";
 // Pure logic and query commands stay in Node (*.test.ts).
 export default defineConfig({
   plugins: [react()],
+  // Found when the run starts, so Vite never reloads a test halfway to bundle one it hadn't seen
+  optimizeDeps: { include: ["@sentry/react", "@tanstack/react-router"] },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

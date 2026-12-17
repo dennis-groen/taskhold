@@ -102,6 +102,7 @@ lib/                      shared, and usable by every feature; every API call go
 - Features don't import each other. When a screen needs two features, its route composes them. For example, `routes/_household.tsx` puts the shopping feature's dock field, or the add trigger on Chores and To-dos, into the shared household shell, and `routes/_household/household/index.tsx` passes the reminders feature's Notifications row into the household page.
 - Inside a feature, imports are relative. Every `.tsx` is in `components/` and every `.ts` at the feature's root, so a file's path follows from its name; nothing else nests.
 - Shared code (`components/`, `lib/`) never imports a feature or a route.
+- The first load is kept small, and `test/bundle-size.test.ts` holds it to budgets (`lint/bundle-size-allowlist.json`, shrink-only). The entry, `main.tsx`, is little more than React DOM and the error queue: it loads `App.tsx` with a dynamic import, and `apps/web/app-chunks.ts` puts the app's chunk and stylesheet in `index.html` so they arrive alongside it. Sentry (`sentry.ts`) loads after the first paint or at the first error, whichever comes first; errors before then are queued (`instrument.ts`), and Replay loads only for a session sampled for it. Sonner loads with the Toaster. `apps/web/offline-files.ts` decides which files the service worker precaches and which it keeps only once fetched.
 
 ## Dates and times
 
@@ -115,7 +116,7 @@ Both apps use the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/Ja
 
 - **Better Auth's tables** (`auth.table.ts`, generated) keep `Date`, because Better Auth reads and writes those columns itself.
 - **Responses:** Temporal values become ISO strings in JSON: instants like `2026-11-01T13:42:14.4528Z`, dates like `2026-11-01`. The web app's RPC types see them as strings.
-- **Web:** `main.tsx` imports `temporal-polyfill/global` first, which installs `Temporal` only in browsers without one (Safari, and older Chrome and Firefox). Don't use `Temporal` at module top level in a file that might load before it.
+- **Web:** `main.tsx` loads `temporal-polyfill/global` with a dynamic import only in browsers without `Temporal` (Safari, and older Chrome and Firefox), and waits for it before it loads the app (`App.tsx`, and with it the router). Everything the app imports can use `Temporal` at module top level; `main.tsx` and what it imports statically (`instrument.ts`) can't.
 - **Comparing timestamps:** use `Temporal.Instant.compare`, not string comparison. ISO strings vary in precision (`…:00Z` vs `…:00.5Z`).
 - **Not converted:** `performance.now()` stays for measuring request durations, because it's monotonic and not a date. pino's log timestamps come from pino itself.
 

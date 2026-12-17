@@ -1,9 +1,36 @@
 // Toasts: the brief slips above the dock. Every one in the app goes through here (lint enforces
 // it), so they follow the rules in apps/web/DESIGN.md ("Toasts"): when one shows at all, how long
 // it stays, and only one at a time.
-import { toast } from "sonner";
-
 import { errorMessage } from "./api.ts";
+
+// Sonner isn't in the chunks the first paint waits for: it loads with the Toaster (routes/__root.tsx)
+// or at the first toast, whichever comes first. Until then what it's asked to do waits, in order.
+type Sonner = typeof import("sonner");
+let sonner: Sonner | undefined;
+let loading: Promise<void> | undefined;
+
+/** Loads Sonner, so toasts show at once */
+export function loadToasts(): Promise<void> {
+  loading ??= import("sonner").then(
+    (loaded) => {
+      sonner = loaded;
+    },
+    (error: unknown) => {
+      loading = undefined;
+      throw error;
+    },
+  );
+  return loading;
+}
+
+function withSonner(run: (loaded: Sonner) => void): void {
+  if (sonner) run(sonner);
+  else
+    void loadToasts().then(
+      () => sonner && run(sonner),
+      () => {},
+    );
+}
 
 type ToastKind = "notice" | "action" | "failure";
 
@@ -14,10 +41,12 @@ const SHOWN_FOR_MS: Record<ToastKind, readonly [oneLine: number, twoLines: numbe
   failure: [8_000, 8_000],
 };
 
-type ToastId = string | number;
+type ToastId = string;
 
 /** The toast on screen, if any */
 let current: ToastId | undefined;
+/** Each toast's id is made here, so it's known before Sonner has loaded */
+let lastId = 0;
 
 /**
  * Shows a toast in place of the one on screen. The one it replaces closes as if it timed out, so
@@ -37,27 +66,32 @@ function show(
   // Cleared first, so the toast being replaced doesn't count as gone
   current = undefined;
   stopClock();
-  toast.dismiss();
   const { type, action, onClose } = options;
-  const create = type ? toast[type] : toast;
+  lastId += 1;
+  const id: ToastId = `toast-${lastId}`;
   const closedWithoutAction = () => {
     onClose?.();
     closed(id);
   };
-  const id: ToastId = create(message, {
-    description: detail,
-    // The clock below times it, so Sonner's own timer never runs
-    duration: Number.POSITIVE_INFINITY,
-    ...(action && {
-      action: {
-        label: action.label,
-        onClick: () => {
-          action.onClick();
-          closed(id);
+  withSonner(({ toast }) => {
+    toast.dismiss();
+    const create = type ? toast[type] : toast;
+    create(message, {
+      id,
+      description: detail,
+      // The clock below times it, so Sonner's own timer never runs
+      duration: Number.POSITIVE_INFINITY,
+      ...(action && {
+        action: {
+          label: action.label,
+          onClick: () => {
+            action.onClick();
+            closed(id);
+          },
         },
-      },
-    }),
-    onDismiss: closedWithoutAction,
+      }),
+      onDismiss: closedWithoutAction,
+    });
   });
   current = id;
   startClock(id, SHOWN_FOR_MS[kind][detail ? 1 : 0]);
@@ -111,7 +145,7 @@ function runClock() {
     () => {
       clock = null;
       // Calls its onDismiss, which closes it like a swipe would
-      toast.dismiss(id);
+      withSonner(({ toast }) => toast.dismiss(id));
     },
     Math.max(0, clock.left),
   );

@@ -1,13 +1,13 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { Outlet, createRootRouteWithContext, redirect, useRouter } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 
 import { RootError } from "@/components/RootError.tsx";
-import { Toaster } from "@/components/ui/sonner";
 import { NewVersionSwitch } from "@/components/NewVersionSwitch.tsx";
 import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
 import { isHouseholdPath, whereToSend } from "@/features/auth/page-access.ts";
 import { onSignedInChange, whoIsSignedIn } from "@/features/auth/viewer-check.ts";
+import { loadToasts } from "@/lib/feedback.ts";
 
 import "@/styles/globals.css";
 
@@ -32,6 +32,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ({ error }) => (
     <RootError unreachable={error instanceof ViewerUnavailableError} />
   ),
+});
+
+// Toasts come after the first paint: Sonner isn't in the chunks the first paint waits for
+const Toaster = lazy(async () => {
+  const [{ Toaster: SonnerToaster }] = await Promise.all([
+    import("@/components/ui/sonner"),
+    loadToasts(),
+  ]);
+  return { default: SonnerToaster };
 });
 
 // How often to ask again while open from the device and the browser says it's online: the server
@@ -79,13 +88,15 @@ function RootLayout() {
       <NewVersionSwitch />
       {/* Brief notices after an action: undo, failed saves, What's new. Not for form errors.
           Shown through lib/feedback.ts, one at a time, as wide as the dock (styles/globals.css). */}
-      <Toaster
-        position="bottom-center"
-        visibleToasts={1}
-        swipeDirections={["left", "right", "bottom"]}
-        offset={{ bottom: "var(--toast-bottom)" }}
-        mobileOffset={{ bottom: "var(--toast-bottom)", left: 0, right: 0 }}
-      />
+      <Suspense fallback={null}>
+        <Toaster
+          position="bottom-center"
+          visibleToasts={1}
+          swipeDirections={["left", "right", "bottom"]}
+          offset={{ bottom: "var(--toast-bottom)" }}
+          mobileOffset={{ bottom: "var(--toast-bottom)", left: 0, right: 0 }}
+        />
+      </Suspense>
     </>
   );
 }
