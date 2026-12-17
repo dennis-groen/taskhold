@@ -211,6 +211,103 @@ describe("settling a clash", () => {
   });
 });
 
+describe("the clash card", () => {
+  it("opens when an asking put finds the item on the list", () => {
+    const { entry } = setup();
+    const asked = clash(entry, "Bread");
+    expect(entry.clash()).toEqual(asked);
+  });
+
+  it("closes when a later asking put adds something new", () => {
+    const { entry } = setup();
+    clash(entry, "Bread");
+    entry.put({ name: "Eggs", quantity: null }, { onClash: "ask" });
+    expect(entry.clash()).toBeNull();
+  });
+
+  it("closes when an asking tap takes back this visit's add", async () => {
+    const { queryClient, entry } = setup();
+    entry.tap("Eggs", null, "ask");
+    await settled(queryClient);
+    clash(entry, "Bread");
+    expect(entry.tap("Eggs", null, "ask")).toMatchObject({ kind: "taken-off" });
+    expect(entry.clash()).toBeNull();
+  });
+
+  it("stays as it is when something is put on without asking, as the Buy again sheet does", () => {
+    const { entry } = setup();
+    const asked = clash(entry, "Bread");
+    entry.put({ name: "Eggs", quantity: null }, { onClash: "settle" });
+    entry.put({ name: "Milk", quantity: null }, { onClash: "settle" });
+    expect(entry.clash()).toMatchObject({ item: { id: asked.item.id }, entry: asked.entry });
+  });
+
+  it("closes when it's settled", () => {
+    const { entry } = setup();
+    entry.settle(clash(entry, "Bread"), "set-amount");
+    expect(entry.clash()).toBeNull();
+  });
+
+  it("closes when it's dismissed, as typing does", () => {
+    const { entry } = setup();
+    clash(entry, "Bread");
+    entry.dismissClash();
+    expect(entry.clash()).toBeNull();
+  });
+
+  it("follows a housemate's change to the amount, offering one more than it is now", () => {
+    const { queryClient, entry } = setup();
+    clash(entry, "Bread");
+    housemate(queryClient, "bread", { quantity: "3" });
+    expect(entry.clash()?.item.quantity).toBe("3");
+    expect(entry.clash()?.nextAmount).toBe("4");
+  });
+
+  it("follows a housemate ticking it, offering no amount", () => {
+    const { queryClient, entry } = setup();
+    clash(entry, "Bread");
+    housemate(queryClient, "bread", { checked: true, checkedBy: sam });
+    expect(entry.clash()?.item.checked).toBe(true);
+    expect(entry.clash()?.nextAmount).toBeNull();
+  });
+
+  it("goes when the item leaves the list", () => {
+    const { queryClient, entry } = setup();
+    clash(entry, "Bread");
+    queryClient.setQueryData(listQuery("list").queryKey, (list) =>
+      list ? { ...list, items: list.items.filter((candidate) => candidate.id !== "bread") } : list,
+    );
+    expect(entry.clash()).toBeNull();
+  });
+
+  it("goes with the visit", () => {
+    const { entry } = setup();
+    const release = entry.hold();
+    clash(entry, "Bread");
+    release();
+    expect(entry.clash()).toBeNull();
+  });
+
+  it("is kept for each list apart", () => {
+    const { queryClient, entry } = setup();
+    const other: ShoppingList = {
+      id: "other",
+      name: "Hardware",
+      items: [item({ id: "nails", name: "Nails" })],
+      trip: null,
+      aisleOrder: null,
+    };
+    queryClient.setQueryData(listQuery("other").queryKey, other);
+    const otherEntry = listEntry(queryClient, "other", me);
+
+    clash(entry, "Bread");
+    expect(otherEntry.clash()).toBeNull();
+    clash(otherEntry, "Nails");
+    expect(entry.clash()?.item.id).toBe("bread");
+    expect(otherEntry.clash()?.item.id).toBe("nails");
+  });
+});
+
 describe("a second tap", () => {
   it("is the same tap: on, off, and back on again", async () => {
     const { queryClient, entry } = setup();

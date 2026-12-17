@@ -1,8 +1,8 @@
 // Putting something on a shopping list, from wherever it's asked for: the dock's field and chips,
 // the chips on the list and the overview, and the Buy again sheet. One place decides what that
 // means when the list has it already, remembers what was added or unticked on this visit (so a
-// second tap takes it back and "✓ Added" chips stay put), and takes a group of them back as one
-// Undo. Components only show the outcome.
+// second tap takes it back and "✓ Added" chips stay put) and which clash card is open, and takes a
+// group of them back as one Undo. Components only show the outcome and the open clash.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { inform, offerUndo } from "@/lib/feedback.ts";
@@ -56,7 +56,16 @@ export type ListEntry = {
     outcomes: Outcome[];
     undo: () => number;
   };
+  /** Settles a clash the person was asked about, and closes the clash card */
   settle: (clash: Clash, choice: ClashChoice) => Outcome;
+  /**
+   * The clash card that's open on this visit, judged on the item as it is now (a housemate may
+   * have ticked it or changed its amount); null when none is, or the item has left the list. An
+   * asking `put` or `tap` opens it on a clash and closes it otherwise.
+   */
+  clash: () => Clash | null;
+  /** Closes the clash card, as typing something new does */
+  dismissClash: () => void;
   /** Takes back what this visit added or unticked; null when it did neither */
   takeBack: (name: string) => Outcome | null;
   /**
@@ -156,7 +165,7 @@ export function listEntry(
       const unticked = new Map(memory.unticked);
       added.delete(key);
       unticked.delete(key);
-      return { added, unticked };
+      return { ...memory, added, unticked };
     });
   }
 
@@ -195,7 +204,21 @@ export function listEntry(
     );
   }
 
-  function put(entry: Entry, { onClash, usualQuantity = null }: PutOptions): Outcome {
+  /** Only asking opens or closes the clash card: settling straight away leaves it as it is */
+  function recorded(outcome: Outcome, onClash: PutOptions["onClash"]): Outcome {
+    if (onClash === "ask") openClash(outcome.kind === "clash" ? outcome : null);
+    return outcome;
+  }
+
+  function openClash(clash: Clash | null) {
+    store.write(listId, (memory) => (memory.clash === clash ? memory : { ...memory, clash }));
+  }
+
+  function put(entry: Entry, options: PutOptions): Outcome {
+    return recorded(putting(entry, options), options.onClash);
+  }
+
+  function putting(entry: Entry, { onClash, usualQuantity = null }: PutOptions): Outcome {
     const list = items();
     const existing = list && findOnList(list, entry.name);
     if (!existing) return add(entry.name, entry.quantity ?? usualQuantity);
@@ -317,6 +340,7 @@ export function listEntry(
     },
 
     settle: (clash, choice) => {
+      openClash(null);
       // The item as it is now: a housemate may have changed it while the card was up
       const item = itemById(clash.item.id) ?? clash.item;
       switch (choice) {
@@ -333,10 +357,23 @@ export function listEntry(
       }
     },
 
+    clash: () => {
+      const open = store.read(listId).clash;
+      const list = items();
+      if (!open || !list) return open;
+      const item = list.find((candidate) => candidate.id === open.item.id);
+      return item ? { ...open, item, nextAmount: nextAmount(item, open.entry) } : null;
+    },
+
+    dismissClash: () => openClash(null),
+
     takeBack,
 
     tap: (name, usualQuantity, onClash = "settle") =>
-      takeBack(name) ?? put({ name, quantity: null }, { onClash, usualQuantity }),
+      recorded(
+        takeBack(name) ?? putting({ name, quantity: null }, { onClash, usualQuantity }),
+        onClash,
+      ),
 
     status: (name) => remembered(itemKey(name))?.kind ?? null,
 
@@ -395,28 +432,33 @@ function outcomeItemId(outcome: Outcome): string | null {
   }
 }
 
-/** Keeps `listId`'s memory while held, as ListEntry's `hold` does. Returns the release. */
-export function holdListMemory(queryClient: QueryClient, listId: string): () => void {
-  return storeFor(queryClient).hold(listId);
+/** A visit to `listId`, for a component to follow (see useListVisit) */
+export type ListVisit = {
+  /** Keeps the visit's memory while held, as ListEntry's `hold` does. Returns the release. */
+  hold: () => () => void;
+  /** Calls `onChange` when any visit's memory on this query client changes */
+  subscribe: (onChange: () => void) => () => void;
+  /** The visit's memory as it is now; a new object each time it changes */
+  snapshot: () => ListMemory;
+};
+
+export function listVisit(queryClient: QueryClient, listId: string): ListVisit {
+  const store = storeFor(queryClient);
+  return {
+    hold: () => store.hold(listId),
+    subscribe: (onChange) => store.subscribe(onChange),
+    snapshot: () => store.read(listId),
+  };
 }
 
-/** Subscribes to every list's memory on this query client, for components to follow it */
-export function subscribeToListMemory(queryClient: QueryClient, onChange: () => void) {
-  return storeFor(queryClient).subscribe(onChange);
-}
-
-/** This list's memory as it is now; a new object each time it changes */
-export function listMemory(queryClient: QueryClient, listId: string): ListMemory {
-  return storeFor(queryClient).read(listId);
-}
-
-/** What one visit to a list remembers, by item key */
+/** What one visit to a list remembers: what it added and unticked, by item key, and the open clash */
 type ListMemory = {
   readonly added: ReadonlyMap<string, string>;
   readonly unticked: ReadonlyMap<string, { id: string; checkedBy: PersonSummary | null }>;
+  readonly clash: Clash | null;
 };
 
-const EMPTY: ListMemory = { added: new Map(), unticked: new Map() };
+const EMPTY: ListMemory = { added: new Map(), unticked: new Map(), clash: null };
 
 type Store = {
   read: (listId: string) => ListMemory;

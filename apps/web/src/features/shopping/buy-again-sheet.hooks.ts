@@ -11,7 +11,7 @@ import {
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 
 import type { BuyAgainSheetOpening, SheetEffect, SheetView } from "./buy-again-sheet.ts";
-import { holdListMemory, listMemory, subscribeToListMemory } from "./list-entry.ts";
+import { listVisit } from "./list-entry.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
@@ -64,11 +64,9 @@ export function useBuyAgainSheet(
   useQuery(listQuery(sheet.listId));
   useQuery(historyQuery());
   useWaitingVars(shoppingChanges.add);
-  useSyncExternalStore(
-    (onChange) => subscribeToListMemory(queryClient, onChange),
-    () => listMemory(queryClient, sheet.listId),
-  );
-  useEffect(() => holdListMemory(queryClient, sheet.listId), [queryClient, sheet]);
+  const visit = listVisit(queryClient, sheet.listId);
+  useSyncExternalStore(visit.subscribe, visit.snapshot);
+  useEffect(() => listVisit(queryClient, sheet.listId).hold(), [queryClient, sheet]);
   const { query } = useSyncExternalStore(sheet.subscribe, sheet.snapshot);
   // Results follow typing a moment later, so the field stays quick while the ranking catches up
   const resultsFor = useDeferredValue(query);

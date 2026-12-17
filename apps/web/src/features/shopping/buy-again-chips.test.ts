@@ -8,6 +8,7 @@ import { offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
 
 import { buyAgainChips, type ChipOptions } from "./buy-again-chips.ts";
+import { listEntry } from "./list-entry.ts";
 import type { BoughtItem, ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
@@ -144,12 +145,15 @@ describe("the Buy again chips", () => {
 
   it("asks what to do when the list has it ticked, if the caller asks", () => {
     const milk = item({ id: "milk", name: "Milk", checked: true, checkedBy: sam });
-    const { row } = setup([milk]);
-    expect(row({ typed: "mil", onClash: "ask" }).tap("Milk")).toMatchObject({
+    const { queryClient, row } = setup([milk]);
+    const outcome = row({ typed: "mil", onClash: "ask" }).tap("Milk");
+    expect(outcome).toMatchObject({
       kind: "clash",
       item: { id: "milk" },
       entry: { name: "Milk", quantity: "2" },
     });
+    // The dock's clash card shows it
+    expect(listEntry(queryClient, "list", me).clash()).toEqual(outcome);
   });
 
   it("leaves out what this visit put back on the list, so a tap never ticks it again", async () => {

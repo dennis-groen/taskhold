@@ -4,13 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import {
-  holdListMemory,
-  listEntry,
-  listMemory,
-  subscribeToListMemory,
-  type ListEntry,
-} from "./list-entry.ts";
+import { listEntry, listVisit, type ListEntry } from "./list-entry.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
 
@@ -23,11 +17,9 @@ export function useListVisit(listId: string): void {
   const queryClient = useQueryClient();
   useQuery(listQuery(listId));
   useWaitingVars(shoppingChanges.add);
-  useSyncExternalStore(
-    (onChange) => subscribeToListMemory(queryClient, onChange),
-    () => listMemory(queryClient, listId),
-  );
-  useEffect(() => holdListMemory(queryClient, listId), [queryClient, listId]);
+  const visit = listVisit(queryClient, listId);
+  useSyncExternalStore(visit.subscribe, visit.snapshot);
+  useEffect(() => listVisit(queryClient, listId).hold(), [queryClient, listId]);
 }
 
 /** Putting things on a list from a component (see list-entry.ts), for the length of a visit */
