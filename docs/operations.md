@@ -120,8 +120,8 @@ The API logs with [pino](https://getpino.io) and writes **one wide event per req
   - Postgres `detail` messages, which quote the conflicting values.
 - **Outside requests:** startup, shutdown, a failing idle database connection, and uncaught exceptions are logged on lines of their own. Uncaught exceptions and unhandled rejections are logged as `fatal` and exit the process, so a supervisor can restart it.
 
-| Variable          | Default                                   |                                                                |
-| ----------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| `LOG_LEVEL`       | `info`                                    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
-| `LOG_FORMAT`      | `pretty` in development, `json` otherwise | JSON for log collectors, pretty for a terminal                 |
-| `LOG_SAMPLE_RATE` | `1`                                       | Share of fast, successful requests to keep                     |
+| Variable          | Default                                   |                                                                                                      |
+| ----------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `LOG_LEVEL`       | `info`                                    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                       |
+| `LOG_FORMAT`      | `pretty` in development, `json` otherwise | JSON for log collectors, pretty for a terminal (not in production: the image leaves pino-pretty out) |
+| `LOG_SAMPLE_RATE` | `1`                                       | Share of fast, successful requests to keep                                                           |

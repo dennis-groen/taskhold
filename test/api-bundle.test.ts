@@ -53,7 +53,7 @@ describe("the API's deploy", () => {
     // As the Dockerfile does: the package's files (dist and drizzle) and its production
     // dependencies. The folder must not exist yet.
     rmSync(deploy, { recursive: true });
-    pnpm("deploy", "--prod", deploy);
+    pnpm("deploy", "--prod", "--legacy", deploy);
   }, 120_000);
   afterAll(() => {
     if (deploy) rmSync(deploy, { recursive: true, force: true });

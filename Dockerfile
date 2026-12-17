@@ -50,4 +50,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD wget -q --spider http://127.0.0.1:3000/api/health || exit 1
 # Migrate, then replace the shell with the API so it receives SIGTERM directly
-CMD ["sh", "-c", "node dist/db/migrate.js && exec node --enable-source-maps dist/index.js"]
+CMD ["sh", "-c", "node --enable-source-maps dist/db/migrate.js && exec node --enable-source-maps dist/index.js"]
