@@ -7,6 +7,7 @@ Deploying the Docker image, and what the server does about security headers, lim
 The root `Dockerfile` builds one image for the whole app. The API serves the web app's build next to `/api` (`apps/api/src/server.ts`), so both share one origin, which the same-origin check, the session cookie and the CSP rely on.
 
 - **On start**, the container applies pending migrations (`dist/db/migrate.js`), then starts the API on port 3000 with `NODE_ENV=production`. It runs as the unprivileged `node` user, and its health check calls `/api/health`.
+- **The API is bundled:** `pnpm build` in `apps/api` makes `dist/index.js` (the server) and `dist/db/migrate.js` with rolldown (`apps/api/rolldown.config.ts`), each one file with every package in it, so the image has no `node_modules`. That's why all of `apps/api`'s packages are `devDependencies`: `dependencies` would be installed beside the bundle. pino-pretty stays out (production logs are JSON). Sentry is instrumented at build time, and `apps/api/src/instrument.ts` lists the integrations it uses, so the rest aren't bundled. The source maps cover the app's own code only, so a stack frame in a package points at the bundle: the whole map would add about 80 ms to every start. The image also keeps V8's compiled code for both files (`NODE_COMPILE_CACHE`), which saves about 30 ms a start. `test/api-bundle.test.ts` deploys the bundle as the image does and fails if it's over 15 MB, if a package is installed beside it, or if Sentry stops hearing about a route's error.
 - **Caching:** files under `/assets/` have content hashes in their names and are cached for a year; everything else, including `index.html`, is revalidated on every visit. Every app route returns `index.html`, a missing asset is a 404, and unknown `/api/*` paths get a JSON 404.
 - **Page headers:** the pages are sent with `frame-ancestors 'none'` and `X-Frame-Options: DENY`, which the `<meta>` policy can't set.
 - **Environment:** the image needs the same variables as `apps/api/.env.example`:
@@ -119,8 +120,8 @@ The API logs with [pino](https://getpino.io) and writes **one wide event per req
   - Postgres `detail` messages, which quote the conflicting values.
 - **Outside requests:** startup, shutdown, a failing idle database connection, and uncaught exceptions are logged on lines of their own. Uncaught exceptions and unhandled rejections are logged as `fatal` and exit the process, so a supervisor can restart it.
 
-| Variable          | Default                                   |                                                                |
-| ----------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| `LOG_LEVEL`       | `info`                                    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
-| `LOG_FORMAT`      | `pretty` in development, `json` otherwise | JSON for log collectors, pretty for a terminal                 |
-| `LOG_SAMPLE_RATE` | `1`                                       | Share of fast, successful requests to keep                     |
+| Variable          | Default                                   |                                                                                                      |
+| ----------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `LOG_LEVEL`       | `info`                                    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                       |
+| `LOG_FORMAT`      | `pretty` in development, `json` otherwise | JSON for log collectors, pretty for a terminal (not in production: the image leaves pino-pretty out) |
+| `LOG_SAMPLE_RATE` | `1`                                       | Share of fast, successful requests to keep                                                           |

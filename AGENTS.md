@@ -12,7 +12,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
 - `pnpm test:browser`: Vitest Browser Mode tests in headless Chromium for DOM-only wiring (`*.browser.test.tsx`)
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)
-- `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds)
+- `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds) and the API's bundle (`test/api-bundle.test.ts`: under 15 MB deployed, no `node_modules`, Sentry still reporting)
 - `pnpm test <feature>`: one feature's tests in both apps, e.g. `pnpm test chores`
 - `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:web` and `pnpm test:api`; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)

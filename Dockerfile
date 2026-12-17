@@ -29,22 +29,25 @@ ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
 # argument: build arguments can be recorded with the image, and the image is published.
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN \
     SENTRY_AUTH_TOKEN="$(cat /run/secrets/SENTRY_AUTH_TOKEN 2>/dev/null || true)" pnpm build
-# The API with only its production dependencies, ready to copy into the final image
+# The API as apps/api/package.json's "files" list it: its bundle (dist), which needs no
+# node_modules, and its migrations (drizzle). test/api-bundle.test.ts keeps it small.
 RUN pnpm --filter @taskhold/api deploy --prod --legacy /deploy
 
 FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ENV NODE_ENV=production \
     PORT=3000 \
-    WEB_ROOT=/app/web
+    WEB_ROOT=/app/web \
+    NODE_COMPILE_CACHE=/app/.compile-cache
 WORKDIR /app
-COPY --from=build /deploy/package.json ./
-COPY --from=build /deploy/node_modules ./node_modules
-COPY --from=build /repo/apps/api/dist ./dist
-COPY --from=build /repo/apps/api/drizzle ./drizzle
+COPY --from=build /deploy ./
 COPY --from=build /repo/apps/web/dist ./web
+# V8's compiled code for the API, made once here instead of at every start (about 30 ms of it).
+# Without DATABASE_URL each file stops at its settings check, after it's been compiled; one that
+# didn't would start the API, so that fails the build.
+RUN node --input-type=module -e "for (const file of ['./dist/db/migrate.js', './dist/index.js']) await import(file).then(() => process.exit(1), () => {})"
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD wget -q --spider http://127.0.0.1:3000/api/health || exit 1
 # Migrate, then replace the shell with the API so it receives SIGTERM directly
-CMD ["sh", "-c", "node dist/db/migrate.js && exec node --enable-source-maps --import ./dist/instrument.js dist/index.js"]
+CMD ["sh", "-c", "node --enable-source-maps dist/db/migrate.js && exec node --enable-source-maps dist/index.js"]

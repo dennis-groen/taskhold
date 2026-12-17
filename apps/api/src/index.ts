@@ -1,3 +1,6 @@
+// oxlint-disable-next-line import/no-unassigned-import -- Sentry starts first, before what it instruments
+import "./instrument.ts";
+
 import { serve } from "@hono/node-server";
 
 import { env } from "./env.ts";
