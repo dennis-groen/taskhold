@@ -1,5 +1,15 @@
 [
   {
+    "file": "apps/api/rolldown.config.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Rollup plugin, run by rolldown",
+    "reason": "Sentry ships its build-time instrumentation as a Rollup plugin; rolldown runs it, but the two packages' Plugin types differ."
+  },
+  {
+    "file": "apps/api/src/index.ts",
+    "directive": "oxlint-disable-next-line import/no-unassigned-import -- Sentry starts first, before what it instruments",
+    "reason": "Imported for its side effect: in the bundle this is what starts Sentry before the rest of the API runs."
+  },
+  {
     "file": "apps/api/test/harness.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the status check above is what narrows it",
     "reason": "Asserting the HTTP status narrows the Hono RPC response union before parsing JSON."

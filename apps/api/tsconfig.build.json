@@ -1,16 +1,14 @@
 {
-  // `pnpm build`: emits src to dist, without the tests
+  // Declarations only, for apps/web, which references this project to read the RPC client's types
+  // from them. The API itself is built by rolldown (rolldown.config.ts).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "emitDeclarationOnly": true,
     "rootDir": "src",
-    "outDir": "dist",
-    "rewriteRelativeImportExtensions": true,
-
-    /* Referenced by apps/web, which reads the RPC client types from the emitted .d.ts */
+    "outDir": "node_modules/.tmp/types",
     "composite": true,
-    "declarationMap": true,
-    "sourceMap": true
+    "declarationMap": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]
