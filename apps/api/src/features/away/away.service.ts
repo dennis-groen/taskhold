@@ -21,12 +21,15 @@ import {
   tripLimitReached,
   tripNotFound,
 } from "./away.errors.ts";
+import type { CreateTripInput, Trip, UpdateTripInput } from "./away.schema.ts";
 import {
-  MAX_TRIP_DAYS,
-  type CreateTripInput,
-  type Trip,
-  type UpdateTripInput,
-} from "./away.schema.ts";
+  clashingTrip,
+  comeHome,
+  editProblem,
+  isOnTripOn,
+  isSplitOf,
+  newTripProblem,
+} from "./trip-days.ts";
 
 // Far more than a household plans ahead; it keeps one account from filling the database
 const MAX_TRIPS = 50;
@@ -68,18 +71,11 @@ export function createTrip(userId: string, input: CreateTripInput): Promise<Trip
       find: () => awayRepo.findTrip(ref, tx),
       check: async () => {
         if (!input.memberIds.includes(userId)) throw awayWithoutYou();
-        if (before(input.firstDay, earliestToday())) throw startsInThePast();
+        if (newTripProblem(input, utcToday())) throw startsInThePast();
         await checkTrip(scope, { id, ...input });
-        if ((await awayRepo.countTrips(householdId, tx)) >= MAX_TRIPS) throw tripLimitReached();
+        await checkRoom(scope);
       },
-      insert: async () => {
-        const inserted = await awayRepo.insertTrip(
-          { id, householdId, firstDay: input.firstDay, lastDay: input.lastDay },
-          tx,
-        );
-        if (inserted) await awayRepo.setMembers(ref, input.memberIds, tx);
-        return inserted;
-      },
+      insert: () => insertTripWithMembers(scope, { id, ...input }),
       taken: tripIdTaken,
     });
     annotate("away", { trip_id: id, members: input.memberIds.length, retried: !created });
@@ -101,7 +97,8 @@ export function updateTrip(userId: string, tripId: string, edit: UpdateTripInput
       lastDay: edit.lastDay ?? current.lastDay,
       memberIds: edit.memberIds ?? current.memberIds,
     };
-    checkEdit(current, edit, merged);
+    const problem = editProblem(current, edit, merged, utcToday());
+    if (problem) throw editErrors[problem]();
     await checkTrip(scope, merged);
 
     await awayRepo.updateTrip(ref, { firstDay: merged.firstDay, lastDay: merged.lastDay }, tx);
@@ -135,17 +132,22 @@ async function endTripIn(
   today: Temporal.PlainDate,
 ): Promise<Trip | null> {
   const ref = { householdId: scope.householdId, tripId: current.id };
-  if (!before(current.firstDay, today)) {
-    await awayRepo.deleteTrip(ref, scope.tx);
-    annotate("away", { ended: "before_it_started" });
-    scope.changed();
-    return null;
+  const plan = comeHome(current, today);
+  switch (plan.kind) {
+    case "drop":
+      await awayRepo.deleteTrip(ref, scope.tx);
+      annotate("away", { ended: "before_it_started" });
+      scope.changed();
+      return null;
+    case "unchanged":
+      return current;
+    case "shorten":
+      await awayRepo.updateTrip(ref, { lastDay: plan.lastDay }, scope.tx);
+      scope.changed();
+      return { ...current, lastDay: plan.lastDay };
+    case "leave":
+      throw new Error("Coming home together never leaves others on the trip");
   }
-  const yesterday = today.subtract({ days: 1 });
-  if (!before(yesterday, current.lastDay)) return current;
-  await awayRepo.updateTrip(ref, { lastDay: yesterday }, scope.tx);
-  scope.changed();
-  return { ...current, lastDay: yesterday };
 }
 
 /**
@@ -172,23 +174,17 @@ export function comeHomeAlone(
       if (made?.memberIds.includes(userId)) return made;
       throw current ? notOnThisTrip() : tripNotFound();
     }
-    const others = current.memberIds.filter((id) => id !== userId);
-    if (others.length === 0) return endTripIn(scope, current, today);
+    const plan = comeHome(current, today, { person: userId });
+    if (plan.kind !== "leave") return endTripIn(scope, current, today);
 
-    await awayRepo.setMembers(ref, others, tx);
+    await awayRepo.setMembers(ref, plan.others, tx);
     scope.changed();
     // Not started yet: they're simply not going
-    if (!before(current.firstDay, today)) return null;
-    const yesterday = today.subtract({ days: 1 });
-    const lastDay = before(yesterday, current.lastDay) ? yesterday : current.lastDay;
-    if ((await awayRepo.countTrips(householdId, tx)) >= MAX_TRIPS) throw tripLimitReached();
-    const inserted = await awayRepo.insertTrip(
-      { id: ownTripId, householdId, firstDay: current.firstDay, lastDay },
-      tx,
-    );
-    if (!inserted) throw tripIdTaken();
-    await awayRepo.setMembers(own, [userId], tx);
-    return { id: ownTripId, firstDay: current.firstDay, lastDay, memberIds: [userId] };
+    if (!plan.ownDays) return null;
+    await checkRoom(scope);
+    const mine = { id: ownTripId, ...plan.ownDays, memberIds: [userId] };
+    if (!(await insertTripWithMembers(scope, mine))) throw tripIdTaken();
+    return mine;
   });
 }
 
@@ -210,12 +206,7 @@ export function rejoinTrip(userId: string, tripId: string, ownTripId: string): P
       if (current.memberIds.includes(userId)) return current;
       throw notOnThisTrip();
     }
-    const split =
-      made.memberIds.length === 1 &&
-      made.memberIds[0] === userId &&
-      made.firstDay.equals(current.firstDay) &&
-      !before(current.lastDay, made.lastDay);
-    if (!split) throw notOnThisTrip();
+    if (!isSplitOf(made, current, userId)) throw notOnThisTrip();
     await awayRepo.deleteTrip(own, tx);
     const memberIds = [...current.memberIds, userId];
     await checkTrip(scope, { ...current, memberIds });
@@ -229,47 +220,33 @@ export function rejoinTrip(userId: string, tripId: string, ownTripId: string): P
 export async function deleteTrip(userId: string, tripId: string): Promise<void> {
   annotate("away", { trip_id: tripId });
   await writeAway(userId, async (scope) => {
+    if (!(await tripOnIfAny(scope, tripId, userId))) return;
     const ref = { householdId: scope.householdId, tripId };
-    const trip = await awayRepo.findTrip(ref, scope.tx);
-    if (!trip) return;
-    if (!trip.memberIds.includes(userId)) throw notOnThisTrip();
     if (await awayRepo.deleteTrip(ref, scope.tx)) scope.changed();
   });
 }
 
-/**
- * Whether the edit can be made. Days already past can't be rewritten: ending a trip early is
- * endTrip's, and coming off one comeHomeAlone's.
- */
-function checkEdit(current: Trip, edit: UpdateTripInput, merged: Trip): void {
-  // Under way: begun before today's UTC date, so in every time zone but the furthest west
-  if (before(current.firstDay, Temporal.Now.plainDateISO("UTC"))) {
-    const sameFirstDay = !edit.firstDay || edit.firstDay.equals(current.firstDay);
-    if (!sameFirstDay || (edit.memberIds && !sameMembers(edit.memberIds, current.memberIds))) {
-      throw alreadyAway();
-    }
-  }
-  const today = earliestToday();
-  const movedFirst = edit.firstDay && !edit.firstDay.equals(current.firstDay);
-  if (
-    (movedFirst && before(merged.firstDay, today)) ||
-    (edit.lastDay && before(edit.lastDay, today))
-  ) {
-    throw startsInThePast();
-  }
-  if (before(merged.lastDay, merged.firstDay)) throw daysOutOfOrder();
-  if (merged.firstDay.until(merged.lastDay).days >= MAX_TRIP_DAYS) throw daysOutOfOrder();
-}
+const editErrors = { alreadyAway, startsInThePast, daysOutOfOrder };
 
-function sameMembers(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id));
+function utcToday(): Temporal.PlainDate {
+  return Temporal.Now.plainDateISO("UTC");
 }
 
 /** The trip, for someone on it */
 async function tripOn(scope: HouseholdScope, tripId: string, userId: string): Promise<Trip> {
-  const trip = await awayRepo.findTrip({ householdId: scope.householdId, tripId }, scope.tx);
+  const trip = await tripOnIfAny(scope, tripId, userId);
   if (!trip) throw tripNotFound();
-  if (!trip.memberIds.includes(userId)) throw notOnThisTrip();
+  return trip;
+}
+
+/** The trip, for someone on it, or null when the household has no such trip */
+async function tripOnIfAny(
+  scope: HouseholdScope,
+  tripId: string,
+  userId: string,
+): Promise<Trip | null> {
+  const trip = await awayRepo.findTrip({ householdId: scope.householdId, tripId }, scope.tx);
+  if (trip && !trip.memberIds.includes(userId)) throw notOnThisTrip();
   return trip;
 }
 
@@ -281,26 +258,23 @@ async function checkTrip(scope: HouseholdScope, trip: Trip): Promise<void> {
     }
   }
   const others = await awayRepo.findTrips(scope.householdId, scope.tx);
-  const clash = others.some(
-    (other) =>
-      other.id !== trip.id &&
-      !before(other.lastDay, trip.firstDay) &&
-      !before(trip.lastDay, other.firstDay) &&
-      other.memberIds.some((id) => trip.memberIds.includes(id)),
-  );
-  if (clash) throw overlaps();
+  if (clashingTrip(trip, others)) throw overlaps();
 }
 
-/**
- * The earliest day it can be anywhere right now: time zones run to UTC-12, so a day before the UTC
- * date. A trip can't start before it.
- */
-function earliestToday(): Temporal.PlainDate {
-  return Temporal.Now.plainDateISO("UTC").subtract({ days: 1 });
+/** The household has room for another trip */
+async function checkRoom(scope: HouseholdScope): Promise<void> {
+  if ((await awayRepo.countTrips(scope.householdId, scope.tx)) >= MAX_TRIPS) {
+    throw tripLimitReached();
+  }
 }
 
-function before(a: Temporal.PlainDate, b: Temporal.PlainDate): boolean {
-  return Temporal.PlainDate.compare(a, b) < 0;
+/** Inserts the trip and who's on it; false when its id is already taken */
+async function insertTripWithMembers(scope: HouseholdScope, trip: Trip): Promise<boolean> {
+  const { householdId, tx } = scope;
+  const { id, firstDay, lastDay, memberIds } = trip;
+  const inserted = await awayRepo.insertTrip({ id, householdId, firstDay, lastDay }, tx);
+  if (inserted) await awayRepo.setMembers({ householdId, tripId: id }, memberIds, tx);
+  return inserted;
 }
 
 /** Whether the person is on a trip on `day` (their own date): they get no reminders then */
@@ -308,10 +282,7 @@ export async function isAway(userId: string, day: Temporal.PlainDate): Promise<b
   const household = await householdsService.findMembership(userId);
   if (!household) return false;
   const trips = await awayRepo.findTrips(household.id);
-  return trips.some(
-    (trip) =>
-      trip.memberIds.includes(userId) && !before(day, trip.firstDay) && !before(trip.lastDay, day),
-  );
+  return trips.some((trip) => isOnTripOn(trip, userId, day));
 }
 
 /** For writing held dates into chores: trips over before `day` everywhere, and trips nobody's on */
