@@ -10,7 +10,10 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import type { ManifestTransform } from "workbox-build";
 
+import { appChunks } from "./app-chunks.ts";
 import { contentSecurityPolicy, withoutSonnerInlineStyles } from "./content-security-policy.ts";
+import { iconWeights } from "./icon-weights.ts";
+import { LATER_FILES, RUNTIME_CACHING, offlineFiles } from "./offline-files.ts";
 
 // Optional comma-separated hosts (e.g. `.ts.net` for Tailscale) allowed to reach the dev server
 const allowedHosts = process.env.VITE_ALLOWED_HOSTS?.split(",")
@@ -40,6 +43,8 @@ function swFileList(): { plugin: Plugin; transform: ManifestTransform } {
   };
 }
 const swFiles = swFileList();
+const chunks = appChunks(path.resolve(import.meta.dirname, "src/App.tsx"));
+const offline = offlineFiles(path.resolve(import.meta.dirname, "src"));
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -55,12 +60,15 @@ export default defineConfig({
     react(),
     tailwindcss(),
     babel({ presets: [reactCompilerPreset()] }),
+    ...chunks.plugins,
+    iconWeights(),
     contentSecurityPolicy(),
     withoutSonnerInlineStyles(),
     // A service worker that keeps the app itself (HTML, JS, CSS, fonts, icons) on the device, so
     // the installed app opens without a connection. API responses are never cached: they're private
     // and change all the time.
     swFiles.plugin,
+    offline.plugin,
     VitePWA({
       // lib/version-switch.ts decides when an open app switches to a new version: never
       // while someone is looking at it
@@ -70,7 +78,10 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
-        manifestTransforms: [swFiles.transform],
+        // What's kept only once fetched: offline-files.ts
+        globIgnores: LATER_FILES,
+        manifestTransforms: [offline.transform, swFiles.transform],
+        runtimeCaching: RUNTIME_CACHING,
         // Every page is index.html; /api (including the Google sign-in callback) must reach the server
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
@@ -91,6 +102,9 @@ export default defineConfig({
       disable: !process.env.SENTRY_AUTH_TOKEN,
     }),
   ],
+  build: {
+    rolldownOptions: { output: { codeSplitting: chunks.codeSplitting } },
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

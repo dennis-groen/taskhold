@@ -1,0 +1,12 @@
+[
+  {
+    "measure": "first-load-js",
+    "max": 155,
+    "reason": "React DOM (66 kB gzipped) and TanStack Router and Query (36 kB) are needed for the first paint; the rest is the app shell. Shrink by splitting the shell or replacing React DOM."
+  },
+  {
+    "measure": "precache",
+    "max": 1550,
+    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
+  }
+]
