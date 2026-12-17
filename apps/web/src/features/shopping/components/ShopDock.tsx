@@ -1,6 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import { ClockCounterClockwiseIcon, InfoIcon, PlusIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
@@ -9,7 +17,7 @@ import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
 import { parseEntry, type Entry } from "../item-entry.ts";
-import { nextAmount, type Clash, type ClashChoice, type Outcome } from "../list-entry.ts";
+import type { Clash, ClashChoice } from "../list-entry.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useListEntry } from "../list-entry.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
@@ -109,7 +117,6 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   const [typed, setTyped] = useState("");
   const [focused, setFocused] = useState(false);
   const [restockOpen, setRestockOpen] = useState(false);
-  const [clash, setClash] = useState<Clash | null>(null);
   const { data: list } = useQuery(listQuery(listId));
   const listEntry = useListEntry(listId, viewer);
   const historyCount = useBuyAgainHistoryCount();
@@ -122,22 +129,29 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   // Keep the dock slim while ticking items in the aisle; reveal quick chips once focused or typing
   const showChips = isTyping || focused;
 
-  /** Something the list has already isn't added twice: the clash card asks what to do */
-  function showOutcome(outcome: Outcome, { focus }: { focus: boolean }) {
-    setClash(outcome.kind === "clash" ? outcome : null);
+  // The clash card is the visit's (see list-entry.ts), which the overview's chips can keep after
+  // the list closes: it never outlives the field, so it isn't up again on coming back
+  const dismissClash = useEffectEvent(() => listEntry.dismissClash());
+  useEffect(() => () => dismissClash(), []);
+
+  /** Something the list has already isn't added twice: listEntry opens the clash card */
+  function showOutcome({ focus }: { focus: boolean }) {
     setTyped("");
     if (focus) inputRef.current?.focus();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (entry?.name) showOutcome(listEntry.put(entry, { onClash: "ask" }), { focus: true });
+    if (!entry?.name) return;
+    listEntry.put(entry, { onClash: "ask" });
+    showOutcome({ focus: true });
   }
 
   function tapChip(name: string) {
     // Idle chips shouldn't pop up the keyboard when the input wasn't focused; BuyAgainChips's
     // preventDefault on mousedown already keeps it up when it was
-    showOutcome(chipRow.tap(name), { focus: isTyping });
+    chipRow.tap(name);
+    showOutcome({ focus: isTyping });
   }
 
   function openRestock() {
@@ -166,14 +180,10 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
     <>
       <div onFocus={handleFocus} onBlur={handleBlur} className="flex flex-col">
         <TypedCard
-          clash={clash}
-          items={list.items}
+          clash={listEntry.clash()}
           entry={entry}
           viewerId={viewer.id}
-          onSettle={(settled, choice) => {
-            listEntry.settle(settled, choice);
-            setClash(null);
-          }}
+          onSettle={listEntry.settle}
         />
 
         {/* Takes back the chip row's py-1 from the spacing, keeping its rings inside the Fold, which clips */}
@@ -199,7 +209,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);
-              setClash(null);
+              listEntry.dismissClash();
             }}
             maxLength={100}
             autoComplete="off"
@@ -227,25 +237,22 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
 /** Above the field: the clash card while it's up, else how what's typed will be read */
 function TypedCard({
   clash,
-  items,
   entry,
   viewerId,
   onSettle,
 }: {
+  /** The open clash, as it is now */
   clash: Clash | null;
-  items: readonly ShoppingItem[];
   entry: Entry | null;
   viewerId: string;
   onSettle: (clash: Clash, choice: ClashChoice) => void;
 }) {
-  // The clash card follows housemates' changes while it's up
-  const clashing = clash && items.find((item) => item.id === clash.item.id);
-  if (clash && clashing) {
+  if (clash) {
     return (
       <div className="mb-1.5">
         <ClashCard
-          item={clashing}
-          nextAmount={nextAmount(clashing, clash.entry)}
+          item={clash.item}
+          nextAmount={clash.nextAmount}
           viewerId={viewerId}
           onSettle={(choice) => onSettle(clash, choice)}
         />
