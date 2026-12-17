@@ -2,9 +2,7 @@
 import { z } from "zod";
 
 import { plainDateInputSchema } from "../../db/zod.ts";
-
-/** Long enough for any trip; it keeps one request from holding chores for ever */
-export const MAX_TRIP_DAYS = 366;
+import { MAX_TRIP_DAYS } from "./trip-days.ts";
 
 /** One time away, as clients see it */
 export type Trip = {

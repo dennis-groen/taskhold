@@ -130,6 +130,24 @@ describe("how many trips a household keeps", () => {
     expect(await errorCode(over, 409)).toBe("AWAY_LIMIT_REACHED");
     await tripOf(me, { id: ids[0], firstDay: inDays(1), lastDay: inDays(1) });
   });
+
+  it("stops coming home alone at 50 too, as it makes a trip of its own", async () => {
+    const { me, partner } = await couple();
+    const shared = await tripOf(me, {
+      firstDay: inDays(-1),
+      lastDay: inDays(1),
+      memberIds: [me.id, partner.id],
+    });
+    for (let index = 1; index < 50; index++) {
+      await tripOf(me, { firstDay: inDays(index * 2 + 1), lastDay: inDays(index * 2 + 1) });
+    }
+    const ended = await me.api.away[":tripId"].end.$post({
+      param: { tripId: shared.id },
+      json: { today: inDays(1), ownTripId: randomUUID() },
+    });
+    expect(await errorCode(ended, 409)).toBe("AWAY_LIMIT_REACHED");
+    expect((await tripsOf(me)).find((trip) => trip.id === shared.id)?.memberIds).toHaveLength(2);
+  });
 });
 
 describe("changing a trip", () => {
