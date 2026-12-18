@@ -221,9 +221,9 @@ export async function deleteCheckedItems(listId: string, executor: Executor = db
 }
 
 /**
- * Records that an item was bought. Ticking it again keeps the first time, but follows a new name,
- * quantity or list. Item ids are chosen by clients, so a row from another household with the same
- * id is left alone.
+ * Inserts the item's purchase, or updates its name, quantity and list but not its time when the
+ * household already has one. A row with the id from another household is left as it is. The
+ * rules are in bought-items.ts, the only caller.
  */
 export async function recordPurchase(
   ref: { householdId: string; listId: string; itemId: string },
@@ -240,7 +240,7 @@ export async function recordPurchase(
     });
 }
 
-/** Unticking an item takes back its purchase */
+/** Deletes the household's purchase with the item's id (bought-items.ts) */
 export async function forgetPurchase(
   ref: { householdId: string; itemId: string },
   executor: Executor = db,
@@ -252,7 +252,7 @@ export async function forgetPurchase(
     );
 }
 
-/** Editing a ticked item updates its purchase, so a typo or quantity fix carries into history */
+/** Updates the name and quantity of the household's purchase with the item's id, if any (bought-items.ts) */
 export async function updatePurchase(
   ref: { householdId: string; itemId: string },
   values: { name: string; quantity: string | null },
@@ -266,7 +266,7 @@ export async function updatePurchase(
     );
 }
 
-/** Removes all purchase history rows matching any of `names` (case-insensitive) for this household */
+/** Deletes the household's purchases whose `lower(name)` matches any of `names` (bought-items.ts) */
 export async function forgetPurchasesByName(
   householdId: string,
   names: readonly string[],
