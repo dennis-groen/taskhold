@@ -15,6 +15,7 @@ import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
 import { aislesQuery, listQuery } from "./shopping.queries.ts";
 import { namesOf } from "./shopping-items.ts";
+import { rememberTripHere } from "./shopping-trip.ts";
 
 /** An item's fields as the edit sheet has them, and the aisle picked for it, if one was */
 export type ItemInput = { name: string; quantity: string | null; aisle?: Category };
@@ -73,6 +74,7 @@ export function listCommands(
       const list = queryClient.getQueryData(listQuery(listId).queryKey);
       const endsTrip = list?.trip?.shopper?.id === viewer.id;
       const finished = ticked.length === items().length;
+      if (endsTrip) rememberTripHere(Temporal.Now.instant());
       startChange(
         queryClient,
         shoppingChanges.clearChecked,

@@ -11,6 +11,7 @@ import { describeError } from "./lib/wide-event.ts";
 import { startSettlingTrips } from "./features/chores/chores.scheduler.ts";
 import { startDemoCleanup } from "./features/demo/demo.scheduler.ts";
 import { startReminders } from "./features/reminders/reminders.scheduler.ts";
+import { startTellingShoppers } from "./features/shopping/shopping.scheduler.ts";
 import { createServer } from "./server.ts";
 
 // Something escaped every handler, so the process is in an unknown state. Log it the same way as
@@ -31,6 +32,7 @@ const server = serve({ fetch: createServer(env.WEB_ROOT).fetch, port: env.PORT }
 const stopReminders = startReminders();
 const stopDemoCleanup = startDemoCleanup();
 const stopSettlingTrips = startSettlingTrips();
+const stopTellingShoppers = startTellingShoppers();
 
 // Stop taking requests, let in-flight ones finish, then release database connections. Live
 // streams never finish by themselves, so they're ended first; browsers reconnect to the new server.
@@ -39,6 +41,7 @@ function shutdown(signal: NodeJS.Signals) {
   stopReminders();
   stopDemoCleanup();
   stopSettlingTrips();
+  stopTellingShoppers();
   void stopFeed();
   server.close(() => {
     void pool.end().finally(() => process.exit(0));

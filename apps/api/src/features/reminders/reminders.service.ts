@@ -174,8 +174,24 @@ export async function tellHousemates(
 ): Promise<number> {
   if (!pushConfigured) return 0;
   const memberIds = await householdsService.memberIdsOf(householdId);
-  const others = memberIds.filter((id) => id !== exceptUserId);
-  const devices = await remindersRepo.findTripListenerDevices(others);
+  return tellTripListeners(
+    memberIds.filter((id) => id !== exceptUserId),
+    message,
+    send,
+  );
+}
+
+/**
+ * Tells these people, on the devices where they want to hear about shopping trips (the shopper
+ * hears what's added while they're out the same way). Returns how many devices got it.
+ */
+export async function tellTripListeners(
+  userIds: string[],
+  message: PushMessage,
+  send: SendPush = sendPush,
+): Promise<number> {
+  if (!pushConfigured || userIds.length === 0) return 0;
+  const devices = await remindersRepo.findTripListenerDevices(userIds);
   return deliver(devices, message, send);
 }
 

@@ -7,7 +7,7 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { aislesFor, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import type { BoughtItem } from "./shopping.api.ts";
-import { tripCommands, tripOf } from "./shopping-trip.ts";
+import { asksToTell, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
@@ -33,7 +33,7 @@ export function useShoppingList(listId: string, viewer: PersonSummary) {
  * Needs a connection on purpose: a ping that waits offline and goes out at the checkout is worse
  * than none, so this is a plain call, not an offline change.
  */
-export function useShoppingTrip(listId: string, viewer: PersonSummary) {
+export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousemates: boolean) {
   const { data: list } = useSuspenseQuery(listQuery(listId));
   const commands = tripCommands(useQueryClient(), listId, viewer);
   const [starting, setStarting] = useState(false);
@@ -41,10 +41,23 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary) {
     (onChange) => onlineManager.subscribe(onChange),
     () => onlineManager.isOnline(),
   );
+  const { trip, mine } = tripOf(list, viewer.id);
 
   return {
-    ...tripOf(list, viewer.id),
+    trip,
+    mine,
     online,
+    /** Ask "Out shopping? Tell the house": the viewer is ticking things with nobody out */
+    asks:
+      !trip &&
+      asksToTell({
+        items: list.items,
+        viewerId: viewer.id,
+        now: Temporal.Now.instant(),
+        online,
+        hasHousemates,
+        lastTrip: lastTripHere(),
+      }),
     starting,
     start: async () => {
       setStarting(true);

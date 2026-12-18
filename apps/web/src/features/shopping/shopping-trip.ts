@@ -4,6 +4,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { isUnreachable } from "@/lib/api.ts";
+import { readStorage, writeStorage } from "@/lib/device-storage.ts";
 import { changeFailed, inform } from "@/lib/feedback.ts";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 
@@ -51,6 +52,7 @@ export function tripCommands(
         .then(() => startTrip(listId, crypto.randomUUID()))
         .then((started) => {
           setTrip(started);
+          rememberTripHere(Temporal.Now.instant());
           if (started.shopper && started.shopper.id !== viewer.id) {
             inform(
               `${firstName(started.shopper.name)} is already out shopping`,
@@ -61,6 +63,7 @@ export function tripCommands(
         .catch((err: unknown) => changeFailed(err, startFailure(err))),
     end: async () => {
       setTrip(null);
+      rememberTripHere(Temporal.Now.instant());
       try {
         await endTrip(listId);
       } catch (err) {
@@ -90,6 +93,63 @@ export function newSinceTrip(
           Temporal.Instant.compare(Temporal.Instant.from(item.createdAt), left) > 0,
       )
       .map((item) => item.id),
+  );
+}
+
+/** How long after the viewer ticks something the trip bar asks whether they're out shopping */
+const ASKS_AFTER_TICK = Temporal.Duration.from({ minutes: 15 });
+/** How long after a trip on this device it doesn't ask, so ticking leftovers after End trip is quiet */
+const QUIET_AFTER_TRIP = Temporal.Duration.from({ hours: 2 });
+/** When this device last started or ended a trip, on any list */
+const LAST_TRIP_KEY = "taskhold-last-trip";
+
+/** Keeps when this device last started or ended a trip, for asksToTell */
+export function rememberTripHere(at: Temporal.Instant): void {
+  writeStorage(LAST_TRIP_KEY, at.toString());
+}
+
+/** When this device last started or ended a trip, or null if never (or storage is blocked) */
+export function lastTripHere(): Temporal.Instant | null {
+  const saved = readStorage(LAST_TRIP_KEY);
+  if (!saved) return null;
+  try {
+    return Temporal.Instant.from(saved);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether "I'm going shopping" asks "Out shopping? Tell the house" instead: nobody's out, the
+ * viewer ticked something in the last 15 minutes (people remember the button once they're in the
+ * shop), there's someone to tell and a connection to tell them with, and this device hasn't had a
+ * trip in the last two hours.
+ */
+export function asksToTell({
+  items,
+  viewerId,
+  now,
+  online,
+  hasHousemates,
+  lastTrip,
+}: {
+  items: readonly Pick<ShoppingItem, "checkedAt" | "checkedBy">[];
+  viewerId: string;
+  now: Temporal.Instant;
+  online: boolean;
+  hasHousemates: boolean;
+  lastTrip: Temporal.Instant | null;
+}): boolean {
+  if (!online || !hasHousemates) return false;
+  if (lastTrip && Temporal.Instant.compare(lastTrip, now.subtract(QUIET_AFTER_TRIP)) > 0) {
+    return false;
+  }
+  const since = now.subtract(ASKS_AFTER_TICK);
+  return items.some(
+    (item) =>
+      item.checkedBy?.id === viewerId &&
+      item.checkedAt !== null &&
+      Temporal.Instant.compare(Temporal.Instant.from(item.checkedAt), since) > 0,
   );
 }
 
