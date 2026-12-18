@@ -1,4 +1,4 @@
-// Chore reminders: shows the push messages the API sends (apps/api/src/lib/push.ts) and opens the
+// Chore reminders and shopping trips: shows the push messages the API sends (apps/api/src/lib/push.ts) and opens the
 // app when one is tapped. Loaded into the service worker that vite-plugin-pwa generates.
 
 self.addEventListener("push", (event) => {
@@ -9,14 +9,25 @@ self.addEventListener("push", (event) => {
     // Not JSON: show the generic title
   }
   event.waitUntil(
-    self.registration.showNotification(message.title || "taskhold", {
-      body: message.body,
-      icon: "/icon-192.png",
-      badge: "/badge.png",
-      // A newer summary replaces the last one instead of piling up
-      tag: message.tag,
-      data: { url: message.url || "/" },
-    }),
+    (async () => {
+      // Someone looking at the page it's about has seen it already: show it without a sound
+      const url = new URL(message.url || "/", self.location.origin).href;
+      const windows = await self.clients.matchAll({ type: "window" });
+      const seen = windows.some(
+        (client) => client.focused && client.visibilityState === "visible" && client.url === url,
+      );
+      return self.registration.showNotification(message.title || "taskhold", {
+        body: message.body,
+        icon: "/icon-192.png",
+        badge: "/badge.png",
+        // A newer summary replaces the last one instead of piling up
+        tag: message.tag,
+        // Replacing is silent unless the message asks to buzz again (only with a tag)
+        renotify: Boolean(message.renotify && message.tag && !seen),
+        silent: seen,
+        data: { url: message.url || "/" },
+      });
+    })(),
   );
 });
 

@@ -52,21 +52,30 @@ describe("what's new on the list", () => {
 });
 
 describe("done shopping", () => {
-  it("says what was got and what's still on the list", () => {
+  it("puts what's still to get first, then what was got", () => {
     expect(doneShopping("Sam Shopper", "Groceries", 8, ["oat milk", "eggs"])).toEqual({
       title: "Sam is done shopping",
-      body: "Got 8 things. Still on Groceries: oat milk and eggs.",
+      body: "Still on Groceries: oat milk and eggs. Got 8 things.",
     });
     expect(doneShopping("Sam", "Groceries", 1, []).body).toBe(
-      "Got 1 thing. Nothing left on Groceries.",
+      "Got everything on Groceries (1 thing).",
     );
     expect(doneShopping("Sam", "Groceries", 0, ["oat milk"]).body).toBe(
-      "Nothing ticked off. Still on Groceries: oat milk.",
+      "Still on Groceries: oat milk. Nothing ticked off.",
     );
     expect(doneShopping(null, "Groceries", 0, [])).toEqual({
       title: "Someone is done shopping",
       body: "Nothing left on Groceries.",
     });
+  });
+
+  it("cuts long names short so the lock screen keeps the point", () => {
+    const { body } = doneShopping("Sam", "Saturday BBQ at the allotment", 2, [
+      "Extra mature cheddar, the big block from the deli",
+    ]);
+    expect(body).toBe(
+      "Still on Saturday BBQ at the all…: Extra mature cheddar, the b…. Got 2 things.",
+    );
   });
 });
 
@@ -148,6 +157,7 @@ describe("telling the shopper what's new", () => {
         body: "Oat milk and eggs · from Hannah",
         url: `/lists/${list.id}`,
         tag: `shopping-new-${trip.id}`,
+        renotify: true,
       },
     ]);
   });
@@ -228,10 +238,25 @@ describe("done shopping, for the housemates", () => {
     expect(push.to(housematePhone).map((s) => s.message)).toEqual([
       {
         title: "Sam is done shopping",
-        body: "Got 1 thing. Still on Groceries: oat milk.",
+        body: "Still on Groceries: oat milk. Got 1 thing.",
         url: `/lists/${list.id}`,
         tag: `shopping-trip-${list.id}`,
       },
+    ]);
+  });
+
+  it("counts only what the shopper ticked on the trip", async () => {
+    const { shopper, housemate, list, housematePhone, push } = await outShopping();
+    const bread = await add(housemate, list.id, "Bread");
+    const salt = await add(housemate, list.id, "Salt");
+    // Found at home: the housemate's tick isn't something the shopper got
+    await tick(housemate, list.id, salt.id);
+    await tick(shopper, list.id, bread.id);
+
+    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+
+    expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
+      "Got everything on Groceries (1 thing).",
     ]);
   });
 
@@ -243,7 +268,7 @@ describe("done shopping, for the housemates", () => {
     await shoppingService.endTrip(shopper.id, list.id, push.send);
 
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
-      "Got 1 thing. Nothing left on Groceries.",
+      "Got everything on Groceries (1 thing).",
     ]);
   });
 

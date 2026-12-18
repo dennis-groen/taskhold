@@ -1,4 +1,4 @@
-// Out shopping on your own trip (docs/features.md, "Going shopping"): a first tick with nobody out
+// Out shopping on your own trip (docs/features.md, "Going shopping"): the button, a first tick with nobody out
 // makes the button ask "Out shopping?", housemates add two things after you left, then everything
 // is ticked and "Done shopping" takes over the clear button.
 import { expect } from "@playwright/test";
@@ -11,8 +11,10 @@ export const shoppingTrip: Scene = async (page, { housemate, shot }) => {
     .getByRole("main")
     .getByRole("link", { name: /Saturday BBQ/ })
     .click();
+  await page.getByRole("button", { name: "I'm going shopping" }).waitFor();
+  await shot("going-shopping");
   await page.getByRole("main").getByRole("checkbox", { checked: false }).first().click();
-  const ask = page.getByRole("button", { name: "Out shopping? Tell the house" });
+  const ask = page.getByRole("button", { name: "Out shopping? Let everyone know" });
   await ask.waitFor();
   await shot("asks-to-tell");
   await ask.click();

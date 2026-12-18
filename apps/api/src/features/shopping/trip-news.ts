@@ -4,12 +4,21 @@
 
 /** How many item names a message spells out before "and 2 more" */
 const NAMES_SHOWN = 3;
+// Lock screens give a title one line and a body two, so long names are cut short with "…"
+const NAME_FITS = 28;
+const LIST_NAME_FITS = 24;
 
 /** "Oat milk", "Oat milk and eggs", "Oat milk, eggs and bread", "Oat milk, eggs, bread and 2 more" */
 export function namesInWords(names: readonly string[]): string {
-  if (names.length <= NAMES_SHOWN) return joinWithAnd(names);
-  const more = names.length - NAMES_SHOWN;
-  return `${names.slice(0, NAMES_SHOWN).join(", ")} and ${more} more`;
+  const fitted = names.map((name) => shorten(name, NAME_FITS));
+  if (fitted.length <= NAMES_SHOWN) return joinWithAnd(fitted);
+  const more = fitted.length - NAMES_SHOWN;
+  return `${fitted.slice(0, NAMES_SHOWN).join(", ")} and ${more} more`;
+}
+
+/** The text, or its start and "…" when it's longer than `fits` characters */
+function shorten(text: string, fits: number): string {
+  return text.length <= fits ? text : `${text.slice(0, fits - 1).trimEnd()}…`;
 }
 
 function joinWithAnd(words: readonly string[]): string {
@@ -34,14 +43,15 @@ export function newOnList(
   const adders = [...new Set(items.map((item) => firstName(item.addedBy)))];
   const from = adders.length <= 2 ? joinWithAnd(adders) : "your housemates";
   return {
-    title: `New on ${listName}`,
+    title: `New on ${shorten(listName, LIST_NAME_FITS)}`,
     body: `${capitalise(namesInWords(items.map((item) => item.name)))} · from ${from}`,
   };
 }
 
 /**
- * The housemates' message once the shopper is done: "Sam is done shopping" / "Got 8 things.
- * Still on Groceries: oat milk." `got` counts what was ticked; `left` is what's still to get.
+ * The housemates' message once the shopper is done: what's still to get comes first, so it
+ * survives a lock screen cutting the body short. `got` counts what the shopper ticked on the trip;
+ * `left` is what's still on the list.
  */
 export function doneShopping(
   shopperName: string | null | undefined,
@@ -49,17 +59,16 @@ export function doneShopping(
   got: number,
   left: readonly string[],
 ): { title: string; body: string } {
-  const bought =
-    got === 0 ? "Nothing ticked off." : `Got ${got} ${got === 1 ? "thing" : "things"}.`;
-  const rest =
-    left.length === 0
-      ? `Nothing left on ${listName}.`
-      : `Still on ${listName}: ${namesInWords(left)}.`;
-  return {
-    title: `${firstName(shopperName)} is done shopping`,
-    // Nothing bought and nothing left: the trip only says the list is clear
-    body: got === 0 && left.length === 0 ? rest : `${bought} ${rest}`,
-  };
+  const list = shorten(listName, LIST_NAME_FITS);
+  const things = `${got} ${got === 1 ? "thing" : "things"}`;
+  let body: string;
+  if (left.length === 0) {
+    body = got === 0 ? `Nothing left on ${list}.` : `Got everything on ${list} (${things}).`;
+  } else {
+    const still = `Still on ${list}: ${namesInWords(left)}.`;
+    body = got === 0 ? `${still} Nothing ticked off.` : `${still} Got ${things}.`;
+  }
+  return { title: `${firstName(shopperName)} is done shopping`, body };
 }
 
 function capitalise(text: string): string {

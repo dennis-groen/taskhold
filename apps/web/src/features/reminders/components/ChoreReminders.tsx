@@ -294,7 +294,7 @@ function ReminderChoices({
       <SettingRow
         icon={BasketIcon}
         title="When someone goes shopping"
-        sub="And what's added while you're out"
+        sub="Who's going, what's added while you're out, and how it went"
         htmlFor={shoppingId}
         end={
           <Switch

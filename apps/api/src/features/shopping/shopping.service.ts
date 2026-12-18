@@ -266,13 +266,15 @@ export async function clearCheckedItems(
     const list = await findListIn(scope, listId);
     const now = Temporal.Now.instant();
     const running = await tripsRepo.findRunningTrip(list.id, now.subtract(TRIP_LASTS), tx);
+    // The list as the trip ends, before its ticked items go
+    const items = await shoppingRepo.findItems(list.id, tx);
     // What's cleared stays bought (bought-items.ts, rule 4)
     const removed = await shoppingRepo.deleteCheckedItems(list.id, tx);
     // Only the caller's own trip ends: someone at home clearing ticked items mustn't end the shopper's
     const ended = await tripsRepo.endTrips(list.id, now, { shopperId: userId }, tx);
     annotate("shopping", { removed_count: removed });
     if (removed > 0 || ended.length > 0) scope.changed();
-    const outcome = await tripOutcome(scope, list, { running, ended, got: removed, userId });
+    const outcome = tripOutcome(scope, list, { running, ended, items, userId });
     return { removed, outcome };
   });
   if (cleared.outcome) await tellDoneShopping(userId, cleared.outcome, send);
@@ -376,8 +378,7 @@ export async function endTrip(
     annotate("shopping", { trips_ended: ended.length });
     if (ended.length > 0) scope.changed();
     const items = await shoppingRepo.findItems(list.id, scope.tx);
-    const got = items.filter((item) => item.checkedAt !== null).length;
-    return tripOutcome(scope, list, { running, ended, got, userId });
+    return tripOutcome(scope, list, { running, ended, items, userId });
   });
   if (done) await tellDoneShopping(userId, done, send);
 }
@@ -388,20 +389,27 @@ type TripOutcome = { householdId: string; listId: string; message: PushMessage }
  * How the trip the caller just ended went, for the housemates who were told it started; null when
  * it isn't theirs, it didn't notify (a quiet restart told nobody), or nothing ended
  */
-async function tripOutcome(
+function tripOutcome(
   scope: HouseholdScope,
   list: shoppingRepo.ListRecord,
   trip: {
     running: tripsRepo.RunningTrip | null;
     ended: tripsRepo.EndedTrip[];
-    got: number;
+    /** The list as the trip ended */
+    items: shoppingRepo.ItemRecord[];
     userId: string;
   },
-): Promise<TripOutcome | null> {
-  const { running, ended, got, userId } = trip;
+): TripOutcome | null {
+  const { running, ended, items, userId } = trip;
   const theirs = ended.find((t) => t.id === running?.id && t.shopperId === userId && t.notified);
   if (!running || !theirs) return null;
-  const items = await shoppingRepo.findItems(list.id, scope.tx);
+  // What the shopper ticked on this trip, not what a housemate ticked at home ("we have it")
+  const got = items.filter(
+    (item) =>
+      item.checkedBy?.id === userId &&
+      item.checkedAt !== null &&
+      Temporal.Instant.compare(item.checkedAt, running.startedAt) >= 0,
+  ).length;
   const left = items
     .filter((item) => item.checkedAt === null)
     .map((item) => item.name)
@@ -411,7 +419,7 @@ async function tripOutcome(
   return {
     householdId: scope.householdId,
     listId: list.id,
-    // The same tag as "is going shopping", so this takes its place
+    // The same tag as "is going shopping", so this takes its place, quietly
     message: { title, body, url: `/lists/${list.id}`, tag: `shopping-trip-${list.id}` },
   };
 }
@@ -472,7 +480,8 @@ async function tellShopper(
   if (!news) return false;
   await remindersService.tellTripListeners(
     [trip.shopperId],
-    { ...news, url: `/lists/${trip.listId}`, tag: `shopping-new-${trip.id}` },
+    // Each telling buzzes again, though it replaces the last: the phone is in a pocket
+    { ...news, url: `/lists/${trip.listId}`, tag: `shopping-new-${trip.id}`, renotify: true },
     send,
   );
   return true;

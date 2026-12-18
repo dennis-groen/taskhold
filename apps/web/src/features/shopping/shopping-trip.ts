@@ -6,6 +6,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { isUnreachable } from "@/lib/api.ts";
 import { readStorage, writeStorage } from "@/lib/device-storage.ts";
 import { changeFailed, inform } from "@/lib/feedback.ts";
+import { closeNotifications } from "@/lib/push-device.ts";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 
 import {
@@ -62,8 +63,10 @@ export function tripCommands(
         })
         .catch((err: unknown) => changeFailed(err, startFailure(err))),
     end: async () => {
+      const ending = queryClient.getQueryData(listQuery(listId).queryKey)?.trip;
       setTrip(null);
       rememberTripHere(Temporal.Now.instant());
+      if (ending) void closeTripNews(ending.id);
       try {
         await endTrip(listId);
       } catch (err) {
@@ -94,6 +97,15 @@ export function newSinceTrip(
       )
       .map((item) => item.id),
   );
+}
+
+/**
+ * Takes the shopper's "New on …" notification for the trip off this phone: the trip is over, or
+ * the list is open and marks what's new itself
+ */
+export function closeTripNews(tripId: string): Promise<void> {
+  // The API tags it so (shopping.service.ts, tellShopper)
+  return closeNotifications(`shopping-new-${tripId}`);
 }
 
 /** How long after the viewer ticks something the trip bar asks whether they're out shopping */

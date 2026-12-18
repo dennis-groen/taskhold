@@ -7,7 +7,7 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { aislesFor, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import type { BoughtItem } from "./shopping.api.ts";
-import { asksToTell, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
+import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
@@ -42,6 +42,18 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousem
     () => onlineManager.isOnline(),
   );
   const { trip, mine } = tripOf(list, viewer.id);
+  // The open list marks what's new itself, so the "New on …" notification has said its piece:
+  // closed as the list opens and each time it comes back to the front
+  const myTripId = mine ? trip?.id : undefined;
+  useEffect(() => {
+    if (!myTripId) return;
+    const close = () => {
+      if (document.visibilityState === "visible") void closeTripNews(myTripId);
+    };
+    close();
+    document.addEventListener("visibilitychange", close);
+    return () => document.removeEventListener("visibilitychange", close);
+  }, [myTripId]);
 
   return {
     trip,

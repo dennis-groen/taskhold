@@ -31,6 +31,8 @@ While a trip is running, items that **someone other than the shopper** adds to t
 
 - It lists what the shopper's phone would mark New (`newSinceTrip`): still to get, added by someone else after the trip started. Up to three names, then "and 2 more". The names of who added them, one or two, then "your housemates" for more.
 - **One notification per trip, updated in place.** It's tagged `shopping-new-<tripId>`, so a second add replaces the first instead of stacking. Tapping it opens the list, where the trip bar's "2 new since you left" takes over.
+- **Each telling buzzes.** A replacement is silent by default, so the message carries `renotify: true` (an optional field; older `push-handler.js` copies ignore it). A push about a page the person is looking at shows without a sound (`silent`).
+- **It goes away when it's done its job.** The app closes it while the shopper's list is open, and when their trip ends (`closeTripNews`, `getNotifications({ tag })`).
 - **Batched by an API scheduler** (`shopping.scheduler.ts`, every 20 seconds), not sent from the add request:
   - Meals' Send to list makes one request per ingredient, so sending from the request would buzz the shopper several times in a row.
   - Only items added more than 15 seconds ago count, so a burst arrives as one push.
@@ -44,23 +46,26 @@ While a trip is running, items that **someone other than the shopper** adds to t
 When the **shopper** ends their trip, with Done shopping, clearing the ticked items, or End trip, the housemates who were told about it get its outcome. The notification uses the same tag as "is going shopping", so it replaces that one rather than adding a second:
 
 > **Sam is done shopping**
-> Got 11 things. Still on Groceries: oat milk.
+> Still on Groceries: oat milk. Got 11 things.
+
+What's left comes first, so it survives a lock screen cutting the body short.
 
 | Trip ended with              | Body                                                 |
 | ---------------------------- | ---------------------------------------------------- |
-| Things bought, things left   | Got 8 things. Still on Groceries: oat milk and eggs. |
-| Things bought, nothing left  | Got 8 things. Nothing left on Groceries.             |
-| Nothing ticked, things left  | Nothing ticked off. Still on Groceries: oat milk.    |
+| Things bought, things left   | Still on Groceries: oat milk and eggs. Got 8 things. |
+| Things bought, nothing left  | Got everything on Groceries (8 things).              |
+| Nothing ticked, things left  | Still on Groceries: oat milk. Nothing ticked off.    |
 | Nothing ticked, nothing left | Nothing left on Groceries.                           |
 
-- "Got" counts the ticked items: the ones cleared, or, with End trip, the ones ticked when it ended.
+- "Got" counts what the shopper ticked since the trip started. A housemate ticking "we have it" at home doesn't count.
+- Item names over 28 characters and list names over 24 are cut short with "…".
 - **Sent only for a trip that notified at its start** (`shopping_trip.notified`). A quiet restart within 30 minutes told nobody, so its end tells nobody either, and nobody gets an outcome for a trip they never heard about.
 - **Sent only when the shopper ends it.** A housemate pressing End trip, or a trip timing out after two hours, sends nothing.
 - It goes to the same people as the start (`tellHousemates`): everyone except the shopper who has trip notifications on.
 
-### 3. "Out shopping? Tell the house" (web)
+### 3. "Out shopping? Let everyone know" (web)
 
-When nobody's trip is running and the viewer ticks something on a list, the "I'm going shopping" button under the header changes to a filled **"Out shopping? Tell the house"**. One tap does what the button always did. It's the same button, so there's nothing to dismiss and no toast. DESIGN.md keeps toasts away from confirming a tick.
+When nobody's trip is running and the viewer ticks something on a list, the "I'm going shopping" button under the header changes to **"Out shopping? Let everyone know"** in the area's soft tint (the `soft` button variant: a filled one read as a second header slab), with its icon in bold, a 300ms colour fade, and an `sr-only` output so screen readers hear the change. One tap does what the button always did. It's the same button, so there's nothing to dismiss and no toast. DESIGN.md keeps toasts away from confirming a tick.
 
 Screenshots: [light](shopping-trip-loop/shopping-trip-asks-to-tell.light.png) · [dark](shopping-trip-loop/shopping-trip-asks-to-tell.dark.png) (`pnpm screenshots --scene shopping-trip`).
 

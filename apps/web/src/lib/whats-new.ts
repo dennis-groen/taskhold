@@ -46,7 +46,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     id: "trip-loop",
     date: "2026-12-18",
     title: "Shopping trips without the texts",
-    body: "While you're out shopping, anything a housemate adds reaches your phone as one notification, so nobody needs to text you. When you're done, they hear what you got and what's still on the list. Forgot to say you were going? Start ticking, and the button asks.",
+    body: "While you're out shopping, anything a housemate adds buzzes your phone, so nobody needs to text you. When you're done, they hear what you got and what's still on the list. Forgot to say you were going? Tick something off and the button at the top offers to let everyone know.",
   },
   {
     id: "time-away",
