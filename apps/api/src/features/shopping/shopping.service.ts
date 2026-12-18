@@ -8,7 +8,7 @@ import { annotate, describeError } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import * as remindersService from "../reminders/reminders.service.ts";
-import { buildPurchasePairs } from "./purchase-pairs.ts";
+import * as boughtItems from "./bought-items.ts";
 import { isAisle, type Aisle } from "./shopping-aisles.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
 import {
@@ -147,6 +147,7 @@ export async function deleteList(userId: string, listId: string): Promise<void> 
   annotate("shopping", { list_id: listId });
   await writeShopping(userId, async (scope) => {
     const ref = { householdId: scope.householdId, listId };
+    // Its ticked items stay bought, with no list (bought-items.ts, rule 4)
     if (await shoppingRepo.deleteList(ref, scope.tx)) scope.changed();
   });
 }
@@ -197,7 +198,6 @@ export function updateItem(
     const { householdId, tx } = scope;
     const list = await findListIn(scope, ref.listId);
     const itemRef = { listId: list.id, itemId: ref.itemId };
-    const purchaseRef = { householdId, itemId: ref.itemId };
     const checkedAt = Temporal.Now.instant();
     const updated = await shoppingRepo.updateItem(
       itemRef,
@@ -213,23 +213,17 @@ export function updateItem(
       tx,
     );
     if (!updated) throw itemNotFound();
-
-    // Ticking it off is what counts as buying it, for "buy again"
-    if (changes.checked === true) {
-      await shoppingRepo.recordPurchase(
-        { ...purchaseRef, listId: list.id },
-        { name: updated.name, quantity: updated.quantity, boughtAt: checkedAt },
-        tx,
-      );
-    } else if (changes.checked === false) {
-      await shoppingRepo.forgetPurchase(purchaseRef, tx);
-    } else if (changes.name !== undefined || changes.quantity !== undefined) {
-      await shoppingRepo.updatePurchase(
-        purchaseRef,
-        { name: updated.name, quantity: updated.quantity },
-        tx,
-      );
-    }
+    await boughtItems.followItem(
+      tx,
+      householdId,
+      {
+        ...updated,
+        id: ref.itemId,
+        listId: list.id,
+        checkedAt: changes.checked ? checkedAt : null,
+      },
+      changes.checked,
+    );
     scope.changed();
 
     const item = await shoppingRepo.findItem(itemRef, tx);
@@ -246,6 +240,7 @@ export async function deleteItem(
   annotate("shopping", { item_id: ref.itemId });
   await writeShopping(userId, async (scope) => {
     const list = await findListIn(scope, ref.listId);
+    // A ticked item stays bought (bought-items.ts, rule 4)
     await shoppingRepo.deleteItem({ listId: list.id, itemId: ref.itemId }, scope.tx);
     // Announced even when it was already gone: the other device may have missed that
     scope.changed();
@@ -257,6 +252,7 @@ export function clearCheckedItems(userId: string, listId: string): Promise<numbe
   return writeShopping(userId, async (scope) => {
     const { tx } = scope;
     const list = await findListIn(scope, listId);
+    // What's cleared stays bought (bought-items.ts, rule 4)
     const removed = await shoppingRepo.deleteCheckedItems(list.id, tx);
     // Only the caller's own trip ends: someone at home clearing ticked items mustn't end the shopper's
     const tripsEnded = await shoppingRepo.endTrips(
@@ -361,40 +357,18 @@ export async function endTrip(userId: string, listId: string): Promise<void> {
   });
 }
 
-/** How far back "buy again" looks, and how many names it sends at most */
-const HISTORY_DAYS = 365;
-const HISTORY_LIMIT = 300;
-
-/**
- * Everything the household has bought in the last year, one entry per name. The app ranks it
- * itself, so suggestions follow what's on the list and what's typed, offline too.
- */
+/** What the household has bought before, one entry per name (bought-items.ts) */
 export async function getPurchaseHistory(userId: string): Promise<BoughtItem[]> {
   const household = await householdsService.getMembershipOf(userId);
-  const since = Temporal.Now.instant().subtract({ hours: 24 * HISTORY_DAYS });
-  const rows = await shoppingRepo.findPurchaseHistory(household.id, {
-    since,
-    limit: HISTORY_LIMIT,
-  });
-  const pairs =
-    rows.length >= 2
-      ? buildPurchasePairs(
-          await shoppingRepo.findPurchaseTripDays(household.id, { since }),
-          new Map(rows.map((row) => [row.name.toLowerCase(), row.name])),
-        )
-      : new Map<string, string[]>();
-  const items: BoughtItem[] = rows.map((row) => ({
-    ...row,
-    pairedWith: pairs.get(row.name.toLowerCase()) ?? [],
-  }));
+  const items = await boughtItems.boughtItems(household.id);
   annotate("shopping", { history_count: items.length });
   return items;
 }
 
-/** Removes items from the household's "buy again" history so they stop being suggested */
+/** Removes items from Buy again so they stop being suggested (bought-items.ts) */
 export function forgetPurchaseHistory(userId: string, names: readonly string[]): Promise<number> {
   return writeShopping(userId, async (scope) => {
-    const removed = await shoppingRepo.forgetPurchasesByName(scope.householdId, names, scope.tx);
+    const removed = await boughtItems.forgetBought(scope.tx, scope.householdId, names);
     annotate("shopping", { forgotten_count: removed });
     if (removed > 0) scope.changed();
     return removed;

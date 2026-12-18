@@ -319,6 +319,47 @@
       }
     },
     {
+      // Part of the shopping service: Buy again's rules, what each item write does to its purchase
+      // and what the household has bought, through the shopping repo on the executor or
+      // transaction its caller passes. The service's scope.changed() announces what it writes.
+      "files": ["apps/api/src/features/shopping/bought-items.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["drizzle-orm", "drizzle-orm/*"],
+                "message": "Build queries in the shopping repo."
+              },
+              {
+                "regex": "\\.table(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Build queries in the shopping repo."
+              },
+              {
+                "regex": "/db/db(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run on the executor or transaction the caller passes."
+              },
+              {
+                "regex": "/live/live-changes(\\.ts)?$",
+                "message": "The shopping service's scope.changed() announces what this writes."
+              },
+              {
+                "regex": "\\.(routes|middleware)(\\.ts)?$",
+                "message": "Services can't depend on the HTTP layer."
+              },
+              {
+                "regex": "^\\.\\./[^/]+/[^/]+\\.(repo|routes)(\\.ts)?$",
+                "message": "Call the other feature's service, never its repo or routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/api/src/features/**/*.repo.ts"],
       "rules": {
         "no-restricted-imports": [

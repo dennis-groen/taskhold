@@ -102,6 +102,26 @@ const PROBES: Probe[] = [
     line: `import { announce } from "../live/live-changes.ts";`,
     expect: "Reading chores changes nothing to announce.",
   },
+  {
+    file: `${API}/features/shopping/bought-items.ts`,
+    line: `import { eq } from "drizzle-orm";`,
+    expect: "Build queries in the shopping repo.",
+  },
+  {
+    file: `${API}/features/shopping/bought-items.ts`,
+    line: `import { shoppingPurchase } from "./shopping.table.ts";`,
+    expect: "Build queries in the shopping repo.",
+  },
+  {
+    file: `${API}/features/shopping/bought-items.ts`,
+    line: `import { db } from "../../db/db.ts";`,
+    expect: "Run on the executor or transaction the caller passes.",
+  },
+  {
+    file: `${API}/features/shopping/bought-items.ts`,
+    line: `import { announce } from "../live/live-changes.ts";`,
+    expect: "The shopping service's scope.changed() announces what this writes.",
+  },
 
   // API repos, tables and schemas, feature infrastructure, shared code
   {
