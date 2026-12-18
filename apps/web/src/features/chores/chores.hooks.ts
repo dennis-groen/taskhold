@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { dueGroup, today } from "@/lib/dates.ts";
+import { today } from "@/lib/dates.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
+import { overdueCount } from "./chore-board.ts";
 import type { Chore } from "./chores.api.ts";
 import {
   choreActionCommands,
@@ -53,11 +54,12 @@ export function useChoreList(): Chore[] {
   return useWithoutHeld(all);
 }
 
-/** How many chores are late, for the badge on the Chores tab. Zero until they've loaded. */
+/**
+ * How many chores are late, for the badge on the Chores tab: the Chores page header's number
+ * (chore-board.ts). Zero until they've loaded.
+ */
 export function useOverdueCount(): number {
-  const chores = useChoreList();
-  const on = today();
-  return chores.filter((chore) => !chore.done && dueGroup(chore.dueOn, on) === "overdue").length;
+  return overdueCount(useChoreList(), today());
 }
 
 /**

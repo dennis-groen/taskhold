@@ -3,11 +3,12 @@ import { useState, type ReactNode } from "react";
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
-import { dueGroup, rowDueLabel, today as todayOnDevice, type DueGroup } from "@/lib/dates.ts";
+import { today as todayOnDevice } from "@/lib/dates.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
-import { midSentence, repeatLabel } from "../chore-dates.ts";
+import { choreCounts, choreGroups } from "../chore-board.ts";
+import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import {
   useChoreActions,
@@ -20,34 +21,6 @@ import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
 
 type Filter = "all" | "mine";
-
-/**
- * Chores look a week ahead less than to-dos do: what isn't late or today is just upcoming. Chores
- * held while people are away wait in a group of their own, after what's coming up.
- */
-const CHORE_GROUPS: { label: string; groups: DueGroup[] | "held" }[] = [
-  { label: "Overdue", groups: ["overdue"] },
-  { label: "Today", groups: ["today"] },
-  { label: "Upcoming", groups: ["week", "later"] },
-  { label: "Waiting", groups: "held" },
-  { label: "No date", groups: ["anytime"] },
-];
-
-/** The day every one of `chores` is due, or null when they differ */
-function sharedDay(chores: Chore[]): string | null {
-  const [first, ...rest] = chores;
-  const day = first?.dueOn ?? null;
-  return day && rest.every((chore) => chore.dueOn === day) ? day : null;
-}
-
-/** The chores of `open` in a group, soonest first: a held chore's day can be later than its place */
-function inGroupOf(open: Chore[], groups: DueGroup[] | "held", today: string): Chore[] {
-  const chosen =
-    groups === "held"
-      ? open.filter((chore) => chore.held)
-      : open.filter((chore) => !chore.held && groups.includes(dueGroup(chore.dueOn, today)));
-  return chosen.toSorted((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""));
-}
 
 /** What most households share, offered while there are no chores yet */
 const STARTERS = [
@@ -98,11 +71,7 @@ export function ChoresPage({
     touched(chore.id, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
 
-  const due = chores.filter((chore) => !chore.done && !chore.held);
-  const waiting = chores.filter((chore) => !chore.done && chore.held).length;
-  const overdue = due.filter((chore) => dueGroup(chore.dueOn, today) === "overdue").length;
-  const dueToday = due.filter((chore) => dueGroup(chore.dueOn, today) === "today").length;
-  const mine = due.filter((chore) => chore.assignee?.id === viewer.id).length;
+  const counts = choreCounts(chores, today, viewer.id);
 
   const rowProps = (chore: Chore) => ({
     chore,
@@ -136,7 +105,7 @@ export function ChoresPage({
               onChange={setFilter}
               options={[
                 { value: "all", label: "All" },
-                { value: "mine", label: "Mine", count: mine },
+                { value: "mine", label: "Mine", count: counts.mine },
               ]}
             />
           )
@@ -150,10 +119,10 @@ export function ChoresPage({
               </>
             ) : (
               <>
-                {overdue > 0 && <Count value={overdue}>overdue</Count>}
-                <Count value={dueToday}>today</Count>
-                <Count value={due.length - overdue - dueToday}>upcoming</Count>
-                {waiting > 0 && <Count value={waiting}>waiting</Count>}
+                {counts.overdue > 0 && <Count value={counts.overdue}>overdue</Count>}
+                <Count value={counts.today}>today</Count>
+                <Count value={counts.upcoming}>upcoming</Count>
+                {counts.waiting > 0 && <Count value={counts.waiting}>waiting</Count>}
               </>
             )}
           </>
@@ -173,38 +142,38 @@ export function ChoresPage({
       )}
 
       <div ref={listRef} className="-mx-4 pt-1 sm:-mx-6 lg:mx-0">
-        {CHORE_GROUPS.map(({ label, groups }) => {
-          const inGroup = inGroupOf(open, groups, today);
-          if (inGroup.length === 0) return null;
-          const left = inGroup.filter((chore) => !settling.has(chore.id)).length;
-          // Held chores that all come back the same day say it once, over them
-          const back = groups === "held" ? sharedDay(inGroup) : null;
-          const backOn = back && `back ${midSentence(rowDueLabel(back, today) ?? "Today")}`;
-          const heading = backOn ? `${label} · ${backOn}` : label;
+        {choreGroups(open, today).map((group) => {
+          const left = group.chores.filter((chore) => !settling.has(chore.id)).length;
           return (
             <section
-              key={label}
-              // A comma where the screen shows a dot, which some screen readers read out
-              aria-label={backOn ? `${label}, ${backOn}` : label}
+              key={group.kind}
+              aria-label={group.ariaLabel}
               data-settle-group
               className="overflow-hidden"
             >
               <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
                 <span
-                  className={cn("text-sm font-[750]", label === "Overdue" && "text-destructive")}
+                  className={cn(
+                    "text-sm font-[750]",
+                    group.kind === "overdue" && "text-destructive",
+                  )}
                 >
-                  {heading}
+                  {group.heading}
                 </span>
                 <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-                  {label === "Today" ? (left === 0 ? "All done" : `${left} left`) : inGroup.length}
+                  {group.kind === "today"
+                    ? left === 0
+                      ? "All done"
+                      : `${left} left`
+                    : group.chores.length}
                 </span>
               </h2>
               <ul>
-                {inGroup.map((chore) => (
+                {group.chores.map((chore) => (
                   <ChoreRow
                     key={chore.id}
-                    soon={label !== "Overdue" && label !== "Today"}
-                    backShown={back !== null}
+                    soon={group.kind !== "overdue" && group.kind !== "today"}
+                    backShown={group.backOn !== null}
                     {...rowProps(chore)}
                   />
                 ))}
