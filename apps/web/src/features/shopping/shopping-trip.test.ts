@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeFailed, inform } from "@/lib/feedback.ts";
 
 import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
-import { newSinceTrip, tripCommands, tripOf } from "./shopping-trip.ts";
+import { asksToTell, newSinceTrip, tripCommands, tripOf } from "./shopping-trip.ts";
 import { listQuery } from "./shopping.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -77,6 +77,41 @@ describe("tripOf", () => {
   it("is mine only when the viewer is the shopper", () => {
     expect(tripOf({ trip: tripBy(sam) }, "sam")).toEqual({ trip: tripBy(sam), mine: true });
     expect(tripOf({ trip: tripBy(kim) }, "sam")).toEqual({ trip: tripBy(kim), mine: false });
+  });
+});
+
+describe("asking whether you're out shopping", () => {
+  const now = Temporal.Instant.from("2026-11-01T12:00:00Z");
+  const tickedBy = (who: typeof sam, minutesAgo: number) => ({
+    checkedBy: who,
+    checkedAt: now.subtract({ minutes: minutesAgo }).toString(),
+  });
+  const asked = {
+    items: [{ checkedBy: null, checkedAt: null }, tickedBy(sam, 2)],
+    viewerId: sam.id,
+    now,
+    online: true,
+    hasHousemates: true,
+    lastTrip: null,
+  };
+
+  it("asks once the viewer has just ticked something", () => {
+    expect(asksToTell(asked)).toBe(true);
+  });
+
+  it("doesn't ask for a housemate's tick or one from a while ago", () => {
+    expect(asksToTell({ ...asked, items: [tickedBy(kim, 2)] })).toBe(false);
+    expect(asksToTell({ ...asked, items: [tickedBy(sam, 20)] })).toBe(false);
+  });
+
+  it("doesn't ask offline or with nobody to tell", () => {
+    expect(asksToTell({ ...asked, online: false })).toBe(false);
+    expect(asksToTell({ ...asked, hasHousemates: false })).toBe(false);
+  });
+
+  it("stays quiet for two hours after a trip on this device", () => {
+    expect(asksToTell({ ...asked, lastTrip: now.subtract({ minutes: 90 }) })).toBe(false);
+    expect(asksToTell({ ...asked, lastTrip: now.subtract({ hours: 3 }) })).toBe(true);
   });
 });
 

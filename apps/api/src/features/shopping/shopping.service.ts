@@ -3,14 +3,16 @@
 import type { Executor } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { logger } from "../../lib/logger.ts";
-import { sendPush, type SendPush } from "../../lib/push.ts";
+import { sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";
 import { annotate, describeError } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import * as remindersService from "../reminders/reminders.service.ts";
 import * as boughtItems from "./bought-items.ts";
 import { isAisle, type Aisle } from "./shopping-aisles.ts";
+import * as tripsRepo from "./shopping-trips.repo.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
+import { doneShopping, firstName, newOnList } from "./trip-news.ts";
 import {
   itemIdTaken,
   itemLimitReached,
@@ -42,6 +44,9 @@ const MAX_AISLE_CHOICES = 1000;
 const TRIP_LASTS = Temporal.Duration.from({ hours: 2 });
 // Starting again within this long of a trip that notified doesn't notify again
 const QUIET_AFTER_PING = Temporal.Duration.from({ minutes: 30 });
+// What's added while someone's out waits this long before it's told, so a burst (Send to list
+// adds one item per request) arrives as one push
+const NEWS_SETTLES = Temporal.Duration.from({ seconds: 15 });
 
 /** Every write to a household's shopping lists goes through here (see householdWrites) */
 const writeShopping = householdsService.householdWrites("shopping");
@@ -247,24 +252,33 @@ export async function deleteItem(
   });
 }
 
-/** Removes everything that's been checked off. Returns how many items went. */
-export function clearCheckedItems(userId: string, listId: string): Promise<number> {
-  return writeShopping(userId, async (scope) => {
+/**
+ * Removes everything that's been checked off, and ends the caller's own trip, telling the
+ * household how it went. Returns how many items went.
+ */
+export async function clearCheckedItems(
+  userId: string,
+  listId: string,
+  send: SendPush = sendPush,
+): Promise<number> {
+  const cleared = await writeShopping(userId, async (scope) => {
     const { tx } = scope;
     const list = await findListIn(scope, listId);
+    const now = Temporal.Now.instant();
+    const running = await tripsRepo.findRunningTrip(list.id, now.subtract(TRIP_LASTS), tx);
+    // The list as the trip ends, before its ticked items go
+    const items = await shoppingRepo.findItems(list.id, tx);
     // What's cleared stays bought (bought-items.ts, rule 4)
     const removed = await shoppingRepo.deleteCheckedItems(list.id, tx);
     // Only the caller's own trip ends: someone at home clearing ticked items mustn't end the shopper's
-    const tripsEnded = await shoppingRepo.endTrips(
-      list.id,
-      Temporal.Now.instant(),
-      { shopperId: userId },
-      tx,
-    );
+    const ended = await tripsRepo.endTrips(list.id, now, { shopperId: userId }, tx);
     annotate("shopping", { removed_count: removed });
-    if (removed > 0 || tripsEnded > 0) scope.changed();
-    return removed;
+    if (removed > 0 || ended.length > 0) scope.changed();
+    const outcome = tripOutcome(scope, list, { running, ended, items, userId });
+    return { removed, outcome };
   });
+  if (cleared.outcome) await tellDoneShopping(userId, cleared.outcome, send);
+  return cleared.removed;
 }
 
 /**
@@ -287,32 +301,32 @@ export async function startTrip(
     const base = { list, householdId, notify: false };
 
     // A retry of a start that already got in answers with the trip as it is now, and tells no one
-    const existing = await shoppingRepo.findTripById(input.id, tx);
+    const existing = await tripsRepo.findTripById(input.id, tx);
     if (existing) {
       if (existing.householdId !== householdId || existing.listId !== list.id) throw tripIdTaken();
       annotate("shopping", { retried: true });
-      const running = await shoppingRepo.findRunningTrip(list.id, since, tx);
+      const running = await tripsRepo.findRunningTrip(list.id, since, tx);
       const { id, shopper, startedAt } = existing;
       return { ...base, started: running ?? { id, shopper, startedAt } };
     }
 
     await shoppingRepo.lockList({ householdId, listId: list.id }, tx);
     // Close forgotten trips, so the one-running-per-list index lets a new one in
-    await shoppingRepo.endTrips(list.id, now, { startedBefore: since }, tx);
-    const running = await shoppingRepo.findRunningTrip(list.id, since, tx);
+    await tripsRepo.endTrips(list.id, now, { startedBefore: since }, tx);
+    const running = await tripsRepo.findRunningTrip(list.id, since, tx);
     if (running) return { ...base, started: running };
 
-    const shouldNotify = !(await shoppingRepo.wasNotifiedSince(
+    const shouldNotify = !(await tripsRepo.wasNotifiedSince(
       list.id,
       now.subtract(QUIET_AFTER_PING),
       tx,
     ));
-    await shoppingRepo.insertTrip(
+    await tripsRepo.insertTrip(
       { id: input.id, householdId, listId: list.id, shopperId: userId, notified: shouldNotify },
       tx,
     );
     scope.changed();
-    const trip = await shoppingRepo.findRunningTrip(list.id, since, tx);
+    const trip = await tripsRepo.findRunningTrip(list.id, since, tx);
     return { ...base, notify: shouldNotify, started: trip };
   });
   const { list, householdId, notify, started } = outcome;
@@ -347,14 +361,130 @@ export async function startTrip(
   return started;
 }
 
-/** Ends the list's trip, whoever started it. Ending one that's already gone succeeds. */
-export async function endTrip(userId: string, listId: string): Promise<void> {
-  await writeShopping(userId, async (scope) => {
+/**
+ * Ends the list's trip, whoever started it. Ending one that's already gone succeeds. When the
+ * shopper ends their own, the household hears how it went.
+ */
+export async function endTrip(
+  userId: string,
+  listId: string,
+  send: SendPush = sendPush,
+): Promise<void> {
+  const done = await writeShopping(userId, async (scope) => {
     const list = await findListIn(scope, listId);
-    const ended = await shoppingRepo.endTrips(list.id, Temporal.Now.instant(), {}, scope.tx);
-    annotate("shopping", { trips_ended: ended });
-    if (ended > 0) scope.changed();
+    const now = Temporal.Now.instant();
+    const running = await tripsRepo.findRunningTrip(list.id, now.subtract(TRIP_LASTS), scope.tx);
+    const ended = await tripsRepo.endTrips(list.id, now, {}, scope.tx);
+    annotate("shopping", { trips_ended: ended.length });
+    if (ended.length > 0) scope.changed();
+    const items = await shoppingRepo.findItems(list.id, scope.tx);
+    return tripOutcome(scope, list, { running, ended, items, userId });
   });
+  if (done) await tellDoneShopping(userId, done, send);
+}
+
+type TripOutcome = { householdId: string; listId: string; message: PushMessage };
+
+/**
+ * How the trip the caller just ended went, for the housemates who were told it started; null when
+ * it isn't theirs, it didn't notify (a quiet restart told nobody), or nothing ended
+ */
+function tripOutcome(
+  scope: HouseholdScope,
+  list: shoppingRepo.ListRecord,
+  trip: {
+    running: tripsRepo.RunningTrip | null;
+    ended: tripsRepo.EndedTrip[];
+    /** The list as the trip ended */
+    items: shoppingRepo.ItemRecord[];
+    userId: string;
+  },
+): TripOutcome | null {
+  const { running, ended, items, userId } = trip;
+  const theirs = ended.find((t) => t.id === running?.id && t.shopperId === userId && t.notified);
+  if (!running || !theirs) return null;
+  // What the shopper ticked on this trip, not what a housemate ticked at home ("we have it")
+  const got = items.filter(
+    (item) =>
+      item.checkedBy?.id === userId &&
+      item.checkedAt !== null &&
+      Temporal.Instant.compare(item.checkedAt, running.startedAt) >= 0,
+  ).length;
+  const left = items
+    .filter((item) => item.checkedAt === null)
+    .map((item) => item.name)
+    // Oldest first, as the list was written
+    .toReversed();
+  const { title, body } = doneShopping(running.shopper?.name, list.name, got, left);
+  return {
+    householdId: scope.householdId,
+    listId: list.id,
+    // The same tag as "is going shopping", so this takes its place, quietly
+    message: { title, body, url: `/lists/${list.id}`, tag: `shopping-trip-${list.id}` },
+  };
+}
+
+async function tellDoneShopping(userId: string, done: TripOutcome, send: SendPush) {
+  try {
+    const told = await remindersService.tellHousemates(
+      { householdId: done.householdId, exceptUserId: userId, message: done.message },
+      send,
+    );
+    annotate("shopping", { housemates_told_done: told });
+  } catch (err) {
+    // The trip has ended even if a push service is down
+    logger.warn(
+      { component: "shopping", list_id: done.listId, error: describeError(err) },
+      "Couldn't tell the household a shopping trip ended",
+    );
+  }
+}
+
+/**
+ * Tells each shopper what housemates have added to their list since they left, in one push per
+ * trip that each new telling replaces. Runs every few seconds (shopping.scheduler.ts); claiming the
+ * trip first means two API instances never tell the same news twice. Returns how many trips told.
+ */
+export async function tellShoppersWhatsNew(
+  now: Temporal.Instant,
+  send: SendPush = sendPush,
+): Promise<number> {
+  const settledBefore = now.subtract(NEWS_SETTLES);
+  const trips = await tripsRepo.findTripsWithNews(now.subtract(TRIP_LASTS), settledBefore);
+  let told = 0;
+  for (const trip of trips) {
+    try {
+      if (await tellShopper(trip, settledBefore, send)) told += 1;
+    } catch (err) {
+      // One trip's trouble mustn't keep the others waiting
+      logger.warn(
+        { component: "shopping", trip_id: trip.id, error: describeError(err) },
+        "Couldn't tell a shopper what's new on their list",
+      );
+    }
+  }
+  return told;
+}
+
+async function tellShopper(
+  trip: tripsRepo.TripWithNews,
+  settledBefore: Temporal.Instant,
+  send: SendPush,
+): Promise<boolean> {
+  if (!(await tripsRepo.claimTripNews(trip.id, trip.toldShopperUntil, settledBefore))) {
+    return false;
+  }
+  // Someone who left the household mid-trip mustn't hear what's on its list
+  if (!(await householdsService.isMemberOf(trip.householdId, trip.shopperId))) return false;
+  const news = newOnList(trip.listName, await tripsRepo.findNewSinceTrip(trip, settledBefore));
+  if (!news) return false;
+  await remindersService.tellTripListeners(
+    [trip.shopperId],
+    // Each telling buzzes again, though it replaces the last: the phone is in a pocket
+    { ...news, url: `/lists/${trip.listId}`, tag: `shopping-new-${trip.id}`, renotify: true },
+    send,
+  );
+  return true;
 }
 
 /** What the household has bought before, one entry per name (bought-items.ts) */
@@ -386,7 +516,7 @@ async function findListIn(scope: HouseholdScope, listId: string) {
 /** A list with its items and the trip running for it, if any */
 async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Promise<ShoppingList> {
   const items = await shoppingRepo.findItems(list.id, executor);
-  const trip = await shoppingRepo.findRunningTrip(
+  const trip = await tripsRepo.findRunningTrip(
     list.id,
     Temporal.Now.instant().subtract(TRIP_LASTS),
     executor,
@@ -395,10 +525,6 @@ async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Pro
   // An aisle renamed since the order was saved drops out, and the app puts it back in its usual place
   const aisleOrder = list.aisleOrder?.filter(isAisle) ?? null;
   return { id: list.id, name: list.name, items: items.map(toItem), trip, aisleOrder };
-}
-
-function firstName(name: string | undefined): string {
-  return name?.trim().split(/\s+/)[0] || "Someone";
 }
 
 function toItem(record: shoppingRepo.ItemRecord): ShoppingItem {

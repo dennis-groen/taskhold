@@ -53,7 +53,7 @@ const LAUNCHPAD_CHIPS = 10;
  * bottom of its card, and once every item in a section is ticked and settled the card folds to
  * its header so remaining aisles rise up. Adding happens in the dock's field below.
  */
-export function ShoppingListPage() {
+export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) {
   const { listId } = routeApi.useParams();
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
@@ -151,6 +151,7 @@ export function ShoppingListPage() {
         viewer={user}
         newCount={newIds.size}
         allTicked={list.items.length > 0 && left === 0}
+        hasHousemates={hasHousemates}
       />
 
       <Fold open={showLaunchpad} speed="slow">

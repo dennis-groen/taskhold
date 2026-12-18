@@ -1,0 +1,34 @@
+// Tells shoppers what housemates add to their list while they're out: checks every 20 seconds
+// (shopping.service.ts: tellShoppersWhatsNew). Without push there's nobody to tell, so it stays off.
+import { logger } from "../../lib/logger.ts";
+import { pushConfigured } from "../../lib/push.ts";
+import { describeError } from "../../lib/wide-event.ts";
+import { tellShoppersWhatsNew } from "./shopping.service.ts";
+
+const INTERVAL = Temporal.Duration.from({ seconds: 20 });
+
+const shoppingLogger = logger.child({ component: "shopping" });
+
+/** Starts telling shoppers what's new on their list. Returns the function that stops it. */
+export function startTellingShoppers(): () => void {
+  if (!pushConfigured) return () => {};
+
+  let running = false;
+  const run = async () => {
+    // A slow run (slow push services) mustn't overlap the next
+    if (running) return;
+    running = true;
+    try {
+      const told = await tellShoppersWhatsNew(Temporal.Now.instant());
+      if (told > 0) shoppingLogger.info({ trips_told: told }, "Told shoppers what's new");
+    } catch (err) {
+      shoppingLogger.error({ error: describeError(err) }, "Telling shoppers what's new failed");
+    } finally {
+      running = false;
+    }
+  };
+
+  const timer = setInterval(() => void run(), INTERVAL.total("milliseconds"));
+  void run();
+  return () => clearInterval(timer);
+}

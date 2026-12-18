@@ -58,6 +58,20 @@ export function forgetPushDevice(): Promise<void> {
   return browserPushDevice.forget();
 }
 
+/**
+ * Takes this device's notifications with `tag` off the screen, once what they say is dealt with or
+ * on screen. Never throws: there may be no service worker, or nothing to close.
+ */
+export async function closeNotifications(tag: string): Promise<void> {
+  try {
+    const registration = await pushRegistration();
+    const shown = (await registration?.getNotifications({ tag })) ?? [];
+    for (const notification of shown) notification.close();
+  } catch {
+    // Nothing shown here to close
+  }
+}
+
 /** The service worker that receives pushes, or null when this browser can't get them */
 async function pushRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (

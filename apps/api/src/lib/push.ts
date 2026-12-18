@@ -22,7 +22,14 @@ if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 
 /** What the service worker shows (see apps/web/public/push-handler.js) */
-export type PushMessage = { title: string; body: string; url: string; tag: string };
+export type PushMessage = {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  /** Buzz again when it replaces one with the same tag (otherwise that's silent). Older apps ignore it. */
+  renotify?: boolean;
+};
 
 /** "gone": the subscription no longer exists and should be forgotten */
 export type PushResult = "sent" | "gone" | "failed";

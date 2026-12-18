@@ -98,6 +98,9 @@ export const shoppingTrip = pgTable(
     endedAt: instant("ended_at"),
     // Whether starting it sent notifications, so a restart soon after doesn't send them again
     notified: boolean("notified").default(false).notNull(),
+    // The newest add by someone else that the shopper has been told about while out
+    // (shopping.scheduler.ts); null until the first. Moving it forward claims the telling.
+    toldShopperUntil: instant("told_shopper_until"),
   },
   (table) => [
     index("shopping_trip_listId_startedAt_idx").on(table.listId, table.startedAt),

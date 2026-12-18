@@ -8,8 +8,8 @@ import { useShoppingTrip } from "../shopping.hooks.ts";
 import { leftAgo } from "../shopping-trip.ts";
 
 /**
- * Under the list's header: the button that lets the household know you're off to the shop, and
- * while someone is out, a quiet line saying so. Starting needs a connection (see useShoppingTrip).
+ * Under the list's header: the button that lets the household know you're off to the shop (it
+ * asks "Out shopping?" once you start ticking), and while someone is out, a quiet line saying so. Starting needs a connection (see useShoppingTrip).
  * While it's your trip the screen stays on, and what housemates added since you left is a tap away.
  */
 export function ShoppingTripBar({
@@ -17,29 +17,42 @@ export function ShoppingTripBar({
   viewer,
   newCount,
   allTicked,
+  hasHousemates,
 }: {
   listId: string;
   viewer: PersonSummary;
+  /** Someone else is in the household, so there's somebody to tell */
+  hasHousemates: boolean;
   /** Items still to get that others added after you left (newSinceTrip), marked New on the list */
   newCount: number;
   /** Everything on the list is ticked, so "Done shopping" below finishes the trip */
   allTicked: boolean;
 }) {
-  const { trip, mine, start, end, starting, online } = useShoppingTrip(listId, viewer);
+  const { trip, mine, asks, start, end, starting, online } = useShoppingTrip(
+    listId,
+    viewer,
+    hasHousemates,
+  );
 
   if (!trip) {
     return (
       <div className="px-1 pt-3">
+        {/* Ticking with nobody out usually means you're in the shop and forgot to say: the
+            button asks, in the area's soft tint so it doesn't read as a second header */}
         <Button
-          variant="secondary"
+          variant={asks ? "soft" : "secondary"}
           size="lg"
-          className="min-h-11 w-full"
+          className="min-h-11 w-full transition-colors duration-300 motion-reduce:transition-none"
           disabled={!online || starting}
           onClick={() => void start()}
         >
-          <BasketIcon aria-hidden />
-          I&apos;m going shopping
+          <BasketIcon aria-hidden weight={asks ? "bold" : "regular"} />
+          {asks ? "Out shopping? Let everyone know" : "I'm going shopping"}
         </Button>
+        {/* The label changing isn't read out by itself */}
+        <output className="sr-only">
+          {asks ? "Out shopping? You can let everyone know at the top." : ""}
+        </output>
         {!online && (
           <p className="pt-1.5 text-center text-[0.8125rem] text-muted-foreground">
             Connect to let everyone know
