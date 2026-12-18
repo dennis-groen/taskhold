@@ -53,8 +53,8 @@ What's left comes first, so it survives a lock screen cutting the body short.
 | Trip ended with              | Body                                                 |
 | ---------------------------- | ---------------------------------------------------- |
 | Things bought, things left   | Still on Groceries: oat milk and eggs. Got 8 things. |
-| Things bought, nothing left  | Got everything on Groceries (8 things).              |
-| Nothing ticked, things left  | Still on Groceries: oat milk. Nothing ticked off.    |
+| Things bought, nothing left  | Got all 8 things on Groceries.                       |
+| Nothing ticked, things left  | Still on Groceries: oat milk.                        |
 | Nothing ticked, nothing left | Nothing left on Groceries.                           |
 
 - "Got" counts what the shopper ticked since the trip started. A housemate ticking "we have it" at home doesn't count.
@@ -80,6 +80,7 @@ It shows only when all of these hold (`asksToTell` in `shopping-trip.ts`):
 
 - **Parts 1 and 2 are server-only.** The push payload keeps its shape (`title`, `body`, `url`, `tag`), so the `push-handler.js` in installed apps shows them as is.
 - **Routes:** no route, request or response changes, and `contract/api.json` doesn't change.
+- **Buzzing on replacement:** `renotify` is an optional field. Phones still running the previous service worker ignore it, so their "New on …" replacements stay silent until the app moves to the new version (within a day of use).
 - **Part 3** is web only.
 
 ## Privacy

@@ -57,11 +57,9 @@ describe("done shopping", () => {
       title: "Sam is done shopping",
       body: "Still on Groceries: oat milk and eggs. Got 8 things.",
     });
-    expect(doneShopping("Sam", "Groceries", 1, []).body).toBe(
-      "Got everything on Groceries (1 thing).",
-    );
+    expect(doneShopping("Sam", "Groceries", 1, []).body).toBe("Got the 1 thing on Groceries.");
     expect(doneShopping("Sam", "Groceries", 0, ["oat milk"]).body).toBe(
-      "Still on Groceries: oat milk. Nothing ticked off.",
+      "Still on Groceries: oat milk.",
     );
     expect(doneShopping(null, "Groceries", 0, [])).toEqual({
       title: "Someone is done shopping",
@@ -256,7 +254,7 @@ describe("done shopping, for the housemates", () => {
     await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
 
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
-      "Got everything on Groceries (1 thing).",
+      "Got the 1 thing on Groceries.",
     ]);
   });
 
@@ -268,7 +266,7 @@ describe("done shopping, for the housemates", () => {
     await shoppingService.endTrip(shopper.id, list.id, push.send);
 
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
-      "Got everything on Groceries (1 thing).",
+      "Got the 1 thing on Groceries.",
     ]);
   });
 

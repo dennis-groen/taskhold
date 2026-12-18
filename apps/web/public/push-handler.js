@@ -11,10 +11,13 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
       // Someone looking at the page it's about has seen it already: show it without a sound
-      const url = new URL(message.url || "/", self.location.origin).href;
+      const path = new URL(message.url || "/", self.location.origin).pathname;
       const windows = await self.clients.matchAll({ type: "window" });
       const seen = windows.some(
-        (client) => client.focused && client.visibilityState === "visible" && client.url === url,
+        (client) =>
+          client.focused &&
+          client.visibilityState === "visible" &&
+          new URL(client.url).pathname === path,
       );
       return self.registration.showNotification(message.title || "taskhold", {
         body: message.body,

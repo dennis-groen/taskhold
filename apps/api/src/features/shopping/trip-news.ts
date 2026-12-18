@@ -63,10 +63,13 @@ export function doneShopping(
   const things = `${got} ${got === 1 ? "thing" : "things"}`;
   let body: string;
   if (left.length === 0) {
-    body = got === 0 ? `Nothing left on ${list}.` : `Got everything on ${list} (${things}).`;
+    body =
+      got === 0
+        ? `Nothing left on ${list}.`
+        : `Got ${got === 1 ? "the 1 thing" : `all ${things}`} on ${list}.`;
   } else {
     const still = `Still on ${list}: ${namesInWords(left)}.`;
-    body = got === 0 ? `${still} Nothing ticked off.` : `${still} Got ${things}.`;
+    body = got === 0 ? still : `${still} Got ${things}.`;
   }
   return { title: `${firstName(shopperName)} is done shopping`, body };
 }

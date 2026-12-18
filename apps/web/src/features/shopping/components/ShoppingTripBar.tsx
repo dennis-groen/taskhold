@@ -51,7 +51,7 @@ export function ShoppingTripBar({
         </Button>
         {/* The label changing isn't read out by itself */}
         <output className="sr-only">
-          {asks ? "Out shopping? The button at the top lets everyone know." : ""}
+          {asks ? "Out shopping? You can let everyone know at the top." : ""}
         </output>
         {!online && (
           <p className="pt-1.5 text-center text-[0.8125rem] text-muted-foreground">
