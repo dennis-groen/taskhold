@@ -4,9 +4,9 @@ import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import {
   ArrowsDownUpIcon,
-  BasketIcon,
-  ListChecksIcon,
   PencilSimpleIcon,
+  NoteIcon,
+  TagIcon,
   TrashIcon,
 } from "@/components/icons.ts";
 import { SHEET_BODY, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
@@ -83,8 +83,8 @@ export function ListMenu({
             ? [
                 {
                   group: "edit" as const,
-                  label: aisles.sorted ? "Don't sort into aisles" : "Sort into aisles",
-                  icon: aisles.sorted ? ListChecksIcon : BasketIcon,
+                  label: aisles.sorted ? "Show A to Z" : "Show in aisles",
+                  icon: aisles.sorted ? NoteIcon : TagIcon,
                   onSelect: aisles.onSwitch,
                 },
               ]

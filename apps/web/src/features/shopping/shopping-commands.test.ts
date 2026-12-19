@@ -303,7 +303,7 @@ describe("switching a list's aisles off or on", () => {
     listCommands(queryClient, "list", me).switchAisles();
 
     expect(sortByAisle(queryClient)).toBe(false);
-    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Groceries is A to Z now");
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Groceries shows A to Z now");
     await vi.waitFor(
       () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", false),
       { interval: 1 },
@@ -321,7 +321,7 @@ describe("switching a list's aisles off or on", () => {
     listCommands(queryClient, "list", me).switchAisles();
 
     expect(sortByAisle(queryClient)).toBe(true);
-    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Groceries sorts into aisles");
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Groceries shows aisles now");
     await vi.waitFor(
       () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", true),
       { interval: 1 },

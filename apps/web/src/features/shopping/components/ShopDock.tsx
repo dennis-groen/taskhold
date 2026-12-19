@@ -209,7 +209,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
           <input
             ref={inputRef}
             aria-label={`Add to ${list.name}`}
-            placeholder={addHint(list.name, list.items, aisles.sorted)}
+            placeholder={addHint(list.name, list.items.length, aisles.sorted)}
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);

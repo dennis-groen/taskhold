@@ -4,7 +4,6 @@ import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
   CheckIcon,
-  ClockCounterClockwiseIcon,
   ClockIcon,
 } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
@@ -392,18 +391,21 @@ function AisleCard({
   count: number;
   children: ReactNode;
 }) {
-  const CategoryIcon = category ? CATEGORY_ICONS[category] : ClockCounterClockwiseIcon;
+  // A plain list's card has no icon, like the list's own card
+  const CategoryIcon = category && CATEGORY_ICONS[category];
   return (
     <section className={SHEET_CARD}>
       <StickyCardHead>
         <h3 className={cn(STICKY_CARD_HEAD_INNER, "gap-3")}>
           <span className="flex min-w-0 items-center gap-2.5">
-            <span
-              aria-hidden
-              className="grid size-7 shrink-0 place-items-center rounded-[9px] bg-area-tint text-area-fg"
-            >
-              <CategoryIcon weight="bold" className="size-4" />
-            </span>
+            {CategoryIcon && (
+              <span
+                aria-hidden
+                className="grid size-7 shrink-0 place-items-center rounded-[9px] bg-area-tint text-area-fg"
+              >
+                <CategoryIcon weight="bold" className="size-4" />
+              </span>
+            )}
             <span className="truncate text-[0.9375rem] font-[780] tracking-[-0.01em] [font-stretch:112%]">
               {category ?? "Bought before"}
             </span>

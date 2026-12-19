@@ -154,10 +154,11 @@ export function listCommands(
       startChange(
         queryClient,
         shoppingChanges.switchAisles,
-        { listId, sortByAisle: aisleChoiceFor(sorted, list.items, aisles.of) },
-        sorted
-          ? { message: `${list.name} sorts into aisles`, detail: "For everyone" }
-          : { message: `${list.name} is A to Z now`, detail: "No aisles, for everyone" },
+        { listId, sortByAisle: aisleChoiceFor(sorted, list, aisles.of) },
+        {
+          message: `${list.name} shows ${sorted ? "aisles" : "A to Z"} now`,
+          detail: "For everyone",
+        },
       );
     },
     sortAisles: (order) => {

@@ -170,7 +170,8 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
 
       {list.items.length > 0 ? (
         <div
-          key={listId}
+          // Fades in again when the list switches between aisles and A to Z
+          key={`${listId}-${aisles.sorted}`}
           className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
         >
           {sections.map(({ category, items, left: sectionLeft }) => {

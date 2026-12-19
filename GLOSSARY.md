@@ -51,7 +51,7 @@ A section of the supermarket that a list sorts its items into, from Produce to P
 _Avoid_: category, section
 
 **Plain list**:
-A shopping list shown as one card, A to Z, without aisles: a DIY list, presents, a chemist's run. The app makes a list plain when its items aren't mostly food, and anyone can say otherwise from the list's ⋯ menu.
+A shopping list shown as one card, A to Z, without aisles: a DIY list, presents, a chemist's run. The app makes a list plain when too few of its items are food, and anyone can say otherwise from the list's ⋯ menu ("Show in aisles").
 _Avoid_: simple list, unsorted list, list type
 
 **Photo**:

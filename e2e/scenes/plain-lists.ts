@@ -1,20 +1,25 @@
 // Lists that aren't for groceries (docs/proposals/plain-lists.md): Groceries keeps its aisles, a DIY
 // list shows as one card from A to Z, a mixed list, the ⋯ menu's "Sort into aisles" for when the
-// guess is wrong, and the edit sheet and Buy again on a plain list.
+// guess is wrong, the edit sheet on a plain list, and the Drugstore's Buy again in one card.
 import type { Page } from "@playwright/test";
 
 import type { Scene } from "../scenes.ts";
 
 export const plainLists: Scene = async (page, { shot }) => {
   // Groceries: sorted into aisles, as before
-  await openList(page, /Groceries/);
+  await openList(page, "Groceries");
   await shot("groceries");
 
   // The demo's Hardware store, with the rest of a DIY shop added from the dock
   await backToLists(page);
-  await openList(page, /Hardware store/);
-  await addItems(page, "Hardware store", ["Outlet cover", "Wall plugs", "2 batteries"]);
+  await openList(page, "Hardware store");
+  await addItems(page, "Hardware store", ["Outlet cover", "Wall plugs", "2 AA batteries"]);
   await shot("diy");
+  // Ticked rows sink to the foot of the one card
+  await page.getByRole("checkbox", { name: /^Picture hooks/ }).click();
+  await page.getByRole("checkbox", { name: /^Wall plugs/ }).click();
+  await page.waitForTimeout(3200);
+  await shot("diy-ticked");
 
   await page.getByRole("textbox", { name: "Add to Hardware store" }).fill("10 screws");
   await page.waitForTimeout(300);
@@ -35,19 +40,37 @@ export const plainLists: Scene = async (page, { shot }) => {
   await page.getByRole("menu").waitFor();
   await page.waitForTimeout(250);
   await shot("diy-menu");
-  const sortInto = page.getByRole("menuitem", { name: "Sort into aisles" });
+  const sortInto = page.getByRole("menuitem", { name: "Show in aisles" });
   if ((await sortInto.count()) > 0) {
     await sortInto.click();
-    await page.getByText(/sorts into aisles/).waitFor();
+    await page.getByText(/shows aisles now/).waitFor();
     await page.waitForTimeout(300);
     await shot("diy-sorted");
     // And back, so the menu offers the other way
     await page.getByRole("button", { name: "More for Hardware store" }).click();
-    await page.getByRole("menuitem", { name: "Don't sort into aisles" }).click();
-    await page.waitForTimeout(300);
+    await page.getByRole("menuitem", { name: "Show A to Z" }).click();
+    // Let its toast go, so it isn't over the next shots
+    await page.getByText(/shows A to Z now/).waitFor({ state: "hidden", timeout: 12_000 });
   } else {
     await page.keyboard.press("Escape");
   }
+
+  // The Drugstore: plain too, and Buy again's past buys in one card
+  await backToLists(page);
+  await openList(page, "Drugstore");
+  await shot("drugstore");
+  await page.getByRole("button", { name: /^Buy again/ }).click();
+  await page.getByRole("dialog").getByText("Bought before").waitFor();
+  await page.waitForTimeout(500);
+  await shot("drugstore-buy-again");
+  await page
+    .getByRole("dialog")
+    .getByRole("searchbox", { name: "Filter past buys" })
+    .fill("cotton buds");
+  await page.waitForTimeout(400);
+  await shot("drugstore-buy-again-typed");
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
 
   // A mixed list: a few groceries, a few things for the house
   await backToLists(page);
@@ -64,14 +87,19 @@ export const plainLists: Scene = async (page, { shot }) => {
   await shot("mixed");
 };
 
-async function openList(page: Page, name: RegExp) {
-  await page.getByRole("main").getByRole("link", { name }).click();
-  await page.getByRole("button", { name: /^More for/ }).waitFor();
+async function openList(page: Page, name: string) {
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: new RegExp(name) })
+    .click();
+  // Only the list's own page has its add field
+  await page.getByRole("textbox", { name: `Add to ${name}` }).waitFor();
   await page.waitForTimeout(300);
 }
 
 async function backToLists(page: Page) {
   await page.getByRole("link", { name: "Lists" }).first().click();
+  await page.waitForURL(/\/lists$/);
   await page.getByRole("textbox", { name: "New list" }).waitFor();
 }
 

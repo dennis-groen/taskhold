@@ -47,7 +47,7 @@ export function listAisles(
 ): Aisles {
   const aisles = aislesFor(choices, list?.aisleOrder);
   if (!list) return aisles;
-  return { ...aisles, sorted: sortsIntoAisles(list.items, aisles.of, list.sortByAisle) };
+  return { ...aisles, sorted: sortsIntoAisles(list, aisles.of) };
 }
 
 /** listAisles with the household's moved items as the device has them, for code outside React */

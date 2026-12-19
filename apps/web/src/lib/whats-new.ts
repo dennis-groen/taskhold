@@ -46,7 +46,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     id: "plain-lists",
     date: "2026-12-19",
     title: "Lists that aren't groceries",
-    body: 'A DIY list, presents or a chemist\'s run now shows as one list from A to Z, without supermarket aisles. Got it wrong? Choose "Sort into aisles" or "Don\'t sort into aisles" in the list\'s ⋯ menu.',
+    body: "A DIY list, presents or a chemist's run now shows as one list from A to Z, without supermarket aisles. Guessed wrong? Choose Show in aisles or Show A to Z in the list's ⋯ menu.",
   },
   {
     id: "item-photos",

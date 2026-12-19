@@ -32,12 +32,13 @@ A **plain list** is a shopping list shown as one card, A to Z, without aisles. *
 
 ### The guess
 
-A list sorts into aisles when **at least 2 of its items are food, and there are at least as many food items as items the app doesn't recognise**. Otherwise it's a plain list.
+A list sorts into aisles when **someone sorted its aisles for their shop, or at least 2 of its items are food and the food items are at least half as many as the items the app doesn't recognise**. Otherwise it's a plain list.
 
 - **Food** is an item whose aisle (from its name, or where the household moved it) is Produce, Bakery, Meat & Fish, Dairy & Eggs, Pantry, Frozen, Snacks & Sweets or Drinks.
 - **Not recognised** is an item in Other.
 - **Household and Personal care count for neither side.** Light bulbs, batteries, bin bags, plasters and sunscreen are sold at the supermarket, the DIY shop and the chemist alike, so they say nothing about which shop the list is for. Counting them as groceries is exactly what puts the DIY list into aisles today; counting them against would turn "milk, bread, bin bags, washing-up liquid" into a plain list.
-- **At least as many, not more than:** the status quo is aisles, so a tie keeps it. A list half groceries, half things the word list doesn't know looks as it does today.
+- **Leaning towards aisles:** the two mistakes don't cost the same. A grocery list shown plain loses its walking order, and the word list misses brand names (Weetabix, Hobnobs, Lurpak); a DIY list shown in aisles is only untidy, as it is today. So food needs only half the count of what's unrecognised.
+- **A saved aisle order** (Sort aisles) is the household saying this list is for a supermarket, so it keeps aisles.
 - **At least 2 food items:** with one grocery item, an aisle card is a heading over one row, and a plain list reads the same.
 
 How common lists come out:
@@ -51,8 +52,9 @@ How common lists come out:
 | Demo Hardware store: light bulbs, picture hooks, bin bags               | 0    | 1     | plain  |
 | Demo Drugstore: sunscreen, plasters, deodorant                          | 0    | 0     | plain  |
 | Presents: Lego set, scarf, book voucher                                 | 0    | 3     | plain  |
-| Mixed: milk, bread, light bulb, outlet cover, wall plugs, birthday card | 2    | 3     | plain  |
-| milk, bread, Weetabix, Hobnobs (brands the word list doesn't know)      | 2    | 2     | aisles |
+| Mixed: milk, bread, light bulb, outlet cover, wall plugs, birthday card | 2    | 3     | aisles |
+| milk, bread, Weetabix, Hobnobs, Lurpak, Yorkshire Tea (brands)          | 3    | 3     | aisles |
+| milk, bread and 5 things the word list doesn't know                     | 2    | 5     | plain  |
 
 An empty list is plain; it has nothing to sort.
 
@@ -60,7 +62,9 @@ An empty list is plain; it has nothing to sort.
 
 The guess **counts every item on the list, waiting and ticked**. Ticking and unticking never change what's on a list, only whether it's in the basket, so a list can't change shape in the shop as things go in the basket. Only adding, renaming, removing and clearing ticked items can change it, and each of those crosses the line at most once: the list changes shape at the moment someone changes what's on it, while they're looking at it.
 
-I considered hysteresis (sort at more than half, stop sorting below a third). It needs to remember what the list was showing. Kept per device, two housemates would see the same list differently; kept on the server, the app would write every time someone adds an item. Counting every item gives the stability that matters (in the shop) without either. A list that keeps sitting on the line is what the override is for.
+That leaves a housemate adding from home while someone is in the shop. So **while a trip is running on the list, the guess is held** as this device first saw it during the trip (in memory, by trip id; `holdForTrip`). The shopper's list can't regroup under their thumb; once the trip ends, the items decide again. A choice made in the ⋯ menu still applies at once.
+
+I considered hysteresis (sort at more than half, stop sorting below a third). It needs to remember what the list was showing. Kept per device, two housemates would see the same list differently; kept on the server, the app would write every time someone adds an item. Counting every item, plus the hold during a trip, gives the stability that matters (in the shop) without either. A list that keeps sitting on the line is what the override is for.
 
 A new grocery list starts plain and becomes aisles at its second food item. That's the moment its first heading would appear today anyway (today, one item already gets a heading).
 
@@ -68,35 +72,39 @@ A new grocery list starts plain and becomes aisles at its second food item. That
 
 The list's ⋯ menu gets one item, next to Rename list and Sort aisles:
 
-- **Don't sort into aisles** on a list showing aisles;
-- **Sort into aisles** on a plain list.
+- **Show A to Z** on a list showing aisles (a sheet icon);
+- **Show in aisles** on a plain list (the aisle tag icon).
+
+"Show", not "sort": the menu already has Sort aisles, which orders the aisles, and two kinds of sort side by side read as one.
 
 It's stored per list, like `shopping_list.aisle_order`: `shopping_list.sort_by_aisle`, a nullable boolean. **Null means "decide by the items".** Choosing what the items already say stores null, so a list someone set and set back follows its items again. The choice holds for everyone in the household, and arrives on their phones through live updates on the `shopping` topic.
 
 It's a change (`defineChange`), so it works offline, and its toast offers Undo, which puts back what was stored before (null included):
 
-- "Hardware store sorts into aisles" · "For everyone" · Undo
-- "Groceries is A to Z now" · "No aisles, for everyone" · Undo
+- "Hardware store shows aisles now" · "For everyone" · Undo
+- "Groceries shows A to Z now" · "For everyone" · Undo
 
-Sorting a plain list into aisles also brings back Sort aisles and the Aisle field, which is how someone teaches the app their brand names: put Weetabix in Pantry once and it's food on every list.
+The list fades in again in its new shape.
+
+Showing a plain list in aisles also brings back Sort aisles and the Aisle field, which is how someone teaches the app their brand names: put Weetabix in Pantry once and it's food on every list.
 
 ### On a plain list
 
 Everything that talks supermarket follows the list:
 
 - **The list:** one card without a heading, items A to Z, ticked ones at the bottom (today's headerless card).
-- **The add field's hint:** the list's own words. 'Add to Hardware store, e.g. "4 light bulbs"' takes the newest item that has an amount, written the way quick add reads it. With none, just "Add to Hardware store". On a list with aisles it stays 'e.g. "2 milk"'.
+- **The add field's hint:** just "Add to Hardware store". On a list with aisles, and on an empty list (where people learn quick add), it stays 'Add to Groceries, e.g. "2 milk"'. An example taken from the list's own items was tried first: long names cut it off on a phone, and it suggested something already on the list.
 - **The dock's preview** while typing says "Adds Screws · 10", without "to Other".
 - **Sort aisles** leaves the ⋯ menu, and the link under the cards goes.
 - **The edit sheet** has no Aisle field.
-- **Buy again's sheet** on that list shows past buys in one card, "Bought before", instead of aisle cards. Running low stays as it is. Its "add what I typed" card says "New item" under the name rather than an aisle.
+- **Buy again's sheet** on that list shows past buys in one card, "Bought before", with no icon (like the list's own card), instead of aisle cards. Running low stays as it is. Its "add what I typed" card says "Not bought before" under the name rather than an aisle.
 - **Send to list** from Meals says nothing about aisles; nothing changes there.
 
 ### Older apps
 
 Installed apps keep running the previous build for a while (CODING_STANDARDS.md, "Older apps").
 
-- **What they show:** they ignore `sortByAisle` and sort by name as before, so a list set to "Don't sort into aisles" still shows aisle cards there, and a DIY list still shows its Household card. That's how every list looks today, so it's true, just not the new behaviour. It ends when the app switches to the new version.
+- **What they show:** they ignore `sortByAisle` and sort by name as before, so a list set to "Show A to Z" still shows aisle cards there, and a DIY list still shows its Household card. That's how every list looks today, so it's true, just not the new behaviour. It ends when the app switches to the new version.
 - **What they send:** they never send `sortByAisle`. Renaming a list and sorting its aisles go through their own routes (`PATCH /lists/:id`, `PUT /lists/:id/aisle-order`), which don't touch the column, so an older app can't undo a housemate's choice. An API test sends both older requests and checks the choice stays.
 - **A cached list from the older build** has no `sortByAisle`; the app reads a missing one as null.
 
@@ -112,7 +120,7 @@ The route answers 404 `LIST_NOT_FOUND` for another household's list, like the ot
 
 ### Web
 
-- `features/shopping/plain-lists.ts`: the guess (`sortsIntoAisles`), and the add field's hint (`addHint`). Pure, with tests.
+- `features/shopping/plain-lists.ts`: the guess (`sortsIntoAisles`, held during a trip), what switching stores (`aisleChoiceFor`) and the add field's hint (`addHint`). Pure, with tests.
 - `aisles.ts`: an `Aisles` carries `sorted`; `listAisles(choices, list)` puts the household's moves, the list's order and the guess together. `inAisles` gives one group (no aisle) when it's not sorted, so the list and Buy again follow without knowing why.
 - `shopping.changes.ts`: `shopping/sort-by-aisle` and `shopping/switch-aisles` (with Undo), both ordered.
 - `shopping-commands.ts`: `switchAisles` decides what to store (null when it matches the guess) and what the toast says.
@@ -121,9 +129,14 @@ The route answers 404 `LIST_NOT_FOUND` for another household's list, like the ot
 
 - `plain-lists.test.ts`: every row of the table above, ties, the 2-item floor, moved items counting, ticked items counting, the override both ways, and the hint.
 - `shopping-commands.test.ts` with a real `QueryClient`: switching stores the opposite of what shows, stores null when it matches the guess, offers Undo, and Undo puts back what was there.
-- `shopping.changes.test.ts`: the change shows at once, a list without the field reads as null.
-- API (`shopping-aisles.test.ts`): set and reset for the household, 404 for another household, a 400 for a body that isn't a boolean, and an older app's rename and aisle sort leaving the choice alone.
-- `pnpm screenshots --scene plain-lists`: Groceries, the DIY list (list, typing, edit sheet, ⋯ menu, sorted by the override), and a mixed list, in light and dark; `--tap-targets` on the scene and `--focus-rings` on the list.
+- The commands' tests run the real changes: the change shows at once, and a list cached without the field reads as null.
+- `buy-again.test.ts` and `shopping-items.test.ts`: one card without an aisle on a plain list.
+- API (`shopping-aisles.test.ts`): set and reset for the household, 404 for another household, and an older app's rename and aisle sort leaving the choice alone.
+- `pnpm screenshots --scene plain-lists`: Groceries, the DIY list (list, ticked items, typing, edit sheet, ⋯ menu, shown in aisles by the override), the Drugstore and its Buy again sheet, and a mixed list, in light and dark; `--tap-targets` on the scene and `--focus-rings` on the list.
+
+### Budget
+
+The precache (`lint/bundle-size-allowlist.json`, shrink-only) had 0.5 KiB left; this adds about 3 KiB. The What's new page (`/household/whats-new`) now leaves the precache and is kept once fetched (`apps/web/offline-files.ts`): it's opened from the toast after a new version arrives, which needed a connection, and its button looks for a newer one. The notes themselves stay precached for the toast. The menu icons are ones the precache already holds, since a new Phosphor icon costs about 2 KiB.
 
 ## Later
 
