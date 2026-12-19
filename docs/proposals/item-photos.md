@@ -81,6 +81,8 @@ Adding, replacing and removing a photo are item writes under `householdWrites("s
 
 Demo visitors can add photos: it's the feature's whole point, and a demo can't show it otherwise. A demo household's cap is 3 MB (about 20 photos), and its photos go with it after a day. Each upload counts against the demo's write budget like any change.
 
+Screenshots: [list](item-photos/item-photo-list.light.png) · [sheet](item-photos/item-photo-sheet-with-photo.light.png) · [full screen](item-photos/item-photo-full-screen.dark.png) · [removed, with Undo](item-photos/item-photo-removed.dark.png) · [a list without photos](item-photos/list-without-photos.light.png) (`pnpm screenshots --scene item-photo`).
+
 ### Older apps
 
 - **What does the older app show?** Items gain `photoId: string | null`. An app from before photos ignores it and shows the item without a camera mark. True, if less useful.
