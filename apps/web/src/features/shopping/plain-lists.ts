@@ -22,18 +22,23 @@ export type ListToGuess = {
 
 /**
  * Whether the list sorts into aisles. The household's choice when it made one; otherwise its items
- * decide (guessAisles), held while someone is out shopping for it (holdForTrip).
+ * decide (guessAisles), held while someone is out shopping for it (holdForTrip). Pass `hold: false`
+ * until the household's moved items are on the device, so a guess made without them isn't held.
  */
-export function sortsIntoAisles(list: ListToGuess, aisleOf: (name: string) => Category): boolean {
+export function sortsIntoAisles(
+  list: ListToGuess,
+  aisleOf: (name: string) => Category,
+  { hold = true }: { hold?: boolean } = {},
+): boolean {
   if (typeof list.sortByAisle === "boolean") return list.sortByAisle;
   const guess = guessAisles(list, aisleOf);
-  return list.trip ? holdForTrip(list.trip.id, guess) : guess;
+  return hold && list.trip ? holdForTrip(list.trip.id, guess) : guess;
 }
 
 /**
- * Yes when someone sorted the list's aisles for its shop, or when at least 2 items are food and
- * they're at least half as many as the unrecognised ones (Other). The bias is towards aisles: a
- * grocery list shown plain loses its walking order, a DIY list shown in aisles is only untidy.
+ * Yes when someone sorted the list's aisles for its shop (the household saying it's for a
+ * supermarket), or when at least 2 items are food and at least as many as the unrecognised ones
+ * (Other). A tie keeps aisles, as every list had them before.
  *
  * Every item counts, ticked ones too: ticking never changes what's on a list, so a list can't
  * change shape in the shop as things go in the basket.
@@ -47,7 +52,7 @@ function guessAisles(list: ListToGuess, aisleOf: (name: string) => Category): bo
     if (aisle === "Other") unknown++;
     else if (!ANY_SHOP.has(aisle)) food++;
   }
-  return food >= MIN_FOOD && food * 2 >= unknown;
+  return food >= MIN_FOOD && food >= unknown;
 }
 
 /** The guess as this device first saw it during each trip, by trip id. Lives as long as the page. */
@@ -68,14 +73,18 @@ function holdForTrip(tripId: string, guess: boolean): boolean {
 
 /**
  * What to store when someone switches the list to `sorted`: null when that's what its items say
- * anyway, so the list goes back to following them, else the choice itself.
+ * anyway, so the list goes back to following them, else the choice itself. During a trip, null only
+ * when both the held shape and the items say it, so the choice doesn't come undone after the trip.
  */
 export function aisleChoiceFor(
   sorted: boolean,
   list: ListToGuess,
   aisleOf: (name: string) => Category,
 ): boolean | null {
-  return sortsIntoAisles({ ...list, sortByAisle: null }, aisleOf) === sorted ? null : sorted;
+  const guess = { ...list, sortByAisle: null };
+  const held = sortsIntoAisles(guess, aisleOf);
+  const bare = sortsIntoAisles(guess, aisleOf, { hold: false });
+  return held === sorted && bare === sorted ? null : sorted;
 }
 
 /**

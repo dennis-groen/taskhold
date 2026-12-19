@@ -32,12 +32,13 @@ A **plain list** is a shopping list shown as one card, A to Z, without aisles. *
 
 ### The guess
 
-A list sorts into aisles when **someone sorted its aisles for their shop, or at least 2 of its items are food and the food items are at least half as many as the items the app doesn't recognise**. Otherwise it's a plain list.
+A list sorts into aisles when **someone sorted its aisles for their shop, or at least 2 of its items are food, and there are at least as many food items as items the app doesn't recognise**. Otherwise it's a plain list.
 
 - **Food** is an item whose aisle (from its name, or where the household moved it) is Produce, Bakery, Meat & Fish, Dairy & Eggs, Pantry, Frozen, Snacks & Sweets or Drinks.
 - **Not recognised** is an item in Other.
 - **Household and Personal care count for neither side.** Light bulbs, batteries, bin bags, plasters and sunscreen are sold at the supermarket, the DIY shop and the chemist alike, so they say nothing about which shop the list is for. Counting them as groceries is exactly what puts the DIY list into aisles today; counting them against would turn "milk, bread, bin bags, washing-up liquid" into a plain list.
-- **Leaning towards aisles:** the two mistakes don't cost the same. A grocery list shown plain loses its walking order, and the word list misses brand names (Weetabix, Hobnobs, Lurpak); a DIY list shown in aisles is only untidy, as it is today. So food needs only half the count of what's unrecognised.
+- **At least as many, not more than:** the status quo is aisles, so a tie keeps it.
+- **The costly mistake is covered another way.** A grocery list shown plain would lose the walking order its household set up, and the word list misses brand names (Weetabix, Hobnobs, Lurpak). So a saved order keeps aisles whatever the items say. A looser threshold was tried in review; it put a six-item mixed list into four cards of one or two rows, which is what plain lists are for.
 - **A saved aisle order** (Sort aisles) is the household saying this list is for a supermarket, so it keeps aisles.
 - **At least 2 food items:** with one grocery item, an aisle card is a heading over one row, and a plain list reads the same.
 
@@ -52,9 +53,9 @@ How common lists come out:
 | Demo Hardware store: light bulbs, picture hooks, bin bags               | 0    | 1     | plain  |
 | Demo Drugstore: sunscreen, plasters, deodorant                          | 0    | 0     | plain  |
 | Presents: Lego set, scarf, book voucher                                 | 0    | 3     | plain  |
-| Mixed: milk, bread, light bulb, outlet cover, wall plugs, birthday card | 2    | 3     | aisles |
+| Mixed: milk, bread, light bulb, outlet cover, wall plugs, birthday card | 2    | 3     | plain  |
 | milk, bread, Weetabix, Hobnobs, Lurpak, Yorkshire Tea (brands)          | 3    | 3     | aisles |
-| milk, bread and 5 things the word list doesn't know                     | 2    | 5     | plain  |
+| Any list whose aisles someone sorted (Sort aisles)                      | –    | –     | aisles |
 
 An empty list is plain; it has nothing to sort.
 
@@ -62,7 +63,7 @@ An empty list is plain; it has nothing to sort.
 
 The guess **counts every item on the list, waiting and ticked**. Ticking and unticking never change what's on a list, only whether it's in the basket, so a list can't change shape in the shop as things go in the basket. Only adding, renaming, removing and clearing ticked items can change it, and each of those crosses the line at most once: the list changes shape at the moment someone changes what's on it, while they're looking at it.
 
-That leaves a housemate adding from home while someone is in the shop. So **while a trip is running on the list, the guess is held** as this device first saw it during the trip (in memory, by trip id; `holdForTrip`). The shopper's list can't regroup under their thumb; once the trip ends, the items decide again. A choice made in the ⋯ menu still applies at once.
+That leaves a housemate adding from home while someone is in the shop. So **while a trip is running on the list, the guess is held** as this device first saw it during the trip (in memory, by trip id; `holdForTrip`), once the household's moved items are on the device, so a guess made without them isn't kept. The shopper's list can't regroup under their thumb; once the trip ends, the items decide again. A choice made in the ⋯ menu still applies at once; during a trip it's stored as null only when both the held shape and the items agree with it, so it can't come undone when the trip ends.
 
 I considered hysteresis (sort at more than half, stop sorting below a third). It needs to remember what the list was showing. Kept per device, two housemates would see the same list differently; kept on the server, the app would write every time someone adds an item. Counting every item, plus the hold during a trip, gives the stability that matters (in the shop) without either. A list that keeps sitting on the line is what the override is for.
 
@@ -92,12 +93,12 @@ Showing a plain list in aisles also brings back Sort aisles and the Aisle field,
 
 Everything that talks supermarket follows the list:
 
-- **The list:** one card without a heading, items A to Z, ticked ones at the bottom (today's headerless card).
+- **The list:** one card without a heading, items A to Z, ticked ones at the bottom, latest first, as in an aisle card (today's headerless card).
 - **The add field's hint:** just "Add to Hardware store". On a list with aisles, and on an empty list (where people learn quick add), it stays 'Add to Groceries, e.g. "2 milk"'. An example taken from the list's own items was tried first: long names cut it off on a phone, and it suggested something already on the list.
 - **The dock's preview** while typing says "Adds Screws · 10", without "to Other".
 - **Sort aisles** leaves the ⋯ menu, and the link under the cards goes.
 - **The edit sheet** has no Aisle field.
-- **Buy again's sheet** on that list shows past buys in one card, "Bought before", with no icon (like the list's own card), instead of aisle cards. Running low stays as it is. Its "add what I typed" card says "Not bought before" under the name rather than an aisle.
+- **Buy again's sheet** on that list shows past buys in one card, "Bought before", with no icon and no count (like the list's own card, and Running low), instead of aisle cards. Running low stays as it is. Its "add what I typed" card says "New to Buy again" under the name rather than an aisle.
 - **Send to list** from Meals says nothing about aisles; nothing changes there.
 
 ### Older apps

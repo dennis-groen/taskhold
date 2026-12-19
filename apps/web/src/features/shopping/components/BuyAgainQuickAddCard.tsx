@@ -74,7 +74,7 @@ function quickAddWords(
   if (!existing) {
     return {
       title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`,
-      sub: aisle ?? "Not bought before",
+      sub: aisle ?? "New to Buy again",
     };
   }
   if (existing.checked) {

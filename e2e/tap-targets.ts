@@ -93,6 +93,9 @@ function throughMiddle(control: HTMLElement, [x, y]: [number, number], target: n
 /** Controls a finger could aim at: shown, not hidden from everyone, and not inside a sentence */
 function tappable(control: HTMLElement): boolean {
   if (control.closest("[inert], [aria-hidden='true']")) return false;
+  // While a menu is open, a tap anywhere else only closes it: only its items can be aimed at
+  const menu = document.querySelector("[role='menu']");
+  if (menu && !menu.contains(control)) return false;
   if (!control.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
   const box = control.getBoundingClientRect();
   // Visually hidden inputs behind a styled control, which is checked in their place

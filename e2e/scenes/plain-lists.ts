@@ -28,7 +28,7 @@ export const plainLists: Scene = async (page, { shot }) => {
   await page.getByRole("textbox", { name: "Add to Hardware store" }).blur();
 
   // The edit sheet: no Aisle field on a plain list
-  await page.getByRole("button", { name: /^Edit Outlet cover/ }).click();
+  await page.getByRole("button", { name: /^Edit AA batteries/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Take photo" }).waitFor();
   await page.waitForTimeout(400);
   await shot("diy-edit");

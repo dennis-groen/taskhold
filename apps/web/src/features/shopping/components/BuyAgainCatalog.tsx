@@ -410,9 +410,12 @@ function AisleCard({
               {category ?? "Bought before"}
             </span>
           </span>
-          <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-            {count}
-          </span>
+          {/* Like Running low, the one card on a plain list needs no count */}
+          {category && (
+            <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+              {count}
+            </span>
+          )}
         </h3>
       </StickyCardHead>
       <ul>{children}</ul>

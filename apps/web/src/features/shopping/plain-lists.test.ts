@@ -27,12 +27,9 @@ describe("whether a list sorts into aisles", () => {
     expect(guess("Lego set", "Scarf", "Book voucher")).toBe(false);
   });
 
-  it("leans towards aisles: a grocery list full of brand names keeps them", () => {
+  it("keeps aisles on a tie, as every list had them before", () => {
     expect(guess("Milk", "Bread", "Weetabix", "Hobnobs", "Lurpak", "Yorkshire Tea")).toBe(true);
-    expect(guess("Milk", "Bread", "Light bulb", "Outlet cover", "Wall plugs", "Card")).toBe(true);
-    expect(guess("Milk", "Bread", "Weetabix", "Hobnobs", "Quavers", "Ribena", "Lurpak")).toBe(
-      false,
-    );
+    expect(guess("Milk", "Bread", "Light bulb", "Outlet cover", "Wall plugs", "Card")).toBe(false);
   });
 
   it("needs two food items: one would be a heading over a single row", () => {
@@ -59,7 +56,7 @@ describe("whether a list sorts into aisles", () => {
 
   it("counts an item where the household moved it", () => {
     const moved = aislesFor([{ name: "weetabix", aisle: "Pantry" }], null);
-    const list = named("Milk", "Weetabix", "Quavers", "Hobnobs", "Ribena");
+    const list = named("Milk", "Weetabix", "Quavers");
     expect(sortsIntoAisles(list, categorize)).toBe(false);
     expect(sortsIntoAisles(list, moved.of)).toBe(true);
   });
@@ -68,7 +65,10 @@ describe("whether a list sorts into aisles", () => {
     const trip = { id: "trip-hold" };
     const before = { ...named("Outlet cover", "Wall plugs", "Picture hooks"), trip };
     expect(sortsIntoAisles(before, categorize)).toBe(false);
-    const after = { ...named("Outlet cover", "Wall plugs", "Picture hooks", "Milk", "Eggs"), trip };
+    const after = {
+      ...named("Outlet cover", "Wall plugs", "Picture hooks", "Milk", "Eggs", "Bread"),
+      trip,
+    };
     expect(sortsIntoAisles(after, categorize)).toBe(false);
     // Once the trip is over, the items decide again
     expect(sortsIntoAisles({ ...after, trip: null }, categorize)).toBe(true);
@@ -97,6 +97,37 @@ describe("what switching a list stores", () => {
     const diy = { ...named("Outlet cover", "Wall plugs"), sortByAisle: true };
     expect(aisleChoiceFor(false, diy, categorize)).toBeNull();
     expect(aisleChoiceFor(true, named("Milk", "Bread"), categorize)).toBeNull();
+  });
+});
+
+describe("switching during a trip", () => {
+  it("keeps a choice against the items, though it matches the shape held for the trip", () => {
+    const trip = { id: "trip-switch" };
+    // Held as aisles when the trip started; the items now say plain
+    expect(sortsIntoAisles({ ...named("Milk", "Bread"), trip }, categorize)).toBe(true);
+    const now = { ...named("Milk", "Bread", "Outlet cover", "Wall plugs", "Card"), trip };
+    expect(aisleChoiceFor(true, now, categorize)).toBe(true);
+    expect(aisleChoiceFor(false, now, categorize)).toBe(false);
+  });
+
+  it("stores nothing once the held shape and the items agree with the choice", () => {
+    const trip = { id: "trip-agree" };
+    const list = { ...named("Outlet cover", "Wall plugs"), trip };
+    expect(aisleChoiceFor(false, list, categorize)).toBeNull();
+  });
+
+  it("isn't held before the household's moved items are on the device", () => {
+    const trip = { id: "trip-cold" };
+    const list = { ...named("Weetabix", "Lurpak"), trip };
+    expect(sortsIntoAisles(list, categorize, { hold: false })).toBe(false);
+    const moved = aislesFor(
+      [
+        { name: "weetabix", aisle: "Pantry" },
+        { name: "lurpak", aisle: "Dairy & Eggs" },
+      ],
+      null,
+    );
+    expect(sortsIntoAisles(list, moved.of)).toBe(true);
   });
 });
 

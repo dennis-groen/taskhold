@@ -47,7 +47,8 @@ export function listAisles(
 ): Aisles {
   const aisles = aislesFor(choices, list?.aisleOrder);
   if (!list) return aisles;
-  return { ...aisles, sorted: sortsIntoAisles(list, aisles.of) };
+  // Held during a trip only once the moved items are here, so a guess without them isn't kept
+  return { ...aisles, sorted: sortsIntoAisles(list, aisles.of, { hold: choices !== undefined }) };
 }
 
 /** listAisles with the household's moved items as the device has them, for code outside React */
