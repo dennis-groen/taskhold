@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memoryPhotoStore } from "@/lib/photo-store.ts";
 
-import { followListPhotos, keepPhotosOf, photosOn, photosToDrop } from "./item-photos.ts";
+import {
+  followListPhotos,
+  holdForUndo,
+  keepPhotosOf,
+  photosOn,
+  photosToDrop,
+} from "./item-photos.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { listQuery, photoQuery } from "./shopping.queries.ts";
 
@@ -94,5 +100,16 @@ describe("photos kept on the device", () => {
     await vi.waitFor(async () => expect((await store.ids()).toSorted()).toEqual(["p1", "p2"]), {
       interval: 1,
     });
+  });
+
+  it("keep a photo just taken off its item while Undo could put it back", async () => {
+    const queryClient = new QueryClient();
+    const store = memoryPhotoStore();
+    await store.put("removed", photo("removed"));
+    holdForUndo("removed");
+
+    await keepPhotosOf(queryClient, [], store);
+
+    expect(await store.ids()).toEqual(["removed"]);
   });
 });

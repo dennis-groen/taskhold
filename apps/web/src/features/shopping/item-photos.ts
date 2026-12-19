@@ -11,6 +11,26 @@ import type { ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { photoQuery, shoppingKeys } from "./shopping.queries.ts";
 
+// How long a photo taken off an item stays on the phone, as the API keeps it, for the sheet's Undo
+const HELD_FOR_UNDO_MS = 10 * 60 * 1000;
+/** Photos just taken off items (Remove photo, Retake), by when */
+const heldForUndo = new Map<string, number>();
+
+/**
+ * Keeps a photo just taken off its item on the phone while Undo could put it back, so an Undo made
+ * offline doesn't bring back a photo the phone has dropped
+ */
+export function holdForUndo(photoId: string, now = Temporal.Now.instant().epochMilliseconds): void {
+  heldForUndo.set(photoId, now);
+}
+
+function held(now: number): string[] {
+  for (const [photoId, at] of heldForUndo) {
+    if (now - at > HELD_FOR_UNDO_MS) heldForUndo.delete(photoId);
+  }
+  return [...heldForUndo.keys()];
+}
+
 /** The photos on a list's items */
 export function photosOn(list: Pick<ShoppingList, "items">): string[] {
   return list.items.flatMap((item) => (item.photoId ? [item.photoId] : []));
@@ -46,7 +66,8 @@ export async function keepPhotosOf(
     .getMutationCache()
     .findAll({ mutationKey: shoppingChanges.addPhoto.key, status: "pending" })
     .flatMap((mutation) => photoIdOf(mutation.state.variables));
-  await store.remove(photosToDrop(await store.ids(), lists, [...photoIds, ...waiting]));
+  const keep = [...photoIds, ...waiting, ...held(Temporal.Now.instant().epochMilliseconds)];
+  await store.remove(photosToDrop(await store.ids(), lists, keep));
 }
 
 /** The photo a waiting upload carries */

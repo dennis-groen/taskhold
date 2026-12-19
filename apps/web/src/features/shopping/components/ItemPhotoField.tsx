@@ -37,6 +37,7 @@ export function ItemPhotoField({
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const thumbnail = useRef<HTMLButtonElement>(null);
+  const undo = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState<Adding>("idle");
   const [viewing, setViewing] = useState(false);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
@@ -110,6 +111,8 @@ export function ItemPhotoField({
                 if (item.photoId) setUndoable({ photoId: item.photoId, said: "removed" });
                 setAdding("idle");
                 onRemove();
+                // This button goes with the photo: focus moves to the way back
+                requestAnimationFrame(() => undo.current?.focus());
               }}
               className="text-muted-foreground"
             >
@@ -123,16 +126,20 @@ export function ItemPhotoField({
       <PhotoNote
         state={noteState(adding, undoable, waiting)}
         hasPhoto={item.photoId !== null}
+        waiting={waiting}
         onChoose={() => library.current?.click()}
+        undoRef={undo}
         onUndo={() => {
           if (!undoable) return;
           onPutBack(undoable.photoId);
           setUndoable(null);
           setAdding("idle");
+          // The Undo goes; the photo it brought back takes focus
+          requestAnimationFrame(() => thumbnail.current?.focus());
         }}
       />
       {/* What a screen reader hears as a photo goes on: the button's words change silently */}
-      <output className="sr-only">{statusText(adding, waiting)}</output>
+      <output className="sr-only">{statusText(adding, undoable, waiting)}</output>
       <PhotoViewer item={viewing ? item : null} onClose={() => setViewing(false)} />
     </fieldset>
   );
@@ -146,8 +153,18 @@ function noteState(adding: Adding, undoable: Undoable | null, waiting: boolean):
   return waiting ? "waiting" : "idle";
 }
 
-function statusText(adding: Adding, waiting: boolean): string {
+/** What comes before Undo: what happened, and that a retake hasn't uploaded yet */
+function undoWords(state: "removed" | "replaced", waiting: boolean): string {
+  if (state === "removed") return "Photo removed. ";
+  return waiting
+    ? "Saved on this phone. Your household sees it once it uploads. "
+    : "New photo saved. ";
+}
+
+/** Everything the field says to a screen reader, through one live region that's always there */
+function statusText(adding: Adding, undoable: Undoable | null, waiting: boolean): string {
   if (adding === "adding") return "Adding photo…";
+  if (undoable) return undoable.said === "removed" ? "Photo removed" : "New photo saved";
   if (adding !== "added") return "";
   return waiting ? "Photo saved on this phone" : "Photo added";
 }
@@ -169,7 +186,7 @@ function Thumbnail({
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`Show the photo of ${item.name}`}
-      className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted ring-1 ring-border outline-none transition-[scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.96] motion-reduce:active:scale-100"
+      className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted ring-1 ring-border outline-none dark:ring-input transition-[scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.96] motion-reduce:active:scale-100"
     >
       {url ? (
         <img src={url} alt="" className="size-full object-cover" />
@@ -193,12 +210,16 @@ const NOTE = "mt-1.5 text-[0.8125rem] text-muted-foreground";
 function PhotoNote({
   state,
   hasPhoto,
+  waiting,
   onChoose,
+  undoRef,
   onUndo,
 }: {
   state: NoteState;
+  waiting: boolean;
   hasPhoto: boolean;
   onChoose: () => void;
+  undoRef: RefObject<HTMLButtonElement | null>;
   onUndo: () => void;
 }) {
   const choose = (
@@ -207,14 +228,21 @@ function PhotoNote({
     </button>
   );
   if (state === "removed" || state === "replaced") {
-    // Read out as it appears, like the toast it stands in for
+    // The live region above says it; this is what's seen
     return (
-      <output className={cn(NOTE, "block")}>
-        {state === "removed" ? "Photo removed. " : "New photo saved. "}
-        <button type="button" onClick={onUndo} className={LINK}>
+      <p className={NOTE}>
+        {undoWords(state, waiting)}
+        <button
+          ref={undoRef}
+          type="button"
+          onClick={onUndo}
+          aria-label={state === "removed" ? "Undo removing the photo" : "Undo the new photo"}
+          className={LINK}
+        >
           Undo
         </button>
-      </output>
+        {state === "removed" && <>, or {choose}</>}.
+      </p>
     );
   }
   if (state === "unreadable") {

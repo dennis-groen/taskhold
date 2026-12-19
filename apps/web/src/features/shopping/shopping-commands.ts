@@ -13,6 +13,7 @@ import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 import { aislesFor, isUsualOrder, walkingOrder } from "./aisles.ts";
 import { categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
+import { holdForUndo } from "./item-photos.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
 import { aislesQuery, listQuery, photoQuery } from "./shopping.queries.ts";
@@ -115,6 +116,8 @@ export function listCommands(
       if (!photo) return "unreadable";
       // Removed by a housemate meanwhile: the sheet it was taken from has closed
       if (!items().some((item) => item.id === itemId)) return "added";
+      const replaced = items().find((item) => item.id === itemId)?.photoId;
+      if (replaced) holdForUndo(replaced);
       const photoId = crypto.randomUUID();
       // Kept before the change runs: its upload reads the photo from here, after a restart too
       await photoStore.put(photoId, photo);
@@ -126,6 +129,7 @@ export function listCommands(
     removePhoto: (itemId) => {
       const item = items().find((candidate) => candidate.id === itemId);
       if (!item?.photoId) return;
+      holdForUndo(item.photoId);
       startChange(queryClient, shoppingChanges.removePhoto, { listId, itemId });
     },
     putPhotoBack: (itemId, photoId) =>

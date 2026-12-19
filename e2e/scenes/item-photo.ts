@@ -45,7 +45,7 @@ export const itemPhoto: Scene = async (page, { shot }) => {
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: /^Edit Light bulbs/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove photo" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Undo" }).waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Undo removing the photo" }).waitFor();
   await page.waitForTimeout(400);
   await shot("removed");
 };
