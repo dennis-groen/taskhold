@@ -11,6 +11,7 @@ import type { DehydrateOptions, Mutation, Query, QueryClient } from "@tanstack/r
 
 import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
 import { AREAS } from "./offline-changes.ts";
+import { photoStore } from "./photo-store.ts";
 
 const STORAGE_KEY = "taskhold:offline-cache";
 
@@ -42,7 +43,10 @@ export type Kept = "viewer" | "household";
  */
 export const dehydrateOptions: DehydrateOptions = {
   shouldDehydrateQuery: (query: Query) =>
-    query.state.status === "success" && SAVED_AREAS.has(query.queryKey[0]),
+    query.state.status === "success" &&
+    SAVED_AREAS.has(query.queryKey[0]) &&
+    // A photo can't be saved as JSON; photo-store.ts keeps photos
+    !(query.state.data instanceof Blob),
   shouldDehydrateMutation: (mutation: Mutation) =>
     mutation.state.status === "pending" &&
     (mutation.state.isPaused || mutation.meta?.idempotent === true),
@@ -257,12 +261,16 @@ export function keptForOffline(queryClient: QueryClient, name: Kept): unknown {
   return queryClient.getQueryData([KEPT, name]);
 }
 
-/** Drops the saved copy and everything in memory, including changes still waiting. For signing out. */
+/**
+ * Drops the saved copy and everything in memory, including changes still waiting, and the photos
+ * kept with them (photo-store.ts). For signing out.
+ */
 export function forgetOfflineCache(queryClient: QueryClient): void {
   current?.stop();
   current = null;
   queryClient.clear();
   persister.removeClient();
+  void photoStore.clear();
 }
 
 // Closing the app, or switching away from it, saves straight away instead of after the delay

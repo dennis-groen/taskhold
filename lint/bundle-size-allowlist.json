@@ -6,7 +6,7 @@
   },
   {
     "measure": "precache",
-    "max": 1550,
-    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
+    "max": 1570,
+    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Raised from 1550 for item photos (docs/proposals/item-photos.md), which have to open and be taken in a shop without signal. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
   }
 ]

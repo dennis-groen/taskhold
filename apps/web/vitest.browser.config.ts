@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
@@ -7,7 +8,8 @@ import { defineConfig } from "vitest/config";
 // Browser tests for DOM-only wiring (focus, visualViewport, keyboard events, real browser layout).
 // Pure logic and query commands stay in Node (*.test.ts).
 export default defineConfig({
-  plugins: [react()],
+  // Tailwind, so a test that imports styles/globals.css lays out as the app does
+  plugins: [react(), tailwindcss()],
   // Found when the run starts, so Vite never reloads a test halfway to bundle one it hadn't seen
   optimizeDeps: { include: ["@sentry/react", "@tanstack/react-router"] },
   resolve: {

@@ -20,6 +20,7 @@ export {
   BreadIcon,
   BroomIcon,
   CalendarBlankIcon,
+  CameraIcon,
   CaretDownIcon,
   CaretLeftIcon,
   CaretRightIcon,

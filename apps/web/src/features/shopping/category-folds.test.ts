@@ -14,6 +14,7 @@ function item(name: string, checked = false): ShoppingItem {
     checkedBy: null,
     checkedAt: checked ? "2026-11-01T13:00:00Z" : null,
     createdAt: "2026-11-01T12:00:00Z",
+    photoId: null,
   };
 }
 

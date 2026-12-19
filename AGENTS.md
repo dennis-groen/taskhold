@@ -49,7 +49,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 
 - auth: Google sign-in through Better Auth, sign-out, account deletion
 - households: create, join with an invite code, members, leave
-- shopping: shared lists and items with categories, quick add (reads "2 milk" as milk, 2, and catches items already on the list), editing items, offline ticks, "buy again" suggestions
+- shopping: shared lists and items with categories, quick add (reads "2 milk" as milk, 2, and catches items already on the list), editing items, a photo on an item (kept on the phone for offline, `item-photos.ts` in both apps), offline ticks, "buy again" suggestions
 - chores: shared chores with repeat rules, marking done, skipping a time or putting it off to tomorrow, history
 - away: time away. A member plans days away for everyone going; chores that wait for them are held (the API sends the day home as the due date, `heldDueOn` in `chore-schedule.ts`), and they get no reminders. On `/household/away`, with a banner on Chores
 - meals: the household's lunch for each day of the week, with a cook, ingredients and a note or link; Send to list puts ingredients on a shopping list (composed in `routes/_household/meals/`), and "Cook again" offers meals cooked before

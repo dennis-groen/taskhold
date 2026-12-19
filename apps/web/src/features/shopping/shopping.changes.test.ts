@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   updateItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   deleteItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   forgetHistory: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  uploadItemPhoto: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./shopping.api.ts", () => ({
   ...api,
@@ -27,6 +28,8 @@ vi.mock("./shopping.api.ts", () => ({
   fetchLists: vi.fn(),
 }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
+
+import { changeFailed } from "@/lib/feedback.ts";
 
 const me = { id: "me", name: "Me" };
 const milk = {
@@ -38,6 +41,7 @@ const milk = {
   checkedBy: me,
   checkedAt: "2026-11-01T12:30:00Z",
   createdAt: "2026-11-01T12:00:00Z",
+  photoId: null,
 };
 const bread = {
   ...milk,
@@ -364,5 +368,65 @@ describe("shopping changes", () => {
     await queryClient.resumePausedMutations();
 
     expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "bread", { checked: true });
+  });
+
+  it("puts a removed item back with its photo, and one saved before photos without", async () => {
+    const queryClient = appClient();
+    const covered = { ...bread, photoId: "cover" };
+    await runChange(queryClient, shoppingChanges.restore, { listId: "list", items: [covered] });
+    expect(api.addItem).toHaveBeenLastCalledWith("list", {
+      id: "bread",
+      name: "Bread",
+      quantity: "2",
+      photoId: "cover",
+    });
+
+    // As an app from before photos saved it on the device: its items have no photoId
+    const { photoId: _none, ...saved } = bread;
+    onlineManager.setOnline(false);
+    hydrate(queryClient, {
+      queries: [],
+      mutations: [
+        {
+          mutationKey: ["shopping", "change", "restore"],
+          meta: { idempotent: true },
+          state: {
+            context: undefined,
+            data: undefined,
+            error: null,
+            failureCount: 0,
+            failureReason: null,
+            isPaused: true,
+            status: "pending",
+            variables: { listId: "list", items: [saved] },
+            submittedAt: 0,
+          },
+        },
+      ],
+    });
+    onlineManager.setOnline(true);
+    await queryClient.resumePausedMutations();
+    expect(api.addItem).toHaveBeenLastCalledWith("list", {
+      id: "bread",
+      name: "Bread",
+      quantity: "2",
+    });
+  });
+
+  it("takes a photo back off its item, with a notice, when it's no longer on the device", async () => {
+    const queryClient = appClient();
+    const upload = runChange(queryClient, shoppingChanges.addPhoto, {
+      listId: "list",
+      itemId: "bread",
+      photoId: "gone",
+    });
+    expect(shown(queryClient)?.find((item) => item.id === "bread")?.photoId).toBe("gone");
+
+    await expect(upload).rejects.toThrow();
+    expect(api.uploadItemPhoto).not.toHaveBeenCalled();
+    expect(shown(queryClient)?.find((item) => item.id === "bread")?.photoId).toBeNull();
+    expect(vi.mocked(changeFailed).mock.lastCall?.[1]).toBe(
+      "Couldn't save the photo. Try adding it again.",
+    );
   });
 });

@@ -17,16 +17,17 @@ import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
 import { categorize, type Category } from "../categories.ts";
 import { stepQuantity } from "../item-quantity.ts";
-import type { ItemInput } from "../shopping-commands.ts";
+import type { ItemInput, PhotoAdded } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { useAisles } from "../shopping.hooks.ts";
 import { AislePicker } from "./AislePicker.tsx";
+import { ItemPhotoField } from "./ItemPhotoField.tsx";
 
 /**
  * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard), the
- * aisle it goes in (for that name on every list), or take it off the list. Saving closes the sheet
- * straight away; the change shows on the list at once and is sent like a tick, so it works without
- * signal too.
+ * aisle it goes in (for that name on every list), its photo, or take it off the list. Saving closes
+ * the sheet straight away; the change shows on the list at once and is sent like a tick, so it works
+ * without signal too. A photo saves as it's taken, without Save.
  */
 export function EditItemSheet({
   item,
@@ -35,6 +36,7 @@ export function EditItemSheet({
   onSave,
   onRemove,
   onClose,
+  photo,
 }: {
   /** The item to change; null keeps the sheet closed */
   item: ShoppingItem | null;
@@ -45,6 +47,8 @@ export function EditItemSheet({
   onSave: (input: ItemInput) => void;
   onRemove: () => void;
   onClose: () => void;
+  /** Adding and removing the item's photo, which happen at once */
+  photo: PhotoActions;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   // Keeps showing the last item while the sheet slides away, instead of collapsing as it goes
@@ -68,6 +72,7 @@ export function EditItemSheet({
             listName={listName}
             viewerId={viewerId}
             formRef={formRef}
+            photo={photo}
             onSave={(input) => {
               onSave(input);
               onClose();
@@ -88,6 +93,7 @@ function EditItemForm({
   listName,
   viewerId,
   formRef,
+  photo,
   onSave,
   onRemove,
 }: {
@@ -95,6 +101,7 @@ function EditItemForm({
   listName: string;
   viewerId: string;
   formRef: RefObject<HTMLFormElement | null>;
+  photo: PhotoActions;
   onSave: (input: ItemInput) => void;
   onRemove: () => void;
 }) {
@@ -208,6 +215,12 @@ function EditItemForm({
           onPick={setPicked}
         />
 
+        <ItemPhotoField
+          item={item}
+          onAdd={(file) => photo.add(item.id, file)}
+          onRemove={() => photo.remove(item.id)}
+        />
+
         {item.addedBy && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <UserAvatar name={item.addedBy.name} image={null} size="sm" />
@@ -228,6 +241,11 @@ function EditItemForm({
     </>
   );
 }
+
+type PhotoActions = {
+  add: (itemId: string, picked: Blob) => Promise<PhotoAdded>;
+  remove: (itemId: string) => void;
+};
 
 /** What a picked aisle will do once saved, or that the household already moved the item */
 function aisleNote(name: string, picked: Category | null, current: Category): string | null {

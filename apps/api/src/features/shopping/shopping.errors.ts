@@ -28,3 +28,26 @@ export const itemLimitReached = () =>
     "ITEM_LIMIT_REACHED",
     "This list is full. Clear what's been bought first.",
   );
+
+export const photoNotFound = () =>
+  new AppError("not_found", "PHOTO_NOT_FOUND", "This photo isn't kept anymore.");
+
+export const photoIdTaken = () =>
+  new AppError("conflict", "PHOTO_ID_TAKEN", "Another photo already uses this id.");
+
+export const photoNotAnImage = () =>
+  new AppError(
+    "bad_request",
+    "PHOTO_NOT_AN_IMAGE",
+    "That isn't a photo taskhold can keep. Try a JPEG or WebP.",
+  );
+
+export const photoTooLarge = () =>
+  new AppError("bad_request", "PHOTO_TOO_LARGE", "That photo is too large to keep.");
+
+export const photoLimitReached = () =>
+  new AppError(
+    "conflict",
+    "PHOTO_LIMIT_REACHED",
+    "Your household has as many photos as it can keep. Remove some from items first.",
+  );

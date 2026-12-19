@@ -43,6 +43,12 @@ export function whatsNewToastText(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "item-photos",
+    date: "2026-12-19",
+    title: "A photo on a shopping item",
+    body: "Not sure which outlet cover or light bulb it was? Tap an item, then Take photo. A camera next to its name opens the photo full screen, in the shop too, even without signal.",
+  },
+  {
     id: "trip-loop",
     date: "2026-12-18",
     title: "Shopping trips without the texts",

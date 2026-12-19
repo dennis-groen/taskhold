@@ -122,6 +122,7 @@ function selectItems(executor: Executor) {
       checkedByName: checkedBy.name,
       checkedAt: shoppingItem.checkedAt,
       createdAt: shoppingItem.createdAt,
+      photoId: shoppingItem.photoId,
     })
     .from(shoppingItem)
     .leftJoin(addedBy, eq(addedBy.id, shoppingItem.addedById))
@@ -142,6 +143,7 @@ function toItemRecord(row: ItemRow): ItemRecord {
         : null,
     checkedAt: row.checkedAt,
     createdAt: row.createdAt,
+    photoId: row.photoId,
   };
 }
 
@@ -198,25 +200,28 @@ export async function updateItem(
   return rows[0] ?? null;
 }
 
-/** Returns false when the list has no item with that id */
+/** Returns the photos the removed item had: none when the list has no item with that id */
 export async function deleteItem(
   ref: { listId: string; itemId: string },
   executor: Executor = db,
-): Promise<boolean> {
+): Promise<{ photoIds: (string | null)[] }> {
   const rows = await executor
     .delete(shoppingItem)
     .where(and(eq(shoppingItem.id, ref.itemId), eq(shoppingItem.listId, ref.listId)))
-    .returning({ id: shoppingItem.id });
-  return rows.length > 0;
+    .returning({ photoId: shoppingItem.photoId });
+  return { photoIds: rows.map((row) => row.photoId) };
 }
 
-/** Returns how many items were removed */
-export async function deleteCheckedItems(listId: string, executor: Executor = db): Promise<number> {
+/** Returns how many items were removed, and the photos they had */
+export async function deleteCheckedItems(
+  listId: string,
+  executor: Executor = db,
+): Promise<{ removed: number; photoIds: (string | null)[] }> {
   const rows = await executor
     .delete(shoppingItem)
     .where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
-    .returning({ id: shoppingItem.id });
-  return rows.length;
+    .returning({ photoId: shoppingItem.photoId });
+  return { removed: rows.length, photoIds: rows.map((row) => row.photoId) };
 }
 
 /**

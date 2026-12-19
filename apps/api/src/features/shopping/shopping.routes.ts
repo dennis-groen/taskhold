@@ -1,6 +1,10 @@
 // HTTP layer for shopping lists: validates input, calls the service, picks status codes.
+import { bodyLimit } from "hono/body-limit";
+
+import type { ApiErrorBody } from "../../lib/errors.ts";
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
+import { MAX_PHOTO_BYTES } from "./item-photos.ts";
 import * as shoppingService from "./shopping.service.ts";
 import {
   addItemBody,
@@ -8,14 +12,31 @@ import {
   createListBody,
   forgetHistoryBody,
   itemParam,
+  itemPhotoParam,
   listBody,
   listParam,
+  photoParam,
   setAisleBody,
   startTripBody,
   updateItemBody,
 } from "./shopping.schema.ts";
 
+const PHOTO_UPLOAD = /^\/api\/shopping\/lists\/[^/]+\/items\/[^/]+\/photo\/[^/]+$/;
+
+/** The photo upload, which app.ts lets past the API's 64 KB body limit: it has its own */
+export function sendsPhoto(request: { method: string; path: string }): boolean {
+  return request.method === "PUT" && PHOTO_UPLOAD.test(request.path);
+}
+
+// Kept photos never change (replacing one makes a new id), so a phone may keep them for good
+const PHOTO_CACHE = "private, max-age=31536000, immutable";
+
 export const shoppingRoutes = protectedRouter()
+  // A photo of an item on one of the household's lists
+  .get("/photos/:photoId", validate("param", photoParam), async (c) => {
+    const photo = await shoppingService.getPhoto(c.get("user").id, c.req.valid("param").photoId);
+    return c.body(photo.bytes, 200, { "Content-Type": photo.type, "Cache-Control": PHOTO_CACHE });
+  })
   // What the household has bought, for "buy again" suggestions
   .get("/history", async (c) => {
     const items = await shoppingService.getPurchaseHistory(c.get("user").id);
@@ -90,6 +111,30 @@ export const shoppingRoutes = protectedRouter()
         c.req.valid("param"),
         c.req.valid("json"),
       );
+      return c.json({ item }, 200);
+    },
+  )
+  // The body is the photo itself (JPEG or WebP), shrunk on the phone
+  .put(
+    "/lists/:listId/items/:itemId/photo/:photoId",
+    bodyLimit({
+      maxSize: MAX_PHOTO_BYTES,
+      onError: (c) =>
+        c.json(
+          {
+            error: { code: "PHOTO_TOO_LARGE", message: "That photo is too large to keep." },
+          } satisfies ApiErrorBody,
+          413,
+        ),
+    }),
+    validate("param", itemPhotoParam),
+    async (c) => {
+      const user = c.get("user");
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      const item = await shoppingService.addItemPhoto(user.id, c.req.valid("param"), {
+        bytes,
+        demo: user.isAnonymous === true,
+      });
       return c.json({ item }, 200);
     },
   )

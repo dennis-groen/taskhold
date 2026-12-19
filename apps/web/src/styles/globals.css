@@ -28,6 +28,8 @@
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-foreground: var(--primary-soft-foreground);
   --color-canvas: var(--canvas);
+  --color-viewer: var(--viewer-bg);
+  --color-viewer-foreground: var(--viewer-fg);
   --shadow-card: var(--shadow-card);
   --shadow-raised: var(--shadow-raised);
   --shadow-fab: var(--shadow-fab);
@@ -247,6 +249,9 @@
   --toast-bad: #ff7d70;
   --toast-note: #a9b6ff;
   --toast-warn: #f0c454;
+  /* A photo full screen (PhotoViewer): dark in both themes, so the photo is what's bright */
+  --viewer-bg: #0d0e10;
+  --viewer-fg: #f2f2f0;
 
   /* Areas. slab: the block behind a title. on: text on it. fg: the colour as text on the canvas.
      tint: a soft fill. btn: filled buttons. tab: the active tab's pill. */

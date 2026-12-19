@@ -362,6 +362,7 @@ function onList(name: string, checked: boolean): ShoppingItem {
     checkedBy: null,
     checkedAt: null,
     createdAt: daysAgo(1),
+    photoId: null,
   };
 }
 

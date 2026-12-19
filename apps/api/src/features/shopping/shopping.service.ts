@@ -9,6 +9,8 @@ import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import * as remindersService from "../reminders/reminders.service.ts";
 import * as boughtItems from "./bought-items.ts";
+import * as itemPhotos from "./item-photos.ts";
+import * as photosRepo from "./shopping-photos.repo.ts";
 import { isAisle, type Aisle } from "./shopping-aisles.ts";
 import * as tripsRepo from "./shopping-trips.repo.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
@@ -188,8 +190,13 @@ export function addItem(
       taken: itemIdTaken,
       gone: itemNotFound,
     });
-    if (created) scope.changed();
-    return toItem(row);
+    if (!created) return toItem(row);
+    scope.changed();
+    if (!input.photoId) return toItem(row);
+    // Undo of a removed item: its photo comes back with it, if it's still kept
+    const ref = { listId: list.id, itemId: id };
+    await itemPhotos.restoreItemPhoto(scope, ref, input.photoId);
+    return toItem((await shoppingRepo.findItem(ref, tx)) ?? row);
   });
 }
 
@@ -203,6 +210,12 @@ export function updateItem(
     const { householdId, tx } = scope;
     const list = await findListIn(scope, ref.listId);
     const itemRef = { listId: list.id, itemId: ref.itemId };
+    // Older apps never send photoId, so their edits leave the photo alone
+    if (changes.photoId !== undefined) {
+      await itemPhotos.setItemPhoto(scope, itemRef, changes.photoId);
+      scope.changed();
+    }
+    if (!editsMoreThanPhoto(changes)) return readItem(itemRef, tx);
     const checkedAt = Temporal.Now.instant();
     const updated = await shoppingRepo.updateItem(
       itemRef,
@@ -230,11 +243,18 @@ export function updateItem(
       changes.checked,
     );
     scope.changed();
-
-    const item = await shoppingRepo.findItem(itemRef, tx);
-    if (!item) throw itemNotFound();
-    return toItem(item);
+    return readItem(itemRef, tx);
   });
+}
+
+function editsMoreThanPhoto({ name, quantity, checked }: UpdateItemInput): boolean {
+  return name !== undefined || quantity !== undefined || checked !== undefined;
+}
+
+async function readItem(ref: { listId: string; itemId: string }, tx: Executor) {
+  const item = await shoppingRepo.findItem(ref, tx);
+  if (!item) throw itemNotFound();
+  return toItem(item);
 }
 
 /** Deleting an item that's already gone succeeds, so two people removing it at once both see it go */
@@ -245,8 +265,12 @@ export async function deleteItem(
   annotate("shopping", { item_id: ref.itemId });
   await writeShopping(userId, async (scope) => {
     const list = await findListIn(scope, ref.listId);
-    // A ticked item stays bought (bought-items.ts, rule 4)
-    await shoppingRepo.deleteItem({ listId: list.id, itemId: ref.itemId }, scope.tx);
+    // A ticked item stays bought (bought-items.ts, rule 4), and its photo is kept for Undo a while
+    const { photoIds } = await shoppingRepo.deleteItem(
+      { listId: list.id, itemId: ref.itemId },
+      scope.tx,
+    );
+    await photosRepo.unlinkPhotos(photoIds, scope.tx);
     // Announced even when it was already gone: the other device may have missed that
     scope.changed();
   });
@@ -268,8 +292,9 @@ export async function clearCheckedItems(
     const running = await tripsRepo.findRunningTrip(list.id, now.subtract(TRIP_LASTS), tx);
     // The list as the trip ends, before its ticked items go
     const items = await shoppingRepo.findItems(list.id, tx);
-    // What's cleared stays bought (bought-items.ts, rule 4)
-    const removed = await shoppingRepo.deleteCheckedItems(list.id, tx);
+    // What's cleared stays bought (bought-items.ts, rule 4), and its photos are kept for Undo a while
+    const { removed, photoIds } = await shoppingRepo.deleteCheckedItems(list.id, tx);
+    await photosRepo.unlinkPhotos(photoIds, tx);
     // Only the caller's own trip ends: someone at home clearing ticked items mustn't end the shopper's
     const ended = await tripsRepo.endTrips(list.id, now, { shopperId: userId }, tx);
     annotate("shopping", { removed_count: removed });
@@ -486,6 +511,16 @@ async function tellShopper(
   );
   return true;
 }
+
+/** Stores a photo and puts it on the item, in place of any it had (item-photos.ts) */
+export function addItemPhoto(userId: string, ref: itemPhotos.PhotoRef, upload: itemPhotos.Upload) {
+  const photo = itemPhotos.photoFrom(upload);
+  return writeShopping(userId, (scope) =>
+    itemPhotos.addItemPhoto(scope, userId, ref, { photo, demo: upload.demo }),
+  );
+}
+
+export { getPhoto, sweepPhotos } from "./item-photos.ts";
 
 /** What the household has bought before, one entry per name (bought-items.ts) */
 export async function getPurchaseHistory(userId: string): Promise<BoughtItem[]> {

@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  bytea,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 import { instant, now } from "../../db/columns.ts";
 
@@ -28,6 +37,34 @@ export const shoppingList = pgTable(
   (table) => [index("shopping_list_householdId_idx").on(table.householdId)],
 );
 
+/**
+ * A photo on a shopping item: the right outlet cover, the shampoo with the green cap. Kept in
+ * Postgres for now (docs/adr/0008); only shopping-photos.repo.ts reads or writes `sealed`. The item
+ * points at the photo (shopping_item.photo_id). Removing it, replacing it, or deleting its item
+ * only unlinks it, so Undo can link it again; the sweep deletes it a while later.
+ */
+export const shoppingPhoto = pgTable(
+  "shopping_photo",
+  {
+    // Chosen by the app, so an upload that waited offline, or was sent twice, stores one photo
+    id: text("id").primaryKey(),
+    householdId: text("household_id")
+      .notNull()
+      .references(() => household.id, { onDelete: "cascade" }),
+    addedById: text("added_by_id").references(() => user.id, { onDelete: "set null" }),
+    // image/jpeg or image/webp, as its first bytes say (photo-bytes.ts)
+    contentType: text("content_type").notNull(),
+    // The photo's size before sealing, for the household's cap
+    size: integer("size").notNull(),
+    // The image, sealed under DATA_ENCRYPTION_KEY and bound to the household and photo id
+    sealed: bytea("sealed").notNull(),
+    createdAt: instant("created_at").default(now).notNull(),
+    // When an item last stopped pointing at it; null while one does. Swept a while after.
+    unlinkedAt: instant("unlinked_at"),
+  },
+  (table) => [index("shopping_photo_householdId_idx").on(table.householdId)],
+);
+
 export const shoppingItem = pgTable(
   "shopping_item",
   {
@@ -46,8 +83,13 @@ export const shoppingItem = pgTable(
     // Null while the item still needs buying
     checkedAt: instant("checked_at"),
     createdAt: instant("created_at").default(now).notNull(),
+    // Its photo, if it has one. One item per photo; the sweep only deletes photos nothing points at.
+    photoId: text("photo_id").references(() => shoppingPhoto.id, { onDelete: "set null" }),
   },
-  (table) => [index("shopping_item_listId_idx").on(table.listId)],
+  (table) => [
+    index("shopping_item_listId_idx").on(table.listId),
+    uniqueIndex("shopping_item_photoId_idx").on(table.photoId),
+  ],
 );
 
 /**

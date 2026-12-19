@@ -6,6 +6,8 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { notify } from "@/lib/feedback.ts";
 import { startChange } from "@/lib/offline-changes.ts";
+import { photoStore } from "@/lib/photo-store.ts";
+import { shrinkImage } from "@/lib/shrink-image.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
 import { aislesFor, isUsualOrder, walkingOrder } from "./aisles.ts";
@@ -13,12 +15,15 @@ import { categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
-import { aislesQuery, listQuery } from "./shopping.queries.ts";
+import { aislesQuery, listQuery, photoQuery } from "./shopping.queries.ts";
 import { namesOf } from "./shopping-items.ts";
 import { closeTripNews, rememberTripHere } from "./shopping-trip.ts";
 
 /** An item's fields as the edit sheet has them, and the aisle picked for it, if one was */
 export type ItemInput = { name: string; quantity: string | null; aisle?: Category };
+
+/** Whether a picked photo went on the item, or couldn't be read (shrink-image.ts) */
+export type PhotoAdded = "added" | "unreadable";
 
 export type ListCommands = {
   /** Ticks or unticks it, as the viewer */
@@ -31,6 +36,18 @@ export type ListCommands = {
   clearChecked: () => void;
   /** Puts the list's aisles in this order, with Undo; nothing when it's the order they're in */
   sortAisles: (order: readonly Category[]) => void;
+  /**
+   * Shrinks a picked photo and puts it on the item, in place of any it had. It shows at once and is
+   * kept on this device, and uploads now or once there's a connection. Nothing changes when the
+   * photo can't be read.
+   */
+  addPhoto: (
+    itemId: string,
+    picked: Blob,
+    shrink?: (photo: Blob) => Promise<Blob>,
+  ) => Promise<PhotoAdded>;
+  /** Takes the item's photo off, with Undo */
+  removePhoto: (itemId: string) => void;
 };
 
 /** Changing what's on the list `listId`, as `viewer` */
@@ -86,6 +103,28 @@ export function listCommands(
           message: clearedMessage(ticked.length, { endsTrip, finished }),
           detail: namesOf(ticked.map((item) => item.name)),
         },
+      );
+    },
+    addPhoto: async (itemId, picked, shrink = shrinkImage) => {
+      const photo = await shrink(picked).catch(() => null);
+      if (!photo) return "unreadable";
+      // Removed by a housemate meanwhile: the sheet it was taken from has closed
+      if (!items().some((item) => item.id === itemId)) return "added";
+      const photoId = crypto.randomUUID();
+      // Kept before the change runs: its upload reads the photo from here, after a restart too
+      await photoStore.put(photoId, photo);
+      queryClient.setQueryData(photoQuery(photoId).queryKey, photo);
+      startChange(queryClient, shoppingChanges.addPhoto, { listId, itemId, photoId });
+      return "added";
+    },
+    removePhoto: (itemId) => {
+      const item = items().find((candidate) => candidate.id === itemId);
+      if (!item?.photoId) return;
+      startChange(
+        queryClient,
+        shoppingChanges.removePhoto,
+        { listId, itemId },
+        { message: `Photo of ${item.name} removed` },
       );
     },
     sortAisles: (order) => {

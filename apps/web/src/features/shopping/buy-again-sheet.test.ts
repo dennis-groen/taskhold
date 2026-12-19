@@ -73,6 +73,7 @@ function item(fields: Partial<ShoppingItem> & Pick<ShoppingItem, "id" | "name">)
     checkedBy: null,
     checkedAt: null,
     createdAt: "2026-11-01T12:00:00Z",
+    photoId: null,
     ...fields,
   };
 }

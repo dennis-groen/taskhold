@@ -26,6 +26,7 @@ const itemFields = {
   id: (schema: z.ZodString) => schema.pipe(z.uuid()),
   name: itemName,
   quantity,
+  photoId: (schema: z.ZodString) => schema.pipe(z.uuid()),
 };
 
 export const listParam = z.object({
@@ -35,6 +36,11 @@ export const listParam = z.object({
 export const itemParam = listParam.extend({
   itemId: z.string().min(1).max(64),
 });
+
+/** A photo's id is the app's own, chosen as it's taken */
+export const photoParam = z.object({ photoId: z.uuid() });
+
+export const itemPhotoParam = itemParam.extend(photoParam.shape);
 
 export const listBody = createInsertSchema(shoppingList, listFields).pick({ name: true });
 
@@ -49,12 +55,17 @@ export const addItemBody = createInsertSchema(shoppingItem, itemFields)
     id: true,
     name: true,
     quantity: true,
+    // A photo the household still keeps, for Undo of a removed item; older apps leave it out
+    photoId: true,
   })
   // Keep nullable/defaulted insert fields optional in the inferred request type.
-  .partial({ id: true, quantity: true });
+  .partial({ id: true, quantity: true, photoId: true });
 
 export const updateItemBody = z
-  .object(createUpdateSchema(shoppingItem, itemFields).pick({ name: true, quantity: true }).shape)
+  .object(
+    createUpdateSchema(shoppingItem, itemFields).pick({ name: true, quantity: true, photoId: true })
+      .shape,
+  )
   .extend({ checked: z.boolean().optional() })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to change.",
@@ -104,7 +115,7 @@ export const shoppingListSummarySchema = listColumns
   .extend({ itemCount: z.number(), openCount: z.number() });
 
 export const shoppingItemRecordSchema = itemColumns
-  .pick({ id: true, name: true, quantity: true, checkedAt: true, createdAt: true })
+  .pick({ id: true, name: true, quantity: true, checkedAt: true, createdAt: true, photoId: true })
   .extend({ addedBy: userColumns.nullable(), checkedBy: userColumns.nullable() });
 
 export const shoppingItemSchema = shoppingItemRecordSchema.extend({ checked: z.boolean() });
