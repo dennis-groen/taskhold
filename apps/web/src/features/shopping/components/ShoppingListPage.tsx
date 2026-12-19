@@ -58,8 +58,10 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const { listId } = routeApi.useParams();
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
-  const { list, gone, toggle, edit, remove, clearChecked, sortAisles, addPhoto, removePhoto } =
-    useShoppingList(listId, user);
+  const { list, gone, toggle, edit, remove, clearChecked, sortAisles, ...photo } = useShoppingList(
+    listId,
+    user,
+  );
   // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
   // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
   const { settling, quiet, touched } = useSettlingItems();
@@ -238,7 +240,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
         onSave={(input) => editing && edit(editing, input)}
         onRemove={() => editing && remove(editing.id)}
         onClose={() => setEditingId(null)}
-        photo={{ add: addPhoto, remove: removePhoto }}
+        photo={{ add: photo.addPhoto, remove: photo.removePhoto, putBack: photo.putPhotoBack }}
       />
 
       <PhotoViewer item={viewing} onClose={() => setSheet(null)} />

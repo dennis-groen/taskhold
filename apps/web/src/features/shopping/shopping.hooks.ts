@@ -1,5 +1,6 @@
 import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
@@ -42,10 +43,12 @@ export function useShoppingList(listId: string, viewer: PersonSummary) {
 export function useItemPhoto(photoId: string | null): {
   url: string | null;
   missing: boolean;
+  /** The household no longer keeps it (a housemate removed it while it was open) */
+  gone: boolean;
   /** Asks the API again, after weak signal */
   retry: () => void;
 } {
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, error, refetch } = useQuery({
     ...photoQuery(photoId ?? ""),
     enabled: photoId !== null,
   });
@@ -58,7 +61,12 @@ export function useItemPhoto(photoId: string | null): {
     },
     [url],
   );
-  return { url, missing: isError, retry: () => void refetch() };
+  return {
+    url,
+    missing: isError,
+    gone: errorCode(error) === "PHOTO_NOT_FOUND",
+    retry: () => void refetch(),
+  };
 }
 
 /** Photos taken on this device and still waiting to upload */

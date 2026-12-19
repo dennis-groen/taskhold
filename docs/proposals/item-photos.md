@@ -36,7 +36,7 @@ The item's edit sheet gets a Photo section above Save:
 - Without a photo: **Add photo**. On a phone it opens the camera (`<input type="file" accept="image/*" capture="environment">`); the system sheet also offers the photo library. On a computer it opens the file picker.
 - With a photo: a thumbnail that opens it full screen, **Replace** and **Remove**.
 
-Adding or replacing saves at once. The sheet's other fields still wait for Save, but a photo is effort to take, so it isn't lost by swiping the sheet away. Removing shows a toast with Undo: "Photo removed".
+Adding or replacing saves at once. The sheet's other fields still wait for Save, but a photo is effort to take, so it isn't lost by swiping the sheet away. Removing or retaking offers Undo in the line under the photo ("Photo removed. Undo", "New photo saved. Undo") rather than a toast, which would sit over the sheet's Save.
 
 ### Shrinking before upload
 
@@ -48,7 +48,7 @@ Re-encoding through a canvas keeps only the pixels, so EXIF goes, location inclu
 
 The moment you need a photo is in a shop with poor signal, so both directions work without one.
 
-- **Keeping photos.** When a list opens, the app fetches the photos of its items that the device doesn't have and keeps them in IndexedDB (`lib/photo-store.ts`), as blobs keyed by photo id. A photo id never changes what it points to (replacing makes a new id), so a kept photo never goes stale. Photos no list on the device refers to any more are dropped. The store is tied to the person like the offline copy: signing out, or someone else signing in, empties it.
+- **Keeping photos.** Whenever a list the device has arrives or changes (the lists loaded ahead included, and lists restored from the offline copy, which are loaded again once per run), and when the connection comes back, the app fetches the photos of its items that the device doesn't have and keeps them in IndexedDB (`lib/photo-store.ts`), as blobs keyed by photo id. A photo id never changes what it points to (replacing makes a new id), so a kept photo never goes stale. Photos no list on the device refers to any more are dropped. The store is tied to the person like the offline copy: signing out, or someone else signing in, empties it.
 - **Taking a photo offline.** The shrunk photo goes into the same store under a new id the app picks, and the item shows it straight away. The change (`shopping/photo`, through `defineChange`) carries only ids; its `send` reads the blob back from the store and uploads it. Changes are JSON in `localStorage`, so the blob can't travel in the change itself. A change waiting across a restart finds its blob still there. If the blob has gone (storage cleared), the upload fails and rolls back with "Couldn't save the photo".
 - **Showing a photo** reads the store first, then the API. With neither, the full-screen view says "This photo isn't on this phone yet. It loads when you're back online."
 

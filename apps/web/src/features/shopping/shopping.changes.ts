@@ -365,7 +365,7 @@ export const shoppingChanges = {
     failure: "Couldn't save the photo. Try adding it again.",
   }),
 
-  // The API keeps the photo a while, so Undo can link it again
+  // The API keeps the photo a while, so the sheet's Undo can link it again (edit, with photoId)
   removePhoto: defineChange("shopping", "remove-photo", {
     idempotent: true,
     ordered: true,
@@ -373,13 +373,6 @@ export const shoppingChanges = {
     target: onList,
     describe: ({ itemId }, list) => `Removed the photo of ${itemName(list, itemId)}`,
     apply: withPhoto(() => null),
-    undo: {
-      by: edit,
-      vars: ({ listId, itemId }, before) => {
-        const photoId = before?.items.find((item) => item.id === itemId)?.photoId;
-        return photoId ? { listId, itemId, changes: { photoId } } : null;
-      },
-    },
   }),
 
   placeAisle,

@@ -41,7 +41,7 @@ export function PhotoViewer({
 }
 
 function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
-  const { url, missing, retry } = useItemPhoto(item.photoId);
+  const { url, missing, gone, retry } = useItemPhoto(item.photoId);
   return (
     <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="flex shrink-0 justify-end px-3 pt-3">
@@ -60,7 +60,7 @@ function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
             className="max-h-full max-w-full rounded-xl object-contain transition-opacity duration-200 ease-(--ease-out) starting:opacity-0"
           />
         ) : missing ? (
-          <NotOnThisPhone onRetry={retry} />
+          <NotOnThisPhone gone={gone} onRetry={retry} />
         ) : (
           <Spinner className="size-6 text-viewer-foreground/70" />
         )}
@@ -83,8 +83,16 @@ function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
  * Never kept here, and the API can't be reached: offline, it waits for the connection; on weak
  * signal (which browsers count as online) or a photo that's gone, it can be tried again
  */
-function NotOnThisPhone({ onRetry }: { onRetry: () => void }) {
+function NotOnThisPhone({ gone, onRetry }: { gone: boolean; onRetry: () => void }) {
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  if (gone) {
+    return (
+      <p className="flex max-w-64 flex-col items-center gap-3 text-center text-[0.9375rem] text-viewer-foreground/75">
+        <WarningCircleIcon aria-hidden weight="duotone" className="size-10" />
+        This photo was removed.
+      </p>
+    );
+  }
   const Icon = offline ? CloudSlashIcon : WarningCircleIcon;
   return (
     <div className="flex max-w-64 flex-col items-center gap-3 text-center text-[0.9375rem] text-viewer-foreground/75">

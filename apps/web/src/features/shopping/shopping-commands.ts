@@ -46,8 +46,13 @@ export type ListCommands = {
     picked: Blob,
     shrink?: (photo: Blob) => Promise<Blob>,
   ) => Promise<PhotoAdded>;
-  /** Takes the item's photo off, with Undo */
+  /**
+   * Takes the item's photo off. The sheet it's done from offers Undo itself (putPhotoBack), as a
+   * toast would cover its Save.
+   */
   removePhoto: (itemId: string) => void;
+  /** Puts a photo the item had back on it (Undo of Remove photo or Retake), while the API keeps it */
+  putPhotoBack: (itemId: string, photoId: string) => void;
 };
 
 /** Changing what's on the list `listId`, as `viewer` */
@@ -114,21 +119,17 @@ export function listCommands(
       // Kept before the change runs: its upload reads the photo from here, after a restart too
       await photoStore.put(photoId, photo);
       queryClient.setQueryData(photoQuery(photoId).queryKey, photo);
-      // No Undo: it's taken in the open sheet, where a toast would cover Save. The new photo is
-      // in front of them, and Retake takes another.
+      // Undo, for a retake, is the sheet's own (putPhotoBack): a toast would cover its Save
       startChange(queryClient, shoppingChanges.addPhoto, { listId, itemId, photoId });
       return "added";
     },
     removePhoto: (itemId) => {
       const item = items().find((candidate) => candidate.id === itemId);
       if (!item?.photoId) return;
-      startChange(
-        queryClient,
-        shoppingChanges.removePhoto,
-        { listId, itemId },
-        { message: `Photo of ${item.name} removed` },
-      );
+      startChange(queryClient, shoppingChanges.removePhoto, { listId, itemId });
     },
+    putPhotoBack: (itemId, photoId) =>
+      startChange(queryClient, shoppingChanges.edit, { listId, itemId, changes: { photoId } }),
     sortAisles: (order) => {
       const list = queryClient.getQueryData(listQuery(listId).queryKey);
       if (!list) return;

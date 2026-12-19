@@ -335,19 +335,20 @@ describe("an item's photo", () => {
     expect(api.uploadItemPhoto).not.toHaveBeenCalled();
   });
 
-  it("is taken off with Undo, which puts the same photo back", async () => {
+  it("is taken off without a toast over the sheet, and put back by the sheet's Undo", async () => {
     const queryClient = appClient([{ ...bread, photoId: "cover" }]);
-    listCommands(queryClient, "list", me).removePhoto("bread");
+    const commands = listCommands(queryClient, "list", me);
+    commands.removePhoto("bread");
 
     expect(shown(queryClient, "bread")?.photoId).toBeNull();
-    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Photo of Bread removed");
+    expect(offerUndo).not.toHaveBeenCalled();
     await vi.waitFor(
       () =>
         expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "bread", { photoId: null }),
       { interval: 1 },
     );
 
-    vi.mocked(offerUndo).mock.lastCall?.[1]();
+    commands.putPhotoBack("bread", "cover");
     expect(shown(queryClient, "bread")?.photoId).toBe("cover");
     await vi.waitFor(
       () => expect(api.updateItem).toHaveBeenLastCalledWith("list", "bread", { photoId: "cover" }),

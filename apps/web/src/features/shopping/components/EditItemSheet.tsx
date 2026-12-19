@@ -72,15 +72,7 @@ export function EditItemSheet({
             listName={listName}
             viewerId={viewerId}
             formRef={formRef}
-            // Removing a photo closes the sheet, as deleting the item does, so its Undo toast
-            // isn't over Save
-            photo={{
-              add: photo.add,
-              remove: (itemId) => {
-                photo.remove(itemId);
-                onClose();
-              },
-            }}
+            photo={photo}
             onSave={(input) => {
               onSave(input);
               onClose();
@@ -227,6 +219,7 @@ function EditItemForm({
           item={item}
           onAdd={(file) => photo.add(item.id, file)}
           onRemove={() => photo.remove(item.id)}
+          onPutBack={(photoId) => photo.putBack(item.id, photoId)}
         />
 
         {item.addedBy && (
@@ -253,6 +246,7 @@ function EditItemForm({
 type PhotoActions = {
   add: (itemId: string, picked: Blob) => Promise<PhotoAdded>;
   remove: (itemId: string) => void;
+  putBack: (itemId: string, photoId: string) => void;
 };
 
 /** What a picked aisle will do once saved, or that the household already moved the item */

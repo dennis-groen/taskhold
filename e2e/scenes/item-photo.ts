@@ -1,6 +1,6 @@
 // A photo on a shopping item (docs/proposals/item-photos.md): the edit sheet's Photo with nothing
 // yet, a photo taken of the light bulb's fitting, the list with the camera after the item's name,
-// the photo full screen, as it opens in the shop, and taking it off again, with Undo.
+// the photo full screen, as it opens in the shop, and taking it off again, with Undo in the sheet.
 import type { Page } from "@playwright/test";
 
 import type { Scene } from "../scenes.ts";
@@ -40,13 +40,12 @@ export const itemPhoto: Scene = async (page, { shot }) => {
   await page.waitForTimeout(500);
   await shot("full-screen");
 
-  // Taking it off says so, with Undo
+  // Taking it off says so in the sheet, with Undo there rather than in a toast over Save
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: /^Edit Light bulbs/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove photo" }).click();
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
-  await page.getByText("Photo of Light bulbs removed").waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Undo" }).waitFor();
   await page.waitForTimeout(400);
   await shot("removed");
 };

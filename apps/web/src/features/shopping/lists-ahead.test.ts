@@ -36,6 +36,25 @@ describe("loading lists before they're opened", () => {
     expect(fetchList.mock.calls.map(([id]) => id)).toEqual(["list-1", "list-3"]);
   });
 
+  it("loads again, once, a list the offline copy brought back from before the app started", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(listsQuery().queryKey, lists(1));
+    // Restored from the device, saved an hour before this run
+    queryClient.setQueryData(
+      listQuery("list-1").queryKey,
+      { id: "list-1", name: "List 1", items: [], trip: null, aisleOrder: null },
+      {
+        updatedAt: 1_000,
+      },
+    );
+
+    fetchListsAhead(queryClient, 3_600_000);
+    await vi.waitFor(() => expect(fetchList).toHaveBeenCalledExactlyOnceWith("list-1"));
+    fetchListsAhead(queryClient, 3_600_000);
+
+    expect(fetchList).toHaveBeenCalledOnce();
+  });
+
   it("loads the first ten of a long overview", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(listsQuery().queryKey, lists(50));
