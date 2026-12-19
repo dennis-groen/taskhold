@@ -37,14 +37,13 @@ export function sortsIntoAisles(
 
 /**
  * Yes when someone sorted the list's aisles for its shop (the household saying it's for a
- * supermarket), or when at least 2 items are food and at least as many as the unrecognised ones
+ * supermarket) and it has any food, or when at least 2 items are food and at least as many as the unrecognised ones
  * (Other). A tie keeps aisles, as every list had them before.
  *
  * Every item counts, ticked ones too: ticking never changes what's on a list, so a list can't
  * change shape in the shop as things go in the basket.
  */
 function guessAisles(list: ListToGuess, aisleOf: (name: string) => Category): boolean {
-  if (list.aisleOrder && list.aisleOrder.length > 0) return true;
   let food = 0;
   let unknown = 0;
   for (const { name } of list.items) {
@@ -52,6 +51,8 @@ function guessAisles(list: ListToGuess, aisleOf: (name: string) => Category): bo
     if (aisle === "Other") unknown++;
     else if (!ANY_SHOP.has(aisle)) food++;
   }
+  // A sorted list still needs some food, or its one card would be headed Other
+  if (list.aisleOrder && list.aisleOrder.length > 0) return food > 0;
   return food >= MIN_FOOD && food >= unknown;
 }
 
@@ -73,19 +74,16 @@ function holdForTrip(tripId: string, guess: boolean): boolean {
 
 /**
  * What to store when someone switches the list to `sorted`: null when that's what its items say
- * anyway, so the list goes back to following them, else the choice itself. During a trip, null only
- * when both the held shape and the items say it, so the choice doesn't come undone after the trip.
+ * anyway, so the list goes back to following them, else the choice itself. During a trip always the
+ * choice: each phone holds its own shape for the trip, so only a choice shows the same on all of them.
  */
 export function aisleChoiceFor(
   sorted: boolean,
   list: ListToGuess,
   aisleOf: (name: string) => Category,
-  { hold = true }: { hold?: boolean } = {},
 ): boolean | null {
-  const guess = { ...list, sortByAisle: null };
-  const held = sortsIntoAisles(guess, aisleOf, { hold });
-  const bare = sortsIntoAisles(guess, aisleOf, { hold: false });
-  return held === sorted && bare === sorted ? null : sorted;
+  if (list.trip) return sorted;
+  return guessAisles(list, aisleOf) === sorted ? null : sorted;
 }
 
 /**

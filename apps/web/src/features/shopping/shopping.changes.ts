@@ -182,10 +182,9 @@ const byAisleChange = {
   ordered: true,
   send: ({ listId, sortByAisle }: SortByAisle) => setSortByAisle(listId, sortByAisle),
   target: onList,
+  // Null: the list goes back to its items, which the waiting list needn't spell out
   describe: ({ sortByAisle }: SortByAisle, list: ShoppingList | undefined) =>
-    sortByAisle === false
-      ? `Stopped sorting ${list?.name ?? "a list"} into aisles`
-      : `Sorted ${list?.name ?? "a list"} into aisles`,
+    `Changed how ${list?.name ?? "a list"} shows${sortByAisle === null ? "" : sortByAisle ? ": aisles" : ": A to Z"}`,
   apply: (list: ShoppingList, { sortByAisle }: SortByAisle) => ({ ...list, sortByAisle }),
 };
 const sortByAisle = defineChange("shopping", "sort-by-aisle", byAisleChange);

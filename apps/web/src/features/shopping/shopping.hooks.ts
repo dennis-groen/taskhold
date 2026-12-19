@@ -140,8 +140,11 @@ export function useAisles(order?: readonly Category[] | null): Aisles {
  * Sorted, in the usual order, until the list is on the device.
  */
 export function useListAisles(list: ShoppingList | undefined): Aisles {
-  const choices = useQuery(aislesQuery()).data;
-  return useMemo(() => listAisles(choices, list), [choices, list]);
+  const { data: choices, status, fetchStatus } = useQuery(aislesQuery());
+  return useMemo(
+    () => listAisles({ choices, status, fetchStatus }, list),
+    [choices, status, fetchStatus, list],
+  );
 }
 
 /** Making, renaming and deleting lists (shopping-commands.ts) */

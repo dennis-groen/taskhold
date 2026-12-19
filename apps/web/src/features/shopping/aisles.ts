@@ -42,21 +42,44 @@ export function aislesFor(
 
 /** A list's aisles: the household's moved items, the list's own order, and whether it sorts at all */
 export function listAisles(
-  choices: readonly { name: string; aisle: string }[] | undefined,
-  list: Pick<ShoppingList, "items" | "aisleOrder" | "sortByAisle"> | undefined,
+  moved: MovedItems,
+  list: Pick<ShoppingList, "items" | "aisleOrder" | "sortByAisle" | "trip"> | undefined,
 ): Aisles {
-  const aisles = aislesFor(choices, list?.aisleOrder);
+  const aisles = aislesFor(moved.choices, list?.aisleOrder);
   if (!list) return aisles;
-  // Held during a trip only once the moved items are here, so a guess without them isn't kept
-  return { ...aisles, sorted: sortsIntoAisles(list, aisles.of, { hold: choices !== undefined }) };
+  return { ...aisles, sorted: sortsIntoAisles(list, aisles.of, { hold: settled(moved) }) };
+}
+
+/** The household's moved items as the device has them, and how fetching them stands */
+export type MovedItems = {
+  choices: readonly { name: string; aisle: string }[] | undefined;
+  status: "pending" | "error" | "success";
+  fetchStatus: "fetching" | "paused" | "idle";
+};
+
+/**
+ * Whether the moved items are as known as they'll get: here, failed, or waiting for a connection.
+ * A trip's shape is held from then, so a guess made a moment before they load isn't kept, and one
+ * made offline without them still is.
+ */
+function settled({ choices, status, fetchStatus }: MovedItems): boolean {
+  return choices !== undefined || status === "error" || fetchStatus === "paused";
 }
 
 /** listAisles with the household's moved items as the device has them, for code outside React */
 export function cachedAisles(
   queryClient: QueryClient,
-  list: Pick<ShoppingList, "items" | "aisleOrder" | "sortByAisle"> | undefined,
+  list: Pick<ShoppingList, "items" | "aisleOrder" | "sortByAisle" | "trip"> | undefined,
 ): Aisles {
-  return listAisles(queryClient.getQueryData(aislesQuery().queryKey), list);
+  const state = queryClient.getQueryState(aislesQuery().queryKey);
+  return listAisles(
+    {
+      choices: state?.data,
+      status: state?.status ?? "pending",
+      fetchStatus: state?.fetchStatus ?? "idle",
+    },
+    list,
+  );
 }
 
 /**
