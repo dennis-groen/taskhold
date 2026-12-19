@@ -154,7 +154,9 @@ export async function deleteList(userId: string, listId: string): Promise<void> 
   annotate("shopping", { list_id: listId });
   await writeShopping(userId, async (scope) => {
     const ref = { householdId: scope.householdId, listId };
-    // Its ticked items stay bought, with no list (bought-items.ts, rule 4)
+    // Its ticked items stay bought, with no list (bought-items.ts, rule 4); its photos go at the
+    // next sweep
+    await photosRepo.unlinkPhotosOfList(ref, scope.tx);
     if (await shoppingRepo.deleteList(ref, scope.tx)) scope.changed();
   });
 }
@@ -513,7 +515,11 @@ async function tellShopper(
 }
 
 /** Stores a photo and puts it on the item, in place of any it had (item-photos.ts) */
-export function addItemPhoto(userId: string, ref: itemPhotos.PhotoRef, upload: itemPhotos.Upload) {
+export function addItemPhoto(
+  userId: string,
+  ref: itemPhotos.ItemPhotoRef,
+  upload: itemPhotos.Upload,
+) {
   const photo = itemPhotos.photoFrom(upload);
   return writeShopping(userId, (scope) =>
     itemPhotos.addItemPhoto(scope, userId, ref, { photo, demo: upload.demo }),
@@ -562,6 +568,4 @@ async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Pro
   return { id: list.id, name: list.name, items: items.map(toItem), trip, aisleOrder };
 }
 
-function toItem(record: shoppingRepo.ItemRecord): ShoppingItem {
-  return { ...record, checked: record.checkedAt !== null };
-}
+const toItem = shoppingRepo.asShownItem;

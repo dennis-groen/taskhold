@@ -8,6 +8,7 @@ import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import { withoutMetadata } from "./photo-bytes.ts";
+import { KEPT_AFTER_UNLINK_MINUTES, MAX_PHOTO_BYTES } from "./photo-limits.ts";
 import * as photosRepo from "./shopping-photos.repo.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
 import {
@@ -22,16 +23,14 @@ import {
 } from "./shopping.errors.ts";
 import type { ShoppingItem } from "./shopping.schema.ts";
 
-/** The most a photo may be; the app shrinks them to about 150 KB first */
-export const MAX_PHOTO_BYTES = 512 * 1024;
 // What a household may keep in photos (about 170), and a demo's, which is deleted after a day
 const MAX_HOUSEHOLD_PHOTO_BYTES = 25 * 1024 * 1024;
 const MAX_DEMO_PHOTO_BYTES = 3 * 1024 * 1024;
 // How long a photo taken off an item is kept, so Undo can put it back
-const KEPT_AFTER_UNLINK = Temporal.Duration.from({ minutes: 10 });
+const KEPT_AFTER_UNLINK = Temporal.Duration.from({ minutes: KEPT_AFTER_UNLINK_MINUTES });
 
 type ItemRef = { listId: string; itemId: string };
-export type PhotoRef = ItemRef & { photoId: string };
+export type ItemPhotoRef = ItemRef & { photoId: string };
 /** What was sent: the photo's bytes, and whether it's a demo visitor's */
 export type Upload = { bytes: Uint8Array; demo: boolean };
 type Photo = NonNullable<ReturnType<typeof withoutMetadata>>;
@@ -52,7 +51,7 @@ export function photoFrom(upload: Upload): Photo {
 export async function addItemPhoto(
   scope: HouseholdScope,
   userId: string,
-  ref: PhotoRef,
+  ref: ItemPhotoRef,
   { photo, demo }: { photo: Photo; demo: boolean },
 ): Promise<ShoppingItem> {
   const { photoId } = ref;
@@ -131,8 +130,8 @@ export async function getPhoto(
 }
 
 /**
- * Deletes photos taken off their items more than KEPT_AFTER_UNLINK before `now`, and those whose
- * list was deleted. Runs every few minutes (shopping.scheduler.ts).
+ * Deletes photos taken off their items (deleting a list counts) more than KEPT_AFTER_UNLINK before
+ * `now`. Runs every few minutes (shopping.scheduler.ts).
  */
 export function sweepPhotos(now: Temporal.Instant): Promise<{ count: number; bytes: number }> {
   return photosRepo.sweepPhotos(now.subtract(KEPT_AFTER_UNLINK));
@@ -154,5 +153,5 @@ async function itemIn(scope: HouseholdScope, ref: ItemRef): Promise<ItemRef> {
 async function readItem(ref: ItemRef, tx: HouseholdScope["tx"]): Promise<ShoppingItem> {
   const item = await shoppingRepo.findItem(ref, tx);
   if (!item) throw itemNotFound();
-  return { ...item, checked: item.checkedAt !== null };
+  return shoppingRepo.asShownItem(item);
 }

@@ -4,7 +4,8 @@ import { bodyLimit } from "hono/body-limit";
 import type { ApiErrorBody } from "../../lib/errors.ts";
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
-import { MAX_PHOTO_BYTES } from "./item-photos.ts";
+import { MAX_PHOTO_BYTES } from "./photo-limits.ts";
+import { photoTooLarge } from "./shopping.errors.ts";
 import * as shoppingService from "./shopping.service.ts";
 import {
   addItemBody,
@@ -119,13 +120,11 @@ export const shoppingRoutes = protectedRouter()
     "/lists/:listId/items/:itemId/photo/:photoId",
     bodyLimit({
       maxSize: MAX_PHOTO_BYTES,
-      onError: (c) =>
-        c.json(
-          {
-            error: { code: "PHOTO_TOO_LARGE", message: "That photo is too large to keep." },
-          } satisfies ApiErrorBody,
-          413,
-        ),
+      // Before the body is read, so the service's own check never sees it: the same error, as a 413
+      onError: (c) => {
+        const { code, message } = photoTooLarge();
+        return c.json({ error: { code, message } } satisfies ApiErrorBody, 413);
+      },
     }),
     validate("param", itemPhotoParam),
     async (c) => {

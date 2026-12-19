@@ -8,6 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 import { photoStore } from "@/lib/photo-store.ts";
 
 import type { ShoppingItem, ShoppingList, ShoppingTrip } from "./shopping.api.ts";
+import { keepPhotosOf } from "./item-photos.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands } from "./shopping-commands.ts";
 import { CATEGORIES, type Category } from "./categories.ts";
@@ -354,6 +355,17 @@ describe("an item's photo", () => {
       () => expect(api.updateItem).toHaveBeenLastCalledWith("list", "bread", { photoId: "cover" }),
       { interval: 1 },
     );
+  });
+
+  it("stays on the phone after its item is removed, so an Undo made offline brings it back", async () => {
+    const queryClient = appClient([{ ...bread, photoId: "cover" }]);
+    await photoStore.put("cover", photo);
+    listCommands(queryClient, "list", me).remove("bread");
+
+    // The pass that follows the list changing finds no list with the photo
+    await keepPhotosOf(queryClient, [], photoStore);
+
+    expect(await photoStore.get("cover")).toBe(photo);
   });
 
   it("does nothing for an item without a photo", async () => {

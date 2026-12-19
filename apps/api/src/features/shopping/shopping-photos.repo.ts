@@ -2,18 +2,18 @@
 // DATA_ENCRYPTION_KEY. Moving photos to object storage later changes this file and nothing above
 // it (docs/adr/0008). Every query is scoped to a household, so another household's photo reads as
 // missing.
-import { and, eq, inArray, isNull, lt, notExists, or, sql, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, notExists, sql, sum } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { sealBytes, unsealBytes } from "../../lib/encryption.ts";
 import type { PhotoType } from "./photo-bytes.ts";
-import { shoppingItem, shoppingPhoto } from "./shopping.table.ts";
+import { shoppingItem, shoppingList, shoppingPhoto } from "./shopping.table.ts";
 
-type PhotoRef = { householdId: string; photoId: string };
+type HouseholdPhoto = { householdId: string; photoId: string };
 type ItemRef = { listId: string; itemId: string };
 
 /** What a sealed photo is bound to, so a row copied to another household or id doesn't open */
-const sealedFor = ({ householdId, photoId }: PhotoRef) =>
+const sealedFor = ({ householdId, photoId }: HouseholdPhoto) =>
   `shopping-photo:${householdId}:${photoId}`;
 
 /** Uploads to one household take turns, since each checks the household's cap before it writes */
@@ -25,7 +25,7 @@ export async function holdPhotos(householdId: string, tx: Transaction): Promise<
 
 /** The photo, without its bytes, if the household has it */
 export async function findPhoto(
-  ref: PhotoRef,
+  ref: HouseholdPhoto,
   executor: Executor = db,
 ): Promise<{ id: string; size: number } | null> {
   const rows = await executor
@@ -40,7 +40,7 @@ export async function findPhoto(
 
 /** The photo's type and bytes, opened, if the household has it */
 export async function readPhoto(
-  ref: PhotoRef,
+  ref: HouseholdPhoto,
   executor: Executor = db,
 ): Promise<{ type: string; bytes: Uint8Array<ArrayBuffer> } | null> {
   const rows = await executor
@@ -148,8 +148,35 @@ export async function unlinkPhotos(
 }
 
 /**
- * Deletes photos no item points at that were unlinked before `before`, and those whose items went
- * with their list (never unlinked). Returns how many went.
+ * Marks the photos on a list's items as taken off, for a list about to be deleted (its items go by
+ * cascade, which would leave the photos linked to nothing and never swept)
+ */
+export async function unlinkPhotosOfList(
+  list: { householdId: string; listId: string },
+  executor: Executor = db,
+): Promise<void> {
+  const onList = executor
+    .select({ photoId: shoppingItem.photoId })
+    .from(shoppingItem)
+    .innerJoin(shoppingList, eq(shoppingList.id, shoppingItem.listId))
+    .where(
+      and(
+        eq(shoppingItem.listId, list.listId),
+        eq(shoppingList.householdId, list.householdId),
+        isNotNull(shoppingItem.photoId),
+      ),
+    );
+  await executor
+    .update(shoppingPhoto)
+    .set({ unlinkedAt: Temporal.Now.instant() })
+    .where(inArray(shoppingPhoto.id, onList));
+}
+
+/**
+ * Deletes photos taken off their items before `before`, when no item points at them. A linked photo
+ * always has no `unlinked_at` (setItemPhoto clears it in the same write), so a link made while this
+ * runs takes the row out of the match when it's checked again under its lock: a photo put back by
+ * Undo is never swept from under it. Returns how many went, and their bytes.
  */
 export async function sweepPhotos(
   before: Temporal.Instant,
@@ -159,7 +186,7 @@ export async function sweepPhotos(
     .delete(shoppingPhoto)
     .where(
       and(
-        or(isNull(shoppingPhoto.unlinkedAt), lt(shoppingPhoto.unlinkedAt, before)),
+        lt(shoppingPhoto.unlinkedAt, before),
         notExists(
           executor
             .select({ one: sql`1` })

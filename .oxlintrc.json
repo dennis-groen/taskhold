@@ -450,6 +450,7 @@
         "apps/api/src/features/live/live-topics.ts",
         "apps/api/src/features/meals/meal-name.ts",
         "apps/api/src/features/reminders/reminder-summary.ts",
+        "apps/api/src/features/shopping/photo-limits.ts",
         "apps/api/src/features/shopping/shopping-aisles.ts"
       ],
       "rules": {

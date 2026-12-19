@@ -240,6 +240,21 @@ describe("item photos", () => {
     expect(await errorCode(await edit(owner, ref, { photoId }), 404)).toBe("PHOTO_NOT_FOUND");
   });
 
+  it("aren't swept once linked again, however long ago they were first taken off", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const ref = await itemOn(owner);
+    const photoId = randomUUID();
+    await json(await upload(owner, ref, photoId, jpeg()), 200);
+    await json(await edit(owner, ref, { photoId: null }), 200);
+    await json(await edit(owner, ref, { photoId }), 200);
+
+    await sweepPhotos(inMinutes(60));
+
+    expect(await photoRow(photoId)).toBeDefined();
+    expect((await itemsOf(owner, ref.listId))[0]?.photoId).toBe(photoId);
+  });
+
   it("come back with an item put back by Undo, and the item comes back without one swept", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -293,7 +308,7 @@ describe("item photos", () => {
     ).toEqual([]);
   });
 
-  it("go with their list, at the next sweep", async () => {
+  it("go with their list, at the sweep after the Undo window", async () => {
     const owner = await signUp();
     await householdWith(owner);
     const ref = await itemOn(owner);
@@ -301,7 +316,9 @@ describe("item photos", () => {
     await json(await upload(owner, ref, photoId, jpeg()), 200);
 
     await owner.api.shopping.lists[":listId"].$delete({ param: { listId: ref.listId } });
-    await sweepPhotos(Temporal.Now.instant());
+    await sweepPhotos(inMinutes(5));
+    expect(await photoRow(photoId)).toBeDefined();
+    await sweepPhotos(inMinutes(11));
     expect(await photoRow(photoId)).toBeUndefined();
   });
 

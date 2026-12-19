@@ -6,21 +6,27 @@ import { CameraIcon, WarningCircleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
+import {
+  PHOTO_FIELD,
+  noteOf,
+  picked as pickedOut,
+  picking,
+  removed,
+  statusOf,
+  undone,
+  type PhotoNote as Note,
+} from "../item-photo-field.ts";
 import type { PhotoAdded } from "../shopping-commands.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { useItemPhoto, usePendingPhotoIds } from "../shopping.hooks.ts";
 import { PhotoViewer } from "./PhotoViewer.tsx";
-
-type Adding = "idle" | "adding" | "added" | "unreadable";
-/** A photo just taken off the item, which Undo puts back */
-type Undoable = { photoId: string; said: "removed" | "replaced" };
 
 /**
  * The edit sheet's Photo: "Take photo" opens the camera on a phone (the file picker on a computer),
  * and the link under it the photo library. A photo saves as soon as it's taken, unlike the sheet's
  * other fields, since it's effort to take again. With one, its thumbnail opens it full screen, and
  * it can be retaken or removed. Undo for either is in the line under the photo, not a toast, which
- * would cover the sheet's Save; it lasts while the sheet is open (the API keeps the photo 10 minutes).
+ * would cover the sheet's Save. What it's doing and says is item-photo-field.ts's.
  */
 export function ItemPhotoField({
   item,
@@ -38,12 +44,11 @@ export function ItemPhotoField({
   const library = useRef<HTMLInputElement>(null);
   const thumbnail = useRef<HTMLButtonElement>(null);
   const undo = useRef<HTMLButtonElement>(null);
-  const [adding, setAdding] = useState<Adding>("idle");
+  const [field, setField] = useState(PHOTO_FIELD);
   const [viewing, setViewing] = useState(false);
-  const [undoable, setUndoable] = useState<Undoable | null>(null);
   const pending = usePendingPhotoIds();
   const waiting = item.photoId !== null && pending.has(item.photoId);
-  const busy = adding === "adding";
+  const busy = field.adding === "adding";
 
   async function picked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -51,10 +56,10 @@ export function ItemPhotoField({
     event.target.value = "";
     if (!file) return;
     const before = item.photoId;
-    setAdding("adding");
-    const added = (await onAdd(file)) === "added";
-    setAdding(added ? "added" : "unreadable");
-    if (added) setUndoable(before ? { photoId: before, said: "replaced" } : null);
+    setField(picking);
+    const outcome = await onAdd(file);
+    setField((current) => pickedOut(current, outcome, before));
+    const added = outcome === "added";
     // The button was disabled meanwhile, which drops focus: give it to the new photo
     if (added && (document.activeElement === null || document.activeElement === document.body)) {
       requestAnimationFrame(() => thumbnail.current?.focus());
@@ -108,8 +113,7 @@ export function ItemPhotoField({
               variant="ghost"
               size="lg"
               onClick={() => {
-                if (item.photoId) setUndoable({ photoId: item.photoId, said: "removed" });
-                setAdding("idle");
+                setField(removed(item.photoId));
                 onRemove();
                 // This button goes with the photo: focus moves to the way back
                 requestAnimationFrame(() => undo.current?.focus());
@@ -124,49 +128,22 @@ export function ItemPhotoField({
         take
       )}
       <PhotoNote
-        state={noteState(adding, undoable, waiting)}
-        hasPhoto={item.photoId !== null}
-        waiting={waiting}
+        note={noteOf(field, item.photoId !== null, waiting)}
         onChoose={() => library.current?.click()}
         undoRef={undo}
         onUndo={() => {
-          if (!undoable) return;
-          onPutBack(undoable.photoId);
-          setUndoable(null);
-          setAdding("idle");
+          if (!field.undoable) return;
+          onPutBack(field.undoable.photoId);
+          setField(undone());
           // The Undo goes; the photo it brought back takes focus
           requestAnimationFrame(() => thumbnail.current?.focus());
         }}
       />
       {/* What a screen reader hears as a photo goes on: the button's words change silently */}
-      <output className="sr-only">{statusText(adding, undoable, waiting)}</output>
+      <output className="sr-only">{statusOf(field, waiting)}</output>
       <PhotoViewer item={viewing ? item : null} onClose={() => setViewing(false)} />
     </fieldset>
   );
-}
-
-type NoteState = "idle" | "waiting" | "unreadable" | "removed" | "replaced";
-
-function noteState(adding: Adding, undoable: Undoable | null, waiting: boolean): NoteState {
-  if (adding === "unreadable") return "unreadable";
-  if (undoable) return undoable.said;
-  return waiting ? "waiting" : "idle";
-}
-
-/** What comes before Undo: what happened, and that a retake hasn't uploaded yet */
-function undoWords(state: "removed" | "replaced", waiting: boolean): string {
-  if (state === "removed") return "Photo removed. ";
-  return waiting
-    ? "Saved on this phone. Your household sees it once it uploads. "
-    : "New photo saved. ";
-}
-
-/** Everything the field says to a screen reader, through one live region that's always there */
-function statusText(adding: Adding, undoable: Undoable | null, waiting: boolean): string {
-  if (adding === "adding") return "Adding photo…";
-  if (undoable) return undoable.said === "removed" ? "Photo removed" : "New photo saved";
-  if (adding !== "added") return "";
-  return waiting ? "Photo saved on this phone" : "Photo added";
 }
 
 function Thumbnail({
@@ -206,59 +183,55 @@ const LINK =
 // Room above the line, so the link's 44px tap area stays clear of the button over it
 const NOTE = "mt-1.5 text-[0.8125rem] text-muted-foreground";
 
-/** The line under the photo: where it is, what went wrong, and the way to the photo library */
+/** The line under the photo: where it is, what went wrong, Undo, and the way to the library */
 function PhotoNote({
-  state,
-  hasPhoto,
-  waiting,
+  note,
   onChoose,
   undoRef,
   onUndo,
 }: {
-  state: NoteState;
-  waiting: boolean;
-  hasPhoto: boolean;
+  note: Note;
   onChoose: () => void;
   undoRef: RefObject<HTMLButtonElement | null>;
   onUndo: () => void;
 }) {
-  const choose = (
+  const choose = (label: string) => (
     <button type="button" onClick={onChoose} className={LINK}>
-      {hasPhoto ? "choose another" : "choose one from your photos"}
+      {label}
     </button>
   );
-  if (state === "removed" || state === "replaced") {
-    // The live region above says it; this is what's seen
-    return (
-      <p className={NOTE}>
-        {undoWords(state, waiting)}
-        <button
-          ref={undoRef}
-          type="button"
-          onClick={onUndo}
-          aria-label={state === "removed" ? "Undo removing the photo" : "Undo the new photo"}
-          className={LINK}
-        >
-          Undo
-        </button>
-        {state === "removed" && <>, or {choose}</>}.
-      </p>
-    );
+  switch (note.kind) {
+    case "undo":
+      return (
+        <p className={NOTE}>
+          {note.text}
+          <button
+            ref={undoRef}
+            type="button"
+            onClick={onUndo}
+            aria-label={note.undoLabel}
+            className={LINK}
+          >
+            Undo
+          </button>
+          {note.choose && <>, or {choose(note.choose)}</>}.
+        </p>
+      );
+    case "unreadable":
+      return (
+        <p role="alert" className={cn(NOTE, "text-destructive")}>
+          {note.text}
+          {choose(note.choose)}.
+        </p>
+      );
+    case "waiting":
+      return <p className={NOTE}>{note.text}</p>;
+    case "hint":
+      return (
+        <p className={NOTE}>
+          {note.text}
+          {choose(note.choose)}.
+        </p>
+      );
   }
-  if (state === "unreadable") {
-    return (
-      <p role="alert" className={cn(NOTE, "text-destructive")}>
-        Couldn't read that photo. Take it again, or {choose}.
-      </p>
-    );
-  }
-  if (state === "waiting") {
-    return <p className={NOTE}>Saved on this phone. Your household sees it once it uploads.</p>;
-  }
-  return (
-    <p className={NOTE}>
-      {hasPhoto ? "Everyone in your household sees it. Or " : "Saves as soon as you take it. Or "}
-      {choose}.
-    </p>
-  );
 }

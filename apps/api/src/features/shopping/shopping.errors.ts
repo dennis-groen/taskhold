@@ -52,7 +52,10 @@ export const photoLimitReached = () =>
     "Your household's photos are full. Remove a photo from an item you've bought, then try again.",
   );
 
-/** The item went (a housemate deleted it, or it was cleared) before its photo arrived */
+/**
+ * The item went (a housemate deleted it, or it was cleared) before its photo arrived. The same code
+ * as itemNotFound, so apps handle it the same; only the words say what became of the photo.
+ */
 export const photoItemGone = () =>
   new AppError(
     "not_found",

@@ -11,7 +11,12 @@ import {
   shoppingList,
   shoppingPurchase,
 } from "./shopping.table.ts";
-import type { BoughtItem, ShoppingItemRecord, ShoppingListSummary } from "./shopping.schema.ts";
+import type {
+  BoughtItem,
+  ShoppingItem,
+  ShoppingItemRecord,
+  ShoppingListSummary,
+} from "./shopping.schema.ts";
 
 export type ListSummaryRecord = ShoppingListSummary;
 export type ItemRecord = ShoppingItemRecord;
@@ -145,6 +150,11 @@ function toItemRecord(row: ItemRow): ItemRecord {
     createdAt: row.createdAt,
     photoId: row.photoId,
   };
+}
+
+/** An item as the API sends it */
+export function asShownItem(record: ItemRecord): ShoppingItem {
+  return { ...record, checked: record.checkedAt !== null };
 }
 
 /** Newest first */

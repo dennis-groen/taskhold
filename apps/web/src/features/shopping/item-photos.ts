@@ -5,30 +5,35 @@
 // Everything else it had goes, so photos taken off items don't pile up on the phone.
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 
+import { KEPT_AFTER_UNLINK_MINUTES } from "@taskhold/api/photo-limits";
+
 import { photoStore, type PhotoStore } from "@/lib/photo-store.ts";
 
 import type { ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { photoQuery, shoppingKeys } from "./shopping.queries.ts";
 
-// How long a photo taken off an item stays on the phone, as the API keeps it, for the sheet's Undo
-const HELD_FOR_UNDO_MS = 10 * 60 * 1000;
-/** Photos just taken off items (Remove photo, Retake), by when */
-const heldForUndo = new Map<string, number>();
+// How long a held photo stays on the phone whatever the lists say: as long as the API keeps one
+// taken off its item, for Undo
+const HELD_MS = KEPT_AFTER_UNLINK_MINUTES * 60 * 1000;
+/** Photos held on the phone, by when */
+const heldPhotos = new Map<string, number>();
 
 /**
- * Keeps a photo just taken off its item on the phone while Undo could put it back, so an Undo made
- * offline doesn't bring back a photo the phone has dropped
+ * Keeps a photo on the phone for a while whatever the lists say: one just taken, before its change
+ * puts it on the item (a keep pass meanwhile would find no list with it), and one just taken off its
+ * item (Remove photo, Retake, the item removed or cleared), so an Undo made offline brings back a
+ * photo the phone still has
  */
-export function holdForUndo(photoId: string, now = Temporal.Now.instant().epochMilliseconds): void {
-  heldForUndo.set(photoId, now);
+export function holdPhoto(photoId: string, now = Temporal.Now.instant().epochMilliseconds): void {
+  heldPhotos.set(photoId, now);
 }
 
 function held(now: number): string[] {
-  for (const [photoId, at] of heldForUndo) {
-    if (now - at > HELD_FOR_UNDO_MS) heldForUndo.delete(photoId);
+  for (const [photoId, at] of heldPhotos) {
+    if (now - at > HELD_MS) heldPhotos.delete(photoId);
   }
-  return [...heldForUndo.keys()];
+  return [...heldPhotos.keys()];
 }
 
 /** The photos on a list's items */

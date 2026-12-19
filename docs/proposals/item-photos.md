@@ -40,7 +40,7 @@ Adding or replacing saves at once. The sheet's other fields still wait for Save,
 
 ### Shrinking before upload
 
-The phone shrinks the photo before it goes anywhere (`lib/shrink-image.ts`): `createImageBitmap` with the photo's orientation, drawn on a canvas with its longest side at most 1280px, then encoded as WebP, or JPEG where the browser can't (Safari). Quality steps down from 0.8 until it's under about 200 KB, and never goes over the API's 512 KB cap. A typical photo of a shelf lands near 150 KB.
+The phone shrinks the photo before it goes anywhere (`lib/shrink-image.ts`): `createImageBitmap` with the photo's orientation, drawn on a canvas with its longest side at most 1280px, then encoded as WebP, or JPEG where the browser can't (Safari). Quality steps down from 0.8 until it's under about 150 KB, and never goes over the API's 512 KB cap (`@taskhold/api/photo-limits`, which both apps read).
 
 Re-encoding through a canvas keeps only the pixels, so EXIF goes, location included. The API strips JPEG and WebP metadata segments again on the way in (`photo-bytes.ts`), so a photo sent some other way carries no location either.
 
@@ -67,7 +67,7 @@ The moment you need a photo is in a shop with poor signal, so both directions wo
 
 ### When a photo goes
 
-Removing a photo, replacing it, deleting its item, Clear checked off and Done shopping all **unlink** it: the item no longer points to it and `unlinked_at` is set. A sweep (`shopping.scheduler.ts`, every five minutes) deletes photos unlinked for more than 10 minutes, and photos whose items went with their list.
+Removing a photo, replacing it, deleting its item, Clear checked off and Done shopping all **unlink** it: the item no longer points to it and `unlinked_at` is set. A sweep (`shopping.scheduler.ts`, every five minutes) deletes photos unlinked for more than 10 minutes. Deleting a list unlinks its items' photos first. A photo linked again always has `unlinked_at` cleared in the same write, so the sweep never deletes one an Undo has just put back.
 
 That's how Undo keeps photos, the way it keeps ids and ticks. Undo of a removed or cleared item adds it back with the same id and now its `photoId`; Undo of Remove photo links it again. Either finds the photo still there inside the window. This is the same choice as for shopping items themselves (create again, rather than hold back the delete as chores do in [ADR 0001](../adr/0001-chore-deletes-wait-for-the-undo-window.md)): a photo has no history to lose, and the sweep keeps it long enough for any Undo toast. An Undo sent much later from a phone that was offline finds the photo gone; the item comes back without it rather than failing.
 
@@ -88,7 +88,7 @@ Screenshots: [list](item-photos/item-photo-list.light.png) · [sheet](item-photo
 - **What does the older app show?** Items gain `photoId: string | null`. An app from before photos ignores it and shows the item without a camera mark. True, if less useful.
 - **What does it send back?** Its edits never send `photoId`, so a rename from an older app leaves the photo alone (tested). Its Undo of a removed or cleared item re-adds the item without `photoId`: the item comes back without its photo, which is then swept. Acceptable for a window of days while apps switch; tested so it doesn't fail.
 - **Offline changes:** `restore` and `edit` gain an optional field (`photoId` in a restored item and in an edit's changes). Changes waiting from an older app have none and mean what they meant. No `VERSION` bump. The two new changes are new keys.
-- `pnpm contract:update` adds the routes and the optional fields; the contract test passes without accepted breaks.
+- `pnpm contract:update` adds the routes and the optional fields. The contract test flags one break, accepted in `contract/accepted-breaks.json`: `restore`'s items gain an optional `photoId`. An Undo waiting from an older app has none and brings the item back without a photo, as it would have (tested by "puts a removed item back with its photo, and one saved before photos without").
 
 ### Possible follow-ups
 

@@ -5,7 +5,7 @@ import { memoryPhotoStore } from "@/lib/photo-store.ts";
 
 import {
   followListPhotos,
-  holdForUndo,
+  holdPhoto,
   keepPhotosOf,
   photosOn,
   photosToDrop,
@@ -106,7 +106,7 @@ describe("photos kept on the device", () => {
     const queryClient = new QueryClient();
     const store = memoryPhotoStore();
     await store.put("removed", photo("removed"));
-    holdForUndo("removed");
+    holdPhoto("removed");
 
     await keepPhotosOf(queryClient, [], store);
 

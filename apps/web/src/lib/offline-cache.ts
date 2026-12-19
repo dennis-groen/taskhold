@@ -143,6 +143,9 @@ export function openOfflineCache(
     return current.ready;
   }
   if (current) forgetOfflineCache(queryClient);
+  // The photos kept with the copy belong to whoever it was saved for: nobody signed in, someone
+  // else, or no copy left to go with them (expired) all drop them
+  if (savedFor() !== userId) void photoStore.clear();
   if (userId === null) {
     persister.removeClient();
     return Promise.resolve();

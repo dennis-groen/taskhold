@@ -35,7 +35,7 @@ export function startTellingShoppers(): () => void {
 }
 
 /**
- * Deletes photos taken off their items a while ago (shopping-photos.service.ts: sweepPhotos), every
+ * Deletes photos taken off their items a while ago (item-photos.ts: sweepPhotos), every
  * five minutes. Returns the function that stops it.
  */
 export function startSweepingPhotos(): () => void {
