@@ -2,6 +2,7 @@
 // needs travels in its variables, which are saved with it on the device; their shape is part of
 // what a phone may still have waiting, so change it only with care.
 import { defineChange } from "@/lib/offline-changes.ts";
+import { photoStore } from "@/lib/photo-store.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Category } from "./categories.ts";
@@ -17,6 +18,7 @@ import {
   setAisle,
   setAisleOrder,
   updateItem,
+  uploadItemPhoto,
   type AisleChoice,
   type ShoppingItem,
   type ShoppingList,
@@ -25,7 +27,8 @@ import {
 import { aislesQuery, historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
-export type ItemChanges = { name?: string; quantity?: string | null };
+/** `photoId` only links a photo the household keeps (Undo of Remove photo); older apps never send it */
+export type ItemChanges = { name?: string; quantity?: string | null; photoId?: string | null };
 export type EditItem = { listId: string; itemId: string; changes: ItemChanges };
 export type NewItem = {
   listId: string;
@@ -35,6 +38,8 @@ export type NewItem = {
   by: PersonSummary;
 };
 type ItemRef = { listId: string; itemId: string };
+/** The photo waits in photo-store.ts under its id until it's uploaded */
+export type ItemPhoto = ItemRef & { photoId: string };
 export type NewList = { id: string; name: string };
 export type RenameList = { listId: string; name: string };
 type RestoreItems = { listId: string; items: ShoppingItem[] };
@@ -107,8 +112,9 @@ const restore = defineChange("shopping", "restore", {
   idempotent: true,
   ordered: true,
   send: async ({ listId, items }: RestoreItems) => {
-    for (const { id, name, quantity, checked } of items) {
-      await addItem(listId, { id, name, quantity });
+    // An item saved by an app from before photos has no photoId
+    for (const { id, name, quantity, checked, photoId } of items) {
+      await addItem(listId, { id, name, quantity, ...(photoId && { photoId }) });
       if (checked) await updateItem(listId, id, { checked });
     }
   },
@@ -116,6 +122,29 @@ const restore = defineChange("shopping", "restore", {
   apply: onItems((current, { items: restored }) => [...restored, ...current]),
   also: (update) => [update(theLists, withListCounts())],
 });
+
+/** The name of the item a change is about, for the list of changes waiting to sync */
+const itemName = (list: ShoppingList | undefined, itemId: string) =>
+  list?.items.find((item) => item.id === itemId)?.name ?? "an item";
+
+// Sends only the fields that changed, so a housemate's edit to the other one stays. Ordered, so
+// it can't arrive after its item was removed.
+const edit = defineChange("shopping", "edit", {
+  idempotent: true,
+  ordered: true,
+  send: ({ listId, itemId, changes }: EditItem) => updateItem(listId, itemId, changes),
+  target: onList,
+  describe: ({ itemId }, list) => `Changed ${itemName(list, itemId)}`,
+  apply: onItems((current, { itemId, changes }) =>
+    current.map((item) => (item.id === itemId ? { ...item, ...changes } : item)),
+  ),
+});
+
+/** Sets one item's photo, leaving the rest of the list as it is */
+const withPhoto = (photoId: (vars: ItemRef & { photoId?: string }) => string | null) =>
+  onItems((current, vars: ItemRef & { photoId?: string }) =>
+    current.map((item) => (item.id === vars.itemId ? { ...item, photoId: photoId(vars) } : item)),
+  );
 
 // Moving an item to another aisle on every list, or back to where its name puts it
 const aisleChange = {
@@ -216,19 +245,7 @@ export const shoppingChanges = {
     also: (update) => [update(theLists, withListCounts())],
   }),
 
-  // Sends only the fields that changed, so a housemate's edit to the other one stays. Ordered, so
-  // it can't arrive after its item was removed.
-  edit: defineChange("shopping", "edit", {
-    idempotent: true,
-    ordered: true,
-    send: ({ listId, itemId, changes }: EditItem) => updateItem(listId, itemId, changes),
-    target: onList,
-    describe: ({ itemId }, list) =>
-      `Changed ${list?.items.find((item) => item.id === itemId)?.name ?? "an item"}`,
-    apply: onItems((current, { itemId, changes }) =>
-      current.map((item) => (item.id === itemId ? { ...item, ...changes } : item)),
-    ),
-  }),
+  edit,
 
   // The id comes from the app, so the API ignores a second copy. Ordered, so a tick or edit made
   // straight after can't arrive first.
@@ -248,6 +265,7 @@ export const shoppingChanges = {
         checkedBy: null,
         checkedAt: null,
         createdAt: Temporal.Now.instant().toString(),
+        photoId: null,
       },
       ...current,
     ]),
@@ -328,6 +346,33 @@ export const shoppingChanges = {
       by: orderAisles,
       vars: ({ listId }, before) => ({ listId, order: before?.aisleOrder ?? null }),
     },
+  }),
+
+  // The photo was put in photo-store.ts as it was taken; this uploads it from there, once there's
+  // a connection. Sending it twice stores one photo, so it's kept while it's on its way.
+  addPhoto: defineChange("shopping", "photo", {
+    idempotent: true,
+    ordered: true,
+    send: async ({ listId, itemId, photoId }: ItemPhoto) => {
+      const photo = await photoStore.get(photoId);
+      // Storage cleared since it was taken: nothing left to send
+      if (!photo) throw new Error("The photo isn't on this device anymore");
+      return uploadItemPhoto({ listId, itemId, photoId }, photo);
+    },
+    target: onList,
+    describe: ({ itemId }, list) => `Added a photo to ${itemName(list, itemId)}`,
+    apply: withPhoto(({ photoId }) => photoId ?? null),
+    failure: "Couldn't save the photo. Try adding it again.",
+  }),
+
+  // The API keeps the photo a while, so the sheet's Undo can link it again (edit, with photoId)
+  removePhoto: defineChange("shopping", "remove-photo", {
+    idempotent: true,
+    ordered: true,
+    send: ({ listId, itemId }: ItemRef) => updateItem(listId, itemId, { photoId: null }),
+    target: onList,
+    describe: ({ itemId }, list) => `Removed the photo of ${itemName(list, itemId)}`,
+    apply: withPhoto(() => null),
   }),
 
   placeAisle,

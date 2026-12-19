@@ -513,8 +513,8 @@ function frontendStateEntryProblems(
   return problems;
 }
 
-// Every defineChange key under the offline cache's current VERSION. A queued change is saved by
-// its key, so a key may only go away together with a VERSION bump (see CODING_STANDARDS.md).
+// Every defineChange key under the offline cache's VERSION. A queued change is saved by its key,
+// so a key may only go away with a VERSION bump (see CODING_STANDARDS.md).
 const OFFLINE_CHANGE_KEYS = {
   version: "2",
   keys: [
@@ -556,7 +556,9 @@ const OFFLINE_CHANGE_KEYS = {
     "shopping/edit",
     "shopping/forget-history",
     "shopping/move-to-aisle",
+    "shopping/photo",
     "shopping/remove",
+    "shopping/remove-photo",
     "shopping/rename-list",
     "shopping/restore",
     "shopping/sort-aisles",

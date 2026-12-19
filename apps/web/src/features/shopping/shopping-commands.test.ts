@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notify, offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
+import { photoStore } from "@/lib/photo-store.ts";
 
-import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
+import type { ShoppingItem, ShoppingList, ShoppingTrip } from "./shopping.api.ts";
+import { keepPhotosOf } from "./item-photos.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands } from "./shopping-commands.ts";
 import { CATEGORIES, type Category } from "./categories.ts";
-import { aislesQuery, listQuery, listsQuery } from "./shopping.queries.ts";
+import { aislesQuery, listQuery, listsQuery, photoQuery } from "./shopping.queries.ts";
 
 const api = vi.hoisted(() => ({
   createList: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -21,6 +23,7 @@ const api = vi.hoisted(() => ({
   clearCheckedItems: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   setAisle: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   setAisleOrder: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  uploadItemPhoto: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./shopping.api.ts", () => ({
   ...api,
@@ -38,7 +41,7 @@ vi.mock("@/lib/feedback.ts", () => ({
 }));
 
 const me = { id: "me", name: "Me" };
-const item = {
+const item: ShoppingItem = {
   id: "milk",
   name: "Milk",
   quantity: "2",
@@ -47,6 +50,7 @@ const item = {
   checkedBy: me,
   checkedAt: "2026-11-01T12:30:00Z",
   createdAt: "2026-11-01T12:00:00Z",
+  photoId: null,
 };
 const milk = item;
 const eggs = { ...item, id: "eggs", name: "Eggs" };
@@ -271,6 +275,104 @@ describe("sorting a list's aisles", () => {
     await settled();
 
     expect(api.setAisleOrder).not.toHaveBeenCalled();
+    expect(offerUndo).not.toHaveBeenCalled();
+  });
+});
+
+describe("an item's photo", () => {
+  const photo = new Blob(["outlet cover"], { type: "image/webp" });
+  const picked = new Blob(["a 4 MB photo from the camera"], { type: "image/heic" });
+  // What shrink-image.ts does in a browser
+  const shrink = async (blob: Blob) =>
+    blob === picked ? photo : Promise.reject(new Error("HEIC"));
+
+  it("shows at once, is kept on the device, and uploads from there", async () => {
+    const queryClient = appClient();
+    expect(await listCommands(queryClient, "list", me).addPhoto("bread", picked, shrink)).toBe(
+      "added",
+    );
+
+    const photoId = shown(queryClient, "bread")?.photoId ?? "";
+    expect(photoId).not.toBe("");
+    expect(await photoStore.get(photoId)).toBe(photo);
+    expect(queryClient.getQueryData(photoQuery(photoId).queryKey)).toBe(photo);
+    await vi.waitFor(
+      () =>
+        expect(api.uploadItemPhoto).toHaveBeenCalledExactlyOnceWith(
+          { listId: "list", itemId: "bread", photoId },
+          photo,
+        ),
+      { interval: 1 },
+    );
+  });
+
+  it("takes the place of the one the item had, without a toast over the open sheet", async () => {
+    const queryClient = appClient([{ ...bread, photoId: "old" }]);
+    await listCommands(queryClient, "list", me).addPhoto("bread", picked, shrink);
+
+    expect(shown(queryClient, "bread")?.photoId).not.toBe("old");
+    expect(offerUndo).not.toHaveBeenCalled();
+  });
+
+  it("goes back off the item when the upload is turned down", async () => {
+    api.uploadItemPhoto.mockRejectedValue(new Error("PHOTO_LIMIT_REACHED"));
+    const queryClient = appClient();
+    await listCommands(queryClient, "list", me).addPhoto("bread", picked, shrink);
+
+    await vi.waitFor(() => expect(shown(queryClient, "bread")?.photoId).toBeNull(), {
+      interval: 1,
+    });
+  });
+
+  it("changes nothing when the photo can't be read", async () => {
+    const queryClient = appClient();
+    const unreadable = new Blob(["not a photo"]);
+    expect(await listCommands(queryClient, "list", me).addPhoto("bread", unreadable, shrink)).toBe(
+      "unreadable",
+    );
+    await settled();
+
+    expect(shown(queryClient, "bread")?.photoId).toBeNull();
+    expect(api.uploadItemPhoto).not.toHaveBeenCalled();
+  });
+
+  it("is taken off without a toast over the sheet, and put back by the sheet's Undo", async () => {
+    const queryClient = appClient([{ ...bread, photoId: "cover" }]);
+    const commands = listCommands(queryClient, "list", me);
+    commands.removePhoto("bread");
+
+    expect(shown(queryClient, "bread")?.photoId).toBeNull();
+    expect(offerUndo).not.toHaveBeenCalled();
+    await vi.waitFor(
+      () =>
+        expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "bread", { photoId: null }),
+      { interval: 1 },
+    );
+
+    commands.putPhotoBack("bread", "cover");
+    expect(shown(queryClient, "bread")?.photoId).toBe("cover");
+    await vi.waitFor(
+      () => expect(api.updateItem).toHaveBeenLastCalledWith("list", "bread", { photoId: "cover" }),
+      { interval: 1 },
+    );
+  });
+
+  it("stays on the phone after its item is removed, so an Undo made offline brings it back", async () => {
+    const queryClient = appClient([{ ...bread, photoId: "cover" }]);
+    await photoStore.put("cover", photo);
+    listCommands(queryClient, "list", me).remove("bread");
+
+    // The pass that follows the list changing finds no list with the photo
+    await keepPhotosOf(queryClient, [], photoStore);
+
+    expect(await photoStore.get("cover")).toBe(photo);
+  });
+
+  it("does nothing for an item without a photo", async () => {
+    listCommands(appClient(), "list", me).removePhoto("bread");
+    await settled();
+
+    expect(api.updateItem).not.toHaveBeenCalled();
     expect(offerUndo).not.toHaveBeenCalled();
   });
 });

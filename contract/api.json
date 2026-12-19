@@ -210,6 +210,21 @@
         ]
       }
     },
+    "GET /api/shopping/photos/:photoId": {
+      "param": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "photoId"
+        ]
+      }
+    },
     "GET /api/todos": {},
     "GET /api/viewer": {},
     "PATCH /api/away/:tripId": {
@@ -571,6 +586,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "photoId": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "checked": {
@@ -1364,6 +1385,12 @@
                 "type": "null"
               }
             ]
+          },
+          "photoId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1765,6 +1792,33 @@
         },
         "required": [
           "order"
+        ]
+      }
+    },
+    "PUT /api/shopping/lists/:listId/items/:itemId/photo/:photoId": {
+      "param": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "listId",
+          "itemId",
+          "photoId"
         ]
       }
     }
@@ -3200,6 +3254,12 @@
           "type": "string",
           "format": "date-time"
         },
+        "photoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "addedBy": {
           "anyOf": [
             {
@@ -3256,6 +3316,7 @@
         "quantity",
         "checkedAt",
         "createdAt",
+        "photoId",
         "addedBy",
         "checkedBy",
         "checked"
@@ -3302,6 +3363,12 @@
               "createdAt": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "photoId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "addedBy": {
                 "anyOf": [
@@ -3359,6 +3426,7 @@
               "quantity",
               "checkedAt",
               "createdAt",
+              "photoId",
               "addedBy",
               "checkedBy",
               "checked"

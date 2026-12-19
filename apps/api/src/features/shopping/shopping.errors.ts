@@ -28,3 +28,37 @@ export const itemLimitReached = () =>
     "ITEM_LIMIT_REACHED",
     "This list is full. Clear what's been bought first.",
   );
+
+export const photoNotFound = () =>
+  new AppError("not_found", "PHOTO_NOT_FOUND", "This photo isn't kept anymore.");
+
+export const photoIdTaken = () =>
+  new AppError("conflict", "PHOTO_ID_TAKEN", "Another photo already uses this id.");
+
+export const photoNotAnImage = () =>
+  new AppError(
+    "bad_request",
+    "PHOTO_NOT_AN_IMAGE",
+    "That isn't a photo taskhold can keep. Try a JPEG or WebP.",
+  );
+
+export const photoTooLarge = () =>
+  new AppError("bad_request", "PHOTO_TOO_LARGE", "That photo is too large to keep.");
+
+export const photoLimitReached = () =>
+  new AppError(
+    "conflict",
+    "PHOTO_LIMIT_REACHED",
+    "Your household's photos are full. Remove a photo from an item you've bought, then try again.",
+  );
+
+/**
+ * The item went (a housemate deleted it, or it was cleared) before its photo arrived. The same code
+ * as itemNotFound, so apps handle it the same; only the words say what became of the photo.
+ */
+export const photoItemGone = () =>
+  new AppError(
+    "not_found",
+    "ITEM_NOT_FOUND",
+    "That item was taken off the list, so its photo wasn't saved.",
+  );

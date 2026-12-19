@@ -11,7 +11,7 @@ import { houseInfoRoutes } from "./features/house-info/house-info.routes.ts";
 import { householdRoutes } from "./features/households/households.routes.ts";
 import { liveRoutes } from "./features/live/live.routes.ts";
 import { reminderRoutes } from "./features/reminders/reminders.routes.ts";
-import { shoppingRoutes } from "./features/shopping/shopping.routes.ts";
+import { sendsPhoto, shoppingRoutes } from "./features/shopping/shopping.routes.ts";
 import { mealRoutes } from "./features/meals/meals.routes.ts";
 import { todoRoutes } from "./features/todos/todos.routes.ts";
 import { viewerRoutes } from "./features/viewer/viewer.routes.ts";
@@ -20,8 +20,20 @@ import type { ApiErrorBody } from "./lib/errors.ts";
 import { requestLogger } from "./lib/request-logger.ts";
 
 // Every request body the API accepts is a few hundred bytes of JSON; refuse anything that
-// would make the process buffer megabytes before a handler sees it
+// would make the process buffer megabytes before a handler sees it. The one exception, a photo on
+// a shopping item, has a limit of its own on its route.
 const MAX_BODY_BYTES = 64 * 1024;
+
+const limitBodies = bodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: (c) =>
+    c.json(
+      {
+        error: { code: "PAYLOAD_TOO_LARGE", message: "The request is too large." },
+      } satisfies ApiErrorBody,
+      413,
+    ),
+});
 
 // Each feature owns a path prefix and decides its own auth (see protectedRouter)
 export const app = new Hono()
@@ -46,18 +58,7 @@ export const app = new Hono()
       strictTransportSecurity: "max-age=15552000",
     }),
   )
-  .use(
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) =>
-        c.json(
-          {
-            error: { code: "PAYLOAD_TOO_LARGE", message: "The request is too large." },
-          } satisfies ApiErrorBody,
-          413,
-        ),
-    }),
-  )
+  .use((c, next) => (sendsPhoto(c.req) ? next() : limitBodies(c, next)))
   .get("/health", (c) => c.json({ status: "ok" }, 200))
   .route("/auth", authRoutes)
   .route("/viewer", viewerRoutes)

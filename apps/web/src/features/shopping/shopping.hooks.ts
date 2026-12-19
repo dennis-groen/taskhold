@@ -1,5 +1,6 @@
 import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
@@ -11,7 +12,13 @@ import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from ".
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
-import { aislesQuery, historyQuery, isListGone, listQuery } from "./shopping.queries.ts";
+import {
+  aislesQuery,
+  historyQuery,
+  isListGone,
+  listQuery,
+  photoQuery,
+} from "./shopping.queries.ts";
 import { sendLines, type SendLines } from "./send-lines.ts";
 
 /**
@@ -19,13 +26,52 @@ import { sendLines, type SendLines } from "./send-lines.ts";
  * says). Every change shows on screen straight away and is rolled back if the API rejects it.
  */
 export function useShoppingList(listId: string, viewer: PersonSummary) {
+  const queryClient = useQueryClient();
   const { data: list, error: refetchError } = useSuspenseQuery(listQuery(listId));
   return {
     list,
     /** Someone deleted the list while it was open */
     gone: isListGone(refetchError),
-    ...listCommands(useQueryClient(), listId, viewer),
+    ...listCommands(queryClient, listId, viewer),
   };
+}
+
+/**
+ * An item's photo as a URL an <img> can show: from the device, else the API. `missing` once it's
+ * neither on the device nor reachable (offline before it was ever kept, or gone).
+ */
+export function useItemPhoto(photoId: string | null): {
+  url: string | null;
+  missing: boolean;
+  /** The household no longer keeps it (a housemate removed it while it was open) */
+  gone: boolean;
+  /** Asks the API again, after weak signal */
+  retry: () => void;
+} {
+  const { data, isError, error, refetch } = useQuery({
+    ...photoQuery(photoId ?? ""),
+    enabled: photoId !== null,
+  });
+  // A URL per blob, let go of when the blob or the component goes: the browser holds the blob
+  // for as long as its URL lives
+  const url = useMemo(() => (data ? URL.createObjectURL(data) : null), [data]);
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  return {
+    url,
+    missing: isError,
+    gone: errorCode(error) === "PHOTO_NOT_FOUND",
+    retry: () => void refetch(),
+  };
+}
+
+/** Photos taken on this device and still waiting to upload */
+export function usePendingPhotoIds(): Set<string> {
+  return new Set(useWaitingVars(shoppingChanges.addPhoto).map((vars) => vars.photoId));
 }
 
 /**

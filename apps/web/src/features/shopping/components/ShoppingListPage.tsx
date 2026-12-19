@@ -37,6 +37,7 @@ import { CategorySection } from "./CategorySection.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListNotFound } from "./ListNotFound.tsx";
+import { PhotoViewer } from "./PhotoViewer.tsx";
 import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
@@ -57,7 +58,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const { listId } = routeApi.useParams();
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
-  const { list, gone, toggle, edit, remove, clearChecked, sortAisles } = useShoppingList(
+  const { list, gone, toggle, edit, remove, clearChecked, sortAisles, ...photo } = useShoppingList(
     listId,
     user,
   );
@@ -71,8 +72,8 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const [editingId, setEditingId] = useState<string | null>(null);
   // Set by "Clear ticked", so the empty list congratulates instead of asking for a first item
   const [finished, setFinished] = useState(false);
-  // Buy again's full sheet, or Sort aisles: one sheet at a time
-  const [sheet, setSheet] = useState<"restock" | "aisles" | null>(null);
+  // Buy again's full sheet, Sort aisles, or an item's photo: one at a time
+  const [sheet, setSheet] = useState<"restock" | "aisles" | { photoOf: string } | null>(null);
   const sheetOpener = (name: "restock" | "aisles") => (open: boolean) =>
     setSheet(open ? name : null);
   const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
@@ -98,6 +99,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   if (gone) return <ListNotFound />;
 
   const editing = list.items.find((item) => item.id === editingId) ?? null;
+  const viewing = photoShown(list.items, sheet);
   const ticked = list.items.filter((item) => item.checked);
   const left = list.items.length - ticked.length;
   // While you're out shopping: what housemates added since you left is marked New, and each tick
@@ -116,6 +118,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
       toggle(item.id, isChecked);
     },
     onEdit: () => setEditingId(item.id),
+    onShowPhoto: () => setSheet({ photoOf: item.id }),
   });
 
   return (
@@ -237,7 +240,10 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
         onSave={(input) => editing && edit(editing, input)}
         onRemove={() => editing && remove(editing.id)}
         onClose={() => setEditingId(null)}
+        photo={{ add: photo.addPhoto, remove: photo.removePhoto, putBack: photo.putPhotoBack }}
       />
+
+      <PhotoViewer item={viewing} onClose={() => setSheet(null)} />
 
       <BuyAgainSheet
         open={sheet === "restock"}
@@ -248,6 +254,12 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
       />
     </>
   );
+}
+
+/** The item whose photo is open; null once a housemate removes it, or its photo, while it's open */
+function photoShown(items: ShoppingItem[], sheet: string | { photoOf: string } | null) {
+  if (typeof sheet !== "object" || sheet === null) return null;
+  return items.find((item) => item.id === sheet.photoOf && item.photoId) ?? null;
 }
 
 /** Under the aisle cards, where someone who just walked them in the wrong order looks next */

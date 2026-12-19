@@ -46,6 +46,10 @@ _Avoid_: open, unchecked, pending
 An item someone has put in the basket. The list remembers who ticked it.
 _Avoid_: checked, bought, done
 
+**Photo**:
+A picture on an item, one at most, for what a name can't say: the right outlet cover, the bulb's fitting. Everyone in the household sees it, and the phone keeps the photos of every list it has so they show in a shop without signal.
+_Avoid_: image, picture, attachment
+
 **Buy again**:
 What the household has bought before, offered for putting back on a list.
 _Avoid_: restock, history, suggestions

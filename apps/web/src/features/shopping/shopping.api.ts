@@ -64,9 +64,10 @@ export async function deleteList(listId: string): Promise<void> {
   await parseResponse(lists[":listId"].$delete({ param: { listId: pathParam(listId) } }));
 }
 
+/** `photoId` puts back the photo of an item added again by Undo, if the household still keeps it */
 export async function addItem(
   listId: string,
-  item: { id: string; name: string; quantity: string | null },
+  item: { id: string; name: string; quantity: string | null; photoId?: string },
 ): Promise<ShoppingItem> {
   return (
     await parseResponse(
@@ -78,7 +79,7 @@ export async function addItem(
 export async function updateItem(
   listId: string,
   itemId: string,
-  changes: { name?: string; quantity?: string | null; checked?: boolean },
+  changes: { name?: string; quantity?: string | null; checked?: boolean; photoId?: string | null },
 ): Promise<ShoppingItem> {
   return (
     await parseResponse(
@@ -122,4 +123,37 @@ export async function clearCheckedItems(listId: string): Promise<number> {
       lists[":listId"]["clear-checked"].$post({ param: { listId: pathParam(listId) } }),
     )
   ).removed;
+}
+
+/**
+ * Stores the photo and puts it on the item, in place of any it had. `photoId` is chosen by the app,
+ * so an upload sent twice stores one photo.
+ */
+export async function uploadItemPhoto(
+  ref: { listId: string; itemId: string; photoId: string },
+  photo: Blob,
+): Promise<ShoppingItem> {
+  const param = {
+    listId: pathParam(ref.listId),
+    itemId: pathParam(ref.itemId),
+    photoId: pathParam(ref.photoId),
+  };
+  return (
+    await parseResponse(
+      lists[":listId"].items[":itemId"].photo[":photoId"].$put(
+        { param },
+        // The body is the photo itself; init's headers take the place of the client's
+        { init: { body: photo, headers: { "content-type": photo.type } } },
+      ),
+    )
+  ).item;
+}
+
+/** A photo of the household's, as the API keeps it */
+export async function fetchPhoto(photoId: string): Promise<Blob> {
+  const response = await api.shopping.photos[":photoId"].$get({
+    param: { photoId: pathParam(photoId) },
+  });
+  if (!response.ok) await parseResponse(response);
+  return response.blob();
 }

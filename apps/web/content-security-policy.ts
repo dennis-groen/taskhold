@@ -13,8 +13,9 @@ const POLICY: Record<string, string[]> = {
   // An empty <style> only: input-otp adds one and fills it through the CSSOM (sheet.insertRule),
   // which CSP doesn't govern. Text put into a <style> is still checked, and blocked.
   "style-src": ["'self'", sha256("")],
-  // Google profile pictures, and small images Vite inlines
-  "img-src": ["'self'", "data:", "https://*.googleusercontent.com"],
+  // Google profile pictures, small images Vite inlines, and item photos kept on the device, which
+  // show through object URLs (blob:)
+  "img-src": ["'self'", "data:", "blob:", "https://*.googleusercontent.com"],
   "font-src": ["'self'", "data:"],
   // The API is on the same origin (/api); Sentry receives browser errors, traces, logs and replays
   "connect-src": ["'self'", "https://*.ingest.sentry.io", "https://*.ingest.de.sentry.io"],

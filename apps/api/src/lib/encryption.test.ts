@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { encryption } from "./encryption.ts";
 
 const key = randomBytes(32);
-const { seal, unseal } = encryption(key);
+const { seal, unseal, sealBytes, unsealBytes } = encryption(key);
 
 describe("encryption", () => {
   it("never shows the plain text, and seals the same text differently each time", () => {
@@ -27,5 +27,20 @@ describe("encryption", () => {
     payload[14] = (payload[14] ?? 0) ^ 1; // a bit of the ciphertext
     const changed = [version, keyId, payload.toString("base64url")].join(".");
     expect(() => unseal(changed, "entry:1")).toThrow();
+  });
+
+  it("seals bytes so they open again only in their own context, and never with another key", () => {
+    const photo = randomBytes(2000);
+    const sealed = sealBytes(photo, "photo:1");
+    expect(sealed.includes(photo.subarray(0, 32))).toBe(false);
+    expect(unsealBytes(sealed, "photo:1").equals(photo)).toBe(true);
+    expect(() => unsealBytes(sealed, "photo:2")).toThrow();
+    expect(() => encryption(randomBytes(32)).unsealBytes(sealed, "photo:1")).toThrow(/another key/);
+  });
+
+  it("refuses sealed bytes that were changed", () => {
+    const sealed = sealBytes(randomBytes(100), "photo:1");
+    sealed[30] = (sealed[30] ?? 0) ^ 1;
+    expect(() => unsealBytes(sealed, "photo:1")).toThrow();
   });
 });

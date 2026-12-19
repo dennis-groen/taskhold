@@ -14,6 +14,7 @@ import { mealChanges } from "@/features/meals/meals.changes.ts";
 import { shoppingChanges } from "@/features/shopping/shopping.changes.ts";
 import { todoChanges } from "@/features/todos/todos.changes.ts";
 import { registerAllChanges, type Change } from "@/lib/offline-changes.ts";
+import { photoStore } from "@/lib/photo-store.ts";
 
 // From this file, where toMatchFileSnapshot looks
 const FILE = "../../../contract/offline-changes.json";
@@ -29,6 +30,7 @@ const ENTRY = id(6);
 const PLANNED = id(7);
 const MEAL = id(8);
 const TODO = id(9);
+const PHOTO = id(10);
 const ME = { id: "user-1", name: "Ana" };
 const DAY = "2026-12-16";
 
@@ -125,6 +127,9 @@ const EXAMPLES: Examples = {
     sortAisles: { listId: LIST, order: ["Produce", "Dairy & Eggs"] },
     placeAisle: { name: "milk", label: "Milk", aisle: null },
     orderAisles: { listId: LIST, order: null },
+    // The photo itself waits in photo-store.ts, where beforeEach puts one
+    addPhoto: { listId: LIST, itemId: ITEM, photoId: PHOTO },
+    removePhoto: { listId: LIST, itemId: ITEM },
     restore: {
       listId: LIST,
       items: [
@@ -137,6 +142,7 @@ const EXAMPLES: Examples = {
           checkedBy: ME,
           addedBy: ME,
           createdAt: "2026-12-15T10:00:00Z",
+          photoId: null,
         },
       ],
     },
@@ -167,15 +173,25 @@ type Entry = { change: string; vars: unknown; requests: Sent[] };
 
 let sent: Sent[] = [];
 
-beforeEach(() => {
+beforeEach(async () => {
   sent = [];
+  await photoStore.put(
+    PHOTO,
+    new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
+  );
   // The API is the boundary: record what reaches it, and answer every request with an empty OK
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const request = new Request(new URL(url, "http://app.test"), init);
     const text = await request.text();
     const { pathname, search } = new URL(request.url);
-    const body: unknown = text ? JSON.parse(text) : null;
+    // A photo is recorded by what it is, not its bytes
+    const photo = request.headers.get("content-type")?.startsWith("image/");
+    const body: unknown = photo
+      ? `<${request.headers.get("content-type")}>`
+      : text
+        ? JSON.parse(text)
+        : null;
     sent.push({ method: request.method, path: pathname + search, body });
     return Response.json({});
   });

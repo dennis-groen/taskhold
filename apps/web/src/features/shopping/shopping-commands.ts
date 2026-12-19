@@ -6,19 +6,25 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { notify } from "@/lib/feedback.ts";
 import { startChange } from "@/lib/offline-changes.ts";
+import { photoStore } from "@/lib/photo-store.ts";
+import { shrinkImage } from "@/lib/shrink-image.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
 import { aislesFor, isUsualOrder, walkingOrder } from "./aisles.ts";
 import { categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
+import { holdPhoto } from "./item-photos.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
-import { aislesQuery, listQuery } from "./shopping.queries.ts";
+import { aislesQuery, listQuery, photoQuery } from "./shopping.queries.ts";
 import { namesOf } from "./shopping-items.ts";
 import { closeTripNews, rememberTripHere } from "./shopping-trip.ts";
 
 /** An item's fields as the edit sheet has them, and the aisle picked for it, if one was */
 export type ItemInput = { name: string; quantity: string | null; aisle?: Category };
+
+/** Whether a picked photo went on the item, or couldn't be read (shrink-image.ts) */
+export type PhotoAdded = "added" | "unreadable";
 
 export type ListCommands = {
   /** Ticks or unticks it, as the viewer */
@@ -31,6 +37,23 @@ export type ListCommands = {
   clearChecked: () => void;
   /** Puts the list's aisles in this order, with Undo; nothing when it's the order they're in */
   sortAisles: (order: readonly Category[]) => void;
+  /**
+   * Shrinks a picked photo and puts it on the item, in place of any it had. It shows at once and is
+   * kept on this device, and uploads now or once there's a connection. Nothing changes when the
+   * photo can't be read.
+   */
+  addPhoto: (
+    itemId: string,
+    picked: Blob,
+    shrink?: (photo: Blob) => Promise<Blob>,
+  ) => Promise<PhotoAdded>;
+  /**
+   * Takes the item's photo off. The sheet it's done from offers Undo itself (putPhotoBack), as a
+   * toast would cover its Save.
+   */
+  removePhoto: (itemId: string) => void;
+  /** Puts a photo the item had back on it (Undo of Remove photo or Retake), while the API keeps it */
+  putPhotoBack: (itemId: string, photoId: string) => void;
 };
 
 /** Changing what's on the list `listId`, as `viewer` */
@@ -60,6 +83,8 @@ export function listCommands(
     remove: (itemId) => {
       const item = items().find((candidate) => candidate.id === itemId);
       if (!item) return;
+      // Its Undo puts the photo back too, offline included
+      if (item.photoId) holdPhoto(item.photoId);
       startChange(
         queryClient,
         shoppingChanges.remove,
@@ -70,6 +95,8 @@ export function listCommands(
     clearChecked: () => {
       const ticked = items().filter((item) => item.checked);
       if (ticked.length === 0) return;
+      // Their Undo puts their photos back too, offline included
+      for (const { photoId } of ticked) if (photoId) holdPhoto(photoId);
       // Clearing ends the viewer's own trip (the API does both), and Undo puts back only the items
       const list = queryClient.getQueryData(listQuery(listId).queryKey);
       const endsTrip = list?.trip?.shopper?.id === viewer.id;
@@ -88,6 +115,31 @@ export function listCommands(
         },
       );
     },
+    addPhoto: async (itemId, picked, shrink = shrinkImage) => {
+      const photo = await shrink(picked).catch(() => null);
+      if (!photo) return "unreadable";
+      const item = items().find((candidate) => candidate.id === itemId);
+      // Removed by a housemate meanwhile: the sheet it was taken from has closed
+      if (!item) return "added";
+      if (item.photoId) holdPhoto(item.photoId);
+      const photoId = crypto.randomUUID();
+      // Held, then kept, before the change runs: its upload reads the photo from here, after a
+      // restart too, and a keep pass before the change is on the list mustn't drop it
+      holdPhoto(photoId);
+      await photoStore.put(photoId, photo);
+      queryClient.setQueryData(photoQuery(photoId).queryKey, photo);
+      // Undo, for a retake, is the sheet's own (putPhotoBack): a toast would cover its Save
+      startChange(queryClient, shoppingChanges.addPhoto, { listId, itemId, photoId });
+      return "added";
+    },
+    removePhoto: (itemId) => {
+      const item = items().find((candidate) => candidate.id === itemId);
+      if (!item?.photoId) return;
+      holdPhoto(item.photoId);
+      startChange(queryClient, shoppingChanges.removePhoto, { listId, itemId });
+    },
+    putPhotoBack: (itemId, photoId) =>
+      startChange(queryClient, shoppingChanges.edit, { listId, itemId, changes: { photoId } }),
     sortAisles: (order) => {
       const list = queryClient.getQueryData(listQuery(listId).queryKey);
       if (!list) return;

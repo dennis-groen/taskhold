@@ -46,8 +46,43 @@ export function encryption(key: Buffer) {
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
   }
 
-  return { seal, unseal };
+  /**
+   * Seals bytes (a photo) the same way, as bytes: a version byte, the key id's 4 bytes, then the
+   * iv, ciphertext and tag. Base64 text would make a photo a third bigger.
+   */
+  function sealBytes(plaintext: Uint8Array, context: string): Buffer {
+    const iv = randomBytes(IV_BYTES);
+    const cipher = createCipheriv(ALGORITHM, key, iv);
+    cipher.setAAD(Buffer.from(context));
+    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+    return Buffer.concat([BYTES_VERSION, keyIdBytes, iv, ciphertext, cipher.getAuthTag()]);
+  }
+
+  function unsealBytes(sealed: Uint8Array, context: string): Buffer<ArrayBuffer> {
+    const payload = Buffer.from(sealed);
+    if (payload[0] !== BYTES_VERSION[0]) {
+      throw new Error(`Can't open sealed bytes of version ${payload[0]}`);
+    }
+    if (!payload.subarray(1, 1 + KEY_ID_BYTES).equals(keyIdBytes)) {
+      throw new Error("These bytes were sealed with another key than DATA_ENCRYPTION_KEY");
+    }
+    const start = 1 + KEY_ID_BYTES;
+    const iv = payload.subarray(start, start + IV_BYTES);
+    const tag = payload.subarray(payload.length - TAG_BYTES);
+    const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
+    decipher.setAAD(Buffer.from(context));
+    decipher.setAuthTag(tag);
+    const ciphertext = payload.subarray(start + IV_BYTES, payload.length - TAG_BYTES);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  }
+
+  const keyIdBytes = Buffer.from(keyId, "hex");
+  return { seal, unseal, sealBytes, unsealBytes };
 }
 
+// Sealed bytes start with this, as sealed text starts with VERSION
+const BYTES_VERSION = Buffer.from([1]);
+const KEY_ID_BYTES = 4;
+
 /** Seals and opens with the app's key, DATA_ENCRYPTION_KEY */
-export const { seal, unseal } = encryption(env.DATA_ENCRYPTION_KEY);
+export const { seal, unseal, sealBytes, unsealBytes } = encryption(env.DATA_ENCRYPTION_KEY);

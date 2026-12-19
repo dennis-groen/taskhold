@@ -1,5 +1,6 @@
 import { useId } from "react";
 
+import { CameraIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,8 +13,8 @@ import { addedByOther } from "../shopping-items.ts";
 /**
  * One item. The round tick on the right, under the thumb, ticks it off; tapping the name or the
  * amount opens the sheet to change either, or remove the item. Each row is one line: an item a
- * housemate added carries their small avatar after its name, and a ticked item says
- * who ticked it just before the tick, with a dot in their colour.
+ * housemate added carries their small avatar after its name, one with a photo a camera that opens
+ * it, and a ticked item says who ticked it just before the tick, with a dot in their colour.
  */
 export function ShoppingItemRow({
   item,
@@ -23,6 +24,7 @@ export function ShoppingItemRow({
   isNew = false,
   onToggle,
   onEdit,
+  onShowPhoto,
 }: {
   item: ShoppingItem;
   /** Just ticked or unticked here, and held in place for a moment (see useSettlingItems) */
@@ -35,6 +37,8 @@ export function ShoppingItemRow({
   onToggle: (checked: boolean) => void;
   /** Opens the sheet to change the amount, fix the name, or remove the item */
   onEdit: () => void;
+  /** Opens its photo full screen */
+  onShowPhoto: () => void;
 }) {
   const nameId = useId();
   const byId = useId();
@@ -49,16 +53,23 @@ export function ShoppingItemRow({
       // with the header count. In left-handed mode, text starts at 7 + 44 + 4 = 55px from left.
       className="relative flex min-h-12 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
     >
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-haspopup="dialog"
-        aria-label={`Edit ${item.name}${item.quantity ? `, ${item.quantity}` : ""}`}
-        className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg py-2.5 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
-      >
-        <ItemName item={item} nameId={nameId} addedBy={addedBy} isNew={isNew} />
+      {/* The name's button reaches across the row up to the tick (its ::after), so the amount and
+          the space between open the sheet too; the camera sits above it, right after the name */}
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch">
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-haspopup="dialog"
+          aria-label={`Edit ${item.name}${item.quantity ? `, ${item.quantity}` : ""}`}
+          className="flex min-w-0 items-center self-stretch py-2.5 text-left outline-none transition-opacity duration-150 after:absolute after:inset-y-0 after:right-[47px] after:left-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset active:opacity-60 ticks-left:after:right-0 ticks-left:after:left-[47px]"
+        >
+          <ItemName item={item} nameId={nameId} addedBy={addedBy} isNew={isNew} />
+        </button>
+        {item.photoId && <PhotoMark name={item.name} checked={item.checked} onShow={onShowPhoto} />}
+        <span aria-hidden className="flex-1" />
         {item.quantity && (
           <span
+            aria-hidden
             className={cn(
               "max-w-32 shrink-0 truncate text-[0.9375rem] font-semibold tabular-nums",
               item.checked ? "text-muted-foreground/70" : "text-muted-foreground",
@@ -67,7 +78,7 @@ export function ShoppingItemRow({
             {item.quantity}
           </span>
         )}
-      </button>
+      </div>
       {tickedBy && (
         <span
           aria-hidden
@@ -109,7 +120,7 @@ function ItemName({
   isNew: boolean;
 }) {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-2">
       <span id={nameId} className="min-w-0 truncate text-[1.0625rem] font-medium">
         <span className="tick-label" data-done={item.checked || undefined}>
           {item.name}
@@ -130,6 +141,35 @@ function AddedByMark({ name }: { name: string }) {
     <span aria-hidden title={`Added by ${firstName(name)}`} className="shrink-0 -translate-y-px">
       <UserAvatar name={name} image={null} size="sm" className="data-[size=sm]:size-5" />
     </span>
+  );
+}
+
+/**
+ * The item has a photo: a small camera right after its name, which opens it full screen. Its
+ * target is 44px, drawn into the row's gap so the row keeps its line.
+ */
+function PhotoMark({
+  name,
+  checked,
+  onShow,
+}: {
+  name: string;
+  checked: boolean;
+  onShow: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      aria-haspopup="dialog"
+      aria-label={`Photo of ${name}`}
+      className={cn(
+        "relative -mx-3 grid size-11 shrink-0 place-items-center rounded-full outline-none transition-[scale,opacity] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:scale-90 motion-reduce:active:scale-100",
+        checked ? "text-muted-foreground/60" : "text-muted-foreground",
+      )}
+    >
+      <CameraIcon aria-hidden weight="bold" className="size-[1.125rem]" />
+    </button>
   );
 }
 
@@ -158,14 +198,20 @@ function whoDidIt(
   addedBy: ShoppingItem["addedBy"];
   byline: string | null;
 } {
+  const photo = item.photoId ? "Has a photo" : null;
   if (item.checked) {
-    if (!item.checkedBy) return { tickedBy: null, addedBy: null, byline: null };
+    if (!item.checkedBy) return { tickedBy: null, addedBy: null, byline: photo };
     const tickedBy = youOrFirstName(item.checkedBy, viewerId);
     const by = youOrFirstName(item.checkedBy, viewerId, { midSentence: true });
-    const byline = `Ticked by ${by}${unsynced ? ", not synced yet" : ""}`;
-    return { tickedBy, addedBy: null, byline };
+    const ticked = `Ticked by ${by}${unsynced ? ", not synced yet" : ""}`;
+    return { tickedBy, addedBy: null, byline: sentences(ticked, photo) };
   }
   const added = addedByOther(item, viewerId);
-  const byline = isNew ? ["New since you left", added].filter(Boolean).join(". ") : added;
+  const byline = sentences(isNew ? "New since you left" : null, added, photo);
   return { tickedBy: null, addedBy: added ? item.addedBy : null, byline };
+}
+
+/** "New since you left. Added by Sam. Has a photo", leaving out what doesn't apply */
+function sentences(...parts: (string | null)[]): string | null {
+  return parts.filter(Boolean).join(". ") || null;
 }

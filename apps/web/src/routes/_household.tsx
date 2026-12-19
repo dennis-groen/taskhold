@@ -29,6 +29,7 @@ import { houseInfoQuery } from "@/features/house-info/house-info.queries.ts";
 import { MealDock } from "@/features/meals/components/MealDock.tsx";
 import { mealsQuery } from "@/features/meals/meals.queries.ts";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
+import { followListPhotos } from "@/features/shopping/item-photos.ts";
 import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
 import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
@@ -87,6 +88,7 @@ function fetchOtherAreas(queryClient: QueryClient) {
   if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
   if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
   fetchListsAhead(queryClient);
+  followListPhotos(queryClient);
 }
 
 function HouseholdLayout() {

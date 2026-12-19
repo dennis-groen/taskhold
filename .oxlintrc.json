@@ -319,10 +319,14 @@
       }
     },
     {
-      // Part of the shopping service: Buy again's rules, what each item write does to its purchase
-      // and what the household has bought, through the shopping repo on the executor or
-      // transaction its caller passes. The service's scope.changed() announces what it writes.
-      "files": ["apps/api/src/features/shopping/bought-items.ts"],
+      // Parts of the shopping service: Buy again's rules, what each item write does to its purchase
+      // and what the household has bought, and item photos' rules, through the shopping repos on
+      // the executor or transaction their caller passes. The service's scope.changed() announces
+      // what they write.
+      "files": [
+        "apps/api/src/features/shopping/bought-items.ts",
+        "apps/api/src/features/shopping/item-photos.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -446,6 +450,7 @@
         "apps/api/src/features/live/live-topics.ts",
         "apps/api/src/features/meals/meal-name.ts",
         "apps/api/src/features/reminders/reminder-summary.ts",
+        "apps/api/src/features/shopping/photo-limits.ts",
         "apps/api/src/features/shopping/shopping-aisles.ts"
       ],
       "rules": {

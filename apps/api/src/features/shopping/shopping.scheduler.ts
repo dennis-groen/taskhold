@@ -3,9 +3,10 @@
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured } from "../../lib/push.ts";
 import { describeError } from "../../lib/wide-event.ts";
-import { tellShoppersWhatsNew } from "./shopping.service.ts";
+import { sweepPhotos, tellShoppersWhatsNew } from "./shopping.service.ts";
 
 const INTERVAL = Temporal.Duration.from({ seconds: 20 });
+const SWEEP_INTERVAL = Temporal.Duration.from({ minutes: 5 });
 
 const shoppingLogger = logger.child({ component: "shopping" });
 
@@ -31,4 +32,28 @@ export function startTellingShoppers(): () => void {
   const timer = setInterval(() => void run(), INTERVAL.total("milliseconds"));
   void run();
   return () => clearInterval(timer);
+}
+
+/**
+ * Deletes photos taken off their items a while ago (item-photos.ts: sweepPhotos), every
+ * five minutes. Returns the function that stops it.
+ */
+export function startSweepingPhotos(): () => void {
+  const timer = setInterval(() => void sweepOnce(), SWEEP_INTERVAL.total("milliseconds"));
+  void sweepOnce();
+  return () => clearInterval(timer);
+}
+
+async function sweepOnce() {
+  try {
+    const swept = await sweepPhotos(Temporal.Now.instant());
+    if (swept.count > 0) {
+      shoppingLogger.info(
+        { photos_swept: swept.count, photo_bytes: swept.bytes },
+        "Swept photos taken off items",
+      );
+    }
+  } catch (err) {
+    shoppingLogger.error({ error: describeError(err) }, "Sweeping photos failed");
+  }
 }

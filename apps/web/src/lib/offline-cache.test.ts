@@ -216,3 +216,40 @@ describe("another tab of the app", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 });
+
+/** The photo store of the app openApp just loaded */
+async function storeOf() {
+  return (await import("./photo-store.ts")).photoStore;
+}
+
+describe("photos kept with the copy", () => {
+  const photo = new Blob(["bulb"], { type: "image/webp" });
+
+  it("stay for the person they were kept for", async () => {
+    await useOnlineAsSam();
+    const app = await openApp();
+    const store = await storeOf();
+    await store.put("bulbs", photo);
+
+    await app.openOfflineCache(app.queryClient, "sam");
+
+    expect(await store.ids()).toEqual(["bulbs"]);
+  });
+
+  it("go when nobody is signed in any more, or someone else is", async () => {
+    await useOnlineAsSam();
+    const expired = await openApp();
+    const kept = await storeOf();
+    await kept.put("bulbs", photo);
+    // The session ran out: the app opens signed out, without anyone tapping Sign out
+    await expired.openOfflineCache(expired.queryClient, null);
+    expect(await kept.ids()).toEqual([]);
+
+    await useOnlineAsSam();
+    const other = await openApp();
+    const store = await storeOf();
+    await store.put("bulbs", photo);
+    await other.openOfflineCache(other.queryClient, "noor");
+    expect(await store.ids()).toEqual([]);
+  });
+});

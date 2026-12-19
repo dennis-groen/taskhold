@@ -14,6 +14,7 @@
     "./invite-code": "./src/features/households/invite-code.ts",
     "./live-topics": "./src/features/live/live-topics.ts",
     "./meal-name": "./src/features/meals/meal-name.ts",
+    "./photo-limits": "./src/features/shopping/photo-limits.ts",
     "./reminder-summary": "./src/features/reminders/reminder-summary.ts",
     "./shopping-aisles": "./src/features/shopping/shopping-aisles.ts"
   },

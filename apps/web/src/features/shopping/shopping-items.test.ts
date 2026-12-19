@@ -13,6 +13,7 @@ function item(id: string, createdAt: string, checkedAt: string | null = null): S
     checkedBy: null,
     checkedAt,
     createdAt,
+    photoId: null,
   };
 }
 
