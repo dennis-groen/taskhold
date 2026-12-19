@@ -32,17 +32,17 @@ export function ListMenu({
   list,
   onSlab = false,
   leaveList,
-  onSortAisles,
   aisles,
   className,
 }: {
   list: ListInfo;
   onSlab?: boolean;
   className?: string;
-  /** Opens the list's aisle order, while it has aisles; left out where the list isn't open */
-  onSortAisles?: () => void;
-  /** Whether the open list sorts into aisles, and switching that; left out where it isn't open */
-  aisles?: { sorted: boolean; onSwitch: () => void };
+  /**
+   * On the open list: whether it sorts into aisles, switching that, and opening its aisle order
+   * (offered while it has aisles)
+   */
+  aisles?: { sorted: boolean; onSwitch: () => void; onSort: () => void };
   /**
    * On the list's own page: takes the person off it before it goes, so the page doesn't look for
    * what's gone. They're told it went, since they no longer see it go.
@@ -68,14 +68,14 @@ export function ListMenu({
             icon: PencilSimpleIcon,
             onSelect: () => setRenaming(true),
           },
-          ...(onSortAisles && aisles?.sorted !== false
+          ...(aisles?.sorted
             ? [
                 {
                   group: "edit" as const,
                   label: "Sort aisles",
                   icon: ArrowsDownUpIcon,
                   opensDialog: true,
-                  onSelect: onSortAisles,
+                  onSelect: aisles.onSort,
                 },
               ]
             : []),

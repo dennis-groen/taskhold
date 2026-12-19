@@ -131,8 +131,11 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
             leaveList={async () => {
               await navigate({ to: "/lists" });
             }}
-            onSortAisles={() => setSheet("aisles")}
-            aisles={{ sorted: aisles.sorted, onSwitch: switchAisles }}
+            aisles={{
+              sorted: aisles.sorted,
+              onSwitch: switchAisles,
+              onSort: () => setSheet("aisles"),
+            }}
           />
         }
         meta={

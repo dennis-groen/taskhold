@@ -177,6 +177,7 @@ const orderChange = {
 const orderAisles = defineChange("shopping", "aisle-order", orderChange);
 
 // Whether a list sorts into aisles or is a plain list, for everyone
+const SHOWS: Record<string, string> = { true: ": aisles", false: ": A to Z" };
 const byAisleChange = {
   idempotent: true,
   ordered: true,
@@ -184,7 +185,7 @@ const byAisleChange = {
   target: onList,
   // Null: the list goes back to its items, which the waiting list needn't spell out
   describe: ({ sortByAisle }: SortByAisle, list: ShoppingList | undefined) =>
-    `Changed how ${list?.name ?? "a list"} shows${sortByAisle === null ? "" : sortByAisle ? ": aisles" : ": A to Z"}`,
+    `Changed how ${list?.name ?? "a list"} shows${SHOWS[String(sortByAisle)] ?? ""}`,
   apply: (list: ShoppingList, { sortByAisle }: SortByAisle) => ({ ...list, sortByAisle }),
 };
 const sortByAisle = defineChange("shopping", "sort-by-aisle", byAisleChange);

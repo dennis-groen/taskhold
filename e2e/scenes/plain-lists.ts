@@ -1,5 +1,5 @@
 // Lists that aren't for groceries (docs/proposals/plain-lists.md): Groceries keeps its aisles, a DIY
-// list shows as one card from A to Z, a mixed list, the ⋯ menu's "Sort into aisles" for when the
+// list shows as one card from A to Z, a mixed list, the ⋯ menu's "Show in aisles" for when the
 // guess is wrong, the edit sheet on a plain list, and the Drugstore's Buy again in one card.
 import type { Page } from "@playwright/test";
 

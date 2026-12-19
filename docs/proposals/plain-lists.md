@@ -26,6 +26,8 @@ Non-goals: aisles for other kinds of shop (a DIY store's own sections, a chemist
 
 ## The design
 
+Why the guess lives on the phone rather than the server: [ADR 0009](../adr/0009-plain-lists-are-guessed-on-the-phone.md).
+
 ### Words
 
 A **plain list** is a shopping list shown as one card, A to Z, without aisles. **Aisle** is the user's word for a supermarket section an item goes in (Produce, Bakery, … Other). Both go in GLOSSARY.md.
@@ -87,7 +89,7 @@ It's a change (`defineChange`), so it works offline, and its toast offers Undo, 
 
 The list fades in again in its new shape.
 
-Showing a plain list in aisles also brings back Sort aisles and the Aisle field, which is how someone teaches the app their brand names: put Weetabix in Pantry once and it's food on every list.
+A list someone set to "Show in aisles" shows aisles even when the app knows none of its items, as one card headed Other: that's what they asked for, and "Show A to Z" is one tap away. Showing a plain list in aisles also brings back Sort aisles and the Aisle field, which is how someone teaches the app their brand names: put Weetabix in Pantry once and it's food on every list.
 
 ### On a plain list
 

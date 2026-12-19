@@ -29,6 +29,9 @@ describe("whether a list sorts into aisles", () => {
 
   it("keeps aisles on a tie, as every list had them before", () => {
     expect(guess("Milk", "Bread", "Weetabix", "Hobnobs", "Lurpak", "Yorkshire Tea")).toBe(true);
+  });
+
+  it("leaves a mixed list plain when what it doesn't know outnumbers the food", () => {
     expect(guess("Milk", "Bread", "Light bulb", "Outlet cover", "Wall plugs", "Card")).toBe(false);
   });
 
