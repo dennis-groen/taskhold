@@ -120,3 +120,9 @@ Demo visitors can add photos: it's the feature's whole point, and a demo can't s
 - **Scene** `pnpm screenshots --scene item-photo`: the list with a camera mark, the edit sheet with a photo, and the full-screen view, light and dark, with `--tap-targets`.
 
 Untested here: the camera on a real iPhone and Android phone (the `capture` attribute, HEIC from the iPhone camera decoding in `createImageBitmap`), and IndexedDB eviction on iOS after weeks without use.
+
+## Review
+
+Two reviewers, a UI designer and a UX designer who is also a daily user, scored the screens from `pnpm screenshots --scene item-photo` over four rounds: UI 7.5, 8.6, 8.8, 9.1; UX 7, 8.5, 9. Main changes from review: photos of every list on the device are kept, not only opened ones, and restored lists load again once per run; Try again on weak signal; Undo for Remove photo and Retake inline in the sheet instead of a toast over Save; one live region for screen readers, with focus kept after the controls change.
+
+Left for later: zoom in the full-screen view (double-tap or pinch; the small print is often the point), tapping the backdrop to close it (swiping down does), and a different glyph for "has a photo" than the camera (the offline precache is at its cap).

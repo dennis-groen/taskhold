@@ -186,7 +186,7 @@ function Thumbnail({
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`Show the photo of ${item.name}`}
-      className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted ring-1 ring-border outline-none dark:ring-input transition-[scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.96] motion-reduce:active:scale-100"
+      className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-muted ring-1 ring-border outline-none dark:ring-input dark:focus-visible:ring-ring/80 transition-[scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.96] motion-reduce:active:scale-100"
     >
       {url ? (
         <img src={url} alt="" className="size-full object-cover" />
