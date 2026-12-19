@@ -116,6 +116,21 @@ describe("switching during a trip", () => {
     expect(aisleChoiceFor(false, list, categorize)).toBeNull();
   });
 
+  it("doesn't start holding when someone switches before the moved items are here", () => {
+    const trip = { id: "trip-early-switch" };
+    const list = { ...named("Outlet cover", "Wall plugs"), trip };
+    expect(aisleChoiceFor(true, list, categorize, { hold: false })).toBe(true);
+    // The first guess held is the one made with the moved items
+    const moved = aislesFor(
+      [
+        { name: "outlet cover", aisle: "Pantry" },
+        { name: "wall plug", aisle: "Pantry" },
+      ],
+      null,
+    );
+    expect(sortsIntoAisles(list, moved.of)).toBe(true);
+  });
+
   it("isn't held before the household's moved items are on the device", () => {
     const trip = { id: "trip-cold" };
     const list = { ...named("Weetabix", "Lurpak"), trip };

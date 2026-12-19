@@ -55,7 +55,7 @@ export function BuyAgainQuickAddCard({
           <span className="line-clamp-2 block text-[1.0625rem] font-medium break-words text-foreground">
             {title}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+          {sub && <span className="block truncate text-xs text-muted-foreground">{sub}</span>}
         </span>
         {enterTarget && <EnterKeyHint />}
       </button>
@@ -70,12 +70,10 @@ function quickAddWords(
   existing: ShoppingItem | undefined,
   listName: string,
   aisle: string | null,
-): { title: string; sub: string } {
+): { title: string; sub: string | null } {
   if (!existing) {
-    return {
-      title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`,
-      sub: aisle ?? "New to Buy again",
-    };
+    // A plain list names no aisle, and the title says it all
+    return { title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`, sub: aisle };
   }
   if (existing.checked) {
     return { title: `Untick "${existing.name}"`, sub: "Ticked · tap to get again" };

@@ -401,17 +401,21 @@ async function focusRings(baseURL: string, { paths }: Options) {
   }
 }
 
-/** Plays a scene and measures the controls at each of its shots, as `<scene> <shot>: <miss>` */
+/**
+ * Plays a scene and measures the controls at each of its shots, as `<scene> <shot>: <miss>`, with
+ * the allowlist entries it needed (`<page>: "<control>"`), which aren't stale for being off the paths
+ */
 async function sceneTapTargets(page: Page, scene: string, firstList: string | null) {
   const misses: string[] = [];
+  const allowed = new Set<string>();
   await playScene(page, scene, firstList, async (shotName) => {
     const key = pageKey(new URL(page.url()).pathname);
     for (const miss of await tapTargetMisses(page)) {
-      if (!isAllowed(key, miss))
-        misses.push(`${scene} ${shotName} (${key}): ${describeMiss(miss)}`);
+      if (isAllowed(key, miss)) allowed.add(`${key}: "${miss.control}"`);
+      else misses.push(`${scene} ${shotName} (${key}): ${describeMiss(miss)}`);
     }
   });
-  return misses;
+  return { misses, allowed };
 }
 
 /** Fails, listing each control, if a tap can't reach any control across 44px on a phone */
@@ -445,18 +449,24 @@ async function tapTargets(baseURL: string, { paths, scene }: Options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     const scenes = scene ? [scene] : paths.length > 0 ? [] : Object.keys(SCENES);
-    const { misses, fixed } = scene
+    const onPaths = scene
       ? { misses: [], fixed: [] }
       : await inFreshDemo(browser, baseURL, (page, firstList) =>
           checkTapTargets(page, pagesToOpen(paths, firstList)),
         );
+    const misses = [...onPaths.misses];
+    const usedByScenes = new Set<string>();
     for (const name of scenes) {
-      misses.push(
-        ...(await inFreshDemo(browser, baseURL, (page, firstList) =>
-          sceneTapTargets(page, name, firstList),
-        )),
+      const played = await inFreshDemo(browser, baseURL, (page, firstList) =>
+        sceneTapTargets(page, name, firstList),
       );
+      misses.push(...played.misses);
+      for (const entry of played.allowed) usedByScenes.add(entry);
     }
+    // An entry names the start of a control's name: `/lists/:id: "Buy again` covers "Buy again, 2…"
+    const usedOnScene = (entry: string) =>
+      [...usedByScenes].some((used) => used.startsWith(entry.slice(0, -1)));
+    const fixed = onPaths.fixed.filter((entry) => !usedOnScene(entry));
     const problems = [
       misses.length > 0 &&
         `A tap can't reach these controls across 44px (apps/web/PRODUCT.md). Give each a bigger hit area, as Button's sm size does (apps/web/DESIGN.md):\n${misses.join("\n")}`,

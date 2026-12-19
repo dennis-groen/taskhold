@@ -98,8 +98,12 @@ Everything that talks supermarket follows the list:
 - **The dock's preview** while typing says "Adds Screws · 10", without "to Other".
 - **Sort aisles** leaves the ⋯ menu, and the link under the cards goes.
 - **The edit sheet** has no Aisle field.
-- **Buy again's sheet** on that list shows past buys in one card, "Bought before", with no icon and no count (like the list's own card, and Running low), instead of aisle cards. Running low stays as it is. Its "add what I typed" card says "New to Buy again" under the name rather than an aisle.
+- **Buy again's sheet** on that list shows past buys in one card, "Bought before", with no icon and no count (like the list's own card, and Running low), instead of aisle cards. Running low stays as it is. Its "add what I typed" card has no second line rather than an aisle; its title says it all.
 - **Send to list** from Meals says nothing about aisles; nothing changes there.
+
+### After
+
+![After: the DIY list](plain-lists/after-diy.light.png) ![After: its ⋯ menu](plain-lists/after-diy-menu.light.png) ![After: shown in aisles, with Undo](plain-lists/after-diy-sorted.light.png) ![After: the mixed list](plain-lists/after-mixed.light.png) ![After: Buy again on the Drugstore](plain-lists/after-drugstore-buy-again.light.png) ![After: Groceries, unchanged](plain-lists/after-groceries.light.png)
 
 ### Older apps
 

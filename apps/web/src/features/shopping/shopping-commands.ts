@@ -154,7 +154,13 @@ export function listCommands(
       startChange(
         queryClient,
         shoppingChanges.switchAisles,
-        { listId, sortByAisle: aisleChoiceFor(sorted, list, aisles.of) },
+        {
+          listId,
+          // Not held for a trip before the household's moved items are here (aisles.ts)
+          sortByAisle: aisleChoiceFor(sorted, list, aisles.of, {
+            hold: queryClient.getQueryData(aislesQuery().queryKey) !== undefined,
+          }),
+        },
         {
           message: `${list.name} shows ${sorted ? "aisles" : "A to Z"} now`,
           detail: "For everyone",

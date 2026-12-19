@@ -80,9 +80,10 @@ export function aisleChoiceFor(
   sorted: boolean,
   list: ListToGuess,
   aisleOf: (name: string) => Category,
+  { hold = true }: { hold?: boolean } = {},
 ): boolean | null {
   const guess = { ...list, sortByAisle: null };
-  const held = sortsIntoAisles(guess, aisleOf);
+  const held = sortsIntoAisles(guess, aisleOf, { hold });
   const bare = sortsIntoAisles(guess, aisleOf, { hold: false });
   return held === sorted && bare === sorted ? null : sorted;
 }

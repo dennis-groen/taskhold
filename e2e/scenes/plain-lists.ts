@@ -50,7 +50,9 @@ export const plainLists: Scene = async (page, { shot }) => {
     await page.getByRole("button", { name: "More for Hardware store" }).click();
     await page.getByRole("menuitem", { name: "Show A to Z" }).click();
     // Let its toast go, so it isn't over the next shots
-    await page.getByText(/shows A to Z now/).waitFor({ state: "hidden", timeout: 12_000 });
+    const toast = page.getByText(/shows A to Z now/);
+    await toast.waitFor();
+    await toast.waitFor({ state: "hidden", timeout: 12_000 });
   } else {
     await page.keyboard.press("Escape");
   }
