@@ -60,6 +60,16 @@ export async function setAisleOrder(listId: string, order: Aisle[] | null): Prom
   );
 }
 
+/** Sorts the list into aisles or not; null leaves it to its items (plain-lists.ts) */
+export async function setSortByAisle(listId: string, sortByAisle: boolean | null): Promise<void> {
+  await parseResponse(
+    lists[":listId"]["sort-by-aisle"].$put({
+      param: { listId: pathParam(listId) },
+      json: { sortByAisle },
+    }),
+  );
+}
+
 export async function deleteList(listId: string): Promise<void> {
   await parseResponse(lists[":listId"].$delete({ param: { listId: pathParam(listId) } }));
 }

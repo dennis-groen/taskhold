@@ -62,7 +62,14 @@ const bread = item({ id: "bread", name: "Bread", quantity: "2" });
 function setup(items: ShoppingItem[] = [milk, bread]) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
-  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null, aisleOrder: null };
+  const list: ShoppingList = {
+    id: "list",
+    name: "Groceries",
+    items,
+    trip: null,
+    aisleOrder: null,
+    sortByAisle: null,
+  };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   queryClient.setQueryData(listsQuery().queryKey, [
     { id: "list", name: "Groceries", itemCount: items.length, openCount: 1 },
@@ -297,6 +304,7 @@ describe("the clash card", () => {
       items: [item({ id: "nails", name: "Nails" })],
       trip: null,
       aisleOrder: null,
+      sortByAisle: null,
     };
     queryClient.setQueryData(listQuery("other").queryKey, other);
     const otherEntry = listEntry(queryClient, "other", me);

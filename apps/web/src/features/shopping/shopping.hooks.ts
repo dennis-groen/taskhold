@@ -5,9 +5,9 @@ import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import { aislesFor, type Aisles } from "./aisles.ts";
+import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
-import type { BoughtItem } from "./shopping.api.ts";
+import type { BoughtItem, ShoppingList } from "./shopping.api.ts";
 import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
@@ -135,6 +135,18 @@ export function useAisles(order?: readonly Category[] | null): Aisles {
   return useMemo(() => aislesFor(choices, order), [choices, order]);
 }
 
+/**
+ * A list's aisles (see useAisles), and whether it sorts into them at all or is a plain list.
+ * Sorted, in the usual order, until the list is on the device.
+ */
+export function useListAisles(list: ShoppingList | undefined): Aisles {
+  const { data: choices, status, fetchStatus } = useQuery(aislesQuery());
+  return useMemo(
+    () => listAisles({ choices, status, fetchStatus }, list),
+    [choices, status, fetchStatus, list],
+  );
+}
+
 /** Making, renaming and deleting lists (shopping-commands.ts) */
 export function useManageLists(): ManageListCommands {
   return manageListCommands(useQueryClient());
@@ -154,7 +166,7 @@ export function useBuyAgainFor(listId: string | undefined, now?: Temporal.Instan
   const { data: list } = useQuery({ ...listQuery(listId ?? ""), enabled: listId !== undefined });
   const [screenNow] = useState(() => Temporal.Now.instant());
   const at = now ?? screenNow;
-  const aisles = useAisles(list?.aisleOrder);
+  const aisles = useListAisles(list);
   return useMemo(
     () => buyAgainFor(history, list, listId, at, aisles),
     [history, list, listId, at, aisles],

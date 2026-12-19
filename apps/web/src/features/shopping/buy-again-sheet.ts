@@ -23,7 +23,8 @@ import { stepQuantity } from "./item-quantity.ts";
 import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
-import { cachedAisles } from "./aisles.ts";
+import { cachedAisles, type Aisles } from "./aisles.ts";
+import type { Category } from "./categories.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
 /** How long the Undo in place of "Add all", and the "Added x · Undo" bar, stay */
@@ -75,6 +76,8 @@ export type AddTyped = {
   existing: ShoppingItem | undefined;
   /** Enter would add it */
   enterTarget: boolean;
+  /** The aisle it would go in; null on a plain list, which has none */
+  aisle: Category | null;
 };
 
 /** Everything the sheet draws */
@@ -248,13 +251,8 @@ export function openBuyAgainSheet(
   function view(resultsFor: string = state.query): SheetView {
     const current = list();
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
-    const buyAgain = buyAgainFor(
-      history,
-      current,
-      listId,
-      now,
-      cachedAisles(queryClient, current?.aisleOrder),
-    );
+    const aisles = cachedAisles(queryClient, current);
+    const buyAgain = buyAgainFor(history, current, listId, now, aisles);
     if (runningLowOrder === null && buyAgain.loaded) {
       runningLowOrder = runningLowOrderOf(buyAgain.browse());
     }
@@ -285,7 +283,7 @@ export function openBuyAgainSheet(
       openCount,
       toAdd,
       runningLowCollapsed: runningLowCollapsed(toAdd, trimmedQuery),
-      ...enterChoices(catalog, current, state.editing ? null : typed, openByKey),
+      ...enterChoices(catalog, current, state.editing ? null : typed, openByKey, aisles),
       status: entry.status,
       hidden: state.hidden,
       folding: state.folding,
@@ -540,6 +538,7 @@ function enterChoices(
   current: ShoppingList | undefined,
   typed: Entry | null,
   openByKey: ReadonlyMap<string, ShoppingItem>,
+  aisles: Aisles,
 ): Pick<SheetView, "enter" | "enterKey" | "addTyped"> {
   if (!current || !typed?.name) return { enter: null, enterKey: null, addTyped: null };
   const target = filterEnterTarget(
@@ -564,6 +563,7 @@ function enterChoices(
             quantity: typed.quantity,
             existing: typedOnList,
             enterTarget: target.kind === "add" && !waitingAsTyped(typedOnList),
+            aisle: aisles.sorted ? aisles.of(typed.name) : null,
           },
   };
 }

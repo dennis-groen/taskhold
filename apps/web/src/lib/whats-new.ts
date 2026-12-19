@@ -30,18 +30,30 @@ export function whatsNewOnStart(
   return { unseen: seenAt === -1 ? [] : entries.slice(0, seenAt), seen: newest };
 }
 
-/** What the one toast after a switch says: the new thing's title, or how many there are */
+/**
+ * What the one toast after a switch says: the new thing's title, or how many there are. It leads to
+ * the What's new page only online: the page is kept once fetched, not as the app installs
+ * (offline-files.ts), so offline the toast only says so.
+ */
 export function whatsNewToastText(
   unseen: readonly WhatsNewEntry[],
-): { message: string; detail?: string } | null {
+  online: boolean,
+): { message: string; detail?: string; opensPage: boolean } | null {
   const [only, ...more] = unseen;
   if (!only) return null;
-  if (more.length === 0) return { message: "New in taskhold", detail: only.title };
-  return { message: `${unseen.length} new things in taskhold` };
+  if (more.length === 0)
+    return { message: "New in taskhold", detail: only.title, opensPage: online };
+  return { message: `${unseen.length} new things in taskhold`, opensPage: online };
 }
 
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  {
+    id: "plain-lists",
+    date: "2026-12-19",
+    title: "Lists that aren't groceries",
+    body: "A DIY list, presents or a chemist's run now shows A to Z, without supermarket aisles. Guessed wrong? Switch in the list's ⋯ menu.",
+  },
   {
     id: "item-photos",
     date: "2026-12-19",

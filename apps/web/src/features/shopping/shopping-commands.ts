@@ -10,13 +10,14 @@ import { photoStore } from "@/lib/photo-store.ts";
 import { shrinkImage } from "@/lib/shrink-image.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
-import { aislesFor, isUsualOrder, walkingOrder } from "./aisles.ts";
+import { aislesFor, cachedAisles, isUsualOrder, walkingOrder } from "./aisles.ts";
 import { categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
 import { holdPhoto } from "./item-photos.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
 import { aislesQuery, listQuery, photoQuery } from "./shopping.queries.ts";
+import { aisleChoiceFor } from "./plain-lists.ts";
 import { namesOf } from "./shopping-items.ts";
 import { closeTripNews, rememberTripHere } from "./shopping-trip.ts";
 
@@ -37,6 +38,11 @@ export type ListCommands = {
   clearChecked: () => void;
   /** Puts the list's aisles in this order, with Undo; nothing when it's the order they're in */
   sortAisles: (order: readonly Category[]) => void;
+  /**
+   * Turns aisles off on a list that has them, or on on a plain list, for everyone, with Undo.
+   * Stores no choice when the items say the same, so the list follows them again.
+   */
+  switchAisles: () => void;
   /**
    * Shrinks a picked photo and puts it on the item, in place of any it had. It shows at once and is
    * kept on this device, and uploads now or once there's a connection. Nothing changes when the
@@ -140,6 +146,21 @@ export function listCommands(
     },
     putPhotoBack: (itemId, photoId) =>
       startChange(queryClient, shoppingChanges.edit, { listId, itemId, changes: { photoId } }),
+    switchAisles: () => {
+      const list = queryClient.getQueryData(listQuery(listId).queryKey);
+      if (!list) return;
+      const aisles = cachedAisles(queryClient, list);
+      const sorted = !aisles.sorted;
+      startChange(
+        queryClient,
+        shoppingChanges.switchAisles,
+        { listId, sortByAisle: aisleChoiceFor(sorted, list, aisles.of) },
+        {
+          message: `${list.name} shows ${sorted ? "aisles" : "A to Z"} now`,
+          detail: "For everyone",
+        },
+      );
+    },
     sortAisles: (order) => {
       const list = queryClient.getQueryData(listQuery(listId).queryKey);
       if (!list) return;

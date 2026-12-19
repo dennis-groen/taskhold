@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
+import offlineChangeKeys from "./offline-change-keys.json" with { type: "json" };
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -385,9 +386,9 @@ describe("repository invariants", () => {
         added: keys.filter((key) => !OFFLINE_CHANGE_KEYS.keys.includes(key)),
         gone: bumped ? [] : OFFLINE_CHANGE_KEYS.keys.filter((key) => !keys.includes(key)),
       },
-      "added: list them in OFFLINE_CHANGE_KEYS. gone: changes waiting on phones under these keys " +
+      "added: list them in test/offline-change-keys.json. gone: changes waiting on phones under these keys " +
         "can't replay, so bump VERSION in apps/web/src/lib/offline-cache.ts, then set " +
-        "OFFLINE_CHANGE_KEYS to the new version and keys",
+        "test/offline-change-keys.json to the new version and keys",
     ).toEqual({ added: [], gone: [] });
   });
 
@@ -513,62 +514,6 @@ function frontendStateEntryProblems(
   return problems;
 }
 
-// Every defineChange key under the offline cache's VERSION. A queued change is saved by its key,
-// so a key may only go away with a VERSION bump (see CODING_STANDARDS.md).
-const OFFLINE_CHANGE_KEYS = {
-  version: "2",
-  keys: [
-    "away/cancel",
-    "away/change",
-    "away/come-home-alone",
-    "away/end",
-    "away/rejoin",
-    "away/set",
-    "chores/add",
-    "chores/clear-done",
-    "chores/complete",
-    "chores/due-date",
-    "chores/edit",
-    "chores/put-off",
-    "chores/remove",
-    "chores/skip",
-    "chores/undo",
-    "house-info/add",
-    "house-info/edit",
-    "house-info/leave-as-is",
-    "house-info/remove",
-    "house-info/restore",
-    "meals/clear",
-    "meals/edit",
-    "meals/forget",
-    "meals/move",
-    "meals/move-back",
-    "meals/plan",
-    "meals/remember",
-    "meals/restore-day",
-    "meals/set-cook",
-    "shopping/add",
-    "shopping/aisle",
-    "shopping/aisle-order",
-    "shopping/clear-checked",
-    "shopping/create-list",
-    "shopping/delete-list",
-    "shopping/edit",
-    "shopping/forget-history",
-    "shopping/move-to-aisle",
-    "shopping/photo",
-    "shopping/remove",
-    "shopping/remove-photo",
-    "shopping/rename-list",
-    "shopping/restore",
-    "shopping/sort-aisles",
-    "shopping/toggle",
-    "todos/add",
-    "todos/clear-done",
-    "todos/edit",
-    "todos/move-to-chores",
-    "todos/remove",
-    "todos/restore",
-    "todos/update",
-  ],
-};
+// Every defineChange key under the offline cache's VERSION, in offline-change-keys.json. A queued
+// change is saved by its key, so a key may only go away with a VERSION bump (CODING_STANDARDS.md).
+const OFFLINE_CHANGE_KEYS: { version: string; keys: string[] } = offlineChangeKeys;

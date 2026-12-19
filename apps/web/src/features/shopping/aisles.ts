@@ -1,11 +1,14 @@
 // Which aisle an item goes in, and the order a list's aisles come in. An item's name decides its
 // aisle (categories.ts) unless the household moved it, which holds for that name on every list. A
-// list keeps the usual supermarket order unless someone sorted it to match their shop.
+// list keeps the usual supermarket order unless someone sorted it to match their shop. A plain list
+// doesn't sort into aisles at all (plain-lists.ts).
 import type { QueryClient } from "@tanstack/react-query";
 import { isAisle } from "@taskhold/api/shopping-aisles";
 
 import { CATEGORIES, categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
+import { sortsIntoAisles } from "./plain-lists.ts";
+import type { ShoppingList } from "./shopping.api.ts";
 import { aislesQuery } from "./shopping.queries.ts";
 
 export type Aisles = {
@@ -13,10 +16,12 @@ export type Aisles = {
   of: (name: string) => Category;
   /** Every aisle, in the order the list walks them */
   order: readonly Category[];
+  /** False on a plain list: one card, A to Z, and nothing around it names an aisle */
+  sorted: boolean;
 };
 
 /** By the item's name alone, in the usual order: before anything has loaded, and in tests */
-export const USUAL_AISLES: Aisles = { of: categorize, order: CATEGORIES };
+export const USUAL_AISLES: Aisles = { of: categorize, order: CATEGORIES, sorted: true };
 
 /** The household's moved items and a list's own order, put together */
 export function aislesFor(
@@ -31,15 +36,50 @@ export function aislesFor(
   return {
     of: moved.size === 0 ? categorize : (name) => moved.get(itemKey(name)) ?? categorize(name),
     order: walkingOrder(order),
+    sorted: true,
   };
 }
 
-/** aislesFor with the household's moved items as the device has them, for code outside React */
+/** A list's aisles: the household's moved items, the list's own order, and whether it sorts at all */
+export function listAisles(
+  moved: MovedItems,
+  list: Pick<ShoppingList, "items" | "aisleOrder" | "sortByAisle" | "trip"> | undefined,
+): Aisles {
+  const aisles = aislesFor(moved.choices, list?.aisleOrder);
+  if (!list) return aisles;
+  return { ...aisles, sorted: sortsIntoAisles(list, aisles.of, { hold: settled(moved) }) };
+}
+
+/** The household's moved items as the device has them, and how fetching them stands */
+export type MovedItems = {
+  choices: readonly { name: string; aisle: string }[] | undefined;
+  status: "pending" | "error" | "success";
+  fetchStatus: "fetching" | "paused" | "idle";
+};
+
+/**
+ * Whether the moved items are as known as they'll get: here, failed, or waiting for a connection.
+ * A trip's shape is held from then, so a guess made a moment before they load isn't kept, and one
+ * made offline without them still is.
+ */
+function settled({ choices, status, fetchStatus }: MovedItems): boolean {
+  return choices !== undefined || status === "error" || fetchStatus === "paused";
+}
+
+/** listAisles with the household's moved items as the device has them, for code outside React */
 export function cachedAisles(
   queryClient: QueryClient,
-  order: readonly Category[] | null | undefined,
+  list: Pick<ShoppingList, "items" | "aisleOrder" | "sortByAisle" | "trip"> | undefined,
 ): Aisles {
-  return aislesFor(queryClient.getQueryData(aislesQuery().queryKey), order);
+  const state = queryClient.getQueryState(aislesQuery().queryKey);
+  return listAisles(
+    {
+      choices: state?.data,
+      status: state?.status ?? "pending",
+      fetchStatus: state?.fetchStatus ?? "idle",
+    },
+    list,
+  );
 }
 
 /**

@@ -28,6 +28,9 @@ export const shoppingList = pgTable(
     // The aisles in the order this shop has them (shopping-aisles.ts), set by the household. Null
     // keeps the usual order; aisles missing from it, or added since, go where the usual order has them.
     aisleOrder: text("aisle_order").array(),
+    // Whether the list sorts its items into aisles, set by the household when the app's guess from
+    // its items is wrong. Null leaves it to the items (plain-lists.ts in the web app).
+    sortByAisle: boolean("sort_by_aisle"),
     createdAt: instant("created_at").default(now).notNull(),
     updatedAt: instant("updated_at")
       .default(now)

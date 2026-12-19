@@ -50,14 +50,24 @@ export async function findList(
   executor: Executor = db,
 ): Promise<ListRecord | null> {
   const rows = await executor
-    .select({ id: shoppingList.id, name: shoppingList.name, aisleOrder: shoppingList.aisleOrder })
+    .select({
+      id: shoppingList.id,
+      name: shoppingList.name,
+      aisleOrder: shoppingList.aisleOrder,
+      sortByAisle: shoppingList.sortByAisle,
+    })
     .from(shoppingList)
     .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
     .limit(1);
   return rows[0] ?? null;
 }
 
-export type ListRecord = { id: string; name: string; aisleOrder: string[] | null };
+export type ListRecord = {
+  id: string;
+  name: string;
+  aisleOrder: string[] | null;
+  sortByAisle: boolean | null;
+};
 
 /** Returns false when a list with that id already exists, e.g. a retried request */
 export async function insertList(
@@ -86,15 +96,15 @@ export async function renameList(
   return rows.length > 0;
 }
 
-/** Returns false when the household has no list with that id */
-export async function setAisleOrder(
+/** Sets how the list's aisles show (see shopping.table.ts). False when the household has no such list. */
+export async function setListAisles(
   ref: { householdId: string; listId: string },
-  aisleOrder: string[] | null,
+  aisles: { aisleOrder: string[] | null } | { sortByAisle: boolean | null },
   executor: Executor = db,
 ): Promise<boolean> {
   const rows = await executor
     .update(shoppingList)
-    .set({ aisleOrder })
+    .set(aisles)
     .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
     .returning({ id: shoppingList.id });
   return rows.length > 0;

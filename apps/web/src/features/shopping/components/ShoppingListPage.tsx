@@ -23,8 +23,8 @@ import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useCategoryFolds } from "../category-folds.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
-  useAisles,
   useBuyAgainHistoryCount,
+  useListAisles,
   usePendingToggleIds,
   useShoppingList,
 } from "../shopping.hooks.ts";
@@ -58,10 +58,8 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const { listId } = routeApi.useParams();
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
-  const { list, gone, toggle, edit, remove, clearChecked, sortAisles, ...photo } = useShoppingList(
-    listId,
-    user,
-  );
+  const { list, gone, toggle, edit, remove, clearChecked, sortAisles, switchAisles, ...photo } =
+    useShoppingList(listId, user);
   // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
   // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
   const { settling, quiet, touched } = useSettlingItems();
@@ -81,8 +79,8 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const launchpad = useLaunchpad(listId, list.items.length, finished);
   const showLaunchpad = !finished && historyCount > 0 && launchpad.open;
 
-  // The household's moved items, in this list's own aisle order
-  const aisles = useAisles(list.aisleOrder);
+  // The household's moved items, in this list's own aisle order, unless it's a plain list
+  const aisles = useListAisles(list);
   const aisleSections = byCategory(list.items, aisles);
   const sections = (aisleSections ?? [{ category: null, items: list.items }]).map(
     ({ category, items }) => {
@@ -133,7 +131,11 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
             leaveList={async () => {
               await navigate({ to: "/lists" });
             }}
-            onSortAisles={() => setSheet("aisles")}
+            aisles={{
+              sorted: aisles.sorted,
+              onSwitch: switchAisles,
+              onSort: () => setSheet("aisles"),
+            }}
           />
         }
         meta={
@@ -171,7 +173,8 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
 
       {list.items.length > 0 ? (
         <div
-          key={listId}
+          // Fades in again when the list switches between aisles and A to Z
+          key={`${listId}-${aisles.sorted}`}
           className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
         >
           {sections.map(({ category, items, left: sectionLeft }) => {
@@ -236,6 +239,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
       <EditItemSheet
         item={editing}
         listName={list.name}
+        sortsIntoAisles={aisles.sorted}
         viewerId={user.id}
         onSave={(input) => editing && edit(editing, input)}
         onRemove={() => editing && remove(editing.id)}

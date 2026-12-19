@@ -78,7 +78,7 @@ export function createList(userId: string, input: CreateListInput): Promise<Shop
       return loadList(row, tx);
     }
     scope.changed();
-    return { id: row.id, name: row.name, items: [], trip: null, aisleOrder: null };
+    return { ...row, items: [], trip: null, aisleOrder: null };
   });
 }
 
@@ -99,16 +99,19 @@ export async function renameList(userId: string, listId: string, name: string): 
   });
 }
 
-/** Puts the list's aisles in the order its shop has them; null goes back to the usual order */
-export async function setAisleOrder(
+/**
+ * Puts the list's aisles in the order its shop has them (null: the usual order), or sorts it into
+ * aisles or not (null: its items decide, in the app)
+ */
+export async function setListAisles(
   userId: string,
   listId: string,
-  order: Aisle[] | null,
+  aisles: { aisleOrder: Aisle[] | null } | { sortByAisle: boolean | null },
 ): Promise<void> {
   annotate("shopping", { list_id: listId });
   await writeShopping(userId, async (scope) => {
     const ref = { householdId: scope.householdId, listId };
-    if (!(await shoppingRepo.setAisleOrder(ref, order, scope.tx))) throw listNotFound();
+    if (!(await shoppingRepo.setListAisles(ref, aisles, scope.tx))) throw listNotFound();
     scope.changed();
   });
 }
@@ -565,7 +568,7 @@ async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Pro
   annotate("shopping", { item_count: items.length });
   // An aisle renamed since the order was saved drops out, and the app puts it back in its usual place
   const aisleOrder = list.aisleOrder?.filter(isAisle) ?? null;
-  return { id: list.id, name: list.name, items: items.map(toItem), trip, aisleOrder };
+  return { ...list, items: items.map(toItem), trip, aisleOrder };
 }
 
 const toItem = shoppingRepo.asShownItem;

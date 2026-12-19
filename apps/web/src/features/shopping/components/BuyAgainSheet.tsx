@@ -217,6 +217,7 @@ function BuyAgainSheetContent({
       name={view.addTyped.name}
       quantity={view.addTyped.quantity}
       existing={view.addTyped.existing}
+      aisle={view.addTyped.aisle}
       listName={listName}
       enterTarget={view.addTyped.enterTarget}
       onAdd={sheet.addTyped}

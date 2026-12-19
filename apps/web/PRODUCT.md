@@ -20,7 +20,7 @@ One calm, shared home base: lists sort themselves by supermarket aisle, chores r
 
 ## Operating Context
 
-- Shopping: lists with items sorted into supermarket categories, ticked into a cart, cleared with "Done shopping". Quick add from the bottom dock (inline item/list input in Shopping, add sheet on Chores and Personal), plus Buy again chips and a restock sheet.
+- Shopping: lists with items sorted into supermarket categories (or A to Z on a plain list: DIY, presents), ticked into a cart, cleared with "Done shopping". Quick add from the bottom dock (inline item/list input in Shopping, add sheet on Chores and Personal), plus Buy again chips and a restock sheet.
 - Chores: due dates, repeats, assignees, filters (All / Mine / Anyone), reminders via Web Push.
 - Personal: private to-dos only the person sees.
 - Household: members, invite code / link, House info (Wi-Fi with a QR code for guests, door and alarm codes, contacts, how-tos), account, reminders, appearance (light / dark / auto), left-handed layout.

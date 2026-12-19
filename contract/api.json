@@ -1821,6 +1821,35 @@
           "photoId"
         ]
       }
+    },
+    "PUT /api/shopping/lists/:listId/sort-by-aisle": {
+      "param": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "listId"
+        ]
+      },
+      "json": {
+        "type": "object",
+        "properties": {
+          "sortByAisle": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sortByAisle"
+        ]
+      }
     }
   },
   "responses": {
@@ -3507,6 +3536,12 @@
               "type": "null"
             }
           ]
+        },
+        "sortByAisle": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -3514,7 +3549,8 @@
         "name",
         "items",
         "trip",
-        "aisleOrder"
+        "aisleOrder",
+        "sortByAisle"
       ],
       "additionalProperties": false
     },

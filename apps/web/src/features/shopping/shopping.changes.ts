@@ -17,6 +17,7 @@ import {
   renameList,
   setAisle,
   setAisleOrder,
+  setSortByAisle,
   updateItem,
   uploadItemPhoto,
   type AisleChoice,
@@ -47,6 +48,8 @@ type RestoreItems = { listId: string; items: ShoppingItem[] };
 export type PlaceAisle = { name: string; label: string; aisle: Category | null };
 /** Null goes back to the usual order */
 export type SortAisles = { listId: string; order: Category[] | null };
+/** Whether the list sorts into aisles; null leaves it to its items */
+export type SortByAisle = { listId: string; sortByAisle: boolean | null };
 
 /** The household's lists, where making and deleting one shows */
 const theLists = () => listsQuery().queryKey;
@@ -173,6 +176,20 @@ const orderChange = {
 };
 const orderAisles = defineChange("shopping", "aisle-order", orderChange);
 
+// Whether a list sorts into aisles or is a plain list, for everyone
+const SHOWS: Record<string, string> = { true: ": aisles", false: ": A to Z" };
+const byAisleChange = {
+  idempotent: true,
+  ordered: true,
+  send: ({ listId, sortByAisle }: SortByAisle) => setSortByAisle(listId, sortByAisle),
+  target: onList,
+  // Null: the list goes back to its items, which the waiting list needn't spell out
+  describe: ({ sortByAisle }: SortByAisle, list: ShoppingList | undefined) =>
+    `Changed how ${list?.name ?? "a list"} shows${SHOWS[String(sortByAisle)] ?? ""}`,
+  apply: (list: ShoppingList, { sortByAisle }: SortByAisle) => ({ ...list, sortByAisle }),
+};
+const sortByAisle = defineChange("shopping", "sort-by-aisle", byAisleChange);
+
 export const shoppingChanges = {
   // The id comes from the app, so the API ignores a second copy. Ordered, so the list is there
   // before the items added to it straight after.
@@ -190,7 +207,14 @@ export const shoppingChanges = {
     also: (update) => [
       update(
         ({ id }) => listQuery(id).queryKey,
-        (_current, { id, name }) => ({ id, name, items: [], trip: null, aisleOrder: null }),
+        (_current, { id, name }) => ({
+          id,
+          name,
+          items: [],
+          trip: null,
+          aisleOrder: null,
+          sortByAisle: null,
+        }),
       ),
     ],
   }),
@@ -348,6 +372,16 @@ export const shoppingChanges = {
     },
   }),
 
+  // With Undo, which puts back what the list had: a choice, or none. A list cached by an older app
+  // has no field, which reads as none.
+  switchAisles: defineChange("shopping", "switch-aisles", {
+    ...byAisleChange,
+    undo: {
+      by: sortByAisle,
+      vars: ({ listId }, before) => ({ listId, sortByAisle: before?.sortByAisle ?? null }),
+    },
+  }),
+
   // The photo was put in photo-store.ts as it was taken; this uploads it from there, once there's
   // a connection. Sending it twice stores one photo, so it's kept while it's on its way.
   addPhoto: defineChange("shopping", "photo", {
@@ -377,5 +411,6 @@ export const shoppingChanges = {
 
   placeAisle,
   orderAisles,
+  sortByAisle,
   restore,
 };

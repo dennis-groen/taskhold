@@ -97,6 +97,9 @@ export const aisleOrderBody = z.object({
     .nullable(),
 });
 
+/** Whether the list sorts into aisles; null leaves it to its items */
+export const sortByAisleBody = z.object({ sortByAisle: z.boolean().nullable() });
+
 export type CreateListInput = z.output<typeof createListBody>;
 export type AddItemInput = z.output<typeof addItemBody>;
 export type UpdateItemInput = z.output<typeof updateItemBody>;
@@ -131,6 +134,11 @@ export const shoppingListSchema = listColumns.pick({ id: true, name: true }).ext
   trip: shoppingTripSchema.nullable(),
   /** The aisles in this shop's order; null for the usual order. Older apps ignore it. */
   aisleOrder: z.array(aisleSchema).nullable(),
+  /**
+   * True or false when the household chose whether the list sorts into aisles; null to decide by
+   * its items. Older apps ignore it and sort by the items' names, as before.
+   */
+  sortByAisle: z.boolean().nullable(),
 });
 
 /** An item the household keeps in another aisle than its name suggests */

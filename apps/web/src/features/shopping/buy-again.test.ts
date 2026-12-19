@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { USUAL_AISLES } from "./aisles.ts";
+
 import {
   browseBuyAgain,
   buyAgainFor,
@@ -192,6 +194,27 @@ describe("buy again", () => {
 });
 
 describe("browseBuyAgain", () => {
+  it("puts a plain list's past buys in one card without an aisle, Running low still apart", () => {
+    const items = [
+      bought("Wall plugs", 6, 10, 12, { listIds: ["hardware"] }), // due -> Running low
+      bought("Screws", 2, 30, 3, { listIds: ["hardware"] }),
+      bought("Light bulbs", 3, 20, 4, { listIds: ["hardware"] }),
+    ];
+    const plain = { ...USUAL_AISLES, sorted: false };
+
+    const catalog = browseBuyAgain(items, { now, listId: "hardware", aisles: plain });
+    expect(catalog.runningLow.map((item) => item.name)).toEqual(["Wall plugs"]);
+    expect(catalog.sections).toEqual([
+      {
+        category: null,
+        items: [
+          expect.objectContaining({ name: "Light bulbs" }),
+          expect.objectContaining({ name: "Screws" }),
+        ],
+      },
+    ]);
+  });
+
   it("splits due items into Running low and groups the rest by supermarket aisle", () => {
     const items = [
       bought("Milk", 10, 4, 5, { quantity: "2", listIds: ["groceries"] }), // due -> Running low
@@ -379,6 +402,7 @@ describe("what's running low and not on the list yet", () => {
       items: [onList("Milk", false), onList("Butter", true)],
       trip: null,
       aisleOrder: null,
+      sortByAisle: null,
     };
 
     const read = buyAgainFor(items, list, "groceries", now);

@@ -42,7 +42,7 @@ describe("loading lists before they're opened", () => {
     // Restored from the device, saved an hour before this run
     queryClient.setQueryData(
       listQuery("list-1").queryKey,
-      { id: "list-1", name: "List 1", items: [], trip: null, aisleOrder: null },
+      { id: "list-1", name: "List 1", items: [], trip: null, aisleOrder: null, sortByAisle: null },
       {
         updatedAt: 1_000,
       },

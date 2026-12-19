@@ -57,6 +57,7 @@ const list: ShoppingList = {
   items: [milk, bread],
   trip: null,
   aisleOrder: null,
+  sortByAisle: null,
 };
 
 function appClient() {
@@ -203,6 +204,7 @@ describe("shopping changes", () => {
       items: [],
       trip: null,
       aisleOrder: null,
+      sortByAisle: null,
     });
 
     await expect(made).rejects.toThrow();

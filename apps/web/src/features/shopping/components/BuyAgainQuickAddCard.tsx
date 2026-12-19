@@ -1,8 +1,8 @@
 import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
+import type { Category } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
-import { useAisles } from "../shopping.hooks.ts";
 import { EnterKeyHint } from "./BuyAgainCatalogRow.tsx";
 
 /**
@@ -13,6 +13,7 @@ export function BuyAgainQuickAddCard({
   name,
   quantity,
   existing,
+  aisle,
   listName,
   enterTarget,
   onAdd,
@@ -20,13 +21,14 @@ export function BuyAgainQuickAddCard({
   name: string;
   quantity: string | null;
   existing: ShoppingItem | undefined;
+  /** The aisle it would go in; null on a plain list */
+  aisle: Category | null;
   listName: string;
   /** Enter in the filter would do this */
   enterTarget: boolean;
   onAdd: () => void;
 }) {
-  const aisles = useAisles();
-  const { title, sub } = quickAddWords(name, quantity, existing, listName, aisles.of);
+  const { title, sub } = quickAddWords(name, quantity, existing, listName, aisle);
   return (
     <div
       className={cn(
@@ -53,7 +55,7 @@ export function BuyAgainQuickAddCard({
           <span className="line-clamp-2 block text-[1.0625rem] font-medium break-words text-foreground">
             {title}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+          {sub && <span className="block truncate text-xs text-muted-foreground">{sub}</span>}
         </span>
         {enterTarget && <EnterKeyHint />}
       </button>
@@ -67,13 +69,11 @@ function quickAddWords(
   quantity: string | null,
   existing: ShoppingItem | undefined,
   listName: string,
-  aisleOf: (name: string) => string,
-): { title: string; sub: string } {
+  aisle: string | null,
+): { title: string; sub: string | null } {
   if (!existing) {
-    return {
-      title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`,
-      sub: aisleOf(name),
-    };
+    // A plain list names no aisle, and the title says it all
+    return { title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`, sub: aisle };
   }
   if (existing.checked) {
     return { title: `Untick "${existing.name}"`, sub: "Ticked · tap to get again" };
