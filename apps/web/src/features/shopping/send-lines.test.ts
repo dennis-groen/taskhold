@@ -51,7 +51,14 @@ function item(fields: Partial<ShoppingItem> & Pick<ShoppingItem, "id" | "name">)
 function setup(items: ShoppingItem[]) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
-  const list: ShoppingList = { id: "list", name: "Groceries", items, trip: null, aisleOrder: null };
+  const list: ShoppingList = {
+    id: "list",
+    name: "Groceries",
+    items,
+    trip: null,
+    aisleOrder: null,
+    sortByAisle: null,
+  };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   return queryClient;
 }

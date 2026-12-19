@@ -34,6 +34,7 @@ const listWith = (id: string, ...items: ShoppingItem[]): ShoppingList => ({
   items,
   trip: null,
   aisleOrder: null,
+  sortByAisle: null,
 });
 
 const photo = (text: string) => new Blob([text], { type: "image/webp" });

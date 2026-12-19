@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { groupItems, namesOf } from "./shopping-items.ts";
+import { USUAL_AISLES } from "./aisles.ts";
+import { byCategory, groupItems, namesOf } from "./shopping-items.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 
 function item(id: string, createdAt: string, checkedAt: string | null = null): ShoppingItem {
@@ -52,5 +53,25 @@ describe("namesOf", () => {
     expect(namesOf(["Bananas", "Lemons", "Oat milk", "Eggs", "Rice"])).toBe(
       "Bananas, Lemons, Oat milk and 2 more",
     );
+  });
+});
+
+function named(...names: string[]): ShoppingItem[] {
+  return names.map((name) => ({ ...item(name, "2026-11-01T12:00:00Z"), name }));
+}
+
+describe("aisle cards", () => {
+  it("sort a list with aisles into them, in walking order", () => {
+    const sections = byCategory(named("Milk", "Apples", "Outlet cover"));
+    expect(sections?.map((section) => section.category)).toEqual([
+      "Produce",
+      "Dairy & Eggs",
+      "Other",
+    ]);
+  });
+
+  it("aren't there on a plain list, which shows one card", () => {
+    expect(byCategory(named("Milk", "Apples"), { ...USUAL_AISLES, sorted: false })).toBeNull();
+    expect(byCategory([])).toBeNull();
   });
 });

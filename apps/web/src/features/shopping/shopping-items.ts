@@ -39,16 +39,16 @@ export function groupItems(items: ShoppingItem[], settling: ReadonlySet<string> 
 }
 
 /**
- * Items under their aisle, in the list's walking order, leaving out empty ones. Null when nothing
- * is recognised (a list for the hardware store, say), so the list shows no headings at all.
+ * Items under their aisle, in the list's walking order, leaving out empty ones. Null for a plain
+ * list (plain-lists.ts), and for an empty one, so the list shows no headings at all.
  */
 export function byCategory(
   items: ShoppingItem[],
   aisles: Aisles = USUAL_AISLES,
 ): { category: Category; items: ShoppingItem[] }[] | null {
+  if (!aisles.sorted) return null;
   const sections = inAisles(items, (item) => item.name, aisles);
-  const onlyOther = sections.length === 1 && sections[0]?.category === "Other";
-  return sections.length === 0 || onlyOther ? null : sections;
+  return sections.length === 0 ? null : sections;
 }
 
 /** "Bananas, Lemons, Oat milk and 2 more" */

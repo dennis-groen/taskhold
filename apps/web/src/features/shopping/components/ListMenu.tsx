@@ -2,7 +2,13 @@ import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
-import { ArrowsDownUpIcon, PencilSimpleIcon, TrashIcon } from "@/components/icons.ts";
+import {
+  ArrowsDownUpIcon,
+  BasketIcon,
+  ListChecksIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from "@/components/icons.ts";
 import { SHEET_BODY, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { Button } from "@/components/ui/button";
@@ -19,20 +25,24 @@ type ListInfo = { id: string; name: string; itemCount: number };
 
 /**
  * A list's ⋯ menu: Rename list opens a sheet, Delete list… asks first. On a list row in the
- * overview, and on the open list's bar, where Sort aisles is offered too.
+ * overview, and on the open list's bar, where it can also turn aisles off or on, and Sort aisles
+ * is offered while the list has them.
  */
 export function ListMenu({
   list,
   onSlab = false,
   leaveList,
   onSortAisles,
+  aisles,
   className,
 }: {
   list: ListInfo;
   onSlab?: boolean;
   className?: string;
-  /** Opens the list's aisle order; left out where the list isn't open */
+  /** Opens the list's aisle order, while it has aisles; left out where the list isn't open */
   onSortAisles?: () => void;
+  /** Whether the open list sorts into aisles, and switching that; left out where it isn't open */
+  aisles?: { sorted: boolean; onSwitch: () => void };
   /**
    * On the list's own page: takes the person off it before it goes, so the page doesn't look for
    * what's gone. They're told it went, since they no longer see it go.
@@ -58,7 +68,7 @@ export function ListMenu({
             icon: PencilSimpleIcon,
             onSelect: () => setRenaming(true),
           },
-          ...(onSortAisles
+          ...(onSortAisles && aisles?.sorted !== false
             ? [
                 {
                   group: "edit" as const,
@@ -66,6 +76,16 @@ export function ListMenu({
                   icon: ArrowsDownUpIcon,
                   opensDialog: true,
                   onSelect: onSortAisles,
+                },
+              ]
+            : []),
+          ...(aisles
+            ? [
+                {
+                  group: "edit" as const,
+                  label: aisles.sorted ? "Don't sort into aisles" : "Sort into aisles",
+                  icon: aisles.sorted ? ListChecksIcon : BasketIcon,
+                  onSelect: aisles.onSwitch,
                 },
               ]
             : []),

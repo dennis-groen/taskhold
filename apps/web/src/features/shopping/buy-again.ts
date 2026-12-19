@@ -328,8 +328,8 @@ export type BuyAgainCatalogItem = {
 export type BuyAgainCatalog = {
   /** Regulars running low and basket-paired items for this list (empty while filtering by search) */
   runningLow: BuyAgainCatalogItem[];
-  /** Remaining past buys grouped by supermarket aisle in walking order */
-  sections: { category: Category; items: BuyAgainCatalogItem[] }[];
+  /** Remaining past buys by aisle, in walking order; a plain list's in one, with none */
+  sections: { category: Category | null; items: BuyAgainCatalogItem[] }[];
   /** True when the household also has past buys tied exclusively to other lists */
   hasOtherLists: boolean;
   /** Total visible items across Running low and the aisle sections */
@@ -440,23 +440,25 @@ export function browseBuyAgain(
   const runningLowKeys = new Set(runningLowItems.map((entry) => itemKey(entry.name)));
   const remaining = visible.filter(({ key }) => !runningLowKeys.has(key));
 
-  const sections = inAisles(remaining, (candidate) => candidate.entry.name, aisles).map(
-    ({ category, items: bucket }) => {
-      bucket.sort((a, b) => {
-        if (searching && a.fit !== b.fit) return (a.fit ?? 2) - (b.fit ?? 2);
-        if (a.entry.forThisList !== b.entry.forThisList) return a.entry.forThisList ? -1 : 1;
-        return (
-          b.entry.trips - a.entry.trips ||
-          Temporal.Instant.compare(
-            Temporal.Instant.from(b.entry.lastBoughtAt),
-            Temporal.Instant.from(a.entry.lastBoughtAt),
-          ) ||
-          a.entry.name.localeCompare(b.entry.name)
-        );
-      });
-      return { category, items: bucket.map(({ entry }) => entry) };
-    },
-  );
+  const sections = (
+    aisles.sorted
+      ? inAisles(remaining, (candidate) => candidate.entry.name, aisles)
+      : [{ category: null, items: remaining }].filter(({ items }) => items.length > 0)
+  ).map(({ category, items: bucket }) => {
+    bucket.sort((a, b) => {
+      if (searching && a.fit !== b.fit) return (a.fit ?? 2) - (b.fit ?? 2);
+      if (a.entry.forThisList !== b.entry.forThisList) return a.entry.forThisList ? -1 : 1;
+      return (
+        b.entry.trips - a.entry.trips ||
+        Temporal.Instant.compare(
+          Temporal.Instant.from(b.entry.lastBoughtAt),
+          Temporal.Instant.from(a.entry.lastBoughtAt),
+        ) ||
+        a.entry.name.localeCompare(b.entry.name)
+      );
+    });
+    return { category, items: bucket.map(({ entry }) => entry) };
+  });
   // While filtering, the aisle with the best match comes first (then walking order)
   if (searching) {
     const bestFit = (items: BuyAgainCatalogItem[]) => Math.min(...items.map((i) => i.match ?? 2));

@@ -1,0 +1,132 @@
+# Proposal: plain lists, for shopping that isn't groceries
+
+Status: built on this branch. Area: Shopping (`apps/api/src/features/shopping/`, `apps/web/src/features/shopping/`). One new nullable column on `shopping_list`, one new route, one new field on a list, two new offline changes.
+
+## The problem
+
+Lists aren't only for groceries: a DIY list, a pharmacy run, presents, things for the kids' school. Today the shopping area treats every list as a supermarket trip:
+
+- Items are sorted into supermarket aisles (Produce through Personal care, plus Other) by an English word list (`grocery-words.ts`, `categories.ts`).
+- A list where nothing is recognised already shows one card without headings. The awkward case is a list where a few things are recognised. A DIY list with "outlet cover, light bulb, battery, wall plugs" shows a Household card with the bulb and the batteries, and an Other card with the rest. The demo's own Hardware store list looks like that.
+- Around the list, everything talks supermarket: the add field's hint ('Add to Hardware store, e.g. "2 milk"'), the dock's preview ("Adds Screws to Other"), "Sort aisles to match your shop", the Aisle field in the edit sheet, and Buy again's aisle cards.
+
+![Before: the DIY list](plain-lists/before-diy.light.png) ![Before: a mixed list](plain-lists/before-mixed.light.png)
+
+taskhold's goal is to spend as little time in it as possible. So the fix should need no setup and offer no new choice when making a list.
+
+## Goals
+
+- A list that isn't for the supermarket shows as one card, A to Z, with no aisle names anywhere around it.
+- Groceries look exactly as they do today.
+- Nobody has to say what a list is for. The app works it out from the items.
+- When it works it out wrong, one tap in the list's ⋯ menu fixes it, for everyone in the household.
+- A list doesn't change shape while someone is shopping from it.
+
+Non-goals: aisles for other kinds of shop (a DIY store's own sections, a chemist's), choosing a type when making a list, and word lists in other languages. Those are possible follow-ups; the last two are noted under "Later".
+
+## The design
+
+### Words
+
+A **plain list** is a shopping list shown as one card, A to Z, without aisles. **Aisle** is the user's word for a supermarket section an item goes in (Produce, Bakery, … Other). Both go in GLOSSARY.md.
+
+### The guess
+
+A list sorts into aisles when **at least 2 of its items are food, and there are at least as many food items as items the app doesn't recognise**. Otherwise it's a plain list.
+
+- **Food** is an item whose aisle (from its name, or where the household moved it) is Produce, Bakery, Meat & Fish, Dairy & Eggs, Pantry, Frozen, Snacks & Sweets or Drinks.
+- **Not recognised** is an item in Other.
+- **Household and Personal care count for neither side.** Light bulbs, batteries, bin bags, plasters and sunscreen are sold at the supermarket, the DIY shop and the chemist alike, so they say nothing about which shop the list is for. Counting them as groceries is exactly what puts the DIY list into aisles today; counting them against would turn "milk, bread, bin bags, washing-up liquid" into a plain list.
+- **At least as many, not more than:** the status quo is aisles, so a tie keeps it. A list half groceries, half things the word list doesn't know looks as it does today.
+- **At least 2 food items:** with one grocery item, an aisle card is a heading over one row, and a plain list reads the same.
+
+How common lists come out:
+
+| List                                                                    | Food | Other | Shows  |
+| ----------------------------------------------------------------------- | ---- | ----- | ------ |
+| Demo Groceries (17 items, toilet paper among them)                      | 16   | 0     | aisles |
+| Saturday BBQ                                                            | 8    | 0     | aisles |
+| milk, bread, bin bags, washing-up liquid                                | 2    | 0     | aisles |
+| DIY: outlet cover, light bulb, battery, wall plugs                      | 0    | 2     | plain  |
+| Demo Hardware store: light bulbs, picture hooks, bin bags               | 0    | 1     | plain  |
+| Demo Drugstore: sunscreen, plasters, deodorant                          | 0    | 0     | plain  |
+| Presents: Lego set, scarf, book voucher                                 | 0    | 3     | plain  |
+| Mixed: milk, bread, light bulb, outlet cover, wall plugs, birthday card | 2    | 3     | plain  |
+| milk, bread, Weetabix, Hobnobs (brands the word list doesn't know)      | 2    | 2     | aisles |
+
+An empty list is plain; it has nothing to sort.
+
+### Flipping
+
+The guess **counts every item on the list, waiting and ticked**. Ticking and unticking never change what's on a list, only whether it's in the basket, so a list can't change shape in the shop as things go in the basket. Only adding, renaming, removing and clearing ticked items can change it, and each of those crosses the line at most once: the list changes shape at the moment someone changes what's on it, while they're looking at it.
+
+I considered hysteresis (sort at more than half, stop sorting below a third). It needs to remember what the list was showing. Kept per device, two housemates would see the same list differently; kept on the server, the app would write every time someone adds an item. Counting every item gives the stability that matters (in the shop) without either. A list that keeps sitting on the line is what the override is for.
+
+A new grocery list starts plain and becomes aisles at its second food item. That's the moment its first heading would appear today anyway (today, one item already gets a heading).
+
+### The override
+
+The list's ⋯ menu gets one item, next to Rename list and Sort aisles:
+
+- **Don't sort into aisles** on a list showing aisles;
+- **Sort into aisles** on a plain list.
+
+It's stored per list, like `shopping_list.aisle_order`: `shopping_list.sort_by_aisle`, a nullable boolean. **Null means "decide by the items".** Choosing what the items already say stores null, so a list someone set and set back follows its items again. The choice holds for everyone in the household, and arrives on their phones through live updates on the `shopping` topic.
+
+It's a change (`defineChange`), so it works offline, and its toast offers Undo, which puts back what was stored before (null included):
+
+- "Hardware store sorts into aisles" · "For everyone" · Undo
+- "Groceries is A to Z now" · "No aisles, for everyone" · Undo
+
+Sorting a plain list into aisles also brings back Sort aisles and the Aisle field, which is how someone teaches the app their brand names: put Weetabix in Pantry once and it's food on every list.
+
+### On a plain list
+
+Everything that talks supermarket follows the list:
+
+- **The list:** one card without a heading, items A to Z, ticked ones at the bottom (today's headerless card).
+- **The add field's hint:** the list's own words. 'Add to Hardware store, e.g. "4 light bulbs"' takes the newest item that has an amount, written the way quick add reads it. With none, just "Add to Hardware store". On a list with aisles it stays 'e.g. "2 milk"'.
+- **The dock's preview** while typing says "Adds Screws · 10", without "to Other".
+- **Sort aisles** leaves the ⋯ menu, and the link under the cards goes.
+- **The edit sheet** has no Aisle field.
+- **Buy again's sheet** on that list shows past buys in one card, "Bought before", instead of aisle cards. Running low stays as it is. Its "add what I typed" card says "New item" under the name rather than an aisle.
+- **Send to list** from Meals says nothing about aisles; nothing changes there.
+
+### Older apps
+
+Installed apps keep running the previous build for a while (CODING_STANDARDS.md, "Older apps").
+
+- **What they show:** they ignore `sortByAisle` and sort by name as before, so a list set to "Don't sort into aisles" still shows aisle cards there, and a DIY list still shows its Household card. That's how every list looks today, so it's true, just not the new behaviour. It ends when the app switches to the new version.
+- **What they send:** they never send `sortByAisle`. Renaming a list and sorting its aisles go through their own routes (`PATCH /lists/:id`, `PUT /lists/:id/aisle-order`), which don't touch the column, so an older app can't undo a housemate's choice. An API test sends both older requests and checks the choice stays.
+- **A cached list from the older build** has no `sortByAisle`; the app reads a missing one as null.
+
+### API
+
+```diff
+ GET /api/shopping/lists/:listId
++  list.sortByAisle: boolean | null      # null: decided by its items. Older apps ignore it.
++PUT /api/shopping/lists/:listId/sort-by-aisle  { sortByAisle: boolean | null }  → 204
+```
+
+The route answers 404 `LIST_NOT_FOUND` for another household's list, like the others. The guess itself runs only in the app: it needs the household's moved items and the word list, both already there, and works offline.
+
+### Web
+
+- `features/shopping/plain-lists.ts`: the guess (`sortsIntoAisles`), and the add field's hint (`addHint`). Pure, with tests.
+- `aisles.ts`: an `Aisles` carries `sorted`; `listAisles(choices, list)` puts the household's moves, the list's order and the guess together. `inAisles` gives one group (no aisle) when it's not sorted, so the list and Buy again follow without knowing why.
+- `shopping.changes.ts`: `shopping/sort-by-aisle` and `shopping/switch-aisles` (with Undo), both ordered.
+- `shopping-commands.ts`: `switchAisles` decides what to store (null when it matches the guess) and what the toast says.
+
+## How it's tested
+
+- `plain-lists.test.ts`: every row of the table above, ties, the 2-item floor, moved items counting, ticked items counting, the override both ways, and the hint.
+- `shopping-commands.test.ts` with a real `QueryClient`: switching stores the opposite of what shows, stores null when it matches the guess, offers Undo, and Undo puts back what was there.
+- `shopping.changes.test.ts`: the change shows at once, a list without the field reads as null.
+- API (`shopping-aisles.test.ts`): set and reset for the household, 404 for another household, a 400 for a body that isn't a boolean, and an older app's rename and aisle sort leaving the choice alone.
+- `pnpm screenshots --scene plain-lists`: Groceries, the DIY list (list, typing, edit sheet, ⋯ menu, sorted by the override), and a mixed list, in light and dark; `--tap-targets` on the scene and `--focus-rings` on the list.
+
+## Later
+
+- Aisles for other shops: a DIY shop's sections (paint, electrical, fixings) would need their own word lists, and a way to know which shop a list is for.
+- A type chosen when making a list: one more choice at the moment people least want one. The guess plus the override should make it unneeded; worth revisiting if the override turns out to be used a lot.
+- Word lists in other languages: a Dutch household's groceries are all "not recognised", so their lists become plain. That's honest (today they'd show one headerless card anyway), and sorting them comes with the word lists.

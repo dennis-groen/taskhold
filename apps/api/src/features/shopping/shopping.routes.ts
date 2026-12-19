@@ -18,6 +18,7 @@ import {
   listParam,
   photoParam,
   setAisleBody,
+  sortByAisleBody,
   startTripBody,
   updateItemBody,
 } from "./shopping.schema.ts";
@@ -83,7 +84,18 @@ export const shoppingRoutes = protectedRouter()
     validate("json", aisleOrderBody),
     async (c) => {
       const { listId } = c.req.valid("param");
-      await shoppingService.setAisleOrder(c.get("user").id, listId, c.req.valid("json").order);
+      const aisleOrder = c.req.valid("json").order;
+      await shoppingService.setListAisles(c.get("user").id, listId, { aisleOrder });
+      return c.body(null, 204);
+    },
+  )
+  .put(
+    "/lists/:listId/sort-by-aisle",
+    validate("param", listParam),
+    validate("json", sortByAisleBody),
+    async (c) => {
+      const { listId } = c.req.valid("param");
+      await shoppingService.setListAisles(c.get("user").id, listId, c.req.valid("json"));
       return c.body(null, 204);
     },
   )

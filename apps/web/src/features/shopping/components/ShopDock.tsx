@@ -16,15 +16,17 @@ import { Button } from "@/components/ui/button";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
+import type { Category } from "../categories.ts";
 import { parseEntry, type Entry } from "../item-entry.ts";
+import { addHint } from "../plain-lists.ts";
 import type { Clash, ClashChoice } from "../list-entry.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useListEntry } from "../list-entry.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
-  useAisles,
   useBuyAgainFor,
   useBuyAgainHistoryCount,
+  useListAisles,
   useManageLists,
   useNowSinceForeground,
 } from "../shopping.hooks.ts";
@@ -109,7 +111,7 @@ function NewListField() {
 
 /**
  * On a list: adds what's typed to it. While typing, a card says how it'll be read ("Adds Oat milk
- * · 2 to Dairy & Eggs") and the chips narrow to match. Something the list has already isn't added
+ * · 2 to Dairy & Eggs", without the aisle on a plain list) and the chips narrow to match. Something the list has already isn't added
  * twice: a card offers to change its amount, untick it, or add a new row anyway.
  */
 function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }) {
@@ -118,6 +120,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
   const [focused, setFocused] = useState(false);
   const [restockOpen, setRestockOpen] = useState(false);
   const { data: list } = useQuery(listQuery(listId));
+  const aisles = useListAisles(list);
   const listEntry = useListEntry(listId, viewer);
   const historyCount = useBuyAgainHistoryCount();
   // Counted afresh when the app comes back to the foreground, unlike the chips
@@ -182,6 +185,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
         <TypedCard
           clash={listEntry.clash()}
           entry={entry}
+          aisleOf={aisles.sorted ? aisles.of : null}
           viewerId={viewer.id}
           onSettle={listEntry.settle}
         />
@@ -205,7 +209,7 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
           <input
             ref={inputRef}
             aria-label={`Add to ${list.name}`}
-            placeholder={`Add to ${list.name}, e.g. "2 milk"`}
+            placeholder={addHint(list.name, list.items, aisles.sorted)}
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);
@@ -238,12 +242,15 @@ function ItemField({ listId, viewer }: { listId: string; viewer: PersonSummary }
 function TypedCard({
   clash,
   entry,
+  aisleOf,
   viewerId,
   onSettle,
 }: {
   /** The open clash, as it is now */
   clash: Clash | null;
   entry: Entry | null;
+  /** Where a typed item goes; null on a plain list, which names no aisle */
+  aisleOf: ((name: string) => Category) | null;
   viewerId: string;
   onSettle: (clash: Clash, choice: ClashChoice) => void;
 }) {
@@ -262,7 +269,7 @@ function TypedCard({
   if (!entry?.name) return null;
   return (
     <div className="mb-1.5">
-      <Preview entry={entry} />
+      <Preview entry={entry} aisle={aisleOf?.(entry.name) ?? null} />
     </div>
   );
 }
@@ -299,9 +306,8 @@ function keepFocus(event: { preventDefault: () => void }) {
 const CARD =
   "mx-1 rounded-[18px] bg-card px-3.5 py-2.5 text-sm shadow-[0_1px_0_var(--dock-line)] transition-[opacity,translate] duration-200 ease-(--ease-out) starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none";
 
-/** How what's typed will be read: "Adds Oat milk · 2 to Dairy & Eggs" */
-function Preview({ entry }: { entry: Entry }) {
-  const aisles = useAisles();
+/** How what's typed will be read: "Adds Oat milk · 2 to Dairy & Eggs", or "Adds Screws · 10" */
+function Preview({ entry, aisle }: { entry: Entry; aisle: Category | null }) {
   return (
     <p
       aria-live="polite"
@@ -313,7 +319,11 @@ function Preview({ entry }: { entry: Entry }) {
           · <Tag>{entry.quantity}</Tag>
         </>
       )}
-      to <Tag>{aisles.of(entry.name)}</Tag>
+      {aisle && (
+        <>
+          to <Tag>{aisle}</Tag>
+        </>
+      )}
     </p>
   );
 }

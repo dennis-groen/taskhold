@@ -1,0 +1,1 @@
+ALTER TABLE "shopping_list" ADD COLUMN "sort_by_aisle" boolean;

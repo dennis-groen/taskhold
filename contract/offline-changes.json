@@ -861,6 +861,38 @@
     ]
   },
   {
+    "change": "shopping/sort-by-aisle",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "sortByAisle": null
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/sort-by-aisle",
+        "body": {
+          "sortByAisle": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "shopping/switch-aisles",
+    "vars": {
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "sortByAisle": false
+    },
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/sort-by-aisle",
+        "body": {
+          "sortByAisle": false
+        }
+      }
+    ]
+  },
+  {
     "change": "shopping/toggle",
     "vars": {
       "listId": "00000000-0000-4000-8000-000000000001",

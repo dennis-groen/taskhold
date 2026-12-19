@@ -4,6 +4,9 @@
 // - Sentry, which can't send anything offline anyway
 // - pages that need a connection to do anything: signing in, setting up or joining a household, an
 //   invite, the account, notification settings (/join/:code only redirects: it has no page)
+// - What's new: it's opened from the toast after a new version arrives, which needed a
+//   connection, and its button looks for a newer one; the notes themselves stay precached for the
+//   toast
 // - the latin-ext and Vietnamese cuts of Archivo; until one is fetched, offline text that needs it
 //   falls back to the system font for those letters
 // Such a file is still kept once it's been fetched (RUNTIME_CACHING). A chunk that a precached
@@ -26,6 +29,7 @@ const LATER_MODULES = [
   "routes/_household/invite.tsx",
   "routes/_household/household/account.tsx",
   "routes/_household/household/notifications.tsx",
+  "routes/_household/household/whats-new.tsx",
 ];
 
 /** Files other than chunks that aren't precached, as Workbox globs */

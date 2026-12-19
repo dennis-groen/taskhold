@@ -25,13 +25,14 @@ import { ItemPhotoField } from "./ItemPhotoField.tsx";
 
 /**
  * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard), the
- * aisle it goes in (for that name on every list), its photo, or take it off the list. Saving closes
+ * aisle it goes in (for that name on every list; not on a plain list), its photo, or take it off the list. Saving closes
  * the sheet straight away; the change shows on the list at once and is sent like a tick, so it works
  * without signal too. A photo saves as it's taken, without Save.
  */
 export function EditItemSheet({
   item,
   listName,
+  sortsIntoAisles,
   viewerId,
   onSave,
   onRemove,
@@ -42,6 +43,8 @@ export function EditItemSheet({
   item: ShoppingItem | null;
   /** Shown above the item: "Groceries" */
   listName: string;
+  /** False on a plain list, which has no Aisle field */
+  sortsIntoAisles: boolean;
   viewerId: string;
   /** Gets the item's fields as typed in; what changed is worked out from them */
   onSave: (input: ItemInput) => void;
@@ -70,6 +73,7 @@ export function EditItemSheet({
             key={shown.id}
             item={shown}
             listName={listName}
+            sortsIntoAisles={sortsIntoAisles}
             viewerId={viewerId}
             formRef={formRef}
             photo={photo}
@@ -91,6 +95,7 @@ export function EditItemSheet({
 function EditItemForm({
   item,
   listName,
+  sortsIntoAisles,
   viewerId,
   formRef,
   photo,
@@ -99,6 +104,7 @@ function EditItemForm({
 }: {
   item: ShoppingItem;
   listName: string;
+  sortsIntoAisles: boolean;
   viewerId: string;
   formRef: RefObject<HTMLFormElement | null>;
   photo: PhotoActions;
@@ -208,12 +214,14 @@ function EditItemForm({
           </p>
         </div>
 
-        <AislePicker
-          aisle={aisle}
-          usual={categorize(typedName)}
-          note={aisleNote(typedName, picked, aisles.of(typedName))}
-          onPick={setPicked}
-        />
+        {sortsIntoAisles && (
+          <AislePicker
+            aisle={aisle}
+            usual={categorize(typedName)}
+            note={aisleNote(typedName, picked, aisles.of(typedName))}
+            onPick={setPicked}
+          />
+        )}
 
         <ItemPhotoField
           item={item}

@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   clearCheckedItems: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   setAisle: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   setAisleOrder: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  setSortByAisle: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   uploadItemPhoto: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./shopping.api.ts", () => ({
@@ -66,7 +67,14 @@ const bread = {
 function appClient(items = [milk, eggs, bread], trip: ShoppingTrip | null = null) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
-  const list: ShoppingList = { id: "list", name: "Groceries", items, trip, aisleOrder: null };
+  const list: ShoppingList = {
+    id: "list",
+    name: "Groceries",
+    items,
+    trip,
+    aisleOrder: null,
+    sortByAisle: null,
+  };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   queryClient.setQueryData(listsQuery().queryKey, [
     { id: "list", name: "Groceries", itemCount: items.length, openCount: 1 },
@@ -276,6 +284,79 @@ describe("sorting a list's aisles", () => {
 
     expect(api.setAisleOrder).not.toHaveBeenCalled();
     expect(offerUndo).not.toHaveBeenCalled();
+  });
+});
+
+function sortByAisle(queryClient: QueryClient) {
+  return queryClient.getQueryData(listQuery("list").queryKey)?.sortByAisle;
+}
+
+describe("switching a list's aisles off or on", () => {
+  const diy = ["Outlet cover", "Wall plugs", "Light bulbs"].map((name) => ({
+    ...bread,
+    id: name,
+    name,
+  }));
+
+  it("turns a grocery list's aisles off for everyone, with Undo that turns them back on", async () => {
+    const queryClient = appClient();
+    listCommands(queryClient, "list", me).switchAisles();
+
+    expect(sortByAisle(queryClient)).toBe(false);
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Groceries is A to Z now");
+    await vi.waitFor(
+      () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", false),
+      { interval: 1 },
+    );
+
+    vi.mocked(offerUndo).mock.lastCall?.[1]();
+    expect(sortByAisle(queryClient)).toBeNull();
+    await vi.waitFor(() => expect(api.setSortByAisle).toHaveBeenLastCalledWith("list", null), {
+      interval: 1,
+    });
+  });
+
+  it("sorts a plain list into aisles when someone asks for them", async () => {
+    const queryClient = appClient(diy);
+    listCommands(queryClient, "list", me).switchAisles();
+
+    expect(sortByAisle(queryClient)).toBe(true);
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Groceries sorts into aisles");
+    await vi.waitFor(
+      () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", true),
+      { interval: 1 },
+    );
+  });
+
+  it("stores no choice when switching back to what the items say, so the list follows them again", async () => {
+    const queryClient = appClient(diy);
+    queryClient.setQueryData(
+      listQuery("list").queryKey,
+      (list) => list && { ...list, sortByAisle: true },
+    );
+    listCommands(queryClient, "list", me).switchAisles();
+
+    expect(sortByAisle(queryClient)).toBeNull();
+    await vi.waitFor(
+      () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", null),
+      { interval: 1 },
+    );
+    // Undo puts back the choice there was
+    vi.mocked(offerUndo).mock.lastCall?.[1]();
+    expect(sortByAisle(queryClient)).toBe(true);
+  });
+
+  it("reads a list an older app cached, without the field, by its items", async () => {
+    const queryClient = appClient(diy);
+    // What an older build saved: the list without the field
+    const cached = queryClient.getQueryData(listQuery("list").queryKey);
+    if (cached) Reflect.deleteProperty(cached, "sortByAisle");
+    listCommands(queryClient, "list", me).switchAisles();
+
+    await vi.waitFor(
+      () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", true),
+      { interval: 1 },
+    );
   });
 });
 

@@ -127,6 +127,8 @@ const EXAMPLES: Examples = {
     sortAisles: { listId: LIST, order: ["Produce", "Dairy & Eggs"] },
     placeAisle: { name: "milk", label: "Milk", aisle: null },
     orderAisles: { listId: LIST, order: null },
+    switchAisles: { listId: LIST, sortByAisle: false },
+    sortByAisle: { listId: LIST, sortByAisle: null },
     // The photo itself waits in photo-store.ts, where beforeEach puts one
     addPhoto: { listId: LIST, itemId: ITEM, photoId: PHOTO },
     removePhoto: { listId: LIST, itemId: ITEM },

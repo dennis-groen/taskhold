@@ -33,6 +33,7 @@ function appClient(current: ShoppingTrip | null = null) {
     items: [],
     trip: current,
     aisleOrder: null,
+    sortByAisle: null,
   };
   queryClient.setQueryData(listQuery("list").queryKey, list);
   return queryClient;

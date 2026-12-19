@@ -4,6 +4,7 @@ import {
   ArrowCounterClockwiseIcon,
   CaretDownIcon,
   CheckIcon,
+  ClockCounterClockwiseIcon,
   ClockIcon,
 } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
@@ -185,7 +186,7 @@ export function BuyAgainCatalog({
         ))}
 
       {catalog.sections.map(({ category, items }) => (
-        <AisleCard key={category} category={category} count={items.length}>
+        <AisleCard key={category ?? "all"} category={category} count={items.length}>
           {items.map(renderRow)}
         </AisleCard>
       ))}
@@ -378,17 +379,20 @@ function AddAllRunningLow({
   );
 }
 
-/** One supermarket aisle: its icon, name and count pinned at the top, then its rows */
+/**
+ * One supermarket aisle: its icon, name and count pinned at the top, then its rows. On a plain
+ * list, the one card of everything bought before, without an aisle.
+ */
 function AisleCard({
   category,
   count,
   children,
 }: {
-  category: Category;
+  category: Category | null;
   count: number;
   children: ReactNode;
 }) {
-  const CategoryIcon = CATEGORY_ICONS[category];
+  const CategoryIcon = category ? CATEGORY_ICONS[category] : ClockCounterClockwiseIcon;
   return (
     <section className={SHEET_CARD}>
       <StickyCardHead>
@@ -401,7 +405,7 @@ function AisleCard({
               <CategoryIcon weight="bold" className="size-4" />
             </span>
             <span className="truncate text-[0.9375rem] font-[780] tracking-[-0.01em] [font-stretch:112%]">
-              {category}
+              {category ?? "Bought before"}
             </span>
           </span>
           <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
