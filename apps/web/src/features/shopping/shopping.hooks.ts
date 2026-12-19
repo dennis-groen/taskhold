@@ -18,7 +18,6 @@ import {
   listQuery,
   photoQuery,
 } from "./shopping.queries.ts";
-import { keepPhotosOf, photosOn } from "./item-photos.ts";
 import { sendLines, type SendLines } from "./send-lines.ts";
 
 /**
@@ -28,11 +27,6 @@ import { sendLines, type SendLines } from "./send-lines.ts";
 export function useShoppingList(listId: string, viewer: PersonSummary) {
   const queryClient = useQueryClient();
   const { data: list, error: refetchError } = useSuspenseQuery(listQuery(listId));
-  // The list's photos are kept on the device, for the shop without signal (item-photos.ts)
-  const photos = photosOn(list).join(" ");
-  useEffect(() => {
-    void keepPhotosOf(queryClient, photos.split(" ").filter(Boolean));
-  }, [queryClient, photos]);
   return {
     list,
     /** Someone deleted the list while it was open */
@@ -48,8 +42,10 @@ export function useShoppingList(listId: string, viewer: PersonSummary) {
 export function useItemPhoto(photoId: string | null): {
   url: string | null;
   missing: boolean;
+  /** Asks the API again, after weak signal */
+  retry: () => void;
 } {
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     ...photoQuery(photoId ?? ""),
     enabled: photoId !== null,
   });
@@ -62,7 +58,7 @@ export function useItemPhoto(photoId: string | null): {
     },
     [url],
   );
-  return { url, missing: isError };
+  return { url, missing: isError, retry: () => void refetch() };
 }
 
 /** Photos taken on this device and still waiting to upload */

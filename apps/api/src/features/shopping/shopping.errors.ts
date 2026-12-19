@@ -49,5 +49,13 @@ export const photoLimitReached = () =>
   new AppError(
     "conflict",
     "PHOTO_LIMIT_REACHED",
-    "Your household has as many photos as it can keep. Remove some from items first.",
+    "Your household's photos are full. Remove a photo from an item you've bought, then try again.",
+  );
+
+/** The item went (a housemate deleted it, or it was cleared) before its photo arrived */
+export const photoItemGone = () =>
+  new AppError(
+    "not_found",
+    "ITEM_NOT_FOUND",
+    "That item was taken off the list, so its photo wasn't saved.",
   );

@@ -17,6 +17,7 @@ import {
   photoLimitReached,
   photoNotAnImage,
   photoNotFound,
+  photoItemGone,
   photoTooLarge,
 } from "./shopping.errors.ts";
 import type { ShoppingItem } from "./shopping.schema.ts";
@@ -146,7 +147,7 @@ async function itemIn(scope: HouseholdScope, ref: ItemRef): Promise<ItemRef> {
   );
   if (!list) throw listNotFound();
   const item = { listId: list.id, itemId: ref.itemId };
-  if (!(await shoppingRepo.findItem(item, scope.tx))) throw itemNotFound();
+  if (!(await shoppingRepo.findItem(item, scope.tx))) throw photoItemGone();
   return item;
 }
 

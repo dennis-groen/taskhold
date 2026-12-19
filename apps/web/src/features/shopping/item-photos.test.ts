@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memoryPhotoStore } from "@/lib/photo-store.ts";
 
-import { keepPhotosOf, photosOn, photosToDrop } from "./item-photos.ts";
+import { followListPhotos, keepPhotosOf, photosOn, photosToDrop } from "./item-photos.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { listQuery, photoQuery } from "./shopping.queries.ts";
 
@@ -72,5 +72,27 @@ describe("photos kept on the device", () => {
     await keepPhotosOf(queryClient, photosOn(groceries), store);
 
     expect(await store.ids()).toEqual(["p1"]);
+  });
+
+  it("are fetched for every list on the device, and for a list as a housemate's photo arrives", async () => {
+    const queryClient = new QueryClient();
+    const store = memoryPhotoStore();
+    // A list loaded ahead, never opened
+    queryClient.setQueryData(
+      listQuery("hardware").queryKey,
+      listWith("hardware", item("cover", "p1")),
+    );
+
+    followListPhotos(queryClient, store);
+    await vi.waitFor(() => expect(api.fetchPhoto).toHaveBeenCalledWith("p1"), { interval: 1 });
+
+    // A refetch after a live update brings a housemate's new photo
+    queryClient.setQueryData(
+      listQuery("hardware").queryKey,
+      listWith("hardware", item("cover", "p1"), item("lamp", "p2")),
+    );
+    await vi.waitFor(async () => expect((await store.ids()).toSorted()).toEqual(["p1", "p2"]), {
+      interval: 1,
+    });
   });
 });

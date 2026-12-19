@@ -149,6 +149,19 @@ describe("item photos", () => {
     expect(await errorCode(await upload(owner, other, second, jpeg()), 409)).toBe("PHOTO_ID_TAKEN");
   });
 
+  it("say so when the item went before its photo arrived", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const ref = await itemOn(owner);
+    await owner.api.shopping.lists[":listId"].items[":itemId"].$delete({ param: ref });
+
+    const response = await upload(owner, ref, randomUUID(), jpeg());
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      error: { message: "That item was taken off the list, so its photo wasn't saved." },
+    });
+  });
+
   it("keep no location, and refuse what isn't a JPEG or WebP", async () => {
     const owner = await signUp();
     const household = await householdWith(owner);

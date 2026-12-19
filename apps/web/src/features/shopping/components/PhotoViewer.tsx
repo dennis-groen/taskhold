@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { CloudSlashIcon, WarningCircleIcon, XIcon } from "@/components/icons.ts";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
 import type { ShoppingItem } from "../shopping.api.ts";
@@ -40,13 +41,13 @@ export function PhotoViewer({
 }
 
 function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
-  const { url, missing } = useItemPhoto(item.photoId);
+  const { url, missing, retry } = useItemPhoto(item.photoId);
   return (
     <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="flex shrink-0 justify-end px-2 pt-2">
+      <div className="flex shrink-0 justify-end px-3 pt-3">
         <DrawerClose
           aria-label="Close"
-          className="grid size-11 place-items-center rounded-full bg-white/10 outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-white/80 active:scale-[0.92] active:bg-white/20 motion-reduce:active:scale-100"
+          className="grid size-11 place-items-center rounded-full bg-viewer-foreground/10 outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-viewer-foreground/80 active:scale-[0.92] active:bg-viewer-foreground/20 motion-reduce:active:scale-100"
         >
           <XIcon weight="bold" className="size-5" />
         </DrawerClose>
@@ -59,7 +60,7 @@ function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
             className="max-h-full max-w-full rounded-xl object-contain transition-opacity duration-200 ease-(--ease-out) starting:opacity-0"
           />
         ) : missing ? (
-          <NotOnThisPhone />
+          <NotOnThisPhone onRetry={retry} />
         ) : (
           <Spinner className="size-6 text-viewer-foreground/70" />
         )}
@@ -78,16 +79,32 @@ function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
   );
 }
 
-/** Never kept here and the API can't be reached (or the photo is gone) */
-function NotOnThisPhone() {
+/**
+ * Never kept here, and the API can't be reached: offline, it waits for the connection; on weak
+ * signal (which browsers count as online) or a photo that's gone, it can be tried again
+ */
+function NotOnThisPhone({ onRetry }: { onRetry: () => void }) {
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   const Icon = offline ? CloudSlashIcon : WarningCircleIcon;
   return (
-    <p className="flex max-w-64 flex-col items-center gap-3 text-center text-[0.9375rem] text-viewer-foreground/75">
+    <div className="flex max-w-64 flex-col items-center gap-3 text-center text-[0.9375rem] text-viewer-foreground/75">
       <Icon aria-hidden weight="duotone" className="size-10" />
-      {offline
-        ? "This photo isn't on this phone yet. It loads when you're back online."
-        : "Couldn't load this photo."}
-    </p>
+      <p>
+        {offline
+          ? "This photo isn't on this phone yet. It loads when you're back online."
+          : "Couldn't load this photo. The signal may be too weak."}
+      </p>
+      {!offline && (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={onRetry}
+          className="border-viewer-foreground/30 bg-transparent text-viewer-foreground hover:bg-viewer-foreground/10 active:bg-viewer-foreground/15 dark:bg-transparent"
+        >
+          Try again
+        </Button>
+      )}
+    </div>
   );
 }

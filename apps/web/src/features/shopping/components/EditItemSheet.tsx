@@ -72,7 +72,15 @@ export function EditItemSheet({
             listName={listName}
             viewerId={viewerId}
             formRef={formRef}
-            photo={photo}
+            // Removing a photo closes the sheet, as deleting the item does, so its Undo toast
+            // isn't over Save
+            photo={{
+              add: photo.add,
+              remove: (itemId) => {
+                photo.remove(itemId);
+                onClose();
+              },
+            }}
             onSave={(input) => {
               onSave(input);
               onClose();

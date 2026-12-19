@@ -114,6 +114,8 @@ export function listCommands(
       // Kept before the change runs: its upload reads the photo from here, after a restart too
       await photoStore.put(photoId, photo);
       queryClient.setQueryData(photoQuery(photoId).queryKey, photo);
+      // No Undo: it's taken in the open sheet, where a toast would cover Save. The new photo is
+      // in front of them, and Retake takes another.
       startChange(queryClient, shoppingChanges.addPhoto, { listId, itemId, photoId });
       return "added";
     },

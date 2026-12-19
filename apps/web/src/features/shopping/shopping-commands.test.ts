@@ -305,11 +305,12 @@ describe("an item's photo", () => {
     );
   });
 
-  it("takes the place of the one the item had", async () => {
+  it("takes the place of the one the item had, without a toast over the open sheet", async () => {
     const queryClient = appClient([{ ...bread, photoId: "old" }]);
     await listCommands(queryClient, "list", me).addPhoto("bread", picked, shrink);
 
     expect(shown(queryClient, "bread")?.photoId).not.toBe("old");
+    expect(offerUndo).not.toHaveBeenCalled();
   });
 
   it("goes back off the item when the upload is turned down", async () => {
