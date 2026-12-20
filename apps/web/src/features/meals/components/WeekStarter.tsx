@@ -5,7 +5,7 @@ import { shortDate } from "@/lib/dates.ts";
 
 import { cookAgain } from "../cook-again.ts";
 import { useMeals } from "../meals.hooks.ts";
-import { nextStarter, openDays, type WeekStarter as Starter } from "../week-starter.ts";
+import { openDays, starterWeek } from "../week-starter.ts";
 
 /** Most chips at once: enough for a week, few enough to read at a glance */
 const MAX_CHIPS = 6;
@@ -32,14 +32,14 @@ export function WeekStarter({
     today,
     plannedMeals.map((planned) => planned.day),
   );
-  const [starter, setStarter] = useState<Starter | null>(null);
-  const next = nextStarter(starter, week, plannedCount, days);
-  if (next.week !== starter?.week || next.open !== starter.open) setStarter(next);
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const next = starterWeek(openOn, week, plannedCount, days);
+  if (next !== openOn) setOpenOn(next);
 
   const day = days[0];
   // What's planned in this week rests, so a chip goes once its meal is on a day
   const chips = cookAgain({ meals, planned: plannedMeals, today, week }).slice(0, MAX_CHIPS);
-  if (!next.open || !day || chips.length === 0) return null;
+  if (!next || !day || chips.length === 0) return null;
 
   return (
     <section aria-labelledby="week-starter" className="mt-2 card-group bg-area-tint p-4">
@@ -48,7 +48,7 @@ export function WeekStarter({
       </h2>
       <p aria-live="polite" className="mt-1 text-sm text-pretty text-muted-foreground">
         Tap a lunch you've had to put it on{" "}
-        <b className="font-[750] text-foreground">{day === today ? "today" : shortDate(day)}</b>.
+        <b className="text-foreground">{day === today ? "today" : shortDate(day)}</b>.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {chips.map((meal) => (
