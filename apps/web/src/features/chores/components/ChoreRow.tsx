@@ -79,7 +79,7 @@ export function ChoreRow({
           checked={chore.done || Boolean(justDone)}
           onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
           variant="done"
-          className={cn(soon && "border-[1.5px] border-area-fg/70 text-area-fg/70")}
+          className={cn(soon && "bg-muted text-muted-foreground dark:bg-muted")}
         />
         <TickMark doneBy={chore.done ? doneBy : undefined} unsynced={unsynced} />
       </span>
