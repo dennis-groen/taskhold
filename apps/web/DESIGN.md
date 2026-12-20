@@ -95,6 +95,9 @@ Phosphor only, imported from `components/icons.ts` (lint blocks direct imports o
 
 - 150–300ms using `--ease-out`, `--ease-out-quint`, `--ease-drawer` (sheets), and `--ease-in-out` (layout moves like the left-handed preview). Motion only shows a change of state.
 - The signature moment is ticking something off: the check pops in (`check-pop`), then the line draws through the words (`tick-label`). The row holds in place for 2.5s (`lib/settling.ts`) on Shopping, Chores and Personal alike, so a slip can be untapped where it is before it folds away to the cart, Done or its next due date.
+- A tick made on this device bursts: a ring and six sparks in the area's colour spread from the tick and fade (`tick-burst`, 560ms). It keys off the row's `data-settling="checked"`, so ticks already there or arriving from housemates stay still.
+- The last one cheers: ticking off a list's last item, the household's last chore due today or overdue, or your last to-do due, sweeps a band of light across the slab once (`cheer` on `AreaHeader` and `CompactHeader`). `lib/cheer.ts` decides when, `lib/use-cheer.ts` counts. It's decoration (`aria-hidden`); the counts on the slab already say it.
+- Neither moves with reduced motion: both sit in a `prefers-reduced-motion: no-preference` block. `pnpm screenshots` captures with animations finished, so neither shows in its shots.
 - A shopping item that was just added lights up once (`row-fresh`), and `ShopDock` previews which aisle it will land in while typing.
 - Everything respects `prefers-reduced-motion`: fades stay so state changes remain visible, but nothing slides, scales or spins, and sheets fade instead of sliding (unlayered rules at the end of `globals.css`).
 

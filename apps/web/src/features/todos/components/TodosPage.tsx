@@ -4,7 +4,9 @@ import { useState } from "react";
 import { CheckCircleIcon, LockIcon, NotePencilIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
+import { dueBy } from "@/lib/cheer.ts";
 import { DUE_GROUPS, dueGroup, today as todayOnDevice } from "@/lib/dates.ts";
+import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
@@ -31,6 +33,8 @@ export function TodosPage() {
   const overdue = todos.filter(
     (todo) => !todo.done && dueGroup(todo.dueOn, today) === "overdue",
   ).length;
+  // The slab cheers when the last to-do due is ticked off
+  const { cheer, ticked: cheerOn } = useCheer(todos, dueBy(today));
 
   const row = (todo: Todo) => (
     <TodoRow
@@ -40,6 +44,7 @@ export function TodosPage() {
       settling={settling.has(todo.id)}
       unsynced={unsynced.has(todo.id)}
       onDone={(isDone) => {
+        if (isDone) cheerOn(todo);
         touched(todo.id);
         setDone(todo.id, isDone);
       }}
@@ -51,6 +56,7 @@ export function TodosPage() {
     <>
       <AreaHeader
         title="To-dos"
+        cheer={cheer}
         right={
           <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white pr-3 pl-[9px] text-[0.8125rem] font-[650] whitespace-nowrap text-[#18191c] dark:bg-background dark:text-foreground">
             <LockIcon aria-hidden weight="bold" className="size-4" />

@@ -13,6 +13,7 @@ export function AreaHeader({
   meta,
   meter,
   right,
+  cheer = 0,
 }: {
   title: string;
   /** Counts under the title, as <Count> pieces */
@@ -21,13 +22,16 @@ export function AreaHeader({
   meter?: { done: number; total: number };
   /** Top right: faces, a pill, a menu */
   right?: ReactNode;
+  /** Goes up when the last thing due is ticked off here: light sweeps across the slab once */
+  cheer?: number;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const folded = useScrolledPast(titleRef);
 
   return (
     <>
-      <header className="-mx-4 rounded-b-[28px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
+      <header className="relative -mx-4 rounded-b-[28px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
+        <Cheer count={cheer} />
         {/* On the narrowest phones the right side wraps under the title rather than break a word */}
         <div className="flex min-h-[3.25rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:pt-5">
           <h1 ref={titleRef} className="text-title min-w-0 break-words">
@@ -202,6 +206,7 @@ export function CompactHeader({
   right,
   meta,
   meter,
+  cheer = 0,
 }: {
   /** The back link, styled as a pill */
   back: ReactNode;
@@ -209,9 +214,12 @@ export function CompactHeader({
   right?: ReactNode;
   meta?: ReactNode;
   meter?: { done: number; total: number };
+  /** Goes up when the last thing is ticked off here: light sweeps across the slab once */
+  cheer?: number;
 }) {
   return (
     <header className="sticky top-0 z-20 -mx-4 rounded-b-[22px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px]">
+      <Cheer count={cheer} />
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
         {back}
         <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
@@ -227,4 +235,15 @@ export function CompactHeader({
       )}
     </header>
   );
+}
+
+/** The sweep of light, drawn afresh each time `count` goes up. Only decoration: the counts say it. */
+function Cheer({ count }: { count: number }) {
+  return count > 0 ? (
+    <span
+      key={count}
+      aria-hidden
+      className="cheer pointer-events-none absolute inset-0 rounded-[inherit]"
+    />
+  ) : null;
 }

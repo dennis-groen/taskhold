@@ -3,7 +3,9 @@ import { useState, type ReactNode } from "react";
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
+import { dueBy } from "@/lib/cheer.ts";
 import { today as todayOnDevice } from "@/lib/dates.ts";
+import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
@@ -65,13 +67,20 @@ export function ChoresPage({
   const open = onScreen.filter((chore) => !chore.done || settling.has(chore.id));
   const done = onScreen.filter((chore) => chore.done && !settling.has(chore.id));
 
+  const counts = choreCounts(chores, today, viewer.id);
+  // The slab cheers when this person ticks off the household's last chore due (away ones wait)
+  const dueNow = dueBy(today);
+  const { cheer, ticked: cheerOn } = useCheer(
+    chores,
+    (chore: Chore) => !chore.held && dueNow(chore),
+  );
+
   function tick(chore: Chore) {
+    cheerOn(chore);
     const after = actions.markDone(chore, today, () => letGo(chore.id));
     // Its old place and due date, but done, with this completion ("Done by you today")
     touched(chore.id, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
-
-  const counts = choreCounts(chores, today, viewer.id);
 
   const rowProps = (chore: Chore) => ({
     chore,
@@ -97,6 +106,7 @@ export function ChoresPage({
     <>
       <AreaHeader
         title="Chores"
+        cheer={cheer}
         right={
           members.length > 1 && (
             <Segments
