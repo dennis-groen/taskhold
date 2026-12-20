@@ -47,8 +47,7 @@ export function WeekStarter({
         Plan the week
       </h2>
       <p aria-live="polite" className="mt-1 text-sm text-muted-foreground">
-        Tap a lunch you've had to put it on{" "}
-        <b className="text-foreground">{day === today ? "today" : shortDate(day)}</b>.
+        Tap a lunch you've had to put it on {day === today ? "today" : shortDate(day)}.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {chips.map((meal) => (
@@ -62,7 +61,7 @@ export function WeekStarter({
                 ? (chip.nextElementSibling ?? chip.previousElementSibling)
                 : null;
               const to = beside ?? document.querySelector(`[data-day="${day}"]`);
-              (to as HTMLElement | null)?.focus();
+              if (to instanceof HTMLElement) to.focus();
               plan(day, meal.name);
             }}
           >

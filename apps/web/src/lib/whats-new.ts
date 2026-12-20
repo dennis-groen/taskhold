@@ -52,7 +52,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     id: "plan-the-week",
     date: "2026-12-20",
     title: "Plan the week in a few taps",
-    body: "An empty week on Meals offers meals you've had: each tap fills the next free day.",
+    body: "An empty week on Meals offers meals you've had: a tap fills the next free day.",
   },
   {
     id: "plain-lists",
