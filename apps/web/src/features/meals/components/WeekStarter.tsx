@@ -46,7 +46,7 @@ export function WeekStarter({
       <h2 id="week-starter" className="text-[1.375rem] font-[800] tracking-[-0.01em]">
         Plan the week
       </h2>
-      <p aria-live="polite" className="mt-1 text-sm text-pretty text-muted-foreground">
+      <p aria-live="polite" className="mt-1 text-sm text-muted-foreground">
         Tap a lunch you've had to put it on{" "}
         <b className="text-foreground">{day === today ? "today" : shortDate(day)}</b>.
       </p>
@@ -56,9 +56,13 @@ export function WeekStarter({
             key={meal.id}
             variant="chip"
             onClick={({ currentTarget: chip }) => {
-              // The chip goes once planned: focus moves to the one beside it
-              const beside = chip.nextElementSibling ?? chip.previousElementSibling;
-              if (beside instanceof HTMLElement) beside.focus();
+              // The chip goes once planned: focus moves to the one beside it, or, when the card
+              // closes (the week's last day, or no chip left), to the day it planned
+              const beside = days[1]
+                ? (chip.nextElementSibling ?? chip.previousElementSibling)
+                : null;
+              const to = beside ?? document.querySelector(`[data-day="${day}"]`);
+              (to as HTMLElement | null)?.focus();
               plan(day, meal.name);
             }}
           >
