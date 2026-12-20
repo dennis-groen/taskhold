@@ -27,7 +27,7 @@ export function AreaHeader({
 
   return (
     <>
-      <header className="-mx-4 rounded-b-[28px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
+      <header className="-mx-4 rounded-b-[28px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
         {/* On the narrowest phones the right side wraps under the title rather than break a word */}
         <div className="flex min-h-[3.25rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:pt-5">
           <h1 ref={titleRef} className="text-title min-w-0 break-words">
@@ -48,7 +48,7 @@ export function AreaHeader({
       <div
         aria-hidden
         data-folded={folded || undefined}
-        className="pointer-events-none fixed inset-x-0 top-0 z-20 -translate-y-full rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on opacity-0 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.5)] transition-[translate,opacity] duration-200 ease-(--ease-out) data-folded:translate-y-0 data-folded:opacity-100 motion-reduce:translate-y-0 lg:left-64"
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 -translate-y-full rounded-b-[22px] area-slab pt-[env(safe-area-inset-top)] text-area-on opacity-0 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.5)] transition-[translate,opacity] duration-200 ease-(--ease-out) data-folded:translate-y-0 data-folded:opacity-100 motion-reduce:translate-y-0 lg:left-64"
       >
         <div className="mx-auto flex h-[3.25rem] max-w-[680px] items-center px-5 sm:px-7 lg:px-9">
           <span className="truncate text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
@@ -211,7 +211,7 @@ export function CompactHeader({
   meter?: { done: number; total: number };
 }) {
   return (
-    <header className="sticky top-0 z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px]">
+    <header className="sticky top-0 z-20 -mx-4 rounded-b-[22px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px]">
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
         {back}
         <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">

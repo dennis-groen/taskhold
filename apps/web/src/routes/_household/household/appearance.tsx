@@ -13,7 +13,7 @@ function AppearanceRoute() {
   return (
     <SettingsPage title="Appearance">
       <GroupHeading className="pt-2">Theme</GroupHeading>
-      <Group className="py-1.5 pr-4 pl-5 sm:pr-5 sm:pl-6 lg:px-0">
+      <Group className="px-4 py-1.5">
         <ThemeToggle />
       </Group>
       <GroupNote>

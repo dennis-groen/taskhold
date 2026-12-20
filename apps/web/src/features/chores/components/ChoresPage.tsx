@@ -141,7 +141,7 @@ export function ChoresPage({
         )
       )}
 
-      <div ref={listRef} className="-mx-4 pt-1 sm:-mx-6 lg:mx-0">
+      <div ref={listRef} className="pt-1">
         {choreGroups(open, today).map((group) => {
           const left = group.chores.filter((chore) => !settling.has(chore.id)).length;
           return (
@@ -149,9 +149,9 @@ export function ChoresPage({
               key={group.kind}
               aria-label={group.ariaLabel}
               data-settle-group
-              className="overflow-hidden"
+              className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
             >
-              <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
+              <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
                 <span
                   className={cn(
                     "text-sm font-[750]",
@@ -168,7 +168,7 @@ export function ChoresPage({
                     : group.chores.length}
                 </span>
               </h2>
-              <ul>
+              <ul className="card-group">
                 {group.chores.map((chore) => (
                   <ChoreRow
                     key={chore.id}
@@ -184,8 +184,8 @@ export function ChoresPage({
       </div>
 
       {done.length > 0 && (
-        <section aria-labelledby="chores-done" className="-mx-4 mt-2 sm:-mx-6 lg:mx-0">
-          <h2 id="chores-done" className="flex items-center justify-between px-5 pt-4 pb-1">
+        <section aria-labelledby="chores-done" className="mt-2">
+          <h2 id="chores-done" className="flex items-center justify-between px-1 pt-5 pb-2">
             <span className="text-sm font-[750]">Done</span>
             {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
             <button
@@ -196,12 +196,12 @@ export function ChoresPage({
               Clear done
             </button>
           </h2>
-          <ul>
+          <ul className="card-group">
             {done.map((chore) => (
               <ChoreRow key={chore.id} {...rowProps(chore)} />
             ))}
           </ul>
-          <p className="px-5 pt-2 text-[0.8125rem] text-muted-foreground">
+          <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
             Clearing deletes them for everyone, after a moment to undo.
           </p>
         </section>
@@ -230,7 +230,7 @@ function Starters({ onPick }: { onPick: (starter: (typeof STARTERS)[number]) => 
       <p className="mt-1 text-sm text-muted-foreground">
         Tap one to add it for anyone, or type your own in the field below.
       </p>
-      <ul className="mt-3 -mx-4 sm:-mx-6 lg:mx-0">
+      <ul className="mt-3 card-group">
         {STARTERS.map((starter, index) => (
           <li key={starter.name} className="relative">
             {index > 0 && (

@@ -101,7 +101,7 @@ export function MealsPage({
         </WeekButton>
       </nav>
 
-      <ul aria-label="Lunches" className="-mx-4 mt-1 sm:-mx-6 lg:mx-0">
+      <ul aria-label="Lunches" className="mt-2 card-group py-1">
         {days.map((date) => {
           const planned = plannedOn(date);
           return (

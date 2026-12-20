@@ -66,9 +66,7 @@ export function HouseholdOverviewPage({
       {!isSavedHousehold(household) && (
         // Set apart from the rows above, so it's never tapped on the way to something else
         <Group className="mt-10">
-          <div className="border-y border-border py-1">
-            {endDemo ?? <LeaveHouseholdButton household={household} currentUserId={user.id} />}
-          </div>
+          {endDemo ?? <LeaveHouseholdButton household={household} currentUserId={user.id} />}
         </Group>
       )}
     </>

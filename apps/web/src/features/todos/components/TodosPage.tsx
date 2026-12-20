@@ -74,13 +74,18 @@ export function TodosPage() {
         </EmptyState>
       )}
 
-      <div ref={listRef} className="-mx-4 pt-1 sm:-mx-6 lg:mx-0">
+      <div ref={listRef} className="pt-1">
         {DUE_GROUPS.map(({ group, label }) => {
           const inGroup = open.filter((todo) => dueGroup(todo.dueOn, today) === group);
           if (inGroup.length === 0) return null;
           return (
-            <section key={group} aria-label={label} data-settle-group className="overflow-hidden">
-              <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
+            <section
+              key={group}
+              aria-label={label}
+              data-settle-group
+              className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
+            >
+              <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
                 <span
                   className={cn("text-sm font-[750]", group === "overdue" && "text-destructive")}
                 >
@@ -90,15 +95,15 @@ export function TodosPage() {
                   {inGroup.length}
                 </span>
               </h2>
-              <ul>{inGroup.map(row)}</ul>
+              <ul className="card-group">{inGroup.map(row)}</ul>
             </section>
           );
         })}
       </div>
 
       {done.length > 0 && (
-        <section aria-labelledby="todos-done" className="-mx-4 mt-2 sm:-mx-6 lg:mx-0">
-          <h2 id="todos-done" className="flex items-center justify-between px-5 pt-4 pb-1">
+        <section aria-labelledby="todos-done" className="mt-2">
+          <h2 id="todos-done" className="flex items-center justify-between px-1 pt-5 pb-2">
             <span className="text-sm font-[750]">Done</span>
             <button
               type="button"
@@ -108,8 +113,8 @@ export function TodosPage() {
               Clear done
             </button>
           </h2>
-          <ul>{done.map(row)}</ul>
-          <p className="px-5 pt-2 text-[0.8125rem] text-muted-foreground">
+          <ul className="card-group">{done.map(row)}</ul>
+          <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
             Clearing deletes them for good, after a moment to undo.
           </p>
         </section>
