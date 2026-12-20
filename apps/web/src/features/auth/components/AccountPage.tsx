@@ -56,9 +56,7 @@ export function AccountPage({
               Like it? Sign in with Google to start a household of your own. The demo stays behind.
             </p>
             <GoogleSignInButton callbackURL="/onboarding" className="mt-4" />
-            <Group className="mt-10">
-              <div className="border-y border-border py-1">{demo}</div>
-            </Group>
+            <Group className="mt-10">{demo}</Group>
           </>
         ) : (
           <>
@@ -69,9 +67,7 @@ export function AccountPage({
 
             {/* Apart from the everyday rows, so it's never hit on the way to Sign out */}
             <Group className="mt-10">
-              <div className="border-y border-border py-1">
-                <DeleteAccountButton household={household} currentUserId={user.id} />
-              </div>
+              <DeleteAccountButton household={household} currentUserId={user.id} />
             </Group>
           </>
         ))}

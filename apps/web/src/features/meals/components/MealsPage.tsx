@@ -10,6 +10,7 @@ import { canShowWeek, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
+import { WeekStarter } from "./WeekStarter.tsx";
 
 /**
  * The household's lunches for one week, Monday to Sunday. Tapping an empty day plans it; tapping
@@ -101,7 +102,9 @@ export function MealsPage({
         </WeekButton>
       </nav>
 
-      <ul aria-label="Lunches" className="-mx-4 mt-1 sm:-mx-6 lg:mx-0">
+      <WeekStarter week={week} today={today} plannedCount={plannedCount} />
+
+      <ul aria-label="Lunches" className="mt-2 card-group py-1">
         {days.map((date) => {
           const planned = plannedOn(date);
           return (
@@ -121,11 +124,6 @@ export function MealsPage({
           );
         })}
       </ul>
-      {plannedCount === 0 && days.some((date) => date >= today) && (
-        <p className="mt-4 px-1 text-[0.9375rem] text-pretty text-muted-foreground">
-          Nothing planned yet. Tap a day to plan its lunch.
-        </p>
-      )}
 
       <PlanSheet
         day={day}

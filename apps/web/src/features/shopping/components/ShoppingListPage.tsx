@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { Fold } from "@/components/layout/Fold.tsx";
 import { Button } from "@/components/ui/button";
 import { tapFeedback } from "@/lib/haptics.ts";
+import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
@@ -63,6 +64,8 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
   // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
   const { settling, quiet, touched } = useSettlingItems();
+  // The slab cheers when this person ticks the list's last item
+  const { cheer, ticked: cheerOn } = useCheer(list.items, isOpen);
   // Ticks saved here and not yet synced, so their mark can say so
   const unsynced = usePendingToggleIds();
   // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
@@ -112,6 +115,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
     viewerId: user.id,
     onToggle: (isChecked: boolean) => {
       if (shopping && isChecked) tapFeedback();
+      if (isChecked) cheerOn(item);
       touched(item.id);
       toggle(item.id, isChecked);
     },
@@ -122,6 +126,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   return (
     <>
       <CompactHeader
+        cheer={cheer}
         back={<BackLink to="/lists" label="Lists" onSlab />}
         title={list.name}
         right={
@@ -463,4 +468,9 @@ function EmptyListRestock({
       )}
     </section>
   );
+}
+
+/** Still to buy */
+function isOpen(item: ShoppingItem) {
+  return !item.checked;
 }

@@ -78,7 +78,7 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
         <Starters />
       ) : (
         <>
-          <ul className="mt-2 -mx-4 sm:-mx-6 lg:mx-0">
+          <ul className="mt-4 card-group">
             {lists.map((list, index) => (
               <ListRow key={list.id} list={list} first={index === 0} />
             ))}
@@ -97,7 +97,7 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
 function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean }) {
   const empty = list.itemCount === 0;
   return (
-    <li className="relative flex items-start gap-1 pr-2 lg:pr-0">
+    <li className="relative flex items-start gap-1 pr-2">
       {!first && <span aria-hidden className="absolute inset-x-0 top-0 ml-5 h-px bg-border" />}
       <Link
         to="/lists/$listId"
@@ -236,7 +236,7 @@ function Starters() {
       <p className="mt-1 text-sm text-muted-foreground">
         Pick one to begin, or type a name in the field below.
       </p>
-      <ul className="mt-3 -mx-4 sm:-mx-6 lg:mx-0">
+      <ul className="mt-3 card-group">
         {STARTERS.map((starter, index) => (
           <li key={starter.name} className="relative">
             {index > 0 && (

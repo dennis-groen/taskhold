@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@source not "../../**/*.md";
+@source not "../../**/*.test.ts";
+@source not "../../**/*.test.tsx";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 /* Archivo carries everything; its wide cut (font-stretch 125%) sets titles and counts */
@@ -306,7 +309,9 @@
   --member-6: #9fc3f5;
   --member-ink: #18191c;
 
-  --shadow-card: 0 0 0 1px var(--border);
+  /* A hairline, then a warm lift so cards sit on the canvas instead of being drawn on it */
+  --shadow-card:
+    0 0 0 1px var(--border), 0 1px 2px rgb(45 35 15 / 0.05), 0 8px 20px -14px rgb(45 35 15 / 0.18);
   --shadow-raised: 0 0 0 1px rgb(24 25 28 / 0.06), 0 18px 40px -12px rgb(0 0 0 / 0.3);
   --shadow-fab: 0 8px 20px -8px rgb(0 0 0 / 0.35);
 }
@@ -570,6 +575,26 @@
   }
 }
 
+/*
+ * The area's slab, lit: a soft glow from the top right and a little shade toward the foot, so the
+ * colour reads as a surface rather than a flat fill. The shade only deepens the colour under the
+ * counts, so their contrast never drops.
+ */
+@utility area-slab {
+  background-color: var(--area-slab);
+  background-image:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.16), transparent 60%),
+    linear-gradient(180deg, transparent 45%, rgb(0 0 0 / 0.07));
+}
+
+/* Rows grouped on a card: what an open list's aisles, Household's settings and Chores share */
+@utility card-group {
+  overflow: clip;
+  border-radius: 20px;
+  background-color: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
 /* Titles and counts: Archivo's wide, heavy cut. Everything else stays at normal width. */
 @utility text-title {
   font-family: var(--font-heading);
@@ -644,6 +669,56 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+/*
+ * Ticking something off here: a ring and six sparks burst from the tick in the area's colour,
+ * once. Only the row just ticked on this device has data-settling="checked", so ticks that were
+ * already there, or arrive from housemates, stay still. The last one due sweeps light across the
+ * slab (`cheer` in AreaHeader.tsx). Neither moves with reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-settling="checked"] [data-slot="checkbox"]::before {
+    --spark: radial-gradient(circle, var(--primary) 2px, #0000 2.5px) no-repeat;
+    content: "";
+    position: absolute;
+    inset: -11px;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    background:
+      var(--spark) 50% 0,
+      var(--spark) 93% 25%,
+      var(--spark) 93% 75%,
+      var(--spark) 50% 100%,
+      var(--spark) 7% 75%,
+      var(--spark) 7% 25%;
+    background-size: 6px 6px;
+    pointer-events: none;
+    animation: tick-burst 560ms var(--ease-out-quint) both;
+  }
+  .cheer {
+    background: linear-gradient(105deg, #0000 35%, rgb(255 255 255 / 0.4) 50%, #0000 65%) 150% 0 /
+      250% 100% no-repeat;
+    animation: cheer 1.1s var(--ease-in-out) 0.15s both;
+  }
+}
+@keyframes tick-burst {
+  0% {
+    scale: 0.55;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    scale: 1.15;
+    opacity: 0;
+  }
+}
+@keyframes cheer {
+  to {
+    background-position-x: -50%;
   }
 }
 

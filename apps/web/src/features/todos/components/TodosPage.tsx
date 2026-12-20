@@ -4,7 +4,9 @@ import { useState } from "react";
 import { CheckCircleIcon, LockIcon, NotePencilIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
+import { dueBy } from "@/lib/cheer.ts";
 import { DUE_GROUPS, dueGroup, today as todayOnDevice } from "@/lib/dates.ts";
+import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
@@ -31,6 +33,8 @@ export function TodosPage() {
   const overdue = todos.filter(
     (todo) => !todo.done && dueGroup(todo.dueOn, today) === "overdue",
   ).length;
+  // The slab cheers when the last to-do due is ticked off
+  const { cheer, ticked: cheerOn } = useCheer(todos, dueBy(today));
 
   const row = (todo: Todo) => (
     <TodoRow
@@ -40,6 +44,7 @@ export function TodosPage() {
       settling={settling.has(todo.id)}
       unsynced={unsynced.has(todo.id)}
       onDone={(isDone) => {
+        if (isDone) cheerOn(todo);
         touched(todo.id);
         setDone(todo.id, isDone);
       }}
@@ -51,6 +56,7 @@ export function TodosPage() {
     <>
       <AreaHeader
         title="To-dos"
+        cheer={cheer}
         right={
           <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white pr-3 pl-[9px] text-[0.8125rem] font-[650] whitespace-nowrap text-[#18191c] dark:bg-background dark:text-foreground">
             <LockIcon aria-hidden weight="bold" className="size-4" />
@@ -74,13 +80,18 @@ export function TodosPage() {
         </EmptyState>
       )}
 
-      <div ref={listRef} className="-mx-4 pt-1 sm:-mx-6 lg:mx-0">
+      <div ref={listRef} className="pt-1">
         {DUE_GROUPS.map(({ group, label }) => {
           const inGroup = open.filter((todo) => dueGroup(todo.dueOn, today) === group);
           if (inGroup.length === 0) return null;
           return (
-            <section key={group} aria-label={label} data-settle-group className="overflow-hidden">
-              <h2 className="flex items-baseline justify-between px-5 pt-4 pb-1">
+            <section
+              key={group}
+              aria-label={label}
+              data-settle-group
+              className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
+            >
+              <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
                 <span
                   className={cn("text-sm font-[750]", group === "overdue" && "text-destructive")}
                 >
@@ -90,15 +101,15 @@ export function TodosPage() {
                   {inGroup.length}
                 </span>
               </h2>
-              <ul>{inGroup.map(row)}</ul>
+              <ul className="card-group">{inGroup.map(row)}</ul>
             </section>
           );
         })}
       </div>
 
       {done.length > 0 && (
-        <section aria-labelledby="todos-done" className="-mx-4 mt-2 sm:-mx-6 lg:mx-0">
-          <h2 id="todos-done" className="flex items-center justify-between px-5 pt-4 pb-1">
+        <section aria-labelledby="todos-done" className="mt-2">
+          <h2 id="todos-done" className="flex items-center justify-between px-1 pt-5 pb-2">
             <span className="text-sm font-[750]">Done</span>
             <button
               type="button"
@@ -108,8 +119,8 @@ export function TodosPage() {
               Clear done
             </button>
           </h2>
-          <ul>{done.map(row)}</ul>
-          <p className="px-5 pt-2 text-[0.8125rem] text-muted-foreground">
+          <ul className="card-group">{done.map(row)}</ul>
+          <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
             Clearing deletes them for good, after a moment to undo.
           </p>
         </section>

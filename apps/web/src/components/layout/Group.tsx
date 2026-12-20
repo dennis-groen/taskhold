@@ -2,18 +2,9 @@ import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
-/** Rows on the canvas, divided by hairlines and running edge to edge on phones */
+/** Rows on a card, divided by hairlines: the same surface as an open list's aisles */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "-mx-4 divide-y divide-border px-1 sm:-mx-6 sm:px-2 lg:mx-0 lg:px-0",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
+  return <div className={cn("card-group divide-y divide-border", className)}>{children}</div>;
 }
 
 /** The heading above a group */
