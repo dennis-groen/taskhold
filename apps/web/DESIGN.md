@@ -67,7 +67,8 @@ The scenes on the slabs are drawn only with `--art-paper`, `--art-butter`, `--ar
 - `ConnectionStatus` (`components/ConnectionStatus.tsx`, timing in `lib/connection-row.ts`): while offline, a 40px row in the phone dock above the add field (straight above the tabs on Household; it stays when the add field folds, and folds away while the add field has focus), and a two-line card at the foot of the sidebar on wide screens. It is part of the dock, never over the page: the page's foot, the fade and `--toast-bottom` grow by its 2.875rem. Its icon sits over the add field's +, its words on the placeholder's line: "**Offline** · 3 changes waiting ›". `--warn-tint` with a `--warn` icon for its first 10s offline, then half-strength `--warn-tint` (never the add field's grey, so it can't read as a second field). Back online it takes the area's `--area-tint` ("Back online · sending 3 changes…", then "All synced · 3 changes sent" for 2s) and folds away; "Online · 1 change waiting ›" if they still haven't gone after 15s. It shows only after 2s offline and stays at least 1.5s. Tapping it opens a sheet listing what waits, with "Try now". An `<output>` tells screen readers each change of state once.
 - `SharedWithLine` (`components/SharedWithLine.tsx`): overlapping `UserAvatar` faces in the housemates' tones (standalone on a slab with screen-reader text; paired with "Shared with Sam" elsewhere).
 - `MemberMark` (`components/MemberMark.tsx`): a small dot in the housemate's `--member-*` tone tucked at the lower left of a tick, with a clock ring while unsynced (hands in `--member-ink`). Without a name it's a plain waiting mark, for a repeating chore that's open again or a to-do; shopping ticks, chore dones and to-do ticks all show it while they wait to sync.
-- `LeftHandedRow` (`components/LeftHandedRow.tsx`): per-device toggle (`lib/tick-side.ts`) that sets `data-ticks="left"` so the `ticks-left:` variant moves row tick circles to the left thumb.
+- `PictureChoices` (`components/PictureChoices.tsx`): a choice between a few looks, each a picture of what it does over a radio ring and its name; the one picked has an `area-fg` ring around its picture and an `area-tab` check. Native radio buttons underneath, and the whole tile takes the tap. Pictures (`ThemePicture`, `TickSidePicture`) are drawn with the app's own tokens; the `.light` and `.dark` classes hold one in its theme whatever the page's.
+- `ThemePicker` and `TickSidePicker` (`components/`): Appearance's two `PictureChoices`. The second is a per-device choice (`lib/tick-side.ts`) that sets `data-ticks="left"` so the `ticks-left:` variant moves row tick circles to the left thumb.
 - `Wordmark` (`components/Wordmark.tsx`): the three-colour stacked house mark (`LogoMark`) plus lowercase "taskhold". The favicon, PWA icons and push badge are drawn from `LogoMark` by `pnpm icons`.
 - `PageSkeleton` (`components/PageSkeleton.tsx`): the router's pending component.
 - `tick-label` utility: put it on the inline text of a row, with `data-done` when done, and the strike-through draws across the words.
@@ -93,11 +94,11 @@ A dark slip just above the dock, as wide as the dock on a phone (26rem on a desk
 
 ## Icons
 
-Phosphor only, imported from `components/icons.ts` (lint blocks direct imports outside `components/ui`). Add a new icon there first. `regular` by default, `bold` for small glyphs (carets, plus, repeat, locks), `duotone` for illustrative spots (empty states, categories), and `fill` for the active tab and active theme choice.
+Phosphor only, imported from `components/icons.ts` (lint blocks direct imports outside `components/ui`). Add a new icon there first. `regular` by default, `bold` for small glyphs (carets, plus, repeat, locks), `duotone` for illustrative spots (empty states, categories), and `fill` for the active tab.
 
 ## Motion
 
-- 150–300ms using `--ease-out`, `--ease-out-quint`, `--ease-drawer` (sheets), and `--ease-in-out` (layout moves like the left-handed preview). Motion only shows a change of state.
+- 150–300ms using `--ease-out`, `--ease-out-quint`, `--ease-drawer` (sheets), and `--ease-in-out` (things that move while on screen). Motion only shows a change of state.
 - The signature moment is ticking something off: the check pops in (`check-pop`), then the line draws through the words (`tick-label`). The row holds in place for 2.5s (`lib/settling.ts`) on Shopping, Chores and Personal alike, so a slip can be untapped where it is before it folds away to the cart, Done or its next due date.
 - A tick made on this device bursts: a ring and six sparks in the area's colour spread from the tick and fade (`tick-burst`, 560ms). It keys off the row's `data-settling="checked"`, so ticks already there or arriving from housemates stay still.
 - The last one cheers: ticking off a list's last item, the household's last chore due today or overdue, or your last to-do due, sweeps a band of light across the slab once (`cheer` on `AreaHeader` and `CompactHeader`). `lib/cheer.ts` decides when, `lib/use-cheer.ts` counts. It's decoration (`aria-hidden`); the counts on the slab already say it.
@@ -118,7 +119,7 @@ Phosphor only, imported from `components/icons.ts` (lint blocks direct imports o
 - Inputs are at least 16px on phones (`text-base md:text-sm` or `text-[1.0625rem]`), so iOS doesn't zoom in on focus.
 - Controls get `touch-action: manipulation`; buttons, checkboxes, switches and nav links can't be text-selected by a long press. Content text stays selectable.
 - `overscroll-behavior: none` on the page; sheets keep their own bounce (`overscroll-behavior: contain`).
-- Appearance is Light, Dark or Auto (follow the device, the default, in `components/ThemeToggle.tsx` / `components/ThemeProvider.tsx`). The status bar color (`meta[name="theme-color"]`) follows `--status-bar` (`lib/theme.ts`).
+- Appearance is Light, Dark or Auto (follow the device, the default, in `components/ThemePicker.tsx` / `components/ThemeProvider.tsx`). The status bar color (`meta[name="theme-color"]`) follows `--status-bar` (`lib/theme.ts`).
 - Left-handed layout (`lib/tick-side.ts`) flips row tick placement to the left edge on that device (`ticks-left:` variant).
 - The viewport uses `viewport-fit=cover` and `interactive-widget=resizes-content`, so safe-area insets work and the on-screen keyboard shrinks the layout instead of covering a sheet's main button.
 - A tab stays lit on pages that belong to it (`alsoOn` in `HouseholdShell.tsx`, e.g. `/invite` under Household).

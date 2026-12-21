@@ -167,7 +167,8 @@ Signed-in pages that need a household share one frame (`components/layout/Househ
 ## Light and dark mode
 
 - The app follows the device's light or dark setting, and switches live when that setting changes.
-- Under Household > Appearance (`components/ThemeToggle.tsx`), people can pick Light, Dark, or Auto (follow the device). Light and Dark are saved in `localStorage` (`taskhold-theme`), per device, and picking Auto clears the stored choice so the device setting leads again.
+- Under Household > Appearance (`components/ThemePicker.tsx`), people can pick Light, Dark, or Auto (follow the device), each shown as a small screen in that theme. Light and Dark are saved in `localStorage` (`taskhold-theme`), per device, and picking Auto clears the stored choice so the device setting leads again.
+- The same page has Layout (`components/TickSidePicker.tsx`): Left-handed or Right-handed (the default) puts the round button in every row on that side. It's saved per device too (`lib/tick-side.ts`).
 - A small inline script in `apps/web/index.html` applies the theme before the first paint, so dark mode doesn't flash white. `components/ThemeProvider.tsx` follows the same rule after that. The Content Security Policy allows it by its hash, which the build computes (see [Security headers](operations.md#security-headers)).
 - Each area has its own light and dark palette in `apps/web/src/styles/globals.css` (see `apps/web/DESIGN.md`): in dark mode, header slabs soften their chroma while text, ticks and active tab pills brighten for contrast.
 

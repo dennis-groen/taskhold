@@ -207,7 +207,10 @@
  * means only you. The shell sets data-area on <html>; --primary and friends follow it, so every
  * button, tick and sheet takes the area's colour, portals included.
  */
-:root {
+/* .light is for a piece of the page that stays light in dark mode, as .dark is the other way round:
+   Appearance's little screens (components/ThemePicture.tsx) */
+:root,
+.light {
   --canvas: #f6f5f2;
   --background: #f6f5f2;
   --foreground: #18191c;
