@@ -3,6 +3,7 @@
 // and says when to capture. A scene is a file in e2e/scenes, listed in SCENES below by name.
 import type { Page } from "@playwright/test";
 
+import { appearance } from "./scenes/appearance.ts";
 import { itemPhoto } from "./scenes/item-photo.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
@@ -29,6 +30,7 @@ export type Scene = (page: Page, context: SceneContext) => Promise<void>;
 
 /** Every scene, by the name --scene takes; `pnpm screenshots --tap-targets` plays them all */
 export const SCENES: Record<string, Scene> = {
+  appearance,
   "item-photo": itemPhoto,
   "plain-lists": plainLists,
   "shopping-trip": shoppingTrip,
