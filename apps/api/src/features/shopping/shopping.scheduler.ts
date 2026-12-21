@@ -1,9 +1,10 @@
 // Tells shoppers what housemates add to their list while they're out: checks every 20 seconds
-// (shopping.service.ts: tellShoppersWhatsNew). Without push there's nobody to tell, so it stays off.
+// (shopping-trips.ts: tellShoppersWhatsNew). Without push there's nobody to tell, so it stays off.
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured } from "../../lib/push.ts";
 import { describeError } from "../../lib/wide-event.ts";
-import { sweepPhotos, tellShoppersWhatsNew } from "./shopping.service.ts";
+import { tellShoppersWhatsNew } from "./shopping-trips.ts";
+import { sweepPhotos } from "./shopping.service.ts";
 
 const INTERVAL = Temporal.Duration.from({ seconds: 20 });
 const SWEEP_INTERVAL = Temporal.Duration.from({ minutes: 5 });

@@ -122,6 +122,16 @@ const PROBES: Probe[] = [
     line: `import { announce } from "../live/live-changes.ts";`,
     expect: "The shopping service's scope.changed() announces what this writes.",
   },
+  {
+    file: `${API}/features/shopping/shopping.service.ts`,
+    line: `import { findRunningTrip } from "./shopping-trips.repo.ts";`,
+    expect: "Go through shopping-trips.ts, the only caller of the trips repo.",
+  },
+  {
+    file: `${API}/features/shopping/shopping-trips.ts`,
+    line: `import { findRunningTrip } from "./shopping-trips.repo.ts";`,
+    expect: null,
+  },
 
   // API repos, tables and schemas, feature infrastructure, shared code
   {

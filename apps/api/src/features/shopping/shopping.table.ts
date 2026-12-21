@@ -123,7 +123,7 @@ export const shoppingPurchase = pgTable(
 
 /**
  * Someone out shopping for a list. Starting one tells the household; it ends with "Done shopping",
- * "I'm done", or by itself TRIP_LASTS after it started (shopping.service.ts). One running per list.
+ * "I'm done", or by itself TRIP_LASTS after it started (shopping-trips.ts). One running per list.
  */
 export const shoppingTrip = pgTable(
   "shopping_trip",
