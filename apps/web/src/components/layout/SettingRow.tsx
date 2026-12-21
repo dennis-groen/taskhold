@@ -6,11 +6,14 @@ import { cn } from "cn";
 
 /**
  * The front of every settings row: a 40px slot, the width of a face, so icon rows and people rows
- * share one text column. Holds an icon, or a face in its place.
+ * share one text column. Holds an icon on a soft `tile`, or a face in its place.
  */
-function Lead({ children }: { children: ReactNode }) {
+function Lead({ children, tile = "" }: { children: ReactNode; tile?: string }) {
   return (
-    <span aria-hidden className="grid size-10 shrink-0 place-items-center">
+    <span
+      aria-hidden
+      className={cn("grid size-10 shrink-0 place-items-center rounded-[12px]", tile)}
+    >
       {children}
     </span>
   );
@@ -41,12 +44,9 @@ export function SettingRow({
   const Words = htmlFor ? "label" : "span";
   return (
     <div className={cn("flex min-h-15 items-center gap-3.5 py-2.5 pr-4 pl-4", className)}>
-      <Lead>
+      <Lead tile={tone === "muted" ? "bg-muted" : "bg-area-tint"}>
         <RowIcon
-          className={cn(
-            "size-[22px]",
-            tone === "muted" ? "text-muted-foreground" : "text-foreground",
-          )}
+          className={cn("size-[22px]", tone === "muted" ? "text-muted-foreground" : "text-area-fg")}
         />
       </Lead>
       <Words htmlFor={htmlFor} className="min-w-0 flex-1">
@@ -64,10 +64,10 @@ export function SettingRow({
  */
 type RowTone = "plain" | "accent" | "danger";
 
-const TONE: Record<RowTone, { icon: string; title: string }> = {
-  plain: { icon: "text-foreground", title: "" },
-  accent: { icon: "text-area-fg", title: "text-area-fg" },
-  danger: { icon: "text-destructive", title: "text-destructive" },
+const TONE: Record<RowTone, { tile: string; icon: string; title: string }> = {
+  plain: { tile: "bg-area-tint", icon: "text-area-fg", title: "" },
+  accent: { tile: "bg-area-tint", icon: "text-area-fg", title: "text-area-fg" },
+  danger: { tile: "bg-destructive/10", icon: "text-destructive", title: "text-destructive" },
 };
 
 // The press tint and focus ring are drawn on a rounded layer behind the row (`before:`), so they
@@ -103,7 +103,7 @@ function RowWords({
 }) {
   return (
     <>
-      <Lead>
+      <Lead tile={leading ? undefined : TONE[tone].tile}>
         {leading ??
           (RowIcon && <RowIcon className={cn("size-[22px]", TONE[tone].icon, iconClassName)} />)}
       </Lead>

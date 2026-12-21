@@ -1,25 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { CheckIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
 /**
  * The block of area colour at the top of an overview page (Shopping, Chores, To-dos, Household):
- * a big wide title, the counts that matter, and who shares it. It runs under the status bar. Once
- * the title scrolls away, a 52px bar in the same colour folds down from the top and keeps the
- * title in view.
+ * a big wide title, the counts that matter, who shares it, and the area's scene. It runs under the
+ * status bar. Once the title scrolls away, a 52px bar in the same colour folds down from the top
+ * and keeps the title in view.
  */
 export function AreaHeader({
   title,
   meta,
-  meter,
+  scene,
   right,
   cheer = 0,
 }: {
   title: string;
   /** Counts under the title, as <Count> pieces */
   meta?: ReactNode;
-  /** A segment per thing, filled for the ones that are done */
-  meter?: { done: number; total: number };
+  /** The area's picture at the slab's foot (a Scene), drawn from what's in it */
+  scene?: ReactNode;
   /** Top right: faces, a pill, a menu */
   right?: ReactNode;
   /** Goes up when the last thing due is ticked off here: light sweeps across the slab once */
@@ -30,7 +31,7 @@ export function AreaHeader({
 
   return (
     <>
-      <header className="relative -mx-4 rounded-b-[28px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
+      <header className="relative -mx-4 overflow-clip rounded-b-[28px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
         <Cheer count={cheer} />
         {/* On the narrowest phones the right side wraps under the title rather than break a word */}
         <div className="flex min-h-[3.25rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:pt-5">
@@ -40,12 +41,12 @@ export function AreaHeader({
           {right && <div className="flex shrink-0 items-center gap-2 pb-1">{right}</div>}
         </div>
         {meta && (
-          <p className="flex flex-wrap items-baseline gap-x-[1.125rem] gap-y-1 px-5 pt-2 pb-[1.125rem] text-[0.9375rem] font-medium">
+          <p className="flex flex-wrap items-baseline gap-x-[1.125rem] gap-y-1 px-5 pt-2 pb-3 text-[0.9375rem] font-medium">
             {meta}
           </p>
         )}
-        {meter && meter.total > 0 && <Meter {...meter} className="mx-5 -mt-1 pb-[1.125rem]" />}
-        {!meta && !meter && <div className="h-4" />}
+        {/* Keyed by the cheer, so everything in it lands again when the last one is ticked off */}
+        {scene ? <div key={cheer}>{scene}</div> : <div className="h-1.5" />}
       </header>
 
       {/* The folded bar. A copy of the title, so screen readers skip it. */}
@@ -135,23 +136,19 @@ export function Meter({
   done,
   total,
   className,
-  thin = false,
 }: {
   done: number;
   total: number;
   className?: string;
-  /** The 5px version, for rows */
-  thin?: boolean;
 }) {
   const label = `${done} of ${total} done`;
-  const height = thin ? "h-[5px]" : "h-2";
   if (total > MAX_SEGMENTS) {
     return (
       <div className={cn("flex", className)}>
         <span className="sr-only">{label}</span>
         <div
           aria-hidden
-          className={cn("relative flex-1 overflow-hidden rounded-[2px] bg-current/28", height)}
+          className="relative h-2 flex-1 overflow-hidden rounded-[2px] bg-current/28"
         >
           <div
             className="absolute inset-y-0 left-0 bg-current transition-[width] duration-300 ease-(--ease-out)"
@@ -169,13 +166,55 @@ export function Meter({
           key={index}
           aria-hidden
           className={cn(
-            "flex-1 rounded-[2px] transition-colors duration-300 ease-(--ease-out)",
-            height,
+            "h-2 flex-1 rounded-[2px] transition-colors duration-300 ease-(--ease-out)",
             index < done ? "bg-current" : "bg-current/28",
           )}
         />
       ))}
     </div>
+  );
+}
+
+/**
+ * How far a list has got, for its row: a ring that fills as things are ticked, around how many are
+ * left. All ticked, it's a full disc with a check; with nothing on the list yet it's dashed.
+ */
+export function ProgressRing({ done, total }: { done: number; total: number }) {
+  "use no memo";
+  const left = total - done;
+  const finished = total > 0 && left === 0;
+  // From the top, clockwise; measured in shares of the way round (pathLength)
+  const ring = { d: "M26 4a22 22 0 0 1 0 44 22 22 0 0 1 0-44", pathLength: 1 };
+  return (
+    <span className="relative grid size-13 shrink-0 place-items-center text-area-fg">
+      <svg aria-hidden viewBox="0 0 52 52" fill="none" strokeWidth="5" className="absolute inset-0">
+        <path
+          {...ring}
+          className={
+            finished ? "fill-area-tint" : total > 0 ? "stroke-muted" : "stroke-line-strong"
+          }
+          {...(total === 0 && { strokeWidth: 2, strokeDasharray: 0.03125 })}
+        />
+        {done > 0 && (
+          <path
+            {...ring}
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeDasharray={`${done / total} 1`}
+            className="transition-[stroke-dasharray] duration-300 motion-reduce:transition-none"
+          />
+        )}
+      </svg>
+      {finished ? (
+        <CheckIcon aria-hidden weight="bold" className="relative size-6" />
+      ) : (
+        // Three digits step down a size to stay inside the ring
+        <b aria-hidden className={cn("text-count relative", left > 99 ? "text-sm" : "text-lg")}>
+          {left}
+        </b>
+      )}
+      <span className="sr-only">{left} to get</span>
+    </span>
   );
 }
 

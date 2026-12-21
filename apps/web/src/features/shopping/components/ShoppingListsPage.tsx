@@ -3,11 +3,10 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { CaretRightIcon, PlusIcon } from "@/components/icons.ts";
-import { AreaHeader, Count, Meter } from "@/components/layout/AreaHeader.tsx";
+import { AreaHeader, Count, ProgressRing } from "@/components/layout/AreaHeader.tsx";
 import { SharedWithLine } from "@/components/SharedWithLine.tsx";
 import { Button } from "@/components/ui/button";
 import type { Housemate } from "@/lib/shared-with.ts";
-import { cn } from "cn";
 
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import type { ShoppingListSummary } from "../shopping.api.ts";
@@ -17,6 +16,7 @@ import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListPicker } from "./ListPicker.tsx";
+import { PantryScene } from "./PantryScene.tsx";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -72,6 +72,7 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
             </>
           )
         }
+        scene={<PantryScene toGet={toGet} />}
       />
 
       {lists.length === 0 ? (
@@ -91,54 +92,27 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
 }
 
 /**
- * A list: its name and progress open it, the big number says what's left, and the ⋯ beside it
+ * A list: its name and progress open it, the ring says what's left, and the ⋯ beside it
  * renames or deletes it.
  */
 function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean }) {
-  const empty = list.itemCount === 0;
   return (
-    <li className="relative flex items-start gap-1 pr-2">
+    <li className="relative flex items-center gap-1 pr-2">
       {!first && <span aria-hidden className="absolute inset-x-0 top-0 ml-5 h-px bg-border" />}
       <Link
         to="/lists/$listId"
         params={{ listId: list.id }}
-        className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-3 py-3.5 pl-5 outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
+        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-5 outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
       >
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="block truncate text-xl font-bold tracking-[-0.01em]">{list.name}</span>
           <span className="mt-1 block text-sm text-muted-foreground">
             <Progress {...list} />
           </span>
         </span>
-        <span className="text-right leading-none">
-          <b
-            className={cn(
-              "text-count block text-[2.125rem]",
-              list.openCount > 0 ? "text-area-fg" : "text-muted-foreground",
-            )}
-          >
-            {list.openCount}
-          </b>
-          <span className="text-xs font-[650] text-muted-foreground">to get</span>
-        </span>
-        {empty ? (
-          <span
-            aria-hidden
-            className="col-span-2 mt-3 h-[5px] rounded-[2px] border border-dashed border-line-strong/60"
-          />
-        ) : (
-          <Meter
-            thin
-            done={list.itemCount - list.openCount}
-            total={list.itemCount}
-            className="col-span-2 mt-3 text-area-fg [&_i:not(.bg-current)]:bg-border"
-          />
-        )}
+        <ProgressRing done={list.itemCount - list.openCount} total={list.itemCount} />
       </Link>
-      <ListMenu
-        list={{ id: list.id, name: list.name, itemCount: list.itemCount }}
-        className="mt-4"
-      />
+      <ListMenu list={{ id: list.id, name: list.name, itemCount: list.itemCount }} />
     </li>
   );
 }
@@ -182,7 +156,7 @@ function BuyAgainForList({
             variant="ghost"
             size="sm"
             onClick={() => setRestockOpen(true)}
-            className="h-9 gap-0.5 rounded-full px-2.5 text-xs font-[700] text-area-fg after:-inset-y-1"
+            className="h-9 gap-0.5 rounded-full px-2.5 text-xs font-[700] text-area-fg after:-inset-y-1.5"
           >
             <span>See all</span>
             <CaretRightIcon aria-hidden weight="bold" className="size-3" />

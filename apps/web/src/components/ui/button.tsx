@@ -6,7 +6,6 @@ import { cn } from "cn";
  * shadcn's button, extended for taskhold:
  * - `soft`: a tinted primary for secondary actions that still belong to the accent
  * - `chip`: a rounded toggle for filters and pickers; set aria-pressed to select it
- * - `fab`: the round + button in the nav
  * - `destructive-ghost`: quiet red text for taking something away; a confirmation or an Undo carries
  *   the weight (delete list, delete account, remove an item)
  * Sizes step up to `xl` (48px), the height of a sheet's main action.
@@ -32,7 +31,6 @@ const buttonVariants = cva(
           "text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/12 focus-visible:border-destructive/40 focus-visible:ring-destructive/30",
         link: "text-primary underline-offset-4 hover:underline",
         chip: "rounded-full border-border bg-card font-medium text-foreground shadow-[0_1px_1px_oklch(0.4_0.03_60/0.05)] hover:bg-muted aria-pressed:border-primary/30 aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary-soft-foreground aria-pressed:shadow-none dark:border-input dark:bg-transparent dark:shadow-none dark:hover:bg-input/30 dark:aria-pressed:bg-primary-soft",
-        fab: "rounded-full bg-primary text-primary-foreground shadow-fab hover:bg-[color-mix(in_oklch,var(--primary),var(--foreground)_10%)] active:not-aria-[haspopup]:scale-95 aria-[haspopup]:active:scale-95 dark:hover:bg-[color-mix(in_oklch,var(--primary),white_10%)]",
       },
       size: {
         default:
@@ -49,7 +47,6 @@ const buttonVariants = cva(
         "icon-lg": "size-11 [&_svg:not([class*='size-'])]:size-5",
         // Sits beside a sheet's 48px fields, e.g. the − and + by a quantity
         "icon-xl": "size-12 rounded-xl [&_svg:not([class*='size-'])]:size-5",
-        fab: "size-14 [&_svg:not([class*='size-'])]:size-7",
       },
     },
     // Chips are tapped on the move, so they get the full 44px

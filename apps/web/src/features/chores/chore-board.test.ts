@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { choreCounts, choreGroups, overdueCount } from "./chore-board.ts";
+import { choreCounts, choreGroups, overdueCount, washingLine } from "./chore-board.ts";
 import type { Chore } from "./chores.api.ts";
 
 // Monday 9 November 2026
@@ -124,5 +124,22 @@ describe("what the Chores page counts", () => {
   it("gives the Chores tab's badge the header's overdue number", () => {
     expect(overdueCount(chores, today)).toBe(1);
     expect(overdueCount(chores, today)).toBe(choreCounts(chores, today, sam.id).overdue);
+  });
+});
+
+describe("the washing line on the Chores header", () => {
+  it("hangs what's due soonest first, without done or held chores", () => {
+    const line = washingLine(
+      [
+        chore({ id: "anytime" }),
+        chore({ id: "later", dueOn: "2026-12-20" }),
+        chore({ id: "done", dueOn: today, done: true }),
+        chore({ id: "today", dueOn: today }),
+        chore({ id: "held", dueOn: today, held: true, heldFrom: "2026-11-05" }),
+        chore({ id: "late", dueOn: "2026-11-07" }),
+      ],
+      today,
+    );
+    expect(line.map((c) => c.id)).toEqual(["late", "today", "later", "anytime"]);
   });
 });
