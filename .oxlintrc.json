@@ -247,6 +247,11 @@
           {
             "patterns": [
               {
+                // Only the shopping service matches; a trip's rules live with their repo calls
+                "regex": "/shopping-trips\\.repo(\\.ts)?$",
+                "message": "Go through shopping-trips.ts, the only caller of the trips repo."
+              },
+              {
                 "group": ["drizzle-orm", "drizzle-orm/*"],
                 "message": "Services hold business rules. Build queries in the feature's repo."
               },
@@ -320,12 +325,13 @@
     },
     {
       // Parts of the shopping service: Buy again's rules, what each item write does to its purchase
-      // and what the household has bought, and item photos' rules, through the shopping repos on
-      // the executor or transaction their caller passes. The service's scope.changed() announces
-      // what they write.
+      // and what the household has bought, item photos' rules and a shopping trip's, through the
+      // shopping repos on the executor or transaction their caller passes. The service's
+      // scope.changed() announces what they write.
       "files": [
         "apps/api/src/features/shopping/bought-items.ts",
-        "apps/api/src/features/shopping/item-photos.ts"
+        "apps/api/src/features/shopping/item-photos.ts",
+        "apps/api/src/features/shopping/shopping-trips.ts"
       ],
       "rules": {
         "no-restricted-imports": [
