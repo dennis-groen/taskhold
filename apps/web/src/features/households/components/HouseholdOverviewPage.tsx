@@ -10,6 +10,7 @@ import { SettingLink } from "@/components/layout/SettingRow.tsx";
 import { HouseholdMembers } from "./HouseholdMembers.tsx";
 import { LeaveHouseholdButton } from "./LeaveHouseholdButton.tsx";
 import { RemoveMemberButton } from "./RemoveMemberButton.tsx";
+import { StreetScene } from "./StreetScene.tsx";
 import { isSavedHousehold, type Household, type SavedHousehold } from "../households.api.ts";
 
 const householdRoute = getRouteApi("/_household");
@@ -44,6 +45,7 @@ export function HouseholdOverviewPage({
             {household.members.length === 1 ? "person" : "people"}
           </Count>
         }
+        scene={<StreetScene people={household.members} />}
       />
 
       <GroupHeading>People</GroupHeading>

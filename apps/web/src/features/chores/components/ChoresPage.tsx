@@ -9,7 +9,7 @@ import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
-import { choreCounts, choreGroups } from "../chore-board.ts";
+import { choreCounts, choreGroups, washingLine } from "../chore-board.ts";
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import {
@@ -21,6 +21,7 @@ import {
 import type { Member } from "./ChoreForm.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
+import { WashingScene } from "./WashingScene.tsx";
 
 type Filter = "all" | "mine";
 
@@ -136,6 +137,12 @@ export function ChoresPage({
               </>
             )}
           </>
+        }
+        scene={
+          <WashingScene
+            chores={washingLine(chores, today)}
+            dueNow={counts.overdue + counts.today}
+          />
         }
       />
 

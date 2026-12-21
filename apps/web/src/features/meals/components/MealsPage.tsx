@@ -10,6 +10,7 @@ import { canShowWeek, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
+import { PlatesScene } from "./PlatesScene.tsx";
 import { WeekStarter } from "./WeekStarter.tsx";
 
 /**
@@ -61,6 +62,12 @@ export function MealsPage({
           <>
             <Count value={plannedCount}>of 7 lunches planned</Count>
           </>
+        }
+        scene={
+          <PlatesScene
+            days={days.map((date) => ({ date, planned: plannedOn(date) !== undefined }))}
+            today={today}
+          />
         }
       />
 

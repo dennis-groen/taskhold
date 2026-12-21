@@ -87,6 +87,11 @@ export function overdueCount(chores: readonly Chore[], today: string): number {
   return dueOnly(chores).filter((chore) => dueGroup(chore.dueOn, today) === "overdue").length;
 }
 
+/** The chores on the header's washing line, soonest first: what's due, not done or held ones */
+export function washingLine(chores: readonly Chore[], today: string): Chore[] {
+  return choreGroups(dueOnly(chores), today).flatMap((group) => group.chores);
+}
+
 /** What the Chores page's header counts. Done chores never count, and held ones only as waiting. */
 export function choreCounts(
   chores: readonly Chore[],

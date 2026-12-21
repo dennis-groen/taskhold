@@ -20,11 +20,6 @@
     "reason": "Pre-existing: the switch takes taps across 38px; its label row could take them instead."
   },
   {
-    "page": "/lists",
-    "control": "See all",
-    "reason": "Pre-existing: the link takes taps 42px tall."
-  },
-  {
     "page": "/lists/:id",
     "control": "Add to Hardware store",
     "reason": "Pre-existing: the dock's + (named after the list) is 40px, like Buy again beside it; only a scene that types reaches it enabled."

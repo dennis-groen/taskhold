@@ -9,7 +9,9 @@
 //   toast
 // - the latin-ext and Vietnamese cuts of Archivo; until one is fetched, offline text that needs it
 //   falls back to the system font for those letters
-// Such a file is still kept once it's been fetched (RUNTIME_CACHING). A chunk that a precached
+// - the manifest and the two icons only the browser itself fetches, to install the app or keep its
+//   name and icon up to date (icon-192 stays: notifications show it)
+// Except for those last three, such a file is still kept once it's been fetched (RUNTIME_CACHING). A chunk that a precached
 // chunk imports stays precached, so leaving a page out never breaks another page offline.
 // test/bundle-size.test.ts holds the precache to its budget.
 import path from "node:path";
@@ -33,7 +35,13 @@ const LATER_MODULES = [
 ];
 
 /** Files other than chunks that aren't precached, as Workbox globs */
-export const LATER_FILES = ["**/archivo-latin-ext-*.woff2", "**/archivo-vietnamese-*.woff2"];
+export const LATER_FILES = [
+  "**/archivo-latin-ext-*.woff2",
+  "**/archivo-vietnamese-*.woff2",
+  "**/apple-touch-icon.png",
+  "**/icon-512.png",
+  "**/manifest.webmanifest",
+];
 
 /** Keeps each built file the first time it's fetched: their names change with their content */
 export const RUNTIME_CACHING: RuntimeCaching[] = [

@@ -10,6 +10,7 @@ import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
+import { DeskScene } from "./DeskScene.tsx";
 import { TodoRow } from "./TodoRow.tsx";
 import { TodoSheet } from "./TodoSheet.tsx";
 import { usePendingTickIds, useTodos } from "../todos.hooks.ts";
@@ -70,6 +71,7 @@ export function TodosPage() {
             <Count value={todos.length - todos.filter((todo) => !todo.done).length}>done</Count>
           </>
         }
+        scene={<DeskScene open={todos.filter((todo) => !todo.done).length} overdue={overdue} />}
       />
 
       {open.length === 0 && (
