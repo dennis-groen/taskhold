@@ -5,9 +5,9 @@ import { cn } from "cn";
 
 /**
  * The block of area colour at the top of an overview page (Shopping, Chores, To-dos, Household):
- * a big wide title, the counts that matter, who shares it, and the area's scene. It runs under the status bar. Once
- * the title scrolls away, a 52px bar in the same colour folds down from the top and keeps the
- * title in view.
+ * a big wide title, the counts that matter, who shares it, and the area's scene. It runs under the
+ * status bar. Once the title scrolls away, a 52px bar in the same colour folds down from the top
+ * and keeps the title in view.
  */
 export function AreaHeader({
   title,
@@ -208,7 +208,8 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
       {finished ? (
         <CheckIcon aria-hidden weight="bold" className="relative size-6" />
       ) : (
-        <b aria-hidden className="text-count relative text-lg">
+        // Three digits step down a size to stay inside the ring
+        <b aria-hidden className={cn("text-count relative", left > 99 ? "text-sm" : "text-lg")}>
           {left}
         </b>
       )}

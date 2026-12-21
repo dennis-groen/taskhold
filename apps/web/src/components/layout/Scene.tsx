@@ -4,9 +4,9 @@ import { cn } from "cn";
 
 /**
  * One flat shape of a drawing: the colour token it's filled with, and its path. With a third value
- * it's a line of that width instead. Drawings are tables of these rather than JSX, which costs a
- * third of the bytes in the offline precache. For the same reason the scenes say "use no memo": what
- * React Compiler adds to skip redrawing a few paths is bigger than the paths.
+ * it's a line of that width instead. Drawings are tables of these rather than JSX, which would take
+ * more of the offline precache. For the same reason the scenes say "use no memo": what React
+ * Compiler adds to skip redrawing a few paths is bigger than the paths.
  */
 export type Shape = readonly [color: string, path: string, line?: number];
 
