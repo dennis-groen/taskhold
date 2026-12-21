@@ -96,12 +96,13 @@ export const todoChanges = {
   }),
 
   // Makes it a one-off household chore. A second move fails, as the to-do is gone. The chore shows
-  // once the API has it: only the API knows the chore it makes.
+  // once the API has it: only the API knows the chore it makes, so the chores are refetched.
   moveToChores: defineChange("todos", "move-to-chores", {
     idempotent: false,
     ordered: true,
     send: (id: string) => moveToChores(id),
     target: theTodos,
+    alsoChanges: ["chores"],
     describe: (id, todos) =>
       `Moved ${todos?.find((todo) => todo.id === id)?.name ?? "a to-do"} to Chores`,
     apply: (list, id) => list.filter((todo) => todo.id !== id),

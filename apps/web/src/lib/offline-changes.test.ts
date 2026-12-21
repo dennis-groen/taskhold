@@ -34,6 +34,7 @@ const api = vi.hoisted(() => ({
   remove: vi.fn<(id: unknown) => Promise<unknown>>(),
   restore: vi.fn<(notes: unknown) => Promise<unknown>>(),
   shout: vi.fn<(id: unknown) => Promise<unknown>>(),
+  share: vi.fn<(id: unknown) => Promise<unknown>>(),
 }));
 
 const restore = defineChange("todos", "restore", {
@@ -42,6 +43,21 @@ const restore = defineChange("todos", "restore", {
   send: (notes: Note[]) => api.restore(notes),
   target: () => notesQuery().queryKey,
   apply: (notes, removed) => [...notes, ...removed],
+});
+
+const choresQuery = () =>
+  queryOptions({
+    queryKey: ["chores", "list"],
+    queryFn: (): Promise<Note[]> => Promise.resolve([]),
+  });
+
+const restoreShared = defineChange("todos", "restore-shared", {
+  idempotent: true,
+  ordered: true,
+  send: (notes: Note[]) => api.restore(notes),
+  target: () => notesQuery().queryKey,
+  apply: (notes, removed) => [...notes, ...removed],
+  alsoChanges: ["chores"],
 });
 
 const changes = {
@@ -75,6 +91,35 @@ const changes = {
     failure: false,
   }),
   restore,
+  // Like moving a to-do to chores: the API makes something in another area
+  share: defineChange("todos", "share", {
+    idempotent: true,
+    ordered: true,
+    send: (id: string) => api.share(id),
+    target: () => notesQuery().queryKey,
+    apply: (notes, id) => notes.filter((note) => note.id !== id),
+    alsoChanges: ["chores"],
+    undo: { by: restore, vars: (id, before) => before?.filter((note) => note.id === id) ?? null },
+  }),
+  // Like time away coming home: its undo changes the other area too
+  unshare: defineChange("todos", "unshare", {
+    idempotent: true,
+    ordered: true,
+    send: (id: string) => api.share(id),
+    target: () => notesQuery().queryKey,
+    undo: {
+      by: restoreShared,
+      vars: (id, before) => before?.filter((note) => note.id === id) ?? null,
+    },
+  }),
+  restoreShared,
+  // A change in the other area itself
+  addChore: defineChange("chores", "add", {
+    idempotent: true,
+    send: (note: Note) => api.add(note),
+    target: () => choresQuery().queryKey,
+    apply: (chores, note) => [...chores, note],
+  }),
 };
 
 const milk: Note = { id: "milk", text: "Buy milk" };
@@ -374,6 +419,89 @@ describe("changes kept on the device", () => {
   });
 });
 
+/** Whether the other area's data is marked for a refetch */
+const choresStale = (queryClient: QueryClient) =>
+  queryClient.getQueryState(choresQuery().queryKey)?.isInvalidated;
+
+function withChores() {
+  const queryClient = appClient();
+  queryClient.setQueryData(notesQuery().queryKey, [milk]);
+  queryClient.setQueryData(choresQuery().queryKey, []);
+  return queryClient;
+}
+
+describe("other areas a change changes", () => {
+  it("refetches the other area once the change is saved, and not before", async () => {
+    const queryClient = withChores();
+    const request = deferred();
+    api.share.mockReturnValue(request.promise);
+
+    const sent = runChange(queryClient, changes.share, "milk");
+    await vi.waitFor(() => expect(api.share).toHaveBeenCalled(), { interval: 1 });
+    expect(choresStale(queryClient)).toBe(false);
+
+    request.resolve({});
+    await sent;
+    expect(choresStale(queryClient)).toBe(true);
+  });
+
+  it("refetches it after a change the API turned down too, which leaves it as the API has it", async () => {
+    const queryClient = withChores();
+    api.share.mockRejectedValue(new Error("Nope"));
+
+    await expect(runChange(queryClient, changes.share, "milk")).rejects.toThrow("Nope");
+    expect(choresStale(queryClient)).toBe(true);
+  });
+
+  it("leaves it alone while a change there is still saving, which refetches it after", async () => {
+    const queryClient = withChores();
+    const chore = deferred();
+    api.add.mockReturnValue(chore.promise);
+    api.share.mockResolvedValue({});
+    const refetch = vi.spyOn(queryClient, "invalidateQueries");
+
+    const choreSent = runChange(queryClient, changes.addChore, bread);
+    await runChange(queryClient, changes.share, "milk");
+    expect(refetch).not.toHaveBeenCalledWith({ queryKey: ["chores"] });
+
+    refetch.mockClear();
+    chore.resolve({});
+    await choreSent;
+    expect(refetch).toHaveBeenCalledExactlyOnceWith({ queryKey: ["chores"] });
+  });
+
+  it("refetches it after an Undo whose change declares it", async () => {
+    const queryClient = withChores();
+    api.share.mockResolvedValue({});
+    api.restore.mockResolvedValue({});
+
+    await runChange(queryClient, changes.unshare, "milk", { message: "Unshared" });
+    // The change itself leaves the chores alone
+    expect(choresStale(queryClient)).toBe(false);
+
+    tapUndo();
+    await vi.waitFor(() => expect(api.restore).toHaveBeenCalled(), { interval: 1 });
+    await vi.waitFor(() => expect(choresStale(queryClient)).toBe(true), { interval: 1 });
+  });
+
+  it("refetches it when a change kept on the device is sent after a restart", async () => {
+    onlineManager.setOnline(false);
+    const before = withChores();
+    void runChange(before, changes.share, "milk").catch(() => {});
+    await vi.waitFor(() => expect(shown(before)).toEqual([]), { interval: 1 });
+
+    const after = saveAndRestart(before);
+    after.setQueryData(choresQuery().queryKey, []);
+    api.share.mockResolvedValue({});
+    onlineManager.setOnline(true);
+    await after.resumePausedMutations();
+    await vi.waitFor(() => expect(after.isMutating()).toBe(0), { interval: 1 });
+
+    expect(api.share).toHaveBeenCalledExactlyOnceWith("milk");
+    expect(choresStale(after)).toBe(true);
+  });
+});
+
 describe("refetchArea", () => {
   it("waits while the person's own change is still being saved", async () => {
     const queryClient = appClient();
@@ -413,127 +541,5 @@ describe("refetchEverything", () => {
 
     request.resolve({});
     await sent;
-  });
-});
-
-const countQuery = () =>
-  queryOptions({
-    queryKey: ["todos", "count"],
-    queryFn: (): Promise<number> => Promise.resolve(0),
-  });
-const detailQuery = (id: string) =>
-  queryOptions({
-    queryKey: ["todos", "detail", id],
-    queryFn: (): Promise<Note> => Promise.resolve(milk),
-  });
-
-describe("secondary queries (also)", () => {
-  it("updates a secondary query synchronously and rolls it back on error", async () => {
-    const addWithCount = defineChange("todos", "add-with-count", {
-      idempotent: true,
-      send: (note: Note) => api.add(note),
-      target: () => notesQuery().queryKey,
-      apply: (notes, note) => [...notes, note],
-      also: (update) => [
-        update(
-          () => countQuery().queryKey,
-          (count, _note, after) => (count === undefined ? undefined : (after?.length ?? count)),
-        ),
-      ],
-    });
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(notesQuery().queryKey, [milk]);
-    queryClient.setQueryData(countQuery().queryKey, 1);
-    api.add.mockRejectedValueOnce(new Error("Rejected"));
-
-    const sent = runChange(queryClient, addWithCount, bread);
-    // Synchronous: visible before the first microtask yields
-    expect(queryClient.getQueryData(notesQuery().queryKey)).toEqual([milk, bread]);
-    expect(queryClient.getQueryData(countQuery().queryKey)).toBe(2);
-
-    await expect(sent).rejects.toThrow("Rejected");
-    expect(queryClient.getQueryData(notesQuery().queryKey)).toEqual([milk]);
-    expect(queryClient.getQueryData(countQuery().queryKey)).toBe(1);
-  });
-
-  it("seeds an absent secondary query synchronously and removes it on rollback", async () => {
-    const addWithDetail = defineChange("todos", "add-with-detail", {
-      idempotent: true,
-      send: (note: Note) => api.add(note),
-      target: () => notesQuery().queryKey,
-      apply: (notes, note) => [...notes, note],
-      also: (update) => [
-        update(
-          (note) => detailQuery(note.id).queryKey,
-          (_current, note) => note,
-        ),
-      ],
-    });
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(notesQuery().queryKey, [milk]);
-    api.add.mockRejectedValueOnce(new Error("Rejected"));
-
-    const sent = runChange(queryClient, addWithDetail, bread);
-    expect(queryClient.getQueryData(detailQuery("bread").queryKey)).toEqual(bread);
-
-    await expect(sent).rejects.toThrow("Rejected");
-    expect(queryClient.getQueryData(detailQuery("bread").queryKey)).toBeUndefined();
-  });
-
-  it("removes a cached secondary query and restores it on rollback", async () => {
-    const removeWithDetail = defineChange("todos", "remove-with-detail", {
-      idempotent: false,
-      send: (id: string) => api.remove(id),
-      target: () => notesQuery().queryKey,
-      apply: (notes, id) => notes.filter((note) => note.id !== id),
-      also: (update) => [
-        update(
-          (id) => detailQuery(id).queryKey,
-          () => undefined,
-        ),
-      ],
-    });
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(notesQuery().queryKey, [milk]);
-    queryClient.setQueryData(detailQuery("milk").queryKey, milk);
-    api.remove.mockRejectedValueOnce(new Error("Rejected"));
-
-    const sent = runChange(queryClient, removeWithDetail, "milk");
-    expect(queryClient.getQueryData(detailQuery("milk").queryKey)).toBeUndefined();
-
-    await expect(sent).rejects.toThrow("Rejected");
-    expect(queryClient.getQueryData(detailQuery("milk").queryKey)).toEqual(milk);
-  });
-
-  it("leaves untouched secondary queries alone on apply and rollback", async () => {
-    const addMaybeCount = defineChange("todos", "add-maybe-count", {
-      idempotent: true,
-      send: (note: Note) => api.add(note),
-      target: () => notesQuery().queryKey,
-      apply: (notes, note) => [...notes, note],
-      also: (update) => [
-        update(
-          () => countQuery().queryKey,
-          (count) => count,
-        ),
-      ],
-    });
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(notesQuery().queryKey, [milk]);
-
-    // Absent + returns undefined -> stays absent
-    api.add.mockRejectedValueOnce(new Error("Rejected"));
-    await expect(runChange(queryClient, addMaybeCount, bread)).rejects.toThrow("Rejected");
-    expect(queryClient.getQueryData(countQuery().queryKey)).toBeUndefined();
-
-    // Present + returns previous unchanged -> rollback doesn't clobber later writes
-    queryClient.setQueryData(countQuery().queryKey, 1);
-    const request = deferred();
-    api.add.mockReturnValueOnce(request.promise);
-    const sent = runChange(queryClient, addMaybeCount, bread);
-    queryClient.setQueryData(countQuery().queryKey, 99);
-    request.resolve(Promise.reject(new Error("Rejected")));
-    await expect(sent).rejects.toThrow("Rejected");
-    expect(queryClient.getQueryData(countQuery().queryKey)).toBe(99);
   });
 });

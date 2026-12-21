@@ -84,6 +84,29 @@ describe("after any change to time away", () => {
     await settled();
     expect(queryClient.getQueryState(["chores", "list"])?.isInvalidated).toBe(true);
   });
+
+  it("refetches the chores after an Undo of coming home too", async () => {
+    const queryClient = appClient([underWay]);
+    awayCommands(queryClient).comeHome("now", today);
+    await settled();
+    queryClient.setQueryData(["chores", "list"], []);
+
+    undoLast();
+    await settled();
+    expect(api.updateTrip).toHaveBeenCalled();
+    expect(queryClient.getQueryState(["chores", "list"])?.isInvalidated).toBe(true);
+  });
+
+  it("is declared by every change to time away, so Undo and a restart refetch them too", () => {
+    for (const change of Object.values(awayChanges)) {
+      const queryClient = appClient();
+      queryClient.setQueryData(["chores", "list"], []);
+      change.options(queryClient).onSettled();
+      expect(queryClient.getQueryState(["chores", "list"])?.isInvalidated, change.key[2]).toBe(
+        true,
+      );
+    }
+  });
 });
 
 describe("changing time away", () => {

@@ -1,7 +1,7 @@
 // Every change to time away: planning it, changing it, coming home early and cancelling it (see
-// lib/offline-changes.ts). Time away changes when chores come due, so once one is saved the chores
-// are refetched too (away-commands.ts). Their variables are saved on the device; change their
-// shape only with care.
+// lib/offline-changes.ts). Time away changes when chores come due, so each declares that it changes
+// the chores too, and they're refetched once it's saved, Undo and a restart included. Their
+// variables are saved on the device; change their shape only with care.
 import { defineChange } from "@/lib/offline-changes.ts";
 
 import {
@@ -22,7 +22,11 @@ export type EndTrip = { tripId: string; today: string };
 export type LeaveTrip = { tripId: string; today: string; memberId: string; ownTripId: string };
 export type RejoinTrip = { tripId: string; memberId: string; ownTripId: string };
 
-const theTrips = () => tripsQuery().queryKey;
+/**
+ * Every change to time away shows in the trips, and changes which chores are held: that's the
+ * API's to work out (ADR 0007), so the chores are refetched once it's saved
+ */
+const ofTrips = { target: () => tripsQuery().queryKey, alsoChanges: ["chores"] } as const;
 
 /** Soonest first, as the API lists them */
 function inOrder(trips: Trip[]): Trip[] {
@@ -38,7 +42,7 @@ const change = defineChange("away", "change", {
   idempotent: true,
   ordered: true,
   send: ({ tripId, changes }: ChangeTrip) => updateTrip(tripId, changes),
-  target: theTrips,
+  ...ofTrips,
   describe: () => "Changed time away",
   apply: (list, { tripId, changes }) =>
     inOrder(list.map((trip) => (trip.id === tripId ? { ...trip, ...changes } : trip))),
@@ -50,7 +54,7 @@ const set = defineChange("away", "set", {
   idempotent: true,
   ordered: true,
   send: (trip: Trip) => createTrip(trip),
-  target: theTrips,
+  ...ofTrips,
   describe: () => "Planned time away",
   apply: (list, trip) => inOrder([...list.filter((other) => other.id !== trip.id), trip]),
   failure: "Couldn't plan your time away. Check your connection and try again.",
@@ -61,7 +65,7 @@ const rejoin = defineChange("away", "rejoin", {
   idempotent: true,
   ordered: true,
   send: ({ tripId, ownTripId }: RejoinTrip) => rejoinTrip(tripId, ownTripId),
-  target: theTrips,
+  ...ofTrips,
   describe: () => "Went back to being away",
   apply: (list, { tripId, memberId, ownTripId }) =>
     list.flatMap((trip) => {
@@ -82,7 +86,7 @@ export const awayChanges = {
     idempotent: true,
     ordered: true,
     send: ({ tripId, today, ownTripId }: LeaveTrip) => comeHomeAlone(tripId, today, ownTripId),
-    target: theTrips,
+    ...ofTrips,
     describe: () => "Came home early",
     // As the API does: off the trip, and the days so far, if any, a trip of their own
     apply: (list, { tripId, today, memberId, ownTripId }) => {
@@ -113,7 +117,7 @@ export const awayChanges = {
     idempotent: true,
     ordered: true,
     send: ({ tripId, today }: EndTrip) => endTrip(tripId, today),
-    target: theTrips,
+    ...ofTrips,
     describe: () => "Came home early",
     // A trip that hasn't started goes altogether, as the API does
     apply: (list, { tripId, today }) =>
@@ -141,7 +145,7 @@ export const awayChanges = {
     idempotent: true,
     ordered: true,
     send: ({ tripId }: { tripId: string }) => deleteTrip(tripId),
-    target: theTrips,
+    ...ofTrips,
     describe: () => "Called off time away",
     apply: (list, { tripId }) => list.filter((trip) => trip.id !== tripId),
     failure: "Couldn't call off your time away. Check your connection and try again.",

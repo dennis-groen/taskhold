@@ -1,9 +1,10 @@
 // What each thing a person does to time away sends, and what the toast after it says. Each reads
 // the trips on the device, does nothing when there's nothing to act on, and runs the change
-// (away.changes.ts). The hooks only hand it the QueryClient; components only show the outcome.
+// (away.changes.ts), which refetches the chores itself. The hooks only hand it the QueryClient;
+// components only show the outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
-import { refetchArea, runChange, type Change, type UndoOffer } from "@/lib/offline-changes.ts";
+import { startChange } from "@/lib/offline-changes.ts";
 
 import type { Trip, TripInput } from "./away.api.ts";
 import { awayChanges } from "./away.changes.ts";
@@ -26,32 +27,23 @@ export type AwayCommands = {
 };
 
 export function awayCommands(queryClient: QueryClient): AwayCommands {
-  /**
-   * Runs the change, then refetches the chores: which of them are held is the API's to work out.
-   * (Housemates' apps hear about both through live updates.)
-   */
-  function start<Vars>(change: Change<Vars>, vars: Vars, offer?: UndoOffer) {
-    runChange(queryClient, change, vars, offer)
-      .then(() => refetchArea(queryClient, "chores"))
-      // A failure rolls back and says so by itself
-      .catch(() => {});
-  }
-
   const find = (tripId: string): Trip | undefined =>
     queryClient.getQueryData(tripsQuery().queryKey)?.find((trip) => trip.id === tripId);
 
   return {
-    plan: (input) => start(awayChanges.set, { id: crypto.randomUUID(), ...input }),
+    plan: (input) =>
+      startChange(queryClient, awayChanges.set, { id: crypto.randomUUID(), ...input }),
     change: (tripId, input) => {
       const trip = find(tripId);
       if (!trip) return;
       const changes = changedFields(trip, input);
       if (Object.keys(changes).length === 0) return;
-      start(awayChanges.change, { tripId, changes });
+      startChange(queryClient, awayChanges.change, { tripId, changes });
     },
     comeHome: (tripId, today) => {
       if (!find(tripId)) return;
-      start(
+      startChange(
+        queryClient,
         awayChanges.end,
         { tripId, today },
         { message: "Welcome back", detail: "Chores that waited are due from today." },
@@ -59,7 +51,8 @@ export function awayCommands(queryClient: QueryClient): AwayCommands {
     },
     comeHomeAlone: (tripId, today, memberId) => {
       if (!find(tripId)?.memberIds.includes(memberId)) return;
-      start(
+      startChange(
+        queryClient,
         awayChanges.comeHomeAlone,
         { tripId, today, memberId, ownTripId: crypto.randomUUID() },
         { message: "Welcome back", detail: "Your chores that waited are due from today." },
@@ -67,7 +60,7 @@ export function awayCommands(queryClient: QueryClient): AwayCommands {
     },
     cancel: (tripId) => {
       if (!find(tripId)) return;
-      start(awayChanges.cancel, { tripId }, { message: "Time away called off" });
+      startChange(queryClient, awayChanges.cancel, { tripId }, { message: "Time away called off" });
     },
   };
 }

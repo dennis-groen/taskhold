@@ -4,7 +4,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { notifyAction } from "@/lib/feedback.ts";
-import { refetchArea, runChange, startChange } from "@/lib/offline-changes.ts";
+import { startChange } from "@/lib/offline-changes.ts";
 
 import type { Todo, TodoInput } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
@@ -59,11 +59,7 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
     moveToChores: (id, onView) => {
       const todo = find(id);
       if (!todo) return;
-      runChange(queryClient, todoChanges.moveToChores, id)
-        // The household's chores now have it; the live update may not come (no live connection)
-        .then(() => refetchArea(queryClient, "chores"))
-        // A failure brings it back and says so by itself
-        .catch(() => {});
+      startChange(queryClient, todoChanges.moveToChores, id);
       notifyAction(
         "Moved to Chores",
         { label: "View", onClick: onView },
