@@ -69,7 +69,10 @@ function fakePage() {
   let timers: { at: Temporal.Instant; run: () => void }[] = [];
   const page = {
     inUse: false,
-    happened: [] as ("reloaded" | "remembered")[],
+    /** This build already switched for a missing page */
+    missingPageNoted: false,
+    canKeepNotes: true,
+    happened: [] as ("reloaded" | "remembered" | "noted missing page")[],
     get reloads() {
       return page.happened.filter((each) => each === "reloaded").length;
     },
@@ -97,6 +100,17 @@ function fakePage() {
       somethingInUse: () => page.inUse,
       reload: () => page.happened.push("reloaded"),
       rememberSwitchByHand: () => page.happened.push("remembered"),
+      rememberMissingPage() {
+        if (!page.canKeepNotes) return false;
+        page.missingPageNoted = true;
+        page.happened.push("noted missing page");
+        return true;
+      },
+      takeMissingPage() {
+        const noted = page.missingPageNoted;
+        page.missingPageNoted = false;
+        return noted;
+      },
     },
   };
   return page;
@@ -351,5 +365,55 @@ describe("checking for a new version by hand", () => {
     const check = checkByHand(versionSwitch);
     await page.advance(seconds(0));
     expect(check.answer).toBe("failed");
+  });
+});
+
+describe("opening a page the server no longer has", () => {
+  it("switches at once to a version already waiting, even when the server can't be asked", async () => {
+    const { worker, page, versionSwitch } = setUp();
+    worker.waiting = true;
+    worker.asking = Promise.reject(new Error("Offline"));
+    worker.asking.catch(() => {});
+    expect(await versionSwitch.switchForMissingPage()).toBe("switching");
+    // Not as a switch by hand: nobody asked for one on the What's new page
+    expect(page.happened).toEqual(["noted missing page", "reloaded"]);
+  });
+
+  it("downloads the new version first when none waits yet", async () => {
+    const { worker, page, versionSwitch } = setUp();
+    const installed = later<boolean>();
+    worker.download = { installed: installed.promise, report: null, watching: false };
+    const answer = versionSwitch.switchForMissingPage();
+    await page.advance(seconds(1));
+    expect(page.reloads).toBe(0);
+    worker.waiting = true;
+    installed.settle(true);
+    expect(await answer).toBe("switching");
+    expect(page.reloads).toBe(1);
+  });
+
+  it("answers latest without reloading when there's no new version", async () => {
+    const { page, versionSwitch } = setUp();
+    expect(await versionSwitch.switchForMissingPage()).toBe("latest");
+    expect(page.happened).toEqual([]);
+  });
+
+  it("stops when the reload came back to the same build, and tries again on the next", async () => {
+    const { worker, page } = setUp();
+    worker.waiting = true;
+    const afterReload = () => createVersionSwitch(worker.worker, page.port).switchForMissingPage();
+    expect(await afterReload()).toBe("switching");
+    expect(await afterReload()).toBe("failed");
+    expect(page.reloads).toBe(1);
+    expect(await afterReload()).toBe("switching");
+    expect(page.reloads).toBe(2);
+  });
+
+  it("doesn't reload when the device can't keep that it did", async () => {
+    const { worker, page, versionSwitch } = setUp();
+    worker.waiting = true;
+    page.canKeepNotes = false;
+    expect(await versionSwitch.switchForMissingPage()).toBe("failed");
+    expect(page.reloads).toBe(0);
   });
 });

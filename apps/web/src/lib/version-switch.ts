@@ -1,6 +1,7 @@
 // A new version is switched to without asking, at a moment the person can't see it happen: when
 // the app comes back to the front after a while away, before they touch anything. Checking by hand
-// on the What's new page switches at once. Glossary: "New version".
+// on the What's new page switches at once, and so does a page whose file the server no longer has.
+// Glossary: "New version".
 import type { NewVersionCheck } from "./new-version.ts";
 
 /**
@@ -33,6 +34,10 @@ export type VersionSwitchPage = {
   reload(): void;
   /** Keeps the running build across the reload, so the page can say how a switch by hand went */
   rememberSwitchByHand(): void;
+  /** Notes that the running build switches for a missing page; false if this device can't keep it */
+  rememberMissingPage(): boolean;
+  /** Whether the running build already switched for a missing page. Forgets it, so it's told once */
+  takeMissingPage(): boolean;
 };
 
 export type VersionSwitch = ReturnType<typeof createVersionSwitch>;
@@ -119,6 +124,24 @@ export function createVersionSwitch(worker: NewVersionWorker, page: VersionSwitc
       new Promise<"too-slow">((resolve) => page.after(time, () => resolve("too-slow"))),
     ]);
 
+  /** Asks the server for a new version and waits for it to download: "ready" once one waits */
+  const getNewVersion = async (
+    onDownload: (percent: number | null) => void,
+  ): Promise<"ready" | "latest" | "failed"> => {
+    // Phones can leave either step hanging (no connection, a server that never answers)
+    const asked = worker.askForNewVersion().then(() => true);
+    if ((await withinTime(asked, ASKING_TIME)) !== true) return "failed";
+    const download = worker.downloading();
+    if (download) {
+      onDownload(null);
+      const stopWatching = download.watch(onDownload);
+      const installed = await withinTime(download.installed(), DOWNLOADING_TIME);
+      stopWatching();
+      if (installed !== true) return "failed";
+    }
+    return worker.hasWaiting() ? "ready" : "latest";
+  };
+
   return {
     hidden() {
       hiddenSince = page.now();
@@ -153,21 +176,24 @@ export function createVersionSwitch(worker: NewVersionWorker, page: VersionSwitc
      * page never says it's switching to one that won't come, then switches.
      */
     async checkByHand(onDownload: (percent: number | null) => void): Promise<NewVersionCheck> {
-      // Phones can leave either step hanging (no connection, a server that never answers)
-      const asked = worker.askForNewVersion().then(() => true);
-      if ((await withinTime(asked, ASKING_TIME)) !== true) return "failed";
-      const download = worker.downloading();
-      if (download) {
-        onDownload(null);
-        const stopWatching = download.watch(onDownload);
-        const installed = await withinTime(download.installed(), DOWNLOADING_TIME);
-        stopWatching();
-        if (installed !== true) return "failed";
-      }
-      if (!worker.hasWaiting()) return "latest";
+      const found = await getNewVersion(onDownload);
+      if (found !== "ready") return found;
       // Their own choice, so the page reloads in front of them. No need to wait for the plugin to
       // notice the new version too: on some phones it never does, and the page would stay stuck
       page.rememberSwitchByHand();
+      switchNow();
+      return "switching";
+    },
+    /**
+     * The page being opened is one the device doesn't keep, and the server only has the new
+     * version's. Nothing else is on screen, so it switches at once. If the reload comes back to the
+     * same build, it answers "failed" instead of reloading forever; the next reload tries again.
+     */
+    async switchForMissingPage(): Promise<NewVersionCheck> {
+      if (page.takeMissingPage()) return "failed";
+      const found = worker.hasWaiting() ? "ready" : await getNewVersion(() => {});
+      if (found !== "ready") return found;
+      if (!page.rememberMissingPage()) return "failed";
       switchNow();
       return "switching";
     },
