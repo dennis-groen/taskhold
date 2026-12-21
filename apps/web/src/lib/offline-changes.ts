@@ -112,6 +112,13 @@ type ChangeSpec<Vars, Data, Response, UndoVars> = {
   also?: (
     update: SecondaryBuilder<NoInfer<Vars>, NoInfer<Data>>,
   ) => readonly SecondaryUpdate<NoInfer<Vars>, NoInfer<Data>>[];
+  /**
+   * Other areas whose data the API changes along with this one (time away holds chores), refetched
+   * once the change settles, because only the API knows the result. Each waits for the last of its
+   * own pending changes, as in refetchArea. Refetched after a change the API turned down as well,
+   * which is harmless: that area then still matches the server.
+   */
+  alsoChanges?: readonly Area[];
   /** Puts the API's answer in the target, for a change without `apply` */
   settle?: (data: Data, response: Response, vars: Vars) => Data;
   /**
@@ -229,7 +236,10 @@ export function defineChange<Vars, Data, Response = unknown, UndoVars = never>(
         for (const rollback of context?.rollbacks ?? []) rollback();
         if (spec.failure !== false) changeFailed(err, spec.failure ?? DEFAULT_FAILURE);
       },
-      onSettled: () => refetchAfterLastChange(queryClient, area),
+      onSettled: () => {
+        refetchAfterLastChange(queryClient, area);
+        for (const other of spec.alsoChanges ?? []) refetchArea(queryClient, other);
+      },
     }),
     describe: (queryClient, vars) =>
       spec.describe?.(vars, queryClient.getQueryData(spec.target(vars))) ?? null,
