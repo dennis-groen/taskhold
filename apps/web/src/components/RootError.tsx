@@ -1,18 +1,37 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { ArrowClockwiseIcon, CloudSlashIcon, WarningCircleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark.tsx";
+import { switchForMissingPage } from "@/lib/new-version-worker.ts";
 
 const AUTO_RETRY = Temporal.Duration.from({ seconds: 10 });
 
 /**
- * Shown when a page can't load. `unreachable` means the API couldn't be reached at all. Most often the installed app was opened without a connection,
- * so that case says so, and keeps trying again by itself.
+ * Why a page can't load. "unreachable": the API couldn't be reached at all, most often because the
+ * installed app was opened without a connection. "missing-page": the page's file is gone from the
+ * server, because a deploy replaced it.
  */
-export function RootError({ unreachable }: { unreachable: boolean }) {
+type Problem = "unreachable" | "missing-page" | "unknown";
+
+/**
+ * Shown when a page can't load. Keeps trying again by itself when the API is unreachable, and
+ * switches to the new version when that's the one that has the page.
+ */
+export function RootError({ problem }: { problem: Problem }) {
   const router = useRouter();
+  const unreachable = problem === "unreachable";
+  const [gettingNewVersion, setGettingNewVersion] = useState(problem === "missing-page");
+
+  useEffect(() => {
+    if (!gettingNewVersion) return;
+    void switchForMissingPage()
+      .catch(() => "failed" as const)
+      .then((answer) => {
+        if (answer !== "switching") setGettingNewVersion(false);
+      });
+  }, [gettingNewVersion]);
 
   // Tries again by itself: when the device is back online, when the app is opened again, and
   // every so often while it's on screen
@@ -29,6 +48,16 @@ export function RootError({ unreachable }: { unreachable: boolean }) {
       document.removeEventListener("visibilitychange", retry);
     };
   }, [router, unreachable]);
+
+  if (gettingNewVersion) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4">
+        <output className="text-center text-pretty text-muted-foreground">
+          Getting the new version of taskhold…
+        </output>
+      </main>
+    );
+  }
 
   const Icon = unreachable ? CloudSlashIcon : WarningCircleIcon;
   return (

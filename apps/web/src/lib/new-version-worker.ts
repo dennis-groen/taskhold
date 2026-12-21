@@ -1,8 +1,17 @@
 // The browser's side of switching to a new version: the service worker registration and the page,
 // as `createVersionSwitch` (version-switch.ts) sees them. Thin on purpose: what to do and when is
 // decided there, with tests.
-import { rememberSwitchByHand } from "./new-version.ts";
-import type { NewVersionWorker, VersionSwitchPage } from "./version-switch.ts";
+import {
+  rememberMissingPage,
+  rememberSwitchByHand,
+  takeMissingPage,
+  type NewVersionCheck,
+} from "./new-version.ts";
+import {
+  createVersionSwitch,
+  type NewVersionWorker,
+  type VersionSwitchPage,
+} from "./version-switch.ts";
 
 /** How often a download in progress is measured */
 const DOWNLOAD_CHECK_INTERVAL = Temporal.Duration.from({ milliseconds: 400 });
@@ -43,7 +52,20 @@ export const browserVersionSwitchPage: VersionSwitchPage = {
   somethingInUse,
   reload: () => window.location.reload(),
   rememberSwitchByHand,
+  rememberMissingPage,
+  takeMissingPage,
 };
+
+/**
+ * Switches to the version that has the page being opened. It finds the service worker itself: the
+ * error page replaces the layout, and `NewVersionSwitch` with it.
+ */
+export async function switchForMissingPage(): Promise<NewVersionCheck> {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  if (!registration) return "latest";
+  const worker = browserNewVersionWorker(registration);
+  return createVersionSwitch(worker, browserVersionSwitchPage).switchForMissingPage();
+}
 
 /** A sheet or dialog is open, or someone is typing: a reload would lose what they're doing */
 function somethingInUse(): boolean {

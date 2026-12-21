@@ -8,6 +8,7 @@ import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
 import { isHouseholdPath, whereToSend } from "@/features/auth/page-access.ts";
 import { onSignedInChange, whoIsSignedIn } from "@/features/auth/viewer-check.ts";
 import { loadToasts } from "@/lib/feedback.ts";
+import { isMissingPageFile } from "@/lib/new-version.ts";
 
 import "@/styles/globals.css";
 
@@ -30,7 +31,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // Before anything is known about the person there's no page shape to show yet
   pendingComponent: () => <div className="min-h-dvh bg-canvas" />,
   errorComponent: ({ error }) => (
-    <RootError unreachable={error instanceof ViewerUnavailableError} />
+    <RootError
+      problem={
+        error instanceof ViewerUnavailableError
+          ? "unreachable"
+          : isMissingPageFile(error)
+            ? "missing-page"
+            : "unknown"
+      }
+    />
   ),
 });
 

@@ -60,6 +60,34 @@ export function takeSwitchByHand(): "switched" | "same" | null {
   return switchOutcome(from, BUILT_AT);
 }
 
+/** The build that last switched because a page's file was missing */
+const MISSING_PAGE_KEY = "taskhold-missing-page-from";
+
+/** Notes that the running build switches for a missing page; false if this device can't keep it */
+export function rememberMissingPage(): boolean {
+  return writeStorage(MISSING_PAGE_KEY, BUILT_AT ?? "");
+}
+
+/** Whether the running build already switched for a missing page. Forgets it, so it's told once */
+export function takeMissingPage(): boolean {
+  const from = readStorage(MISSING_PAGE_KEY);
+  removeStorage(MISSING_PAGE_KEY);
+  return from === (BUILT_AT ?? "");
+}
+
+/**
+ * Whether `error` says a page's file couldn't be fetched, in the words of Chrome, Firefox or
+ * Safari. After a deploy the server no longer has the files of the build an open app still runs.
+ */
+export function isMissingPageFile(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    /^(Failed to fetch|error loading) dynamically imported module|^Importing a module script failed/.test(
+      error.message,
+    )
+  );
+}
+
 /** Whether a reload from the build `from` came back to a different build */
 export function switchOutcome(from: string, builtAt: string | undefined): "switched" | "same" {
   return from === builtAt ? "same" : "switched";

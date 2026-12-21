@@ -11,7 +11,8 @@
 //   falls back to the system font for those letters
 // - the manifest and the two icons only the browser itself fetches, to install the app or keep its
 //   name and icon up to date (icon-192 stays: notifications show it)
-// Except for those last three, such a file is still kept once it's been fetched (RUNTIME_CACHING).
+// - push-handler.js: the service worker imports it, and browsers keep that copy with the worker
+// Except for those last four, such a file is still kept once it's been fetched (RUNTIME_CACHING).
 // A chunk that a precached chunk imports stays precached, so leaving a page out never breaks
 // another page offline.
 // test/bundle-size.test.ts holds the precache to its budget.
@@ -42,6 +43,7 @@ export const LATER_FILES = [
   "**/apple-touch-icon.png",
   "**/icon-512.png",
   "**/manifest.webmanifest",
+  "**/push-handler.js",
 ];
 
 /** Keeps each built file the first time it's fetched: their names change with their content */
