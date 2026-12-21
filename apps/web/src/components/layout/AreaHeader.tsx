@@ -31,10 +31,11 @@ export function AreaHeader({
 
   return (
     <>
-      <header className="relative -mx-4 overflow-clip rounded-b-[28px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
+      <header className="relative -mx-4 overflow-clip rounded-b-[28px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
         <Cheer count={cheer} />
-        {/* On the narrowest phones the right side wraps under the title rather than break a word */}
-        <div className="flex min-h-[3.25rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:pt-5">
+        {/* On the narrowest phones the right side wraps under the title rather than break a word. As
+            tall as a 44px control needs, so titles sit level on every area. */}
+        <div className="flex min-h-[3.375rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:min-h-[4.25rem] lg:pt-5">
           <h1 ref={titleRef} className="text-title min-w-0 break-words">
             {title}
           </h1>
@@ -49,13 +50,14 @@ export function AreaHeader({
         {scene ? <div key={cheer}>{scene}</div> : <div className="h-1.5" />}
       </header>
 
-      {/* The folded bar. A copy of the title, so screen readers skip it. */}
+      {/* The folded bar. A copy of the title, so screen readers skip it. On wide screens it's as
+          wide as the slab: HouseholdShell's 680px column less its padding. */}
       <div
         aria-hidden
         data-folded={folded || undefined}
-        className="pointer-events-none fixed inset-x-0 top-0 z-20 -translate-y-full rounded-b-[22px] area-slab pt-[env(safe-area-inset-top)] text-area-on opacity-0 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.5)] transition-[translate,opacity] duration-200 ease-(--ease-out) data-folded:translate-y-0 data-folded:opacity-100 motion-reduce:translate-y-0 lg:left-64"
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 -translate-y-full rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on opacity-0 transition-[translate,opacity] duration-200 ease-(--ease-out) data-folded:translate-y-0 data-folded:opacity-100 motion-reduce:translate-y-0 lg:left-64 lg:bg-transparent"
       >
-        <div className="mx-auto flex h-[3.25rem] max-w-[680px] items-center px-5 sm:px-7 lg:px-9">
+        <div className="mx-auto flex h-[3.25rem] max-w-[680px] items-center px-5 sm:px-7 lg:max-w-[616px] lg:rounded-b-[22px] lg:bg-area lg:px-5">
           <span className="truncate text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
             {title}
           </span>
@@ -93,7 +95,7 @@ export function Segments<T extends string>({
             aria-pressed={on}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-[38px] min-w-11 items-center gap-1.5 rounded-[11px] px-3.5 text-[0.9375rem] font-[650] outline-none transition-[background-color,color,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-area-on/70 active:scale-[0.96] motion-reduce:active:scale-100",
+              "relative flex h-[38px] min-w-11 items-center gap-1.5 rounded-[11px] px-3.5 text-[0.9375rem] font-[650] outline-none transition-[background-color,color,scale] duration-150 ease-(--ease-out) after:absolute after:inset-x-0 after:-inset-y-[3px] focus-visible:ring-3 focus-visible:ring-area-on/70 active:scale-[0.96] motion-reduce:active:scale-100",
               on ? "bg-area-on text-area" : "text-area-on",
             )}
           >
@@ -257,7 +259,10 @@ export function CompactHeader({
   cheer?: number;
 }) {
   return (
-    <header className="sticky top-0 z-20 -mx-4 rounded-b-[22px] area-slab pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px]">
+    // On wide screens it sticks 16px down (lg:top-4, the clip-path's 16px). The canvas around its top (a shadow, so it follows the
+    // round corners) hides the rows scrolling past above it. On a phone it sticks 1px
+    // past the top, or rounding lets a sliver of the rows show there.
+    <header className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px] lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:h-[22px] lg:before:rounded-t-[22px] lg:before:shadow-[0_0_0_40px_var(--canvas)] lg:before:[clip-path:inset(-16px_-16px_0)]">
       <Cheer count={cheer} />
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
         {back}

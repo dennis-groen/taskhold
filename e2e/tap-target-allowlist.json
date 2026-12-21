@@ -1,18 +1,8 @@
 [
   {
     "page": "/chores",
-    "control": "All",
-    "reason": "Pre-existing: the All/Mine filter chips are 38px tall; give them a hit area to 44px."
-  },
-  {
-    "page": "/chores",
     "control": "Clear done",
     "reason": "Pre-existing: the button is 36px tall and the row below covers its lower edge."
-  },
-  {
-    "page": "/chores",
-    "control": "Mine",
-    "reason": "Pre-existing: the All/Mine filter chips are 38px tall; give them a hit area to 44px."
   },
   {
     "page": "/lists/:id",
