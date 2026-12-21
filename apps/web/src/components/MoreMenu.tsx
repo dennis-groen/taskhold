@@ -37,10 +37,10 @@ export function MoreMenu({
       <DropdownMenuTrigger
         aria-label={label}
         className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-[14px] outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.94] motion-reduce:active:scale-100",
+          "grid size-11 shrink-0 place-items-center rounded-[14px] outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 active:scale-[0.94] motion-reduce:active:scale-100",
           onSlab
-            ? "text-area-on hover:bg-area-on/12 data-popup-open:bg-area-on/15"
-            : "text-muted-foreground hover:bg-muted data-popup-open:bg-muted data-popup-open:text-foreground",
+            ? "text-area-on hover:bg-area-on/12 focus-visible:ring-area-on/70 data-popup-open:bg-area-on/15"
+            : "text-muted-foreground hover:bg-muted focus-visible:ring-ring/80 data-popup-open:bg-muted data-popup-open:text-foreground",
           className,
         )}
       >

@@ -1,9 +1,9 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
 
 const LAMP: Shape[] = [
-  ["art-butter", "M340 74V42L306 16", 4],
-  ["art-butter", "M326 76c0-5 5-8 14-8s14 3 14 8zM302 8c10 2 16 12 14 22h-32c-1-12 7-22 18-22z"],
-  ["art-paper", "M340 42v.1", 8],
+  ["art-butter", "M326 74V42L292 16", 4],
+  ["art-butter", "M312 76c0-5 5-8 14-8s14 3 14 8zM288 8c10 2 16 12 14 22h-32c-1-12 7-22 18-22z"],
+  ["art-paper", "M326 42v.1", 8],
 ];
 
 /** The box to tick, and two lines of writing */
@@ -30,7 +30,7 @@ export function DeskScene({ open, overdue }: { open: number; overdue: number }) 
   "use no memo";
   return (
     <Scene>
-      {open > 0 && <path d="M286 30 200 76h150l-34-46z" fill="var(--art-butter)" opacity="0.22" />}
+      {open > 0 && <path d="M272 30 186 76h150l-34-46z" fill="var(--art-butter)" opacity="0.22" />}
       {TILT.slice(0, open).map((tilt, index) => (
         <Piece key={tilt} index={index} x={24 + index * 44} y={34}>
           <g transform={`rotate(${tilt} 18 21)`}>

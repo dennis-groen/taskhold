@@ -44,7 +44,8 @@ export function Scene({ floor = true, children }: { floor?: boolean; children: R
 
 /**
  * One thing in a scene, set down at `x`, `y`. They land one after another as the area opens, and
- * again when the slab cheers. `faint` leaves only its place: bought, or not due yet.
+ * again when the slab cheers. `faint` leaves only its place: bought, or not due yet
+ * (washing stays a little clearer, or its colours turn muddy on the blue).
  */
 export function Piece({
   index,
@@ -66,7 +67,10 @@ export function Piece({
   return (
     <g
       transform={`translate(${x} ${y})`}
-      className={cn("transition-opacity duration-300", faint && "opacity-40")}
+      className={cn(
+        "transition-opacity duration-300",
+        faint && (hangs ? "opacity-55" : "opacity-40"),
+      )}
     >
       <g
         className={cn("scene-piece", hangs && "scene-piece-hangs")}

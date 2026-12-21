@@ -1,6 +1,6 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
 
-const PLATE: Shape = ["art-paper", "M-21 0a21 21 0 0 1 42 0 21 21 0 0 1-42 0z"];
+const PLATE: Shape = ["art-paper", "M-19 0a19 19 0 0 1 38 0 19 19 0 0 1-38 0z"];
 
 /** Drawn centred on 0, inside a plate's 15. A week has seven, so no two days look the same. */
 const DISHES: Shape[][] = [
@@ -33,7 +33,7 @@ const DISHES: Shape[][] = [
   // Soup
   [
     ["art-coral", "M-12 0a12 12 0 0 1 24 0 12 12 0 0 1-24 0z"],
-    ["art-paper", "M-5-2c3-4 7-4 10 0M-4 4c3-3 5-3 8 0", 2.5],
+    ["art-paper", "M-6-2q3-3 6 0t6 0M-6 4q3-3 6 0t6 0", 2.5],
   ],
   // Salad
   [
@@ -58,12 +58,12 @@ export function PlatesScene({
   return (
     <Scene floor={false}>
       {days.map(({ date, planned }, index) => (
-        <Piece key={index} index={index} x={33 + index * 49} y={26}>
+        <Piece key={index} index={index} x={39 + index * 47} y={26}>
           {planned ? (
             <Shapes shapes={[PLATE, ...(DISHES[index] ?? [])]} />
           ) : (
             <circle
-              r="20"
+              r="18"
               fill="#0002"
               stroke="currentColor"
               opacity="0.6"

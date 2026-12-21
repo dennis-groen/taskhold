@@ -36,7 +36,7 @@ export function StreetScene({ people }: { people: { id: string; name: string }[]
   return (
     <Scene>
       <path
-        d="M-60 76V40l26-18 26 18v36zM8 76V48h40v28zM312 76V36l24-18 24 18v40zM366 76V50h60v26z"
+        d="M-60 76V40l26-18 26 18v36zM8 76V50l20-14 20 14v26zM312 76V36l24-18 24 18v40zM366 76V50h60v26z"
         opacity="0.1"
       />
       <Piece index={0} x={left - 26}>

@@ -59,7 +59,7 @@ export function TodosPage() {
         title="To-dos"
         cheer={cheer}
         right={
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white pr-3 pl-[9px] text-[0.8125rem] font-[650] whitespace-nowrap text-[#18191c] dark:bg-background dark:text-foreground">
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-area-on/12 pr-3 pl-[9px] text-[0.8125rem] font-[650] whitespace-nowrap">
             <LockIcon aria-hidden weight="bold" className="size-4" />
             Only you
           </span>
