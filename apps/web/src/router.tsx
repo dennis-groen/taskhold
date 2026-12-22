@@ -10,6 +10,7 @@ import { shoppingChanges } from "./features/shopping/shopping.changes.ts";
 import { todoChanges } from "./features/todos/todos.changes.ts";
 import { awayChanges } from "./features/away/away.changes.ts";
 import { registerAllChanges } from "./lib/offline-changes.ts";
+import { PAGE_PENDING } from "./lib/page-pending.ts";
 import { routeTree } from "./routeTree.gen";
 
 export const queryClient = new QueryClient({
@@ -46,7 +47,7 @@ export const router = createRouter({
   defaultPreloadStaleTime: 0,
   // A page whose data takes a moment shows its shape instead of a blank screen
   defaultPendingComponent: PageSkeleton,
-  defaultPendingMs: 300,
+  ...PAGE_PENDING,
 });
 
 // Register the router instance for type safety

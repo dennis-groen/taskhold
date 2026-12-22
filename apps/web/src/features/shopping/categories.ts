@@ -1,7 +1,9 @@
 // Sorts shopping items into supermarket categories by their name, using the word list in
-// grocery-words.ts. Works out the category each time, so nothing is stored and it works offline.
+// grocery-words.ts. Nothing is stored on the item, so it works offline.
 // A household can move an item to another aisle, and a list can have its own aisle order: aisles.ts.
 import { AISLES, type Aisle } from "@taskhold/api/shopping-aisles";
+
+import { remember } from "@/lib/remember.ts";
 
 import { GROCERY_WORDS } from "./grocery-words.ts";
 
@@ -26,13 +28,21 @@ const PHRASES: Phrase[] = CATEGORIES.flatMap((category) =>
     : GROCERY_WORDS[category].map((phrase) => ({ words: tokens(phrase), category })),
 );
 
+// Room for a full list (500 items) and the whole Buy again history (300) with plenty to spare
+const REMEMBERED_NAMES = 2_000;
+
 /**
  * The category an item's name points to, or "Other". The most specific match wins: the phrase
  * with the most words, then (as English puts the main word last) the one that ends latest, then
  * one written exactly as typed over one that only matches without a plural ending. So
  * "coconut milk" is Pantry, "apple juice" Drinks, "chicken soup" Pantry and "mints" Snacks.
+ *
+ * Remembered per name: it goes through every phrase, and each tick on a list asks again for every
+ * item and past buy, several times over.
  */
-export function categorize(name: string): Category {
+export const categorize = remember(workOutCategory, REMEMBERED_NAMES);
+
+function workOutCategory(name: string): Category {
   const words = tokens(name);
   for (const word of words) {
     const override = OVERRIDES.get(word);
