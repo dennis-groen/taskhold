@@ -19,12 +19,7 @@ import { choresQuery } from "@/features/chores/chores.queries.ts";
 import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
 import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
 import { DemoBanner } from "@/features/demo/components/DemoBanner.tsx";
-import {
-  fetchCurrentHousehold,
-  householdSummary,
-  type Household,
-  type SavedHousehold,
-} from "@/features/households/households.api.ts";
+import { openHousehold, type OpenHousehold } from "@/features/households/household-check.ts";
 import { houseInfoQuery } from "@/features/house-info/house-info.queries.ts";
 import { MealDock } from "@/features/meals/components/MealDock.tsx";
 import { mealsQuery } from "@/features/meals/meals.queries.ts";
@@ -36,7 +31,6 @@ import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
-import { keepForOffline, keptForOffline } from "@/lib/offline-cache.ts";
 import type { ShellArea } from "@/lib/theme.ts";
 
 // Pages for people who belong to a household; loads that household once for all of them
@@ -48,28 +42,18 @@ export const Route = createFileRoute("/_household")({
     // When the visitor's demo is deleted; null outside the demo
     return { user, householdId: household.id, demoEndsAt: context.viewer.demo.endsAt };
   },
-  loader: async ({ context }): Promise<Household | SavedHousehold> => {
+  loader: async ({ context }): Promise<OpenHousehold> => {
     const { queryClient, offline, unconfirmed, householdId } = context;
-    if (offline || unconfirmed) {
-      // Opened without a connection, or opened from the device while the API is asked who is
-      // signed in: the member names kept on the device are enough for lists, chores and to-dos.
-      // Once the API answers, this loads again with the whole household.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from householdSummary
-      const kept = keptForOffline(queryClient, "household") as
-        | Omit<SavedHousehold, "offline">
-        | undefined;
-      if (kept?.id === householdId) return { ...kept, offline };
-      if (offline) throw new ViewerUnavailableError();
-    }
-    // The lists come too, alongside: the sidebar shows them under Shopping, and rows arriving
+    // Opened without a connection, or from the device while the API is asked who is signed in:
+    // the member names kept on the device are enough for lists, chores and to-dos. Asking the API,
+    // the lists come too, alongside: the sidebar shows them under Shopping, and rows arriving
     // after the first paint would push the rest of the sidebar down under the pointer. A saved
     // copy is used as it is; a failure leaves the lists to load as usual.
-    const [household] = await Promise.all([
-      fetchCurrentHousehold(),
-      queryClient.query({ ...listsQuery(), staleTime: "static" }).catch(() => undefined),
-    ]);
-    keepForOffline(queryClient, "household", householdSummary(household));
-    fetchOtherAreas(queryClient);
+    const household = await openHousehold(queryClient, { householdId, offline, unconfirmed }, () =>
+      queryClient.query({ ...listsQuery(), staleTime: "static" }),
+    );
+    if (!household) throw new ViewerUnavailableError();
+    if (household.whole) fetchOtherAreas(queryClient);
     return household;
   },
   component: HouseholdLayout,

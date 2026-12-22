@@ -11,7 +11,8 @@ import { HouseholdMembers } from "./HouseholdMembers.tsx";
 import { LeaveHouseholdButton } from "./LeaveHouseholdButton.tsx";
 import { RemoveMemberButton } from "./RemoveMemberButton.tsx";
 import { StreetScene } from "./StreetScene.tsx";
-import { isSavedHousehold, type Household, type SavedHousehold } from "../households.api.ts";
+import type { OpenHousehold } from "../household-check.ts";
+import type { Household } from "../households.api.ts";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -49,11 +50,11 @@ export function HouseholdOverviewPage({
       />
 
       <GroupHeading>People</GroupHeading>
-      {isSavedHousehold(household) ? (
+      {household.whole ? (
+        <People household={household.whole} currentUserId={user.id} canInvite={!endDemo} />
+      ) : (
         // Opened from the device: the people with their roles follow in a moment, unless offline
         household.offline && <Offline household={household} />
-      ) : (
-        <People household={household} currentUserId={user.id} canInvite={!endDemo} />
       )}
 
       {houseInfo && <Group className="mt-3">{houseInfo}</Group>}
@@ -65,10 +66,10 @@ export function HouseholdOverviewPage({
         </>
       )}
 
-      {!isSavedHousehold(household) && (
+      {household.whole && (
         // Set apart from the rows above, so it's never tapped on the way to something else
         <Group className="mt-10">
-          {endDemo ?? <LeaveHouseholdButton household={household} currentUserId={user.id} />}
+          {endDemo ?? <LeaveHouseholdButton household={household.whole} currentUserId={user.id} />}
         </Group>
       )}
     </>
@@ -116,7 +117,7 @@ function People({
 }
 
 /** Roles and the invite code live on the server; settings and the account still work */
-function Offline({ household }: { household: SavedHousehold }) {
+function Offline({ household }: { household: OpenHousehold }) {
   return (
     <OfflineNote className="mt-2">
       You're offline, so {household.name}'s people and invite code show once you're connected.

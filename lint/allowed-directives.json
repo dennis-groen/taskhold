@@ -75,11 +75,6 @@
     "reason": "Restores viewer data kept for offline use under the VERSION-guarded cache."
   },
   {
-    "file": "apps/web/src/routes/_household.tsx",
-    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept below, from householdSummary",
-    "reason": "Restores household summary kept for offline use under the VERSION-guarded cache."
-  },
-  {
     "file": "test/lint-rules.test.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- oxlint's JSON output",
     "reason": "Parses oxlint's --format json CLI output in the lint-probe test harness."
