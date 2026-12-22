@@ -8,6 +8,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 
 - `pnpm dev`: run the API (port 3000) and web app (port 5173); tees ANSI-stripped logs to `.data/logs/dev-latest.log` (`dev:api` and `dev:web` log to `dev-api-latest.log` and `dev-web-latest.log`)
 - `pnpm check`: format check, lint, typecheck, repo invariants and dead-code check (`knip`). Run it before finishing any task (`pnpm check:fix` formats first). A hook refuses `git push` until it has passed on what's pushed, and refuses its output piped into a filter
+- `pnpm verify`: everything `pnpm check` and the web, API, browser and e2e tests run, side by side in under a minute, without Docker (needs Postgres). One line per step, and the output of any that fail. A pass counts as `pnpm check` for the push hook, so run it instead when a change reaches further than one feature
 - `pnpm test`: all tests (the API's need Postgres: `pnpm db:up`)
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
 - `pnpm test:browser`: Vitest Browser Mode tests in headless Chromium for DOM-only wiring (`*.browser.test.tsx`)
@@ -16,7 +17,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test <feature>`: one feature's tests in both apps, e.g. `pnpm test chores`
 - `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:web` and `pnpm test:api`; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)
-- `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
+- `pnpm test:e2e`: runs the Playwright browser test (`e2e/`; needs Postgres) against the Docker image, which it builds and starts, or, where Docker isn't running, against the same production builds straight on Node (`e2e/serve.ts`)
 - `pnpm contract:update`: after changing what a route accepts, a `*.schema.ts` response shape, or an offline change's variables or requests; rewrites `contract/api.json` and `contract/offline-changes.json`, which the API's contract test compares with main's (see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps))
 - `pnpm mutation`: Stryker mutation testing of the chore schedule rules (`chore-schedule.ts`, `shown-chores.ts`'s repeat mapping), about a minute; fails under 98%. Run it after changing those rules or their tests
 - `pnpm screenshots [path ...]`: phone-sized screenshots of the demo household in light and dark, saved under `test-results/screenshots/` (needs `pnpm db:up`). Runs on its own free port and database, next to `pnpm dev`. Give them to UI reviewers so they see the screens instead of only reading code. `/lists/:first` is the demo's first list. `--scene <name>` plays a scene from `e2e/scenes.ts` instead, for a state a path can't reach (your own trip, a housemate's change arriving): add one there for what your change shows. `--offline` captures the pages offline, with the offline row showing; `--base-url http://localhost:5173` captures a running `pnpm dev`; `--focus-rings` saves nothing and fails if a container clips a focus ring, and `--tap-targets` if a tap can't reach a control across 44px, on every page and scene (CI runs both). Use it rather than writing your own Playwright script
@@ -28,7 +29,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 
 ## Cloud sessions
 
-The cloud environment's setup script installs Node 26, pnpm and Postgres (without Docker, so skip `pnpm db:up`) and writes `apps/api/.env` with `DEMO_MODE=true`. The SessionStart hook (`.claude/hooks/session-start.sh`) puts Node 26 on `PATH`, sets `CHROMIUM_PATH` for the browser tests and `pnpm screenshots`, and starts Postgres if it isn't running. Docker isn't there, so `pnpm test:e2e` can't run. In development a demo isn't limited per address, so start as many as checking a change needs
+The cloud environment's setup script installs Node 26, pnpm and Postgres (without Docker, so skip `pnpm db:up`) and writes `apps/api/.env` with `DEMO_MODE=true`. The SessionStart hook (`.claude/hooks/session-start.sh`) puts Node 26 on `PATH`, sets `CHROMIUM_PATH` for the browser tests and `pnpm screenshots`, and starts Postgres if it isn't running. Docker isn't running there, so `pnpm test:e2e` and `pnpm verify` test the production builds without the image; only a Dockerfile change needs CI to check it. In development a demo isn't limited per address, so start as many as checking a change needs
 
 ## Layout
 

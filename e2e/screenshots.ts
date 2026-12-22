@@ -24,9 +24,8 @@
 // --focus-rings saves no screenshots: it checks that no container clips a focus ring, and fails if
 // one does (focus-rings.ts). --tap-targets saves none either: it fails when a tap can't reach a
 // control across 44px on a phone (tap-targets.ts), on each path or at each of a scene's shots.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -34,6 +33,7 @@ import { parseArgs } from "node:util";
 import { chromium, devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { checkFocusRings } from "./focus-rings.ts";
+import { API, ROOT, WEB, apiEnv, freePort, postgres, run, startApi, stopApi } from "./local-app.ts";
 import { SCENES, type Scene, type SceneContext } from "./scenes.ts";
 import {
   checkTapTargets,
@@ -42,10 +42,6 @@ import {
   pageKey,
   tapTargetMisses,
 } from "./tap-targets.ts";
-
-const ROOT = path.resolve(import.meta.dirname, "..");
-const API = path.join(ROOT, "apps/api");
-const WEB = path.join(ROOT, "apps/web");
 
 /** Every page in the demo household; the first list's page is added once the demo has one */
 const DEFAULT_PATHS = [
@@ -106,85 +102,6 @@ function options(): Options {
     tapTargets: values["tap-targets"],
     scene: values.scene,
   };
-}
-
-/** A port nothing is listening on right now */
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => {
-        if (address && typeof address === "object") resolve(address.port);
-        else reject(new Error("Couldn't find a free port"));
-      });
-    });
-  });
-}
-
-/** Runs a command to the end, failing with its output if it fails */
-function run(command: string, args: string[], cwd: string, env?: NodeJS.ProcessEnv) {
-  const result = spawnSync(command, args, { cwd, env, encoding: "utf8" });
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(" ")} failed:\n${result.stderr || result.stdout}`);
-  }
-}
-
-/**
- * Runs a Postgres client command (createdb, dropdb) against the Postgres from compose.yaml when
- * `pnpm db:up` started it, or else against one on localhost:5432, as in cloud sessions without Docker
- */
-function postgres([command, ...args]: [string, ...string[]]) {
-  const docker = spawnSync("docker", ["compose", "ps", "--quiet", "postgres"], {
-    cwd: ROOT,
-    encoding: "utf8",
-  });
-  if (docker.status === 0 && docker.stdout.trim()) {
-    run(
-      "docker",
-      ["compose", "exec", "-T", "postgres", command, ...args, "--username", "taskhold"],
-      ROOT,
-    );
-  } else {
-    const env = { ...process.env, PGPASSWORD: "taskhold" };
-    run(command, [...args, "--host", "localhost", "--username", "taskhold"], ROOT, env);
-  }
-}
-
-/** What the API needs to run, with throwaway values for what the demo doesn't use */
-function apiEnv(port: number, database: string, webRoot: string): NodeJS.ProcessEnv {
-  return {
-    PATH: process.env.PATH,
-    NODE_ENV: "production",
-    PORT: String(port),
-    DATABASE_URL: `postgres://taskhold:taskhold@localhost:5432/${database}`,
-    BETTER_AUTH_URL: `http://localhost:${port}`,
-    BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
-    DATA_ENCRYPTION_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64"),
-    GOOGLE_CLIENT_ID: "unused",
-    GOOGLE_CLIENT_SECRET: "unused",
-    DEMO_MODE: "true",
-    LOG_LEVEL: "warn",
-    WEB_ROOT: webRoot,
-  };
-}
-
-/** Starts the API and waits until it answers, failing with its output if it stops first */
-async function startApi(port: number, env: NodeJS.ProcessEnv): Promise<ChildProcess> {
-  const api = spawn(path.join(API, "node_modules/.bin/tsx"), ["src/index.ts"], { cwd: API, env });
-  let output = "";
-  api.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-  api.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
-  const deadline = performance.now() + 30_000;
-  while (performance.now() < deadline) {
-    if (api.exitCode !== null) throw new Error(`The API stopped:\n${output}`);
-    const health = await fetch(`http://localhost:${port}/api/health`).catch(() => null);
-    if (health?.ok) return api;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  api.kill();
-  throw new Error(`The API didn't answer within 30s:\n${output}`);
 }
 
 /** Everything the page logs as an error from here on */
@@ -509,13 +426,11 @@ async function main() {
     postgres(["createdb", database]);
     const env = apiEnv(port, database, webRoot);
     run(path.join(API, "node_modules/.bin/tsx"), ["src/db/migrate.ts"], API, env);
-    api = await startApi(port, env);
+    api = await startApi(path.join(API, "node_modules/.bin/tsx"), ["src/index.ts"], API, env);
 
     await shoot(`http://localhost:${port}`, opts);
   } finally {
-    api?.kill("SIGTERM");
-    // Waits for the API to let go of the database, so it can be dropped
-    if (api && api.exitCode === null) await new Promise((resolve) => api?.once("exit", resolve));
+    if (api) await stopApi(api);
     postgres(["dropdb", "--if-exists", "--force", database]);
     rmSync(temp, { recursive: true, force: true });
   }

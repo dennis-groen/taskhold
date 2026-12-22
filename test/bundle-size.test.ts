@@ -50,7 +50,10 @@ function isMeasure(value: unknown): value is Measure {
   return typeof value === "string" && Object.hasOwn(BUDGETS, value);
 }
 
-let dist = "";
+/** A build `pnpm verify` made of this checkout for this run, so it isn't built twice */
+const PREBUILT = process.env.VERIFY_WEB_BUILD;
+
+let dist = PREBUILT ?? "";
 
 function read(file: string): Buffer {
   return readFileSync(path.join(dist, file));
@@ -118,6 +121,7 @@ function allowlistProblems(actual: Record<Measure, number>, caps: Map<Measure, n
 
 describe("web app bundle size", () => {
   beforeAll(() => {
+    if (PREBUILT) return;
     dist = mkdtempSync(path.join(tmpdir(), "taskhold-bundle-size-"));
     // The production build, as the Docker image makes it; into a folder of its own, so a stale
     // apps/web/dist is never measured
@@ -133,7 +137,7 @@ describe("web app bundle size", () => {
     );
   }, 180_000);
   afterAll(() => {
-    if (dist) rmSync(dist, { recursive: true, force: true });
+    if (dist && !PREBUILT) rmSync(dist, { recursive: true, force: true });
   });
 
   it(`keeps the first load within its budgets and ${ALLOWLIST} shrink-only`, () => {

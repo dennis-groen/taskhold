@@ -1,6 +1,6 @@
 // Records the tree `pnpm check` last passed on, so the push guard (.claude/hooks/check-guard.mjs)
 // can tell whether what's being pushed was checked. Run as the last step of `pnpm check`: it only
-// runs when every step before it passed.
+// runs when every step before it passed. `pnpm verify` records its passes here too.
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
@@ -62,10 +62,13 @@ export function passedTree(root) {
   return existsSync(file) ? readFileSync(file, "utf8").trim() || null : null;
 }
 
+/** Records that every check passed on `tree` */
+export function recordPass(root, tree) {
+  mkdirSync(path.dirname(stampPath(root)), { recursive: true });
+  writeFileSync(stampPath(root), `${tree}\n`);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = repoRoot(process.cwd());
-  if (root) {
-    mkdirSync(path.dirname(stampPath(root)), { recursive: true });
-    writeFileSync(stampPath(root), `${workingTree(root)}\n`);
-  }
+  if (root) recordPass(root, workingTree(root));
 }

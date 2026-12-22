@@ -14,7 +14,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const MAX_DEPLOY_MB = 15;
 
-let deploy = "";
+/** A deploy `pnpm verify` made of this checkout for this run, so it isn't built twice */
+const PREBUILT = process.env.VERIFY_API_DEPLOY;
+
+let deploy = PREBUILT ?? "";
 
 function sizeOf(dir: string): number {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -48,6 +51,7 @@ function pnpm(...args: string[]) {
 
 describe("the API's deploy", () => {
   beforeAll(() => {
+    if (PREBUILT) return;
     deploy = mkdtempSync(path.join(tmpdir(), "taskhold-api-deploy-"));
     pnpm("build");
     // As the Dockerfile does: the package's files (dist and drizzle) and its production
@@ -56,7 +60,7 @@ describe("the API's deploy", () => {
     pnpm("deploy", "--prod", "--legacy", deploy);
   }, 120_000);
   afterAll(() => {
-    if (deploy) rmSync(deploy, { recursive: true, force: true });
+    if (deploy && !PREBUILT) rmSync(deploy, { recursive: true, force: true });
   });
 
   it(`stays within ${MAX_DEPLOY_MB} MB`, () => {

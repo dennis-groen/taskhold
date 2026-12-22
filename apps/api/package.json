@@ -20,7 +20,7 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env --import ./src/instrument.ts src/index.ts",
-    "build": "rolldown -c rolldown.config.ts",
+    "build": "rolldown -c rolldown.config.ts --configLoader native",
     "start": "NODE_ENV=production node --enable-source-maps --env-file-if-exists=.env dist/index.js",
     "typecheck": "tsc",
     "auth:generate": "auth generate --config src/features/auth/auth.ts --output src/features/auth/auth.table.ts --yes && node scripts/strip-auth-relations.mjs src/features/auth/auth.table.ts",
