@@ -351,6 +351,7 @@ export function browseBuyAgain(
     inBasket,
     checkedOnList = [],
     stickyRunningLowOrder,
+    waitingAtOpen,
     aisles = USUAL_AISLES,
   }: {
     now: Temporal.Instant;
@@ -362,6 +363,11 @@ export function browseBuyAgain(
     checkedOnList?: readonly string[];
     /** Frozen itemKey order for "Running low" so rows never jump sections while tapping */
     stickyRunningLowOrder?: readonly string[];
+    /**
+     * itemKeys that were waiting on the list when the sheet opened: they go after what can still be
+     * added, in their aisle and aisle by aisle. Not what's added since, so rows stay put.
+     */
+    waitingAtOpen?: ReadonlySet<string>;
     aisles?: Aisles;
   },
 ): BuyAgainCatalog {
@@ -440,6 +446,7 @@ export function browseBuyAgain(
   const runningLowKeys = new Set(runningLowItems.map((entry) => itemKey(entry.name)));
   const remaining = visible.filter(({ key }) => !runningLowKeys.has(key));
 
+  const last = ({ key }: { key: string }) => waitingAtOpen?.has(key) ?? false;
   const sections = (
     aisles.sorted
       ? inAisles(remaining, (candidate) => candidate.entry.name, aisles)
@@ -447,6 +454,7 @@ export function browseBuyAgain(
   ).map(({ category, items: bucket }) => {
     bucket.sort((a, b) => {
       if (searching && a.fit !== b.fit) return (a.fit ?? 2) - (b.fit ?? 2);
+      if (!searching && last(a) !== last(b)) return last(a) ? 1 : -1;
       if (a.entry.forThisList !== b.entry.forThisList) return a.entry.forThisList ? -1 : 1;
       return (
         b.entry.trips - a.entry.trips ||
@@ -457,17 +465,19 @@ export function browseBuyAgain(
         a.entry.name.localeCompare(b.entry.name)
       );
     });
-    return { category, items: bucket.map(({ entry }) => entry) };
+    return { category, items: bucket.map(({ entry }) => entry), nothingToAdd: bucket.every(last) };
   });
   // While filtering, the aisle with the best match comes first (then walking order)
   if (searching) {
     const bestFit = (items: BuyAgainCatalogItem[]) => Math.min(...items.map((i) => i.match ?? 2));
     sections.sort((a, b) => bestFit(a.items) - bestFit(b.items));
+  } else {
+    sections.sort((a, b) => Number(a.nothingToAdd) - Number(b.nothingToAdd));
   }
 
   return {
     runningLow: runningLowItems,
-    sections,
+    sections: sections.map(({ category, items }) => ({ category, items })),
     hasOtherLists,
     total: runningLowItems.length + remaining.length,
   };
@@ -495,6 +505,7 @@ export type BuyAgainFor = {
     query?: string;
     includeOtherLists?: boolean;
     stickyRunningLowOrder?: readonly string[];
+    waitingAtOpen?: ReadonlySet<string>;
   }) => BuyAgainCatalog;
   runningLowToAdd: () => BuyAgainCatalogItem[];
 };

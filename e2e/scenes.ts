@@ -8,6 +8,7 @@ import { appearance } from "./scenes/appearance.ts";
 import { dockTyping } from "./scenes/dock-typing.ts";
 import { housemateTicks } from "./scenes/housemate-ticks.ts";
 import { itemPhoto } from "./scenes/item-photo.ts";
+import { listStartAndEnd } from "./scenes/list-start-and-end.ts";
 import { longList } from "./scenes/long-list.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
@@ -40,6 +41,7 @@ export const SCENES: Record<string, Scene> = {
   "dock-typing": dockTyping,
   "housemate-ticks": housemateTicks,
   "item-photo": itemPhoto,
+  "list-start-and-end": listStartAndEnd,
   "long-list": longList,
   "plain-lists": plainLists,
   "shopping-trip": shoppingTrip,

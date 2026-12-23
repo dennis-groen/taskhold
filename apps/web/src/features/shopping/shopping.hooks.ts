@@ -4,6 +4,7 @@ import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
+import { useObjectUrl } from "@/lib/use-object-url.ts";
 
 import { addTarget, targetList } from "./add-target.ts";
 import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
@@ -54,15 +55,7 @@ export function useItemPhoto(photoId: string | null): {
     ...photoQuery(photoId ?? ""),
     enabled: photoId !== null,
   });
-  // A URL per blob, let go of when the blob or the component goes: the browser holds the blob
-  // for as long as its URL lives
-  const url = useMemo(() => (data ? URL.createObjectURL(data) : null), [data]);
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
+  const url = useObjectUrl(data);
   return {
     url,
     missing: isError,

@@ -20,11 +20,14 @@ export function ShoppingTripBar({
   newCount,
   allTicked,
   hasHousemates,
+  hasItems,
 }: {
   listId: string;
   viewer: PersonSummary;
   /** Someone else is in the household, so there's somebody to tell */
   hasHousemates: boolean;
+  /** Something is on the list, so there's something to go shopping for */
+  hasItems: boolean;
   /** Items still to get that others added after you left (newSinceTrip), marked New on the list */
   newCount: number;
   /** Everything on the list is ticked, so "Done shopping" below finishes the trip */
@@ -37,6 +40,7 @@ export function ShoppingTripBar({
   );
 
   if (!trip) {
+    if (!hasItems) return null;
     return (
       <div className="px-1 pt-3">
         {/* Ticking with nobody out usually means you're in the shop and forgot to say: the

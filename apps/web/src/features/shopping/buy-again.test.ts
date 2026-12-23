@@ -242,6 +242,25 @@ describe("browseBuyAgain", () => {
     expect(allLists.total).toBe(4);
   });
 
+  it("puts what was waiting when it opened after what can be added, within an aisle and between them", () => {
+    const items = ["Apples", "Bananas", "Carrots", "Coffee"].map((name, index) =>
+      bought(name, 8 - index, 30, 3),
+    );
+    const browse = (waiting: string[]) =>
+      browseBuyAgain(items, {
+        now,
+        onList: ["Bananas"],
+        waitingAtOpen: new Set(waiting),
+      }).sections.map((section) => section.items.map((item) => item.name));
+
+    expect(browse(["apple"])).toEqual([["Bananas", "Carrots", "Apples"], ["Coffee"]]);
+    // Every produce item waits already, so its aisle goes last
+    expect(browse(["apple", "banana", "carrot"])).toEqual([
+      ["Coffee"],
+      ["Apples", "Bananas", "Carrots"],
+    ]);
+  });
+
   it("keeps Running low to what's nearly out, while chips can suggest earlier", () => {
     const items = [
       bought("Milk", 10, 4, 5, { listIds: ["groceries"] }), // past its gap -> Running low

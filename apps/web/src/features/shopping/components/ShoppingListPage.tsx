@@ -98,7 +98,10 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   const [sheet, setSheet] = useState<"restock" | "aisles" | { photoOf: string } | null>(null);
   const sheetOpener = (name: "restock" | "aisles") => (open: boolean) =>
     setSheet(open ? name : null);
-  const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
+  const chipRow = useBuyAgainChips(listId, user, {
+    limit: LAUNCHPAD_CHIPS,
+    fromOtherLists: true,
+  });
   const historyCount = useBuyAgainHistoryCount();
   const launchpad = useLaunchpad(listId, list.items.length, finished);
 
@@ -184,6 +187,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
         newCount={newIds.size}
         allTicked={board.allTicked}
         hasHousemates={hasHousemates}
+        hasItems={list.items.length > 0}
       />
 
       {/* Room at the sides and below for the card's lift, which the Fold would clip */}
@@ -471,9 +475,11 @@ function EmptyListRestock({
               {chips.length > 0 ? "Buy again" : "Ready to restock?"}
             </h2>
             <p className="text-xs text-balance text-muted-foreground">
-              {chips.length > 0
-                ? `Tap to add to ${listName}, or type below.`
-                : "Browse past buys, or type below."}
+              {chips.length === 0
+                ? "Browse past buys, or type below."
+                : chipRow.fromOtherLists
+                  ? "What you often get for your other lists."
+                  : `Tap to add to ${listName}, or type below.`}
             </p>
           </div>
         </div>
