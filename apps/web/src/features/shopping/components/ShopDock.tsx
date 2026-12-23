@@ -86,7 +86,7 @@ function DockForm({
         disabled={!canSubmit}
         // Keeps the keyboard up for the next one
         onMouseDown={(event) => event.preventDefault()}
-        className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-primary text-primary-foreground outline-none transition-[scale,opacity] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] disabled:opacity-100 motion-reduce:active:scale-100"
+        className="relative grid size-10 shrink-0 place-items-center rounded-[14px] bg-primary text-primary-foreground outline-none transition-[scale,opacity] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] disabled:opacity-100 after:absolute after:-inset-0.5 motion-reduce:active:scale-100"
       >
         <PlusIcon weight="bold" className="size-[22px]" />
       </button>
@@ -481,7 +481,7 @@ function BuyAgainButton({
       aria-label={runningLowCount > 0 ? `Buy again, ${runningLowCount} running low` : "Buy again"}
       onMouseDown={keepFocus}
       onClick={onOpen}
-      className="flex h-10 shrink-0 items-center gap-1 rounded-[14px] px-2.5 text-sm font-[750] text-area-fg outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-area-tint/70 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.94] motion-reduce:active:scale-100"
+      className="relative flex h-10 shrink-0 items-center gap-1 rounded-[14px] px-2.5 text-sm font-[750] text-area-fg outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) after:absolute after:-inset-0.5 hover:bg-area-tint/70 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.94] motion-reduce:active:scale-100"
     >
       <ClockCounterClockwiseIcon aria-hidden weight="bold" className="size-[19px]" />
       {runningLowCount > 0 && (

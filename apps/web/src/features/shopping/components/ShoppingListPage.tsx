@@ -47,6 +47,7 @@ import { AisleGroup } from "./AisleGroup.tsx";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
+import { DockCardRoom } from "./DockCard.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
 import { InCart } from "./InCart.tsx";
 import { ListMenu } from "./ListMenu.tsx";
@@ -253,6 +254,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
       ) : null}
 
       <SortAislesLink shown={board.inAisles} onOpen={() => setSheet("aisles")} />
+      <DockCardRoom />
 
       <AisleOrderSheet
         open={sheet === "aisles"}
@@ -365,7 +367,7 @@ function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void 
         type="button"
         variant="ghost"
         onClick={onOpen}
-        className="gap-1.5 rounded-full text-muted-foreground"
+        className="min-h-11 gap-1.5 rounded-full text-muted-foreground"
       >
         <ArrowsDownUpIcon aria-hidden weight="bold" className="size-4" />
         Sort aisles to match your shop

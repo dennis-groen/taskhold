@@ -24,6 +24,7 @@ import {
 import { listsQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
+import { DockCardRoom } from "./DockCard.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListNameForm } from "./ListNameForm.tsx";
 import { PantryScene } from "./PantryScene.tsx";
@@ -108,6 +109,7 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
             <NewListRow />
           </ul>
           <BuyAgainSection lists={lists} />
+          <DockCardRoom />
         </>
       )}
     </>
