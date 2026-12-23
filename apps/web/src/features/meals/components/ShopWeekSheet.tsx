@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
 
 import { BasketIcon } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
 import { SHEET_FOOT, type ShoppingList } from "./SendFooter.tsx";
@@ -43,7 +43,7 @@ export function ShopWeekSheet({
   onClose: () => void;
 }) {
   return (
-    <Drawer open={open} onOpenChange={(next) => !next && onClose()}>
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent>
         <SheetEyebrow icon={BasketIcon}>Lunches</SheetEyebrow>
         <div className="px-5 pt-1">
@@ -54,7 +54,7 @@ export function ShopWeekSheet({
         </div>
         <Review key={visit} {...review} />
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

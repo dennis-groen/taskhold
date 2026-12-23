@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { cn } from "cn";
 
 import {
+  Sheet,
   SHEET_BODY,
   SHEET_ICON_BUTTON,
   SheetContent,
@@ -11,7 +12,7 @@ import {
 } from "@/components/layout/Sheet.tsx";
 import { BroomIcon, CheckIcon, LockIcon, PencilSimpleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 
@@ -43,7 +44,7 @@ export function TodoSheet({
   onClose: () => void;
 }) {
   return (
-    <Drawer open={todo !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={todo !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent>
         {todo && (
           <SheetBody
@@ -59,7 +60,7 @@ export function TodoSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

@@ -1,7 +1,7 @@
 import { CalendarBlankIcon } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
 import type { PlannedMeal } from "../meals.api.ts";
@@ -30,7 +30,7 @@ export function MoveSheet({
   onMove: (day: string) => void;
 }) {
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetEyebrow icon={CalendarBlankIcon} back>
           {mealName}
@@ -88,6 +88,6 @@ export function MoveSheet({
           </div>
         </div>
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }

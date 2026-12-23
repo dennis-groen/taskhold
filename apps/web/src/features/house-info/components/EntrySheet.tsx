@@ -4,13 +4,14 @@ import { cn } from "cn";
 
 import { CaretRightIcon, EyeIcon, EyeSlashIcon, PlusIcon } from "@/components/icons.ts";
 import {
+  Sheet,
   SHEET_BODY,
   SHEET_ICON_BUTTON,
   SheetContent,
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -61,7 +62,7 @@ export function EntrySheet({
   const form = open !== null && !("choosing" in open) ? open : null;
   return (
     <>
-      <Drawer open={choosing !== undefined} onOpenChange={(isOpen) => !isOpen && close()}>
+      <Sheet open={choosing !== undefined} onOpenChange={(isOpen) => !isOpen && close()}>
         <SheetContent>
           <ChooseKind onKind={(kind) => onOpen({ choosing: kind })} />
           {/* Inside the list's sheet, so it stacks on it: closing it goes back to the list */}
@@ -73,7 +74,7 @@ export function EntrySheet({
             {...handlers}
           />
         </SheetContent>
-      </Drawer>
+      </Sheet>
       <FormDrawer open={form} onClose={close} onDone={close} {...handlers} />
     </>
   );
@@ -103,7 +104,7 @@ function FormDrawer({
   const editing = shown !== null && "entry" in shown;
 
   return (
-    <Drawer open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Sheet open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent
         initialFocus={(openedBy) =>
           formFocusTarget(formRef.current, { forTyping: !editing, openedBy })
@@ -139,7 +140,7 @@ function FormDrawer({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

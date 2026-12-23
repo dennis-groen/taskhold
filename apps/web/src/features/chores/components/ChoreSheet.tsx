@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import {
+  Sheet,
   SHEET_BODY,
   SHEET_ICON_BUTTON,
   SheetContent,
@@ -11,7 +12,7 @@ import {
 import { BroomIcon, CheckIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
 import { daysBetween, rowDueLabel, shortDate } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
@@ -51,7 +52,7 @@ export function ChoreSheet({
   onClose: () => void;
 }) {
   return (
-    <Drawer open={chore !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={chore !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent>
         {chore && (
           <SheetBody
@@ -67,7 +68,7 @@ export function ChoreSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

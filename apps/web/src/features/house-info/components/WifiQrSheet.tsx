@@ -3,9 +3,9 @@ import { useState } from "react";
 import { cn } from "cn";
 
 import { EyeIcon, EyeSlashIcon, QrCodeIcon } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 
 import { qrModules } from "../qr-code.ts";
 import { useShown } from "../use-shown.ts";
@@ -36,7 +36,7 @@ export function WifiQrSheet({
   const [wifi, setWifi] = useState(open);
   if (open !== null && open !== wifi) setWifi(open);
   return (
-    <Drawer open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Sheet open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent>
         {wifi && (
           <>
@@ -59,7 +59,7 @@ export function WifiQrSheet({
           </>
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

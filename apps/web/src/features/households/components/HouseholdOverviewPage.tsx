@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PasswordIcon, UserPlusIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
 
@@ -51,24 +52,35 @@ export function HouseholdOverviewPage({
         scene={<StreetScene people={household.members} />}
       />
 
-      <GroupHeading>People</GroupHeading>
-      <People household={household} currentUserId={user.id} canInvite={!endDemo} />
-
-      {houseInfo && <Group className="mt-3">{houseInfo}</Group>}
-
-      {settings && (
-        <>
-          <GroupHeading>Settings</GroupHeading>
-          <Group>{settings}</Group>
-        </>
-      )}
-
-      {household.whole && (
-        // Set apart from the rows above, so it's never tapped on the way to something else
-        <Group className="mt-10">
-          {endDemo ?? <LeaveHouseholdButton household={household.whole} currentUserId={user.id} />}
-        </Group>
-      )}
+      <TwoColumns
+        main={
+          <>
+            {" "}
+            <GroupHeading>People</GroupHeading>
+            <People household={household} currentUserId={user.id} canInvite={!endDemo} />
+            {houseInfo && <Group className="mt-3">{houseInfo}</Group>}
+          </>
+        }
+        side={
+          <>
+            {" "}
+            {settings && (
+              <>
+                <GroupHeading>Settings</GroupHeading>
+                <Group>{settings}</Group>
+              </>
+            )}
+            {household.whole && (
+              // Set apart from the rows above, so it's never tapped on the way to something else
+              <Group className="mt-10">
+                {endDemo ?? (
+                  <LeaveHouseholdButton household={household.whole} currentUserId={user.id} />
+                )}
+              </Group>
+            )}
+          </>
+        }
+      />
     </>
   );
 }

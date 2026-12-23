@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 
 import { ForkKnifeIcon } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { shortDate } from "@/lib/dates.ts";
 
@@ -48,7 +48,7 @@ export function PlanSheet({
   }
 
   return (
-    <Drawer
+    <Sheet
       open={open}
       onOpenChange={(next) => {
         if (next) setTyped("");
@@ -117,6 +117,6 @@ export function PlanSheet({
           </form>
         </div>
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }

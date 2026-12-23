@@ -10,6 +10,7 @@ import {
   XIcon,
 } from "@/components/icons.ts";
 import {
+  Sheet,
   SHEET_BODY,
   SHEET_ICON_BUTTON,
   SheetContent,
@@ -18,7 +19,7 @@ import {
 import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { shortDate } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { firstName } from "@/lib/shared-with.ts";
@@ -57,7 +58,7 @@ export function MealSheet({
   const [shownDay, setShownDay] = useState<string | null>(null);
   if (planned && planned.day !== shownDay) setShownDay(planned.day);
   return (
-    <Drawer
+    <Sheet
       open={planned !== null && meal !== undefined}
       onOpenChange={(open) => !open && rest.onClose()}
     >
@@ -71,7 +72,7 @@ export function MealSheet({
           <SheetBody key={planned.id} planned={planned} meal={meal} {...rest} />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

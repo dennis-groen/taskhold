@@ -11,10 +11,10 @@ import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode 
 import { JotButton } from "@/components/JotButton.tsx";
 import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
 import { HouseholdShell, type RailInfo } from "@/components/layout/HouseholdShell.tsx";
-import { SheetContent } from "@/components/layout/Sheet.tsx";
+import { Sheet, SheetContent } from "@/components/layout/Sheet.tsx";
 import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
 import { choresQuery } from "@/features/chores/chores.queries.ts";
 import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
@@ -196,7 +196,7 @@ function AddThingSheet({
   const chore = shownKind === "chore";
 
   return (
-    <Drawer open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
+    <Sheet open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
       <SheetContent initialFocus={nameRef}>
         <DrawerTitle className="sr-only">{chore ? "New chore" : "New to-do"}</DrawerTitle>
         <DrawerDescription className="sr-only">
@@ -229,7 +229,7 @@ function AddThingSheet({
             />
           ))}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

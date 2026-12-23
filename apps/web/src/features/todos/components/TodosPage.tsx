@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { CheckCircleIcon, LockIcon, NotePencilIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { dueBy } from "@/lib/cheer.ts";
 import { DUE_GROUPS, dueGroup, today as todayOnDevice } from "@/lib/dates.ts";
@@ -51,6 +52,33 @@ export function TodosPage() {
     />
   );
 
+  const sections = DUE_GROUPS.map(({ group, label }) => ({
+    group,
+    label,
+    inGroup: open.filter((todo) => dueGroup(todo.dueOn, today) === group),
+  })).filter(({ inGroup }) => inGroup.length > 0);
+  const isNow = ({ group }: (typeof sections)[number]) => group === "overdue" || group === "today";
+  const section = ({ group, label, inGroup }: (typeof sections)[number]) => (
+    <section
+      key={group}
+      aria-label={label}
+      data-settle-group
+      className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
+    >
+      <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
+        <span className={cn("text-sm font-[750]", group === "overdue" && "text-destructive")}>
+          {label}
+        </span>
+        <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
+          {inGroup.length}
+        </span>
+      </h2>
+      <ul className="card-group">{inGroup.map(row)}</ul>
+    </section>
+  );
+  const nowSections = sections.filter(isNow);
+  const laterSections = sections.filter((each) => !isNow(each));
+
   return (
     <>
       <AreaHeader
@@ -72,59 +100,58 @@ export function TodosPage() {
         scene={<DeskScene open={todos.filter((todo) => !todo.done).length} overdue={overdue} />}
       />
 
-      {open.length === 0 && (
-        <EmptyState className="mt-6" icon={done.length > 0 ? CheckCircleIcon : NotePencilIcon}>
-          {done.length > 0
-            ? "Nothing left to do."
-            : "Nothing here yet. Jot down something you need to do, like Renew passport."}
-        </EmptyState>
-      )}
-
+      {/* One list for the folding after a tick, whichever column a to-do is in */}
       <div ref={listRef} className="pt-1">
-        {DUE_GROUPS.map(({ group, label }) => {
-          const inGroup = open.filter((todo) => dueGroup(todo.dueOn, today) === group);
-          if (inGroup.length === 0) return null;
-          return (
-            <section
-              key={group}
-              aria-label={label}
-              data-settle-group
-              className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
-            >
-              <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
-                <span
-                  className={cn("text-sm font-[750]", group === "overdue" && "text-destructive")}
+        <TwoColumns
+          main={
+            <>
+              {nowSections.length === 0 && (
+                // With to-dos further down, a phone goes straight to them; beside them on a wide
+                // screen this column would otherwise be bare
+                <EmptyState
+                  className={cn("mt-6", laterSections.length > 0 && "max-xl:hidden")}
+                  icon={todos.length > 0 ? CheckCircleIcon : NotePencilIcon}
                 >
-                  {label}
-                </span>
-                <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-                  {inGroup.length}
-                </span>
-              </h2>
-              <ul className="card-group">{inGroup.map(row)}</ul>
-            </section>
-          );
-        })}
+                  {laterSections.length > 0
+                    ? "Nothing due today."
+                    : done.length > 0
+                      ? "Nothing left to do."
+                      : "Nothing here yet. Jot down something you need to do, like Renew passport."}
+                </EmptyState>
+              )}
+              {nowSections.map(section)}
+            </>
+          }
+          side={
+            (laterSections.length > 0 || done.length > 0) && (
+              <>
+                {laterSections.map(section)}
+                {done.length > 0 && (
+                  <section aria-labelledby="todos-done" className="mt-2">
+                    <h2
+                      id="todos-done"
+                      className="flex items-center justify-between px-1 pt-5 pb-2"
+                    >
+                      <span className="text-sm font-[750]">Done</span>
+                      <button
+                        type="button"
+                        onClick={clearDone}
+                        className="-my-3 -mr-2 min-h-11 rounded-lg px-2 text-sm font-[750] text-area-fg outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
+                      >
+                        Clear done
+                      </button>
+                    </h2>
+                    <ul className="card-group">{done.map(row)}</ul>
+                    <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
+                      Clearing deletes them for good, after a moment to undo.
+                    </p>
+                  </section>
+                )}
+              </>
+            )
+          }
+        />
       </div>
-
-      {done.length > 0 && (
-        <section aria-labelledby="todos-done" className="mt-2">
-          <h2 id="todos-done" className="flex items-center justify-between px-1 pt-5 pb-2">
-            <span className="text-sm font-[750]">Done</span>
-            <button
-              type="button"
-              onClick={clearDone}
-              className="-my-3 -mr-2 min-h-11 rounded-lg px-2 text-sm font-[750] text-area-fg outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
-            >
-              Clear done
-            </button>
-          </h2>
-          <ul className="card-group">{done.map(row)}</ul>
-          <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
-            Clearing deletes them for good, after a moment to undo.
-          </p>
-        </section>
-      )}
 
       <TodoSheet
         todo={todos.find((todo) => todo.id === openId) ?? null}

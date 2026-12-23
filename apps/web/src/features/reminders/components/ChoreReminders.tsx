@@ -13,9 +13,9 @@ import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
 import { SettingButton, SettingRow } from "@/components/layout/SettingRow.tsx";
 import { GroupNote } from "@/components/layout/SettingsPage.tsx";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
@@ -171,7 +171,7 @@ function ReminderSettings({
       </GroupNote>
       <SampleBeforeOn state={device.state} time={time} preview={preview} />
 
-      <Drawer open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
+      <Sheet open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
         <SheetContent>
           <SheetEyebrow icon={BellIcon}>Notifications</SheetEyebrow>
           {sheet === "install" ? (
@@ -188,7 +188,7 @@ function ReminderSettings({
             />
           )}
         </SheetContent>
-      </Drawer>
+      </Sheet>
     </>
   );
 }
