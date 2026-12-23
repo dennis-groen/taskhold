@@ -4,10 +4,12 @@
 import type { Page } from "@playwright/test";
 
 import { appearance } from "./scenes/appearance.ts";
+import { houseInfo } from "./scenes/house-info.ts";
 import { itemPhoto } from "./scenes/item-photo.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
+import { weekShop } from "./scenes/week-shop.ts";
 import { weekStarter } from "./scenes/week-starter.ts";
 
 export type SceneContext = {
@@ -31,9 +33,11 @@ export type Scene = (page: Page, context: SceneContext) => Promise<void>;
 /** Every scene, by the name --scene takes; `pnpm screenshots --tap-targets` plays them all */
 export const SCENES: Record<string, Scene> = {
   appearance,
+  "house-info": houseInfo,
   "item-photo": itemPhoto,
   "plain-lists": plainLists,
   "shopping-trip": shoppingTrip,
   "time-away": timeAway,
+  "week-shop": weekShop,
   "week-starter": weekStarter,
 };

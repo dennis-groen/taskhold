@@ -560,9 +560,25 @@
     transition: none;
   }
 }
-/* Lift toasts above a sheet's Done footer when a drawer is open */
+/* Over an open sheet a toast sits at the top, in the 6rem a sheet always leaves free there and the
+   sliver of its handle, so it covers none of the sheet's controls. Below a notch it starts lower,
+   and still ends above the sheet's ✕. */
 :root:has([data-slot="drawer-popup"][data-open]) {
-  --toast-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  --toast-bottom: calc(100dvh - max(6rem, env(safe-area-inset-top) + 3.75rem));
+}
+/* Beside a sheet at the side it stays at the foot, centred between the sidebar (16rem) and the
+   sheet (27.5rem) */
+@media (width >= 64rem) {
+  :root:has([data-slot="drawer-popup"][data-open][data-swipe-direction="right"]) {
+    --toast-bottom: 1.5rem;
+    [data-sonner-toaster] {
+      margin-left: -5.75rem;
+    }
+  }
+}
+/* There and back it jumps: gliding would carry it across the whole screen */
+:root:has([data-slot="drawer-popup"]) [data-sonner-toaster][data-y-position="bottom"] {
+  transition: none;
 }
 /* A sheet at the side (components/layout/Sheet.tsx) leaves the page beside it readable: dimmed, not
    blurred */

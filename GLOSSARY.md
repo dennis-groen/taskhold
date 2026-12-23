@@ -148,7 +148,7 @@ The member who makes a planned meal, if anyone is named. When they leave or are 
 _Avoid_: chef, assignee
 
 **Send to list**:
-Putting one planned meal's ingredients on a shopping list, read the way quick add reads them. An ingredient already waiting on the list is skipped and its amount left as it is; one that's ticked is unticked.
+Putting the ingredients of a planned meal, or of a week's lunches still to come, on a shopping list, read the way quick add reads them. The same ingredient on several lines becomes one item with the amounts added up. An ingredient already waiting on the list is skipped and its amount left as it is; one that's ticked is unticked.
 _Avoid_: export, sync
 
 **Cook again**:

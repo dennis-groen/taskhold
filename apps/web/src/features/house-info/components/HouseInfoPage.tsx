@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
 
 import { departureNotice, type DepartureNotice } from "../departure-notice.ts";
-import { groupEntries } from "../entry-groups.ts";
-import { ENTRY_KINDS } from "../entry-kinds.ts";
+import { groupEntries, isKnownKind, type EntryGroup } from "../entry-groups.ts";
+import { ENTRY_KINDS, KIND_ICONS, OTHER_KIND_ICON } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { useHouseInfo } from "../house-info.hooks.ts";
 import { EntryCard } from "./EntryCard.tsx";
@@ -66,13 +66,12 @@ export function HouseInfoPage() {
         <>
           {groupEntries(entries).map((group) => (
             <Fragment key={group.heading}>
-              <GroupHeading>{group.heading}</GroupHeading>
+              <Heading group={group} />
               <Group>
                 {group.entries.map((entry) => (
                   <EntryCard
                     key={entry.id}
                     entry={entry}
-                    changed={changed(entry)}
                     onEdit={() => setSheet({ entry })}
                     onShowQr={() => setQrFor(entry.id)}
                   />
@@ -80,28 +79,38 @@ export function HouseInfoPage() {
               </Group>
             </Fragment>
           ))}
-          <Group className="mt-6">
-            <SettingButton
-              icon={PlusIcon}
-              title="Add to House info"
-              sub="Wi-Fi, a code, a contact or a note"
-              onClick={() => setSheet({ choosing: null })}
-            />
-          </Group>
         </>
       )}
       <GroupNote>
         Everyone in {household.name} can see and change this.
-        {entries.length > 0 &&
-          " Tap a line to copy it; longer ones have a copy button. Lines shown as dots stay hidden until you tap the eye; they're hidden from view, not from the household."}
+        {entries.length > 0 && " Tap a name, code or number to copy it."}
       </GroupNote>
 
-      <EntrySheet open={sheet} onOpen={setSheet} onAdd={add} onSave={save} onDelete={remove} />
+      <EntrySheet
+        open={sheet}
+        onOpen={setSheet}
+        onAdd={add}
+        onSave={save}
+        onDelete={remove}
+        changed={changed}
+      />
       <WifiQrSheet
-        wifi={qrEntry?.kind === "wifi" ? { ...qrEntry.fields, sensitive: qrEntry.sensitive } : null}
+        wifi={qrEntry?.kind === "wifi" ? qrEntry.fields : null}
         onClose={() => setQrFor(null)}
       />
     </SettingsPage>
+  );
+}
+
+/** A kind's name with its icon, once over all its entries */
+function Heading({ group }: { group: EntryGroup }) {
+  const kind = group.entries[0]?.kind ?? "";
+  const KindIcon = isKnownKind(kind) ? KIND_ICONS[kind] : OTHER_KIND_ICON;
+  return (
+    <GroupHeading>
+      <KindIcon aria-hidden weight="duotone" className="size-5 text-area-fg" />
+      {group.heading}
+    </GroupHeading>
   );
 }
 

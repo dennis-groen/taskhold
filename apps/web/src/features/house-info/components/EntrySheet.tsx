@@ -43,6 +43,8 @@ type Handlers = {
   onAdd: (content: EntryContent) => void;
   onSave: (id: string, content: EntryContent) => void;
   onDelete: (id: string) => void;
+  /** Who changed an entry last and when: "Changed by Sam yesterday" */
+  changed: (entry: Entry) => string;
 };
 
 /**
@@ -86,6 +88,7 @@ function FormDrawer({
   onAdd,
   onSave,
   onDelete,
+  changed,
 }: {
   open: FormFor | null;
   /** On top of the list of kinds, with Back instead of ✕ */
@@ -123,6 +126,7 @@ function FormDrawer({
             key={shown.entry.id}
             kind={shown.entry.kind}
             entry={shown.entry}
+            changed={changed(shown.entry)}
             formRef={formRef}
             onSubmit={(content) => {
               onSave(shown.entry.id, content);
@@ -195,6 +199,7 @@ const HIDES: Partial<Record<EntryKind, string>> = {
 function EntryForm({
   kind,
   entry,
+  changed,
   formRef,
   stacked = false,
   onSubmit,
@@ -202,6 +207,7 @@ function EntryForm({
 }: {
   kind: EntryKind;
   entry?: Entry;
+  changed?: string;
   formRef: RefObject<HTMLFormElement | null>;
   stacked?: boolean;
   onSubmit: (content: EntryContent) => void;
@@ -249,7 +255,7 @@ function EntryForm({
             {entry ? entry.title : meta.add}
           </DrawerTitle>
           <DrawerDescription className="mt-1 text-sm text-muted-foreground">
-            {entry ? "Everyone in the household sees the change." : meta.hint}
+            {entry ? `${changed}. Everyone in the household sees what you change.` : meta.hint}
           </DrawerDescription>
         </div>
 
@@ -618,10 +624,17 @@ function HiddenSwitch({
         <span className="block text-sm text-pretty text-muted-foreground">
           {disabled
             ? `Write ${what} above to hide it as dots.`
-            : `Hides ${what} until someone taps the eye, so it isn't read over their shoulder.`}
+            : `Hides ${what} until someone taps Show, so it isn't read over their shoulder.`}
         </span>
       </label>
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+        // Reaches 44px down
+        className="after:-inset-y-3"
+      />
     </div>
   );
 }

@@ -2,19 +2,19 @@ import { useState } from "react";
 
 import { cn } from "cn";
 
-import { QrCodeIcon } from "@/components/icons.ts";
+import { EyeIcon, EyeSlashIcon, QrCodeIcon } from "@/components/icons.ts";
 import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Button } from "@/components/ui/button";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 
 import { qrModules } from "../qr-code.ts";
+import { useShown } from "../use-shown.ts";
 import { wifiPayload } from "../wifi-qr.ts";
 
 type WifiFields = {
   network: string;
   password: string;
   security: "WPA" | "WEP" | "nopass";
-  /** Whether the card shows the password as dots, behind an eye */
-  sensitive: boolean;
 };
 
 // Around the code, in modules, so cameras can find its edges
@@ -22,8 +22,8 @@ const QUIET_ZONE = 4;
 
 /**
  * A Wi-Fi network as a QR code a guest's phone camera joins from, made on this phone so it works
- * offline. The password isn't written out: the sheet is held up for a guest to scan, and whoever
- * needs to type it has it on the card, behind its eye.
+ * offline. The sheet is held up for a guest to scan, so the password is only written out once Show
+ * password is tapped, for a phone that can't scan or a laptop.
  */
 export function WifiQrSheet({
   wifi: open,
@@ -49,17 +49,38 @@ export function WifiQrSheet({
               <DrawerDescription className="mt-1 text-center text-sm text-pretty text-muted-foreground">
                 Point a phone's camera at the code to join.
                 {wifi.security !== "nopass" &&
-                  (wifi.password === ""
-                    ? " It has no password saved yet: add it with the pencil on the card, or the code won't join."
-                    : wifi.sensitive
-                      ? " To type the password instead, tap the eye beside it on the card."
-                      : " To type the password instead, it's on the card.")}
+                  wifi.password === "" &&
+                  " It has no password saved yet: add it with the pencil on the card, or the code won't join."}
               </DrawerDescription>
+              {wifi.security !== "nopass" && wifi.password !== "" && (
+                <Password>{wifi.password}</Password>
+              )}
             </div>
           </>
         )}
       </SheetContent>
     </Drawer>
+  );
+}
+
+/** The password to type, once asked for. It starts hidden each time the sheet opens. */
+function Password({ children }: { children: string }) {
+  const [shown, setShown] = useShown();
+  const ShowIcon = shown ? EyeSlashIcon : EyeIcon;
+  return (
+    <>
+      <Button variant="soft" size="xl" className="mt-4" onClick={() => setShown(!shown)}>
+        <ShowIcon aria-hidden weight="bold" />
+        {shown ? "Hide password" : "Show password"}
+      </Button>
+      {/* Its room is kept, so the code doesn't move under a camera when the password shows */}
+      <p
+        aria-live="polite"
+        className="mt-2 min-h-8 max-w-full text-center text-xl leading-8 font-[650] break-words"
+      >
+        {shown && children}
+      </p>
+    </>
   );
 }
 

@@ -67,3 +67,17 @@ export function dayToPlan(week: string, today: string, plannedDays: readonly str
   const from = days.includes(today) ? today : week;
   return days.find((day) => day >= from && !plannedDays.includes(day)) ?? from;
 }
+
+/**
+ * The days of a week as the page lists them: in the current week, days gone by fold under one row,
+ * so today stays near the top as the week goes on. One day alone isn't worth folding, and another
+ * week shows all its days.
+ */
+export function foldEarlier(
+  days: readonly string[],
+  today: string,
+): { earlier: string[]; days: string[] } {
+  const earlier = days.includes(today) ? days.filter((day) => day < today) : [];
+  if (earlier.length < 2) return { earlier: [], days: [...days] };
+  return { earlier, days: days.filter((day) => day >= today) };
+}

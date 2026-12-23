@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { CaretLeftIcon, CaretRightIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
@@ -6,7 +6,9 @@ import { today as todayOnDevice } from "@/lib/dates.ts";
 
 import type { Cook } from "../meals.api.ts";
 import { useMeals } from "../meals.hooks.ts";
-import { canShowWeek, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
+import { canShowWeek, foldEarlier, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
+import { EarlierDays } from "./EarlierDays.tsx";
+import { lunchesToShopFor, type ShopMeal } from "../week-shop.ts";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
@@ -15,8 +17,8 @@ import { WeekStarter } from "./WeekStarter.tsx";
 
 /**
  * The household's lunches for one week, Monday to Sunday. Tapping an empty day plans it; tapping
- * a planned day opens its meal, and so does planning one. Past days are muted but can still be
- * changed.
+ * a planned day opens its meal, and so does planning one. This week's past days fold under one
+ * row; they can still be changed.
  */
 export function MealsPage({
   week,
@@ -24,6 +26,7 @@ export function MealsPage({
   planning,
   members,
   sendToList,
+  renderShopForWeek,
   onSearch,
 }: {
   /** The Monday of the week shown */
@@ -34,6 +37,8 @@ export function MealsPage({
   planning: boolean;
   members: Cook[];
   sendToList: SendToList;
+  /** The row under the week that shops for its lunches still to come, given their ingredients */
+  renderShopForWeek: (lunches: ShopMeal[], weekName: string) => ReactNode;
   /**
    * Shows a week, and opens the planning sheet for a day in it. Without a day, the week's next day
    * with nothing planned is picked (`shownWeek`), so a day is only in the address while it's
@@ -49,6 +54,28 @@ export function MealsPage({
   const mealOf = (mealId: string) => meals.find((meal) => meal.id === mealId);
   const plannedCount = days.filter(plannedOn).length;
   const open = plannedMeals.find((planned) => planned.id === openId) ?? null;
+
+  const lunches = lunchesToShopFor(days, today, { meals, plannedMeals });
+  const { earlier, days: shownDays } = foldEarlier(days, today);
+
+  const dayRow = (date: string) => {
+    const planned = plannedOn(date);
+    return (
+      <DayRow
+        key={date}
+        day={date}
+        today={today}
+        picked={date === day}
+        afterPicked={date === Temporal.PlainDate.from(day).add({ days: 1 }).toString()}
+        meal={planned ? mealOf(planned.mealId) : undefined}
+        cook={planned?.cook ?? null}
+        onTap={() => {
+          if (planned) setOpenId(planned.id);
+          else onSearch({ week, day: date, plan: true });
+        }}
+      />
+    );
+  };
 
   const goToWeek = (weeks: number) => {
     onSearch({ week: shiftWeek(week, weeks) });
@@ -111,26 +138,18 @@ export function MealsPage({
 
       <WeekStarter week={week} today={today} plannedCount={plannedCount} />
 
-      <ul aria-label="Lunches" className="mt-2 card-group py-1">
-        {days.map((date) => {
-          const planned = plannedOn(date);
-          return (
-            <DayRow
-              key={date}
-              day={date}
-              today={today}
-              picked={date === day}
-              afterPicked={date === Temporal.PlainDate.from(day).add({ days: 1 }).toString()}
-              meal={planned ? mealOf(planned.mealId) : undefined}
-              cook={planned?.cook ?? null}
-              onTap={() => {
-                if (planned) setOpenId(planned.id);
-                else onSearch({ week, day: date, plan: true });
-              }}
-            />
-          );
-        })}
-      </ul>
+      <div className="mt-2 card-group">
+        {earlier.length > 0 && (
+          <EarlierDays planned={earlier.filter(plannedOn).length}>
+            {earlier.map(dayRow)}
+          </EarlierDays>
+        )}
+        <ul aria-label="Lunches" className="py-1">
+          {shownDays.map(dayRow)}
+        </ul>
+      </div>
+
+      {lunches.length > 0 && renderShopForWeek(lunches, weekName(week, today))}
 
       <PlanSheet
         day={day}
@@ -195,6 +214,13 @@ function weekLabel(week: string, today: string): string {
   // "16–22 Nov", or "30 Nov – 6 Dec" across two months
   if (monday.month === sunday.month) return `${monday.day}–${dayMonth(sunday)}`;
   return `${dayMonth(monday)} – ${dayMonth(sunday)}`;
+}
+
+/** The same in a sentence: "Shop for this week", "Shop for 7–13 Dec" */
+function weekName(week: string, today: string): string {
+  return Math.abs(weeksFrom(today, week)) > 1
+    ? weekLabel(week, today)
+    : weekLabel(week, today).toLowerCase();
 }
 
 /** "7 Dec" */
