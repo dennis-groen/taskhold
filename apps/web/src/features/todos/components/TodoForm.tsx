@@ -1,9 +1,9 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
 import { DuePicker } from "@/components/DuePicker.tsx";
+import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { today as todayOnDevice } from "@/lib/dates.ts";
@@ -59,19 +59,17 @@ export function TodoForm({
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.name}>To-do</Label>
-        <Input
+        <NameField
           id={ids.name}
           name="name"
           placeholder="Call the dentist"
           value={name}
-          onChange={(event) => {
-            setName(event.target.value);
+          onChange={(typed) => {
+            setName(typed);
             errors.clear();
           }}
           maxLength={100}
-          autoComplete="off"
           {...errors.describe("name")}
-          className="h-12 rounded-xl px-4 text-base md:text-base"
         />
         <FieldError error={errors.messageFor("name")} />
       </div>

@@ -31,6 +31,20 @@ export function dueGroup(dueOn: string | null, on: string): DueGroup {
   return days < 7 ? "week" : "later";
 }
 
+/**
+ * The count beside a group's heading. For what's due it's what's left, so a row ticked and held in
+ * place for a moment isn't counted, as it isn't in the page's header; `late` while any are overdue.
+ */
+export function groupCount(
+  group: string,
+  rows: readonly { done: boolean }[],
+): { count: number | string; late: boolean } {
+  if (group !== "overdue" && group !== "today") return { count: rows.length, late: false };
+  const left = rows.filter((row) => !row.done).length;
+  if (left === 0) return { count: "All done", late: false };
+  return group === "today" ? { count: `${left} left`, late: false } : { count: left, late: true };
+}
+
 /** "today", "yesterday", "3 days ago", "Wed 14 Oct" */
 export function pastDateLabel(date: string, on: string): string {
   const days = daysBetween(date, on);

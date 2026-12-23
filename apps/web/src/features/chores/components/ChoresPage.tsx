@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
 
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
+import { DoneHeading } from "@/components/DoneHeading.tsx";
+import { GroupHeading } from "@/components/layout/Group.tsx";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { dueBy } from "@/lib/cheer.ts";
-import { today as todayOnDevice } from "@/lib/dates.ts";
+import { groupCount, today as todayOnDevice } from "@/lib/dates.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
@@ -111,7 +113,7 @@ export function ChoresPage({
 
   const groups = choreGroups(open, today);
   const section = (group: (typeof groups)[number]) => {
-    const left = group.chores.filter((chore) => !settling.has(chore.id)).length;
+    const { count, late } = groupCount(group.kind, group.chores);
     return (
       <section
         key={group.kind}
@@ -119,20 +121,9 @@ export function ChoresPage({
         data-settle-group
         className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
       >
-        <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
-          <span
-            className={cn("text-sm font-[750]", group.kind === "overdue" && "text-destructive")}
-          >
-            {group.heading}
-          </span>
-          <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-            {group.kind === "today"
-              ? left === 0
-                ? "All done"
-                : `${left} left`
-              : group.chores.length}
-          </span>
-        </h2>
+        <GroupHeading count={count} tone={late ? "alert" : "plain"}>
+          {group.heading}
+        </GroupHeading>
         <ul className="card-group">
           {group.chores.map((chore) => (
             <ChoreRow
@@ -228,20 +219,11 @@ export function ChoresPage({
                 {laterGroups.map(section)}
                 {done.length > 0 && (
                   <section aria-labelledby="chores-done" className="mt-2">
-                    <h2
+                    {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
+                    <DoneHeading
                       id="chores-done"
-                      className="flex items-center justify-between px-1 pt-5 pb-2"
-                    >
-                      <span className="text-sm font-[750]">Done</span>
-                      {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
-                      <button
-                        type="button"
-                        onClick={() => clearDone(chores.filter((chore) => chore.done))}
-                        className="-my-3 -mr-2 min-h-11 rounded-lg px-2 text-sm font-[750] text-area-fg outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
-                      >
-                        Clear done
-                      </button>
-                    </h2>
+                      onClear={() => clearDone(chores.filter((chore) => chore.done))}
+                    />
                     <ul className="card-group">
                       {done.map((chore) => (
                         <ChoreRow key={chore.id} {...rowProps(chore)} />

@@ -1,8 +1,8 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
+import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { today as todayOnDevice } from "@/lib/dates.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
@@ -68,31 +68,33 @@ export function ChoreForm({
       onSubmit={submit}
       className="flex flex-col outline-none"
     >
-      <Label htmlFor={nameId}>Chore</Label>
-      <Input
+      <Label htmlFor={nameId} className="mb-2">
+        Chore
+      </Label>
+      <NameField
         id={nameId}
         name="name"
         placeholder="Take out the bins"
         value={name}
-        onChange={(event) => {
-          setName(event.target.value);
+        onChange={(typed) => {
+          setName(typed);
           errors.clear();
         }}
         maxLength={60}
-        autoComplete="off"
         {...errors.describe("name")}
-        className="mt-2 mb-4 h-12 rounded-xl px-4 text-base md:text-base"
       />
-      <FieldError error={errors.messageFor("name")} className="-mt-2 mb-4" />
+      <FieldError error={errors.messageFor("name")} className="mt-2" />
 
-      <ChoreFields
-        value={draft}
-        members={members}
-        viewerId={viewerId}
-        today={today}
-        next="Next due"
-        onChange={setDraft}
-      />
+      <div className="mt-4">
+        <ChoreFields
+          value={draft}
+          members={members}
+          viewerId={viewerId}
+          today={today}
+          next="Next due"
+          onChange={setDraft}
+        />
+      </div>
 
       {/* Always there, so it's read out when it fills */}
       <p
