@@ -159,8 +159,8 @@ describe("web app bundle size", () => {
 });
 
 describe("icon weights", () => {
-  // apps/web/icon-weights.ts drops these from every icon in the build, so they would draw nothing
-  it("asks for no icon weight the build leaves out", () => {
+  // Each weight an icon is drawn in is a whole drawing more to keep (apps/web/icon-weights.ts)
+  it("draws no icon in a weight that is not part of the design", () => {
     const files = readdirSync(path.join(WEB, "src"), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
       .map((entry) => path.join(entry.parentPath, entry.name));
@@ -169,7 +169,7 @@ describe("icon weights", () => {
     );
     expect(
       used.map((file) => path.relative(ROOT, file)),
-      "use regular, bold, fill or duotone: apps/web/icon-weights.ts drops thin and light",
+      "use regular, bold, fill or duotone, which the app draws its icons in",
     ).toEqual([]);
   });
 });
