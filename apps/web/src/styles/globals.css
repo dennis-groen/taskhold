@@ -493,9 +493,15 @@
     transition: none;
   }
 }
-/* Lift toasts above a sheet's Done footer when a drawer is open */
+/* Over an open sheet a toast sits at the top, in the 6rem a sheet always leaves free there and the
+   sliver of its handle, so it covers none of the sheet's controls. Below a notch it starts lower,
+   and still ends above the sheet's ✕. */
 :root:has([data-slot="drawer-popup"][data-open]) {
-  --toast-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  --toast-bottom: calc(100dvh - max(6rem, env(safe-area-inset-top) + 3.75rem));
+}
+/* There and back it jumps: gliding would carry it across the whole screen */
+:root:has([data-slot="drawer-popup"]) [data-sonner-toaster][data-y-position="bottom"] {
+  transition: none;
 }
 /* As wide as the dock (inset 0.5rem, at most 560px) on a phone or tablet; narrower on a desktop,
    where there's no dock */
