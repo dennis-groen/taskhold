@@ -1,13 +1,7 @@
 // What the dock's field makes of what's typed: how it'll be read, what's on the list already, and
 // on the overview, the list it names or could make. Pure; ShopDock.tsx only draws it.
-import {
-  foldName,
-  itemKey,
-  matchingWaiting,
-  parseEntry,
-  splitEntries,
-  type Entry,
-} from "./item-entry.ts";
+import { foldName, itemKey, parseEntry, type Entry } from "./item-entry.ts";
+import { splitEntries } from "./several-items.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 
 /** How many items on the list the card names before it counts the rest */
@@ -45,6 +39,32 @@ export function readTyped(typed: string, items: readonly ShoppingItem[]): Typed 
       matches[0] !== undefined &&
       itemKey(matches[0].name) === itemKey(entry.name),
   };
+}
+
+/**
+ * The waiting items whose name has a word starting with what's typed, closest first: the same thing,
+ * then names starting with it. Nothing for a single letter, which half the list would match.
+ */
+function matchingWaiting<Item extends { name: string; checked: boolean }>(
+  items: readonly Item[],
+  typed: string,
+): Item[] {
+  const query = foldName(typed);
+  if (query.length < 2) return [];
+  const key = itemKey(typed);
+  const rank = (item: Item): number | null => {
+    const name = foldName(item.name);
+    if (itemKey(item.name) === key) return 0;
+    if (name.startsWith(query)) return 1;
+    return name.split(/[\s-]+/u).some((word) => word.startsWith(query)) ? 2 : null;
+  };
+  return items
+    .flatMap((item) => {
+      const at = item.checked ? null : rank(item);
+      return at === null ? [] : [{ item, at }];
+    })
+    .toSorted((a, b) => a.at - b.at)
+    .map(({ item }) => item);
 }
 
 /** The list called `name`, ignoring case, accents and spacing */

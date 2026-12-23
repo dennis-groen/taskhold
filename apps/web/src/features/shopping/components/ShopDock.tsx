@@ -21,7 +21,8 @@ import { cn } from "cn";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { afterPaint, useTimedValue } from "../buy-again-sheet.hooks.ts";
 import { listOffer, MAX_LIST_NAME, readTyped, type Typed } from "../dock-typing.ts";
-import { pastedItems } from "../item-entry.ts";
+import { keepFocus } from "../keep-focus.ts";
+import { pastedItems } from "../several-items.ts";
 import { useListEntry } from "../list-entry.hooks.ts";
 import type { Outcome } from "../list-entry.ts";
 import { addHint } from "../plain-lists.ts";
@@ -39,7 +40,9 @@ import {
 import { listQuery, listsQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
-import { AddedCard, ClashCard, TypedCard } from "./DockCard.tsx";
+import { AddedCard } from "./AddedCard.tsx";
+import { ClashCard } from "./ClashCard.tsx";
+import { TypedCard } from "./TypedCard.tsx";
 import { ListPicker } from "./ListPicker.tsx";
 
 /** How long the dock says where something went */
@@ -486,9 +489,4 @@ function BuyAgainButton({
       )}
     </button>
   );
-}
-
-/** For buttons beside the field: they don't take its focus, so the keyboard stays up */
-function keepFocus(event: { preventDefault: () => void }) {
-  event.preventDefault();
 }

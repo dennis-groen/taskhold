@@ -170,6 +170,22 @@ describe("tapping a past buy", () => {
     ]);
   });
 
+  it("shows what waited already after the rest, and moves no row when more is added", async () => {
+    const { queryClient, sheet } = setup([
+      item({ id: "cookies", name: "Cookies" }),
+      // Enough food that the list has aisles from the start
+      item({ id: "apples", name: "Apples" }),
+    ]);
+    const names = () =>
+      sheet.view().catalog.sections.flatMap((section) => section.items.map(({ name }) => name));
+    const opened = names();
+    expect(opened.at(-1)).toBe("Cookies");
+
+    sheet.tap(row(sheet, opened[0] ?? ""));
+    await settled(queryClient);
+    expect(names()).toEqual(opened);
+  });
+
   it("uses an amount typed in the filter", async () => {
     const { queryClient, sheet, said } = setup();
 

@@ -29,6 +29,18 @@ describe("reading what's typed in the dock", () => {
     expect(readTyped("2 milks", items).same).toBe(true);
   });
 
+  it("matches the start of a word, ignoring case and what's ticked, and never on one letter", () => {
+    const items = [
+      waiting("Oat milk"),
+      waiting("Milk chocolate"),
+      waiting("Buttermilk"),
+      { ...waiting("Milkshake"), checked: true },
+    ];
+    const names = (text: string) => readTyped(text, items).onList.map((item) => item.name);
+    expect(names("MIL")).toEqual(["Milk chocolate", "Oat milk"]);
+    expect(names("m")).toEqual([]);
+  });
+
   it("reads several items at once, with their amounts", () => {
     const typed = readTyped("milk, 6 eggs", []);
     expect(typed.entry).toBeNull();

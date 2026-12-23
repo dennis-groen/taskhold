@@ -18,6 +18,7 @@ import {
   type BuyAgainCatalogItem,
   type FilterEnterTarget,
 } from "./buy-again.ts";
+import { openingOrder, type OpeningOrder } from "./buy-again-opening.ts";
 import { findOnList, itemKey, parseEntry, waitingOn, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
 import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
@@ -211,9 +212,7 @@ export function openBuyAgainSheet(
    * Which rows are running low, frozen once the list and history have loaded, so tapping never
    * moves a row (or the rows paired with it) between "Running low" and the aisles
    */
-  let runningLowOrder: RunningLowOrder | null = null;
-  /** What the list had waiting then, which the aisles show after what can still be added */
-  let waitingAtOpen: ReadonlySet<string> = new Set();
+  let opened: OpeningOrder | null = null;
   /** What this opening put on the list, for one Undo when it closes */
   let putOnList: Outcome[] = [];
   /** An undone "Add all" whose items are back, so the button is "Add all N" again for good */
@@ -255,9 +254,8 @@ export function openBuyAgainSheet(
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
     const aisles = cachedAisles(queryClient, current);
     const buyAgain = buyAgainFor(history, current, listId, now, aisles);
-    if (runningLowOrder === null && buyAgain.loaded) {
-      runningLowOrder = runningLowOrderOf(buyAgain.browse());
-      waitingAtOpen = new Set(waitingOn(current?.items).openByKey.keys());
+    if (opened === null && buyAgain.loaded) {
+      opened = openingOrder(buyAgain.browse(), current?.items ?? []);
     }
 
     const trimmedQuery = state.query.trim();
@@ -265,8 +263,8 @@ export function openBuyAgainSheet(
     const catalog = buyAgain.browse({
       query: resultsFor.trim() ? parseEntry(resultsFor).name : "",
       includeOtherLists: state.includeOtherLists,
-      stickyRunningLowOrder: runningLowOrder?.keys,
-      waitingAtOpen,
+      stickyRunningLowOrder: opened?.runningLow,
+      waitingAtOpen: opened?.waiting,
     });
     const { openByKey, openCount } = waitingOn(current?.items);
     const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in state.hidden));
@@ -303,7 +301,7 @@ export function openBuyAgainSheet(
    * act on: fold it to one line so the past buys you can still add lead the sheet
    */
   function runningLowCollapsed(toAdd: readonly BuyAgainCatalogItem[], trimmedQuery: string) {
-    if (!runningLowOrder?.allOnList || toAdd.length > 0) return false;
+    if (!opened?.allOnList || toAdd.length > 0) return false;
     return !state.runningLowExpanded && !state.editing && !trimmedQuery;
   }
 
@@ -517,19 +515,6 @@ export function openBuyAgainSheet(
       offerUndoAll(entry, putOnList, name());
       putOnList = [];
     },
-  };
-}
-
-type RunningLowOrder = { keys: string[]; allOnList: boolean };
-
-/** What's still to add leads; rows already on the list go last (and stay put after that) */
-function runningLowOrderOf({ runningLow }: BuyAgainCatalog): RunningLowOrder {
-  return {
-    keys: [
-      ...runningLow.filter((item) => !item.onList),
-      ...runningLow.filter((item) => item.onList),
-    ].map((item) => itemKey(item.name)),
-    allOnList: runningLow.length > 0 && runningLow.every((item) => item.onList),
   };
 }
 

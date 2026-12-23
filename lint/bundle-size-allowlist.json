@@ -6,7 +6,7 @@
   },
   {
     "measure": "precache",
-    "max": 1574,
-    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Raised from 1550 to 1574 for item photos (docs/proposals/item-photos.md), which have to open and be taken in a shop without signal. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
+    "max": 1595,
+    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Raised from 1550 to 1574 for item photos (docs/proposals/item-photos.md), which have to open and be taken in a shop without signal, and from 1574 to 1595 for the denser list with In cart and adding from the overview (docs/proposals/shopping-list-density.md), used in the shop too. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
   }
 ]
