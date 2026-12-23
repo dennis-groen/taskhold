@@ -47,7 +47,12 @@ export function AreaHeader({
           </p>
         )}
         {/* Keyed by the cheer, so everything in it lands again when the last one is ticked off */}
-        {scene ? <div key={cheer}>{scene}</div> : <div className="h-1.5" />}
+        {scene && (
+          <div key={cheer} className="short:hidden">
+            {scene}
+          </div>
+        )}
+        <div className={cn("h-1.5", scene && "hidden short:block")} />
       </header>
 
       {/* The folded bar. A copy of the title, so screen readers skip it. On wide screens it's as
