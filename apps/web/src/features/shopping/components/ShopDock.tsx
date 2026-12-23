@@ -30,6 +30,7 @@ import { isWithin, rowOf, showRow } from "../show-row.ts";
 import type { ShoppingListSummary } from "../shopping.api.ts";
 import {
   useAddTarget,
+  useBuyAgainBeside,
   useBuyAgainFor,
   useBuyAgainHistoryCount,
   useListAisles,
@@ -226,6 +227,8 @@ function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSumma
   const aisles = useListAisles(list);
   const [restockOpen, setRestockOpen] = useState(false);
   const historyCount = useBuyAgainHistoryCount();
+  // The panel beside the list has the regulars then, so the dock offers only what matches typing
+  const beside = useBuyAgainBeside();
   // Counted afresh when the app comes back to the foreground, unlike the chips
   const foregroundNow = useNowSinceForeground();
   const runningLowCount = useBuyAgainFor(listId, foregroundNow).runningLowToAdd().length;
@@ -249,7 +252,7 @@ function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSumma
         viewer={viewer}
         placeholder={addHint(list.name, list.items.length, aisles.sorted)}
         goesTo={aisleOf}
-        chipsOnFocus
+        chipsOnFocus={!beside}
         onAdded={onAdded}
         onType={added.clear}
         added={
@@ -278,13 +281,15 @@ function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSumma
           )
         }
         buyAgain={
-          historyCount > 0 ? { runningLowCount, onOpen: () => setRestockOpen(true) } : undefined
+          historyCount > 0 && !beside
+            ? { runningLowCount, onOpen: () => setRestockOpen(true) }
+            : undefined
         }
       />
 
       {/* Rendered outside the dock focus wrapper so portal focus never expands dock chips */}
       <BuyAgainSheet
-        open={restockOpen}
+        open={restockOpen && !beside}
         onOpenChange={setRestockOpen}
         listId={listId}
         listName={list.name}

@@ -14,6 +14,7 @@ import {
 import { CompactHeader } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { Fold } from "@/components/layout/Fold.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { tapFeedback } from "@/lib/haptics.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
@@ -25,6 +26,7 @@ import type { BuyAgainChipRow } from "../buy-again-chips.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
+  useBuyAgainBeside,
   useBuyAgainHistoryCount,
   useListAisles,
   usePendingToggleIds,
@@ -46,6 +48,7 @@ import { namesOf } from "../shopping-items.ts";
 import { AisleGroup } from "./AisleGroup.tsx";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
+import { BuyAgainPanel } from "./BuyAgainPanel.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { DockCardRoom } from "./DockCard.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
@@ -104,6 +107,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
     fromOtherLists: true,
   });
   const historyCount = useBuyAgainHistoryCount();
+  const beside = useBuyAgainBeside();
   const launchpad = useLaunchpad(listId, list.items.length, finished);
 
   // The household's moved items, in this list's own aisle order, unless it's a plain list
@@ -113,7 +117,8 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
     { itemCount: list.items.length },
     {
       finished,
-      historyCount,
+      // The panel beside the list offers what the launchpad would
+      historyCount: beside ? 0 : historyCount,
       launchpadOpen: launchpad.open,
       borrowedUnused: chipRow.fromOtherLists && !chipRow.chips.some((chip) => chip.added),
     },
@@ -187,79 +192,89 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
       {/* Always there, so screen readers hear each change (see useShoppingCard) */}
       <output className="sr-only">{announcement}</output>
 
-      <ShoppingTripBar
-        listId={list.id}
-        viewer={user}
-        newCount={newIds.size}
-        allTicked={board.allTicked}
-        hasHousemates={hasHousemates}
-        hasItems={list.items.length > 0}
-      />
-
-      {/* Room at the sides and below for the card's lift, which the Fold would clip */}
-      <Fold
-        open={canvas.launchpad}
-        speed="slow"
-        className={cn("-mx-2", canvas.launchpad && "-mb-3")}
-      >
-        <div className="px-2 pt-3 pb-3 lg:pt-4">
-          <EmptyListRestock
-            listName={list.name}
-            hasItems={list.items.length > 0}
-            chipRow={chipRow}
-            onBrowseAll={() => setSheet("restock")}
-            onDismiss={launchpad.dismiss}
-          />
-        </div>
-      </Fold>
-
-      {list.items.length > 0 ? (
-        <AislesAndCart
-          // Fades in again when the list switches between aisles and A to Z
-          key={String(aisles.sorted)}
-          pageRef={pageRef}
-          listRef={listRef}
-          sections={board.sections}
-          row={row}
-        >
-          {board.cart.length > 0 && (
-            <InCart
-              count={ticked.length}
-              last={cartPreview(board.cart, user.id, shopping)}
+      <TwoColumns
+        side={beside && <BuyAgainPanel listId={listId} listName={list.name} viewer={user} />}
+        main={
+          <>
+            <ShoppingTripBar
+              listId={list.id}
+              viewer={user}
+              newCount={newIds.size}
               allTicked={board.allTicked}
-              action={
-                <ClearTicked
-                  ticked={ticked}
-                  allTicked={board.allTicked}
-                  shopping={shopping}
-                  finishesTrip={board.clearFinishesTrip}
-                  listName={list.name}
-                  onClear={() => {
-                    clearChecked();
-                    setFinished(left === 0);
-                  }}
-                />
-              }
-            >
-              {board.cart.map(row)}
-            </InCart>
-          )}
-        </AislesAndCart>
-      ) : canvas.empty ? (
-        <EmptyState className="mt-6" icon={canvas.empty === "finished" ? ConfettiIcon : BasketIcon}>
-          {canvas.empty === "finished" ? (
-            <>
-              Shopping done. Nice one.
-              <NextList doneId={listId} />
-            </>
-          ) : (
-            "Nothing to get. Add the first item below."
-          )}
-        </EmptyState>
-      ) : null}
+              hasHousemates={hasHousemates}
+              hasItems={list.items.length > 0}
+            />
 
-      <SortAislesLink shown={board.inAisles} onOpen={() => setSheet("aisles")} />
-      <DockCardRoom />
+            {/* Room at the sides and below for the card's lift, which the Fold would clip */}
+            <Fold
+              open={canvas.launchpad}
+              speed="slow"
+              className={cn("-mx-2", canvas.launchpad && "-mb-3")}
+            >
+              <div className="px-2 pt-3 pb-3 lg:pt-4">
+                <EmptyListRestock
+                  listName={list.name}
+                  hasItems={list.items.length > 0}
+                  chipRow={chipRow}
+                  onBrowseAll={() => setSheet("restock")}
+                  onDismiss={launchpad.dismiss}
+                />
+              </div>
+            </Fold>
+
+            {list.items.length > 0 ? (
+              <AislesAndCart
+                // Fades in again when the list switches between aisles and A to Z
+                key={String(aisles.sorted)}
+                pageRef={pageRef}
+                listRef={listRef}
+                sections={board.sections}
+                row={row}
+              >
+                {board.cart.length > 0 && (
+                  <InCart
+                    count={ticked.length}
+                    last={cartPreview(board.cart, user.id, shopping)}
+                    allTicked={board.allTicked}
+                    action={
+                      <ClearTicked
+                        ticked={ticked}
+                        allTicked={board.allTicked}
+                        shopping={shopping}
+                        finishesTrip={board.clearFinishesTrip}
+                        listName={list.name}
+                        onClear={() => {
+                          clearChecked();
+                          setFinished(left === 0);
+                        }}
+                      />
+                    }
+                  >
+                    {board.cart.map(row)}
+                  </InCart>
+                )}
+              </AislesAndCart>
+            ) : canvas.empty ? (
+              <EmptyState
+                className="mt-6"
+                icon={canvas.empty === "finished" ? ConfettiIcon : BasketIcon}
+              >
+                {canvas.empty === "finished" ? (
+                  <>
+                    Shopping done. Nice one.
+                    <NextList doneId={listId} />
+                  </>
+                ) : (
+                  "Nothing to get. Add the first item below."
+                )}
+              </EmptyState>
+            ) : null}
+
+            <SortAislesLink shown={board.inAisles} onOpen={() => setSheet("aisles")} />
+            <DockCardRoom />
+          </>
+        }
+      />
 
       <AisleOrderSheet
         open={sheet === "aisles"}
@@ -291,7 +306,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
       <PhotoViewer item={viewing} onClose={() => setSheet(null)} />
 
       <BuyAgainSheet
-        open={sheet === "restock"}
+        open={sheet === "restock" && !beside}
         onOpenChange={sheetOpener("restock")}
         listId={listId}
         listName={list.name}

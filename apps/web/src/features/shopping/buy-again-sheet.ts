@@ -18,6 +18,7 @@ import {
   type BuyAgainCatalogItem,
   type FilterEnterTarget,
 } from "./buy-again.ts";
+import { announcementFor } from "./buy-again-said.ts";
 import { openingOrder, type OpeningOrder } from "./buy-again-opening.ts";
 import { findOnList, itemKey, parseEntry, waitingOn, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
@@ -125,7 +126,7 @@ export type SheetView = {
 
 export type BuyAgainSheetOpening = {
   readonly listId: string;
-  /** When Running low is judged, for the whole opening */
+  /** When Running low is judged: for the whole opening, or while a panel is in use (`inUse`) */
   readonly now: Temporal.Instant;
   /** Calls `onChange` whenever `snapshot()` changes; returns the unsubscribe */
   subscribe: (onChange: () => void) => () => void;
@@ -191,7 +192,8 @@ type Timeout = ReturnType<typeof setTimeout>;
 /**
  * Opens the Buy again sheet on `listId`, as `viewer`. `listName` is said until the list loads;
  * after that, the list's own name. Running low is judged at `now` for the whole opening, so rows
- * never reshuffle while someone is picking.
+ * never reshuffle while someone is picking. A panel beside the list never closes, so it says when it's
+ * `inUse`: only then do its rows hold still, and otherwise it's as if opened anew.
  */
 export function openBuyAgainSheet(
   queryClient: QueryClient,
@@ -199,11 +201,19 @@ export function openBuyAgainSheet(
     listId,
     listName,
     viewer,
-    now = Temporal.Now.instant(),
-  }: { listId: string; listName: string; viewer: PersonSummary; now?: Temporal.Instant },
+    now: openedAt = Temporal.Now.instant(),
+    inUse = () => true,
+  }: {
+    listId: string;
+    listName: string;
+    viewer: PersonSummary;
+    now?: Temporal.Instant;
+    inUse?: () => boolean;
+  },
 ): BuyAgainSheetOpening {
   const entry = listEntry(queryClient, listId, viewer);
   let state = INITIAL;
+  let now = openedAt;
   const listeners = new Set<() => void>();
   const effectListeners = new Set<(effect: SheetEffect) => void>();
   const hides = pastBuyHides(queryClient, onHidesChange);
@@ -247,9 +257,16 @@ export function openBuyAgainSheet(
     return trimmed ? parseEntry(trimmed) : null;
   }
 
+  function reorderUnlessInUse() {
+    if (inUse()) return;
+    now = Temporal.Now.instant();
+    opened = null;
+  }
+
   // --- What's shown -----------------------------------------------------------------------------
 
   function view(resultsFor: string = state.query): SheetView {
+    reorderUnlessInUse();
     const current = list();
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
     const aisles = cachedAisles(queryClient, current);
@@ -470,7 +487,9 @@ export function openBuyAgainSheet(
 
   return {
     listId,
-    now,
+    get now() {
+      return now;
+    },
     subscribe: (onChange) => {
       listeners.add(onChange);
       return () => listeners.delete(onChange);
@@ -555,24 +574,4 @@ function enterChoices(
             aisle: aisles.sorted ? aisles.of(typed.name) : null,
           },
   };
-}
-
-/** What the sheet says out loud after putting something on the list, or taking it back */
-function announcementFor(outcome: Outcome, listName: string): string | null {
-  switch (outcome.kind) {
-    case "added":
-      return `Added ${outcome.quantity ? `${outcome.quantity} ` : ""}${outcome.name} to ${listName}`;
-    case "unticked":
-      return `${outcome.item.name} is back on ${listName}`;
-    case "amount-set":
-      return `${outcome.item.name} set to ${outcome.amount}`;
-    case "already-there":
-      return `${outcome.item.name} is already on ${listName}`;
-    case "taken-off":
-      return `Took ${outcome.name} off ${listName}`;
-    case "ticked-again":
-      return `${outcome.item.name} ticked off again`;
-    case "clash":
-      return null;
-  }
 }

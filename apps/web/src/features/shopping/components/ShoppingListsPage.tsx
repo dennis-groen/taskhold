@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { BasketIcon, CaretRightIcon, PlusIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, ProgressRing } from "@/components/layout/AreaHeader.tsx";
 import { Sheet, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { SharedWithLine } from "@/components/SharedWithLine.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -75,6 +76,8 @@ function Contents({
 /** All of the household's shopping lists, and the regulars to put back on one */
 export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] }) {
   const { data: lists } = useSuspenseQuery(listsQuery());
+  const { target } = useAddTarget(lists);
+  const historyCount = useBuyAgainHistoryCount();
   const toGet = lists.reduce((sum, list) => sum + list.openCount, 0);
 
   return (
@@ -101,17 +104,19 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
       {lists.length === 0 ? (
         <Starters />
       ) : (
-        <>
-          <ul className="mt-4 card-group">
-            {lists.map((list, index) => (
-              <ListRow key={list.id} list={list} index={index} />
-            ))}
-            <NewListRow />
-          </ul>
-          <BuyAgainSection lists={lists} />
-          <DockCardRoom />
-        </>
+        <TwoColumns
+          main={
+            <ul className="mt-4 card-group">
+              {lists.map((list, index) => (
+                <ListRow key={list.id} list={list} index={index} />
+              ))}
+              <NewListRow />
+            </ul>
+          }
+          side={target && historyCount > 0 && <BuyAgainForList target={target} />}
+        />
       )}
+      <DockCardRoom />
     </>
   );
 }
@@ -201,22 +206,13 @@ function NewListRow() {
  * "Buy again" on the overview: the household's regulars as chips, put back with one tap on the list
  * the dock's field adds to.
  */
-function BuyAgainSection({ lists }: { lists: ShoppingListSummary[] }) {
-  const { target } = useAddTarget(lists);
-  const historyCount = useBuyAgainHistoryCount();
-
-  if (!target || historyCount === 0) return null;
-  return <BuyAgainForList target={target} />;
-}
-
-/** Buy again chips for the list the dock adds to */
 function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
   const { user } = householdRoute.useRouteContext();
   const [restockOpen, setRestockOpen] = useState(false);
   const chipRow = useBuyAgainChips(target.id, user);
 
   return (
-    <section aria-labelledby="buy-again-heading" className="mt-8">
+    <section aria-labelledby="buy-again-heading" className="mt-8 xl:mt-4">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           <h2 id="buy-again-heading" className="text-sm font-[750]">
@@ -245,7 +241,7 @@ function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
             chipRow.tap(name);
           }}
           toggles={chipRow.toggles}
-          className="-mx-4 -my-1 px-4 sm:-mx-6 sm:px-6 lg:-mx-1 lg:px-1"
+          className="-mx-4 -my-1 px-4 sm:-mx-6 sm:px-6 lg:-mx-1 lg:px-1 xl:flex-wrap"
         />
       ) : (
         <p className="text-sm text-muted-foreground">
