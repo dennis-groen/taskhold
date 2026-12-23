@@ -107,8 +107,8 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
       const current = meal(mealId);
       if (!current || current.forgotten) return;
       startChange(queryClient, mealChanges.forget, mealId, {
-        message: `${current.name} forgotten`,
-        detail: "It's out of Cook again. Planning it again brings it back.",
+        message: `${current.name} is out of Cook again`,
+        detail: "Planning it again brings it back.",
       });
     },
   };
