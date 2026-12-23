@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inform, offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
 
-import { sendLines } from "./send-lines.ts";
+import { neededItems, sendLines } from "./send-lines.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
@@ -72,6 +72,23 @@ beforeEach(() => {
   for (const send of Object.values(api)) send.mockResolvedValue({});
 });
 
+describe("what lines ask for", () => {
+  it("counts a one written down for each meal, and keeps the lines behind each thing", () => {
+    expect(neededItems(["1 onion", "1 onion", "salt", "Salt"], [])).toMatchObject([
+      { name: "onion", needed: "2", lines: ["1 onion", "1 onion"], mismatch: null },
+      { name: "salt", needed: null, mismatch: null },
+    ]);
+  });
+
+  it("says so when a sum is too long for an item to hold", () => {
+    const [milk] = neededItems(["12 bottles milk", "200 g milk", "3 cartons milk"], []);
+    expect(milk?.mismatch).toEqual({
+      listed: "12 bottles + 200 g",
+      needed: "12 bottles + 200 g + 3 cartons",
+    });
+  });
+});
+
 describe("sending a meal's ingredients to a list", () => {
   it("adds what's missing with its amount, skips what's waiting and unticks what's ticked", async () => {
     const queryClient = setup([
@@ -95,7 +112,52 @@ describe("sending a meal's ingredients to a list", () => {
       "Added 3 to Groceries",
       expect.any(Function),
       {
-        detail: "1 already there",
+        detail: "1 already there. Onion: 1 on the list, 2 needed.",
+      },
+    );
+  });
+
+  it("adds up the amounts of one thing written on several lines", async () => {
+    const queryClient = setup([]);
+    await sendLines(queryClient, {
+      listId: "list",
+      listName: "Groceries",
+      viewer: me,
+      lines: ["Onion", "200 g butter", "2 onions", "100 g butter"],
+    });
+    await settled();
+
+    const added = itemsOn(queryClient);
+    expect(new Map(added.map(({ name, quantity }) => [name, quantity]))).toEqual(
+      new Map([
+        ["Onion", "3"],
+        ["butter", "300 g"],
+      ]),
+    );
+    expect(added).toHaveLength(2);
+  });
+
+  it("says both amounts when something waiting has another one, and leaves it alone", async () => {
+    const queryClient = setup([
+      item({ id: "onion", name: "Onion" }),
+      item({ id: "flour", name: "Flour", quantity: "500 g" }),
+      item({ id: "eggs", name: "Eggs", quantity: "6" }),
+    ]);
+    await sendLines(queryClient, {
+      listId: "list",
+      listName: "Groceries",
+      viewer: me,
+      lines: ["2 onions", "1 kg flour", "6 eggs", "Basil"],
+    });
+    await settled();
+
+    expect(itemsOn(queryClient).find((i) => i.id === "onion")?.quantity).toBeNull();
+    expect(offerUndo).toHaveBeenCalledExactlyOnceWith(
+      "Added 1 to Groceries",
+      expect.any(Function),
+      {
+        detail:
+          "3 already there. Onion: no amount on the list, 2 needed. Flour: 500 g on the list, 1 kg needed.",
       },
     );
   });
