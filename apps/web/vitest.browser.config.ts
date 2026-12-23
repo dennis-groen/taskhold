@@ -11,7 +11,7 @@ export default defineConfig({
   // Tailwind, so a test that imports styles/globals.css lays out as the app does
   plugins: [react(), tailwindcss()],
   // Found when the run starts, so Vite never reloads a test halfway to bundle one it hadn't seen
-  optimizeDeps: { include: ["@sentry/react", "@tanstack/react-router"] },
+  optimizeDeps: { include: ["@sentry/react", "@tanstack/react-router", "@base-ui/react/input"] },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

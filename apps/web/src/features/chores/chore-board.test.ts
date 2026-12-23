@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { choreCounts, choreGroups, overdueCount, washingLine } from "./chore-board.ts";
+import {
+  choreCounts,
+  choreGroups,
+  filterChores,
+  overdueCount,
+  washingLine,
+} from "./chore-board.ts";
 import type { Chore } from "./chores.api.ts";
 
 // Monday 9 November 2026
@@ -26,6 +32,7 @@ describe("the groups on the Chores page", () => {
       [
         chore({ id: "anytime" }),
         chore({ id: "later", dueOn: "2026-11-30" }),
+        chore({ id: "sunday", dueOn: "2026-11-15" }),
         chore({ id: "late", dueOn: "2026-11-08" }),
         chore({ id: "held", dueOn: "2026-11-23", held: true, heldFrom: "2026-11-14" }),
       ],
@@ -33,7 +40,8 @@ describe("the groups on the Chores page", () => {
     );
     expect(groups.map((group) => [group.kind, group.chores.map((c) => c.id)])).toEqual([
       ["overdue", ["late"]],
-      ["upcoming", ["later"]],
+      ["week", ["sunday"]],
+      ["later", ["later"]],
       ["waiting", ["held"]],
       ["anytime", ["anytime"]],
     ]);
@@ -48,15 +56,17 @@ describe("the groups on the Chores page", () => {
   });
 
   it("sorts each group soonest first", () => {
-    const [upcoming] = choreGroups(
+    const [week, later] = choreGroups(
       [
         chore({ id: "sat", dueOn: "2026-11-14" }),
-        chore({ id: "later", dueOn: "2026-12-01" }),
+        chore({ id: "january", dueOn: "2027-01-01" }),
+        chore({ id: "december", dueOn: "2026-12-01" }),
         chore({ id: "tue", dueOn: "2026-11-10" }),
       ],
       today,
     );
-    expect(upcoming?.chores.map((c) => c.id)).toEqual(["tue", "sat", "later"]);
+    expect(week?.chores.map((c) => c.id)).toEqual(["tue", "sat"]);
+    expect(later?.chores.map((c) => c.id)).toEqual(["december", "january"]);
   });
 
   it("says when held chores come back in Waiting's heading when they all share a day", () => {
@@ -119,6 +129,19 @@ describe("what the Chores page counts", () => {
   it("counts only the viewer's chores as theirs", () => {
     expect(choreCounts(chores, today, alex.id).mine).toBe(1);
     expect(choreCounts(chores, today, "nobody").mine).toBe(0);
+  });
+
+  it("follows the filter: Mine counts and hangs only the viewer's, and keeps its own number", () => {
+    const mine = filterChores(chores, "mine", sam.id);
+    expect(choreCounts(mine, today, sam.id)).toEqual({
+      overdue: 1,
+      today: 0,
+      upcoming: 1,
+      waiting: 1,
+      mine: 2,
+    });
+    expect(washingLine(mine, today).map((c) => c.id)).toEqual(["late", "week"]);
+    expect(filterChores(chores, "all", sam.id)).toEqual(chores);
   });
 
   it("gives the Chores tab's badge the header's overdue number", () => {

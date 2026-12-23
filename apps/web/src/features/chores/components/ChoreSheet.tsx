@@ -24,7 +24,8 @@ import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
-import { ChoreForm, type Member } from "./ChoreForm.tsx";
+import type { Member } from "./ChoreFields.tsx";
+import { ChoreForm } from "./ChoreForm.tsx";
 
 /**
  * A chore, read first: when it's due, how it repeats, whose it is and when it was last done, with
@@ -123,15 +124,9 @@ function SheetBody({
             Everyone in the household sees the change.
           </DrawerDescription>
           <ChoreForm
-            initial={{
-              name: chore.name,
-              repeat: chore.repeat,
-              dueOn: chore.dueOn,
-              assigneeId: chore.assignee?.id ?? null,
-            }}
+            chore={chore}
             members={members}
             viewerId={viewer.id}
-            submitLabel="Save changes"
             formRef={formRef}
             onSubmit={(input) => {
               save(chore, input);
@@ -139,8 +134,10 @@ function SheetBody({
             }}
             footer={
               <Button
-                variant="secondary"
+                type="button"
+                variant="destructive-ghost"
                 size="xl"
+                className="mt-2 rounded-2xl"
                 onClick={() => {
                   // Gone from the list straight away, with a moment to undo before it's deleted
                   remove(chore);

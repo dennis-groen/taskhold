@@ -1,53 +1,127 @@
 // A chore's repeat rule and its due date change together (GLOSSARY.md: a repeating chore always
-// has a due date, and a fixed chore is due on one of its fixed days). Both chore forms, the add
-// sheet and the edit sheet, change them through here and keep only their own presentation.
-import { fixedDueOn, weeklyAround } from "./chore-dates.ts";
-import type { FixedRepeatInput, RepeatInput } from "./chores.api.ts";
+// has a due date, and a fixed chore is due on one of its fixed days). Adding a chore and changing
+// one both go through here, by way of the same fields (components/RepeatAndDueFields.tsx).
+import { fixedDueOn, monthlyAround, sameRepeat, weeklyAround } from "./chore-dates.ts";
+import type { Chore, FixedRepeatInput, RepeatInput } from "./chores.api.ts";
 
 /** A chore's repeat rule and due date, which change together. `dueOn: null` is "no date". */
 export type RepeatAndDue = { repeat: RepeatInput | null; dueOn: string | null };
 
 /**
+ * A rule and due date being picked. `tried` holds what was picked before, newest first, so looking
+ * at another rule and coming back changes nothing.
+ */
+export type RepeatDraft = RepeatAndDue & { tried: readonly RepeatAndDue[] };
+
+/** The three ways a chore repeats, as the form offers them */
+export type RepeatKind = "once" | "every" | "fixed";
+
+/** How far a rolling repeat goes: up to a year, in days or weeks */
+export const MAX_EVERY = { day: 365, week: 52 };
+
+export function draftOf({ repeat, dueOn }: RepeatAndDue): RepeatDraft {
+  return { repeat, dueOn, tried: [] };
+}
+
+export function repeatKind(repeat: RepeatInput | null): RepeatKind {
+  if (!repeat) return "once";
+  return repeat.kind === "fixed" ? "fixed" : "every";
+}
+
+/**
+ * Switches between once, every so often and set days, back to the rule picked there before. The
+ * first time, that's every week, or weekly on the due date's weekday (or today's).
+ */
+export function pickKind(draft: RepeatDraft, kind: RepeatKind, today: string): RepeatDraft {
+  if (repeatKind(draft.repeat) === kind) return draft;
+  if (kind === "once") return pickRepeat(draft, null, today);
+  const before = draft.tried.find(({ repeat }) => repeatKind(repeat) === kind)?.repeat;
+  const first: RepeatInput =
+    kind === "fixed"
+      ? weeklyAround(draft.dueOn ?? today)
+      : { kind: "rolling", every: 1, unit: "week" };
+  return pickRepeat(draft, before ?? first, today);
+}
+
+/** Switches set days between weekdays and a day of the month, back to what was picked before */
+export function pickFixedUnit(
+  draft: RepeatDraft,
+  unit: FixedRepeatInput["unit"],
+  today: string,
+): RepeatDraft {
+  const { repeat } = draft;
+  if (repeat?.kind === "fixed" && repeat.unit === unit) return draft;
+  const before = draft.tried.find(
+    (one) => one.repeat?.kind === "fixed" && one.repeat.unit === unit,
+  );
+  const around = draft.dueOn ?? today;
+  const first = unit === "month" ? monthlyAround(around) : weeklyAround(around);
+  return pickRepeat(draft, before?.repeat ?? first, today);
+}
+
+/**
  * The rule the person picked (null for once), with the due date it takes:
+ * - a rule picked before gets back the date it had, a late one included;
  * - switching to fixed starts on the rule's first fixed day from today, whatever date was there;
  * - changing a fixed rule keeps the due date while it's one of the new rule's days and not past,
  *   otherwise it moves to the first of them;
- * - a rolling rule keeps the due date, or starts today when there was none;
- * - once keeps the due date.
+ * - a rolling rule or once keeps the due date, or after set days, the one from before them. A
+ *   rolling rule without one starts today.
  */
-export function chooseRepeat(
-  current: RepeatAndDue,
+export function pickRepeat(
+  { tried, ...current }: RepeatDraft,
   next: RepeatInput | null,
   today: string,
-): RepeatAndDue {
-  if (next === null) return { repeat: null, dueOn: current.dueOn };
-  if (next.kind === "fixed") {
-    const wasFixed = current.repeat?.kind === "fixed";
-    return { repeat: next, dueOn: fixedDueOn(next, wasFixed ? current.dueOn : null, today) };
-  }
-  return { repeat: next, dueOn: current.dueOn ?? today };
+): RepeatDraft {
+  const had = tried.find(({ repeat }) => sameRepeat(repeat, next));
+  const others = tried.filter(({ repeat }) => !sameRepeat(repeat, current.repeat));
+  return {
+    repeat: next,
+    dueOn: had ? (had.dueOn ?? (next && today)) : dueWith(next, current, tried, today),
+    tried: [current, ...others],
+  };
 }
 
-/**
- * The fixed rule switching to "On set days" starts with: the remembered one, else weekly on the
- * due date's weekday (or today's)
- */
-export function fixedRuleFor(
+function dueWith(
+  next: RepeatInput | null,
   current: RepeatAndDue,
+  tried: readonly RepeatAndDue[],
   today: string,
-  remembered?: FixedRepeatInput,
-): FixedRepeatInput {
-  return remembered ?? weeklyAround(current.dueOn ?? today);
+): string | null {
+  const wasFixed = current.repeat?.kind === "fixed";
+  if (next?.kind === "fixed") return fixedDueOn(next, wasFixed ? current.dueOn : null, today);
+  const beforeFixed = wasFixed && tried.find(({ repeat }) => repeat?.kind !== "fixed");
+  const { dueOn } = beforeFixed || current;
+  return next ? (dueOn ?? today) : dueOn;
 }
 
 /**
- * Why it can't be saved yet, or null: "due" when repeating without a date, "every" when a rolling
- * rule's every isn't a whole number of at least 1
+ * A due date picked by hand. It holds whatever rule is looked at next, so the dates from before go;
+ * a set-days rule takes it only when it's one of its days. A repeating chore always has a date.
  */
-export function problemWith({ repeat, dueOn }: RepeatAndDue): "due" | "every" | null {
-  if (repeat && !dueOn) return "due";
-  if (repeat && repeat.kind !== "fixed" && !(Number.isInteger(repeat.every) && repeat.every >= 1)) {
-    return "every";
-  }
-  return null;
+export function pickDue(draft: RepeatDraft, picked: string | null, today: string): RepeatDraft {
+  const { repeat } = draft;
+  const tried = draft.tried.map((one) => ({
+    repeat: one.repeat,
+    dueOn: one.repeat?.kind === "fixed" ? fixedDueOn(one.repeat, picked, today) : picked,
+  }));
+  return { repeat, dueOn: picked ?? (repeat ? today : null), tried };
+}
+
+/** What's typed as "every N", or null when it isn't a whole number from 1 to `max` */
+export function everyFrom(typed: string, max: number): number | null {
+  if (!/^\d+$/.test(typed.trim())) return null;
+  const every = Number(typed);
+  return every >= 1 && every <= max ? every : null;
+}
+
+/**
+ * Whether saving `repeat` would clear the chore's history. The API does so when a repeating chore
+ * becomes a one-off, since a one-off with a done in its history would be done already.
+ */
+export function clearsHistory(
+  chore: Pick<Chore, "repeat" | "lastCompletion">,
+  repeat: RepeatInput | null,
+): boolean {
+  return chore.repeat !== null && repeat === null && chore.lastCompletion !== null;
 }

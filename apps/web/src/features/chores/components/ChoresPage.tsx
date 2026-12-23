@@ -9,7 +9,14 @@ import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
-import { choreCounts, choreGroups, washingLine } from "../chore-board.ts";
+import {
+  choreCounts,
+  choreGroups,
+  filterChores,
+  isDueNow,
+  washingLine,
+  type ChoreFilter,
+} from "../chore-board.ts";
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import {
@@ -18,12 +25,10 @@ import {
   useManageChores,
   usePendingCompletionIds,
 } from "../chores.hooks.ts";
-import type { Member } from "./ChoreForm.tsx";
+import type { Member } from "./ChoreFields.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
 import { WashingScene } from "./WashingScene.tsx";
-
-type Filter = "all" | "mine";
 
 /** What most households share, offered while there are no chores yet */
 const STARTERS = [
@@ -54,7 +59,7 @@ export function ChoresPage({
   const actions = useChoreActions(viewer);
   const unsynced = usePendingCompletionIds();
   const { add, clearDone } = useManageChores(members);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<ChoreFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
   // A just-ticked chore shows done in its old place for a moment (its look is held). A repeating
@@ -62,13 +67,13 @@ export function ChoresPage({
   // look it would jump straight to another group and the tick would never be seen.
   const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Chore>();
 
-  const onScreen = shown(chores).filter(
-    (chore) => filter === "all" || chore.assignee?.id === viewer.id,
-  );
+  const onScreen = filterChores(shown(chores), filter, viewer.id);
   const open = onScreen.filter((chore) => !chore.done || settling.has(chore.id));
   const done = onScreen.filter((chore) => chore.done && !settling.has(chore.id));
 
-  const counts = choreCounts(chores, today, viewer.id);
+  // The slab counts what the filter shows, as the list under it does
+  const inFilter = filterChores(chores, filter, viewer.id);
+  const counts = choreCounts(inFilter, today, viewer.id);
   // The slab cheers when this person ticks off the household's last chore due (away ones wait)
   const dueNow = dueBy(today);
   const { cheer, ticked: cheerOn } = useCheer(
@@ -140,7 +145,7 @@ export function ChoresPage({
         }
         scene={
           <WashingScene
-            chores={washingLine(chores, today)}
+            chores={washingLine(inFilter, today)}
             dueNow={counts.overdue + counts.today}
           />
         }
@@ -189,7 +194,7 @@ export function ChoresPage({
                 {group.chores.map((chore) => (
                   <ChoreRow
                     key={chore.id}
-                    soon={group.kind !== "overdue" && group.kind !== "today"}
+                    soon={!isDueNow(group.kind)}
                     backShown={group.backOn !== null}
                     {...rowProps(chore)}
                   />

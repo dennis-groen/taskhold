@@ -31,7 +31,7 @@ export function ChoreRow({
   chore: Chore;
   today: string;
   viewerId: string;
-  /** Not due yet: the ring is quieter, so today's and late chores stand out */
+  /** Not due yet: a lighter name and an empty ring, so today's and late chores stand out */
   soon?: boolean;
   /** Held, under a heading that already says the day it comes back: the row needn't */
   backShown?: boolean;
@@ -48,6 +48,8 @@ export function ChoreRow({
   const nameId = useId();
   const subId = useId();
   const doneBy = chore.lastCompletion?.completedBy;
+  // Neither due nor just ticked
+  const quiet = soon || (chore.done && !settling);
   const sub = choreSubParts(chore, { today, viewerId, backShown: backShown === true }, justDone);
 
   return (
@@ -63,7 +65,10 @@ export function ChoreRow({
       >
         <AssigneeMark person={chore.assignee} />
         <span className="min-w-0 flex-1">
-          <span id={nameId} className="block truncate text-[1.0625rem] font-semibold">
+          <span
+            id={nameId}
+            className={cn("block truncate text-[1.0625rem]", quiet ? "font-[480]" : "font-[680]")}
+          >
             <span className="tick-label" data-done={chore.done || undefined}>
               {chore.name}
             </span>
@@ -79,7 +84,12 @@ export function ChoreRow({
           checked={chore.done || Boolean(justDone)}
           onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
           variant="done"
-          className={cn(soon && "bg-muted text-muted-foreground dark:bg-muted")}
+          // An edge either way, so the control is clear of the card (3:1) in both themes
+          className={cn(
+            "border-[1.5px] border-area-fg",
+            soon &&
+              "border-line-strong bg-transparent text-line-strong data-checked:border-primary dark:bg-transparent",
+          )}
         />
         <TickMark doneBy={chore.done ? doneBy : undefined} unsynced={unsynced} />
       </span>
