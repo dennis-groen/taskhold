@@ -258,11 +258,15 @@ export function CompactHeader({
   /** Goes up when the last thing is ticked off here: light sweeps across the slab once */
   cheer?: number;
 }) {
+  const ref = useStuckBottom();
   return (
     // On wide screens it sticks 16px down (lg:top-4, the clip-path's 16px). The canvas around its top (a shadow, so it follows the
     // round corners) hides the rows scrolling past above it. On a phone it sticks 1px
     // past the top, or rounding lets a sliver of the rows show there.
-    <header className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px] lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:h-[22px] lg:before:rounded-t-[22px] lg:before:shadow-[0_0_0_40px_var(--canvas)] lg:before:[clip-path:inset(-16px_-16px_0)]">
+    <header
+      ref={ref}
+      className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px] lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:h-[22px] lg:before:rounded-t-[22px] lg:before:shadow-[0_0_0_40px_var(--canvas)] lg:before:[clip-path:inset(-16px_-16px_0)]"
+    >
       <Cheer count={cheer} />
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
         {back}
@@ -279,6 +283,36 @@ export function CompactHeader({
       )}
     </header>
   );
+}
+
+/**
+ * Where the compact header's bottom edge sits while it's stuck, as `--compact-header-bottom` on
+ * <html>, so an aisle's label can pin right under it and scroll-padding keeps focus clear of it.
+ * Measured, so safe areas, text size and the wide layout are all counted.
+ */
+function useStuckBottom() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header) return () => {};
+    const root = document.documentElement;
+    const sync = () => {
+      const top = Number.parseFloat(getComputedStyle(header).top) || 0;
+      root.style.setProperty("--compact-header-bottom", `${top + header.offsetHeight}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(header);
+    // Wide, the header floats 1rem down without changing size, which the observer wouldn't see
+    const wide = window.matchMedia("(min-width: 64rem)");
+    wide.addEventListener("change", sync);
+    return () => {
+      observer.disconnect();
+      wide.removeEventListener("change", sync);
+      root.style.removeProperty("--compact-header-bottom");
+    };
+  }, []);
+  return ref;
 }
 
 /** The sweep of light, drawn afresh each time `count` goes up. Only decoration: the counts say it. */

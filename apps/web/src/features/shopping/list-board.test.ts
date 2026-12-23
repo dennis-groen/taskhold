@@ -37,18 +37,24 @@ function board(
   {
     aisles = USUAL_AISLES,
     settling = NOTHING_SETTLING,
+    heldInCart,
     viewerId = "sam",
-  }: { aisles?: Aisles; settling?: ReadonlySet<string>; viewerId?: string } = {},
+  }: {
+    aisles?: Aisles;
+    settling?: ReadonlySet<string>;
+    heldInCart?: ReadonlyMap<string, string>;
+    viewerId?: string;
+  } = {},
 ) {
-  return listBoard(shown, { aisles, settling, viewerId });
+  return listBoard(shown, { aisles, settling, heldInCart, viewerId });
 }
 
 const ids = (items: ShoppingItem[]) => items.map((entry) => entry.id);
 
-describe("the cards on a list", () => {
+describe("a list's aisles and cart", () => {
   it("put what's left A to Z and the cart latest first, comparing times rather than text", () => {
     // "…13:00:00Z" sorts after "…13:00:00.5Z" as text, but is earlier
-    const { sections } = board(
+    const { sections, cart } = board(
       list([
         item("milk", { createdAt: "2026-11-01T13:00:00Z" }),
         item("Bread", { createdAt: "2026-11-01T13:00:00.5Z" }),
@@ -58,13 +64,12 @@ describe("the cards on a list", () => {
       ]),
       { aisles: PLAIN },
     );
-    expect(sections.map((section) => ids(section.items))).toEqual([
-      ["Bread", "eggs", "milk", "checked-last", "checked-first"],
-    ]);
+    expect(sections.map((section) => ids(section.items))).toEqual([["Bread", "eggs", "milk"]]);
+    expect(ids(cart)).toEqual(["checked-last", "checked-first"]);
   });
 
   it("keep items ticked off just now in their place among the open ones", () => {
-    const { sections } = board(
+    const { sections, cart } = board(
       list([
         item("bread"),
         item("milk", { checkedAt: "2026-11-01T13:05:00Z" }),
@@ -73,7 +78,50 @@ describe("the cards on a list", () => {
       ]),
       { aisles: PLAIN, settling: new Set(["milk"]) },
     );
-    expect(ids(sections[0]?.items)).toEqual(["bread", "eggs", "milk", "apples"]);
+    expect(ids(sections[0]?.items)).toEqual(["bread", "eggs", "milk"]);
+    expect(ids(cart)).toEqual(["apples"]);
+  });
+
+  it("leave out an aisle once everything in it has settled in the cart", () => {
+    const items = [item("Milk"), item("Apples", { checkedAt: "2026-11-01T13:05:00Z" })];
+    const aislesOf = (settling: ReadonlySet<string>) =>
+      board(list(items), { settling }).sections.map((section) => [section.category, section.left]);
+    expect(aislesOf(new Set(["Apples"]))).toEqual([
+      ["Produce", 0],
+      ["Dairy & Eggs", 1],
+    ]);
+    // The last aisle keeps its label, so its rows don't jump as the one above goes
+    expect(aislesOf(NOTHING_SETTLING)).toEqual([["Dairy & Eggs", 1]]);
+  });
+
+  it("keep an untick made in the cart there, in its place, while it settles", () => {
+    const { sections, cart } = board(
+      list([
+        item("milk"),
+        // Added long ago, so by when it was added it would sink to the bottom
+        item("bananas", { createdAt: "2026-10-01T12:00:00Z" }),
+        item("eggs", { checkedAt: "2026-11-01T13:04:00Z" }),
+      ]),
+      {
+        aisles: PLAIN,
+        settling: new Set(["bananas"]),
+        heldInCart: new Map([["bananas", "2026-11-01T13:05:00Z"]]),
+      },
+    );
+    expect(ids(sections[0]?.items)).toEqual(["milk"]);
+    expect(ids(cart)).toEqual(["bananas", "eggs"]);
+  });
+
+  it("have no label when everything on the list is in one aisle", () => {
+    const shown = board(list([item("Milk"), item("Cheese")]));
+    expect(shown.sections.map((section) => section.category)).toEqual([null]);
+    expect(shown.inAisles).toBe(false);
+  });
+
+  it("offer Sort aisles only while there are things to get in more than one", () => {
+    const apples = item("Apples", { checkedAt: "2026-11-01T13:05:00Z" });
+    expect(board(list([item("Milk"), item("Apples")])).inAisles).toBe(true);
+    expect(board(list([item("Milk"), apples])).inAisles).toBe(false);
   });
 
   it("sort a list with aisles into them, in walking order, leaving empty aisles out", () => {
@@ -86,7 +134,7 @@ describe("the cards on a list", () => {
     expect(shown.inAisles).toBe(true);
   });
 
-  it("are one card without a heading on a plain list, with no Sort aisles link", () => {
+  it("have no labels on a plain list, with no Sort aisles link", () => {
     const shown = board(list([item("Milk"), item("Apples")]), { aisles: PLAIN });
     expect(shown.sections.map((section) => [section.category, ids(section.items)])).toEqual([
       [null, ["Apples", "Milk"]],
@@ -94,9 +142,9 @@ describe("the cards on a list", () => {
     expect(shown.inAisles).toBe(false);
   });
 
-  it("are one empty card on an empty list, with no Sort aisles link", () => {
+  it("are nothing at all on an empty list, with no Sort aisles link", () => {
     const shown = board(list([]));
-    expect(shown.sections).toEqual([{ category: null, items: [], left: 0 }]);
+    expect(shown.sections).toEqual([]);
     expect(shown.inAisles).toBe(false);
   });
 });
@@ -166,11 +214,13 @@ describe("a trip", () => {
     const shown = board(list(items, trip(kim)));
     expect(shown.shopping).toBe(false);
     expect(shown.newIds.size).toBe(0);
+    expect(shown.housemateTrip?.shopper).toEqual(kim);
   });
 
   it("marks housemates' additions still to get since you left, on your own trip", () => {
     const shown = board(list(items, trip(sam)));
     expect(shown.shopping).toBe(true);
+    expect(shown.housemateTrip).toBeNull();
     expect([...shown.newIds]).toEqual(["kims"]);
   });
 

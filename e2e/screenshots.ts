@@ -343,12 +343,17 @@ async function screenshots(
     await hideDemoBanner(context);
     const files: string[] = [];
     if (scene) {
-      await playScene(page, scene, firstList, async (shotName) => {
+      await playScene(page, scene, firstList, async (shotName, shotOptions) => {
         for (const colorScheme of SCHEMES) {
           await page.emulateMedia({ colorScheme });
           const suffix = [colorScheme, desktop && "desktop"].filter(Boolean).join(".");
           const file = path.join(out, `${scene}-${shotName}.${suffix}.png`);
-          await captureHere(page, file);
+          if (shotOptions?.viewport) {
+            await page.waitForTimeout(300);
+            await page.screenshot({ path: file, animations: "disabled" });
+          } else {
+            await captureHere(page, file);
+          }
           files.push(file);
         }
       });

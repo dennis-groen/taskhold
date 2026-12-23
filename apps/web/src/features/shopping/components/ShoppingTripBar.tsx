@@ -5,11 +5,12 @@ import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { useWakeLock } from "@/lib/use-wake-lock.ts";
 
 import { useShoppingTrip } from "../shopping.hooks.ts";
-import { leftAgo } from "../shopping-trip.ts";
+import type { ShoppingTrip } from "../shopping.api.ts";
+import { timeOut } from "../shopping-trip.ts";
 
 /**
  * Under the list's header: the button that lets the household know you're off to the shop (it
- * asks "Out shopping?" once you start ticking), and while someone is out, a quiet line saying so. Starting needs a connection (see useShoppingTrip).
+ * asks "Out shopping?" once you start ticking). Starting needs a connection (see useShoppingTrip).
  * While it's your trip the screen stays on, and what housemates added since you left is a tap away.
  */
 export function ShoppingTripBar({
@@ -62,13 +63,29 @@ export function ShoppingTripBar({
     );
   }
 
-  if (mine) return <MyTrip newCount={newCount} allTicked={allTicked} onEnd={() => void end()} />;
+  // A housemate's trip is in the list's bar (HousemateOut)
+  return mine ? (
+    <MyTrip newCount={newCount} allTicked={allTicked} onEnd={() => void end()} />
+  ) : null;
+}
 
+/** In the list's bar while a housemate is out for it: "Noor is out shopping · 12 min" */
+export function HousemateOut({ trip }: { trip: ShoppingTrip }) {
+  const name = firstName(trip.shopper?.name ?? "Someone");
+  const gone = timeOut(trip, Temporal.Now.instant());
   return (
-    <output className="block px-1 pt-3 text-[0.9375rem] text-muted-foreground">
-      {firstName(trip.shopper?.name ?? "Someone")} is out shopping ·{" "}
-      {leftAgo(trip, Temporal.Now.instant())}
-    </output>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <BasketIcon aria-hidden weight="bold" className="size-4 shrink-0" />
+      <span className="sr-only">
+        {name} is out shopping, {gone.spoken}
+      </span>
+      <span aria-hidden className="truncate">
+        {name} is out shopping
+      </span>
+      <span aria-hidden className="shrink-0">
+        · {gone.short}
+      </span>
+    </span>
   );
 }
 
@@ -88,12 +105,7 @@ function MyTrip({
   const screenOn = useWakeLock(!allTicked);
   // What screen readers hear as it changes. Not the screen lock: the browser lets it go each time
   // the phone locks and it's taken again on return, which would be read out on every unlock.
-  const news =
-    newCount > 0
-      ? `${newCount} new since you left`
-      : allTicked
-        ? "All ticked. Done shopping is below"
-        : "";
+  const news = newCount > 0 ? `${newCount} new since you left` : allTicked ? "All ticked" : "";
 
   return (
     <div className="flex items-center gap-3 px-1 pt-3">

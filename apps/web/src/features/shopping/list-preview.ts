@@ -4,7 +4,7 @@ import { firstName } from "@/lib/shared-with.ts";
 
 import type { Aisles } from "./aisles.ts";
 import { listBoard } from "./list-board.ts";
-import type { ShoppingList } from "./shopping.api.ts";
+import type { ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
 import { tripOf } from "./shopping-trip.ts";
 
 /** More names than a phone's row has room for; the row cuts the line off where it ends */
@@ -40,4 +40,12 @@ function tripLine(list: ShoppingList, viewerId: string): string | null {
   return mine
     ? "You're out shopping"
     : `${firstName(trip.shopper?.name ?? "Someone")} is out shopping`;
+}
+
+/** The next list with something to get, offered once this one's shopping is done; null for none */
+export function nextToShop(
+  lists: readonly ShoppingListSummary[],
+  doneId: string,
+): ShoppingListSummary | null {
+  return lists.find((list) => list.id !== doneId && list.openCount > 0) ?? null;
 }

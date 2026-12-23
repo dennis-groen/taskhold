@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { USUAL_AISLES } from "./aisles.ts";
-import { listPreview } from "./list-preview.ts";
+import { listPreview, nextToShop } from "./list-preview.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 
 const noor = { id: "noor", name: "Noor Haddad" };
@@ -48,5 +48,20 @@ describe("a list's preview on the overview", () => {
     expect(listPreview(list([], { ...trip, shopper: null }), USUAL_AISLES, "sam").trip).toBe(
       "Someone is out shopping",
     );
+  });
+});
+
+const summary = (id: string, openCount: number) => ({ id, name: id, itemCount: 5, openCount });
+
+describe("the next list to shop for", () => {
+  it("is the first other one with something to get", () => {
+    const lists = [
+      summary("done", 2),
+      summary("empty", 0),
+      summary("chemist", 3),
+      summary("diy", 1),
+    ];
+    expect(nextToShop(lists, "done")?.id).toBe("chemist");
+    expect(nextToShop([summary("done", 2), summary("empty", 0)], "done")).toBeNull();
   });
 });

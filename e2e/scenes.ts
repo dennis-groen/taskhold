@@ -3,8 +3,11 @@
 // and says when to capture. A scene is a file in e2e/scenes, listed in SCENES below by name.
 import type { Page } from "@playwright/test";
 
+import { aisleScroll } from "./scenes/aisle-scroll.ts";
 import { appearance } from "./scenes/appearance.ts";
+import { housemateTicks } from "./scenes/housemate-ticks.ts";
 import { itemPhoto } from "./scenes/item-photo.ts";
+import { longList } from "./scenes/long-list.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
@@ -20,9 +23,10 @@ export type SceneContext = {
   housemate: (does?: "add") => Promise<{ action: string; item: string }>;
   /**
    * Captures the page as it is now, without moving or reloading it: a screenshot in light and
-   * dark named `<scene>-<name>`, or with --tap-targets, a measure of its controls
+   * dark named `<scene>-<name>`, or with --tap-targets, a measure of its controls.
+   * With `viewport`, only what a phone shows at its own height, where sticky labels stay put
    */
-  shot: (name: string) => Promise<void>;
+  shot: (name: string, options?: { viewport?: boolean }) => Promise<void>;
 };
 
 /** Signed in to a fresh demo household on a phone (or desktop with --desktop), on the overview */
@@ -30,8 +34,11 @@ export type Scene = (page: Page, context: SceneContext) => Promise<void>;
 
 /** Every scene, by the name --scene takes; `pnpm screenshots --tap-targets` plays them all */
 export const SCENES: Record<string, Scene> = {
+  "aisle-scroll": aisleScroll,
   appearance,
+  "housemate-ticks": housemateTicks,
   "item-photo": itemPhoto,
+  "long-list": longList,
   "plain-lists": plainLists,
   "shopping-trip": shoppingTrip,
   "time-away": timeAway,
