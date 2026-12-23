@@ -4,10 +4,25 @@ import { cn } from "cn";
 
 import { CaretLeftIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { DrawerClose, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
+import { openedHow } from "@/lib/form-focus.ts";
 
 /** A bottom sheet as wide as a page at most, centred on wide screens */
-export function SheetContent({ className, ...props }: ComponentProps<typeof DrawerContent>) {
-  return <DrawerContent className={cn("mx-auto max-w-[640px]", className)} {...props} />;
+export function SheetContent({
+  className,
+  initialFocus,
+  ...props
+}: ComponentProps<typeof DrawerContent>) {
+  return (
+    <DrawerContent
+      className={cn("mx-auto max-w-[640px]", className)}
+      initialFocus={
+        typeof initialFocus === "function"
+          ? (openedBy) => initialFocus(openedHow(openedBy))
+          : initialFocus
+      }
+      {...props}
+    />
+  );
 }
 
 /** A sheet's visible title area, lined up with its body */
