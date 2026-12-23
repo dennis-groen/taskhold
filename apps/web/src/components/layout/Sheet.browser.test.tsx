@@ -27,6 +27,10 @@ async function restingBox(name: string): Promise<DOMRect> {
   return last;
 }
 
+function leftOfPanelBehind(): number | undefined {
+  return document.querySelector("[data-nested-drawer-open]")?.getBoundingClientRect().left;
+}
+
 function OneSheet() {
   return (
     <Sheet defaultOpen>
@@ -68,9 +72,7 @@ it("stacks a second panel on the first, and Escape goes back one at a time", asy
   const front = await restingBox("Wi-Fi");
   expect([front.right, front.width]).toEqual([1280, 440]);
   // The first one peeks out beside the one on top, once it has moved over
-  const behind = () =>
-    document.querySelector('[data-slot="drawer-popup"][data-nested-drawer-open]');
-  await expect.poll(() => behind()?.getBoundingClientRect().left).toBeLessThan(front.left - 10);
+  await expect.poll(leftOfPanelBehind).toBeLessThan(front.left - 10);
 
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog", { name: "Wi-Fi" })).not.toBeInTheDocument();
