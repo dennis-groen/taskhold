@@ -59,13 +59,17 @@ export function ChoreRow({
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
+        // Padding at both ends keeps the focus ring off the circle and the words
+        className="-ml-2 -mr-1 pl-2 pr-2 ticks-left:-ml-1 ticks-left:-mr-2 ticks-left:pl-1 ticks-left:pr-2 flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
         <AssigneeMark person={chore.assignee} />
         <span className="min-w-0 flex-1">
           <span
             id={nameId}
-            className={cn("block truncate text-[1.0625rem]", nameWeight(chore, soon, settling))}
+            className={cn(
+              "line-clamp-2 text-[1.0625rem] leading-snug wrap-break-word",
+              nameWeight(chore, soon, settling),
+            )}
           >
             <span className="tick-label" data-done={chore.done || undefined}>
               {chore.name}
@@ -73,7 +77,9 @@ export function ChoreRow({
           </span>
           {sub.length > 0 && <SubLine id={subId} parts={sub} />}
         </span>
-        {chore.assignee && <span className="sr-only">Assigned to {chore.assignee.name}</span>}
+        <span className="sr-only">
+          {chore.assignee ? `Assigned to ${chore.assignee.name}` : "For anyone"}
+        </span>
       </button>
       <span className="relative grid size-11 shrink-0 place-items-center">
         <Checkbox
@@ -125,7 +131,7 @@ function TickMark({
 
 /**
  * The second line's parts. When it's due (red when late), or for a done chore who did it, then
- * whether it's for anyone, once, or how it repeats. A just-done row's line is only about what just
+ * whether it's once or how it repeats; the dashed circle says it's for anyone. A just-done row's line is only about what just
  * happened.
  */
 function choreSubParts(
@@ -134,10 +140,10 @@ function choreSubParts(
   justDone: { dueOn: string | null } | undefined,
 ): ReactNode[] {
   if (justDone) {
-    // Ticked here a moment ago: who did it, and when it comes round again
+    // Ticked here a moment ago: when it comes round again (the dot on the tick says who)
     return [
       <span key="done" className="truncate font-[650] text-area-fg">
-        Done by you
+        Done
         {justDone.dueOn &&
           ` · next due ${midSentence(rowDueLabel(justDone.dueOn, today) ?? "today")}`}
       </span>,
@@ -148,7 +154,6 @@ function choreSubParts(
   }
   const held = chore.held && heldPart(chore, today, viewerId);
   const sub: ReactNode[] = held ? (backShown ? [] : [held.shown]) : duePart(chore, today);
-  if (!chore.assignee) sub.push(<span key="anyone">Anyone</span>);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
   const parts = [...sub, ...repeatPart(chore)];
   // Under a heading with the day it comes back, the row only tells screen readers

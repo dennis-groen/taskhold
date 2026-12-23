@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { BroomIcon, LockIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
@@ -51,21 +51,6 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
         <XIcon weight="bold" className="size-6" />
       </DrawerClose>
     </div>
-  );
-}
-
-/** The title typed big, as it will read on the list */
-export function BigTitleInput({ className, ...props }: ComponentProps<"input">) {
-  return (
-    <input
-      autoComplete="off"
-      enterKeyHint="done"
-      className={cn(
-        "min-h-11 w-full bg-transparent text-[2rem] leading-tight font-[850] tracking-[-0.02em] outline-none [font-stretch:118%] placeholder:text-muted-foreground/50",
-        className,
-      )}
-      {...props}
-    />
   );
 }
 

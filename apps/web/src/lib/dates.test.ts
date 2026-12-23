@@ -1,7 +1,14 @@
 import { Temporal as PolyfilledTemporal } from "temporal-polyfill";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { daysBetween, dueGroup, pastDateLabel, pastDayPhrase, pickedDate } from "./dates.ts";
+import {
+  groupCount,
+  daysBetween,
+  dueGroup,
+  pastDateLabel,
+  pastDayPhrase,
+  pickedDate,
+} from "./dates.ts";
 
 // Browsers without Temporal (Safari) run these helpers on the polyfill, so check both
 describe.each([
@@ -49,5 +56,20 @@ describe("a picked date in its field", () => {
     expect(pickedDate("2027-01-04", "2026-12-23")).toBe("Mon 4 Jan");
     expect(pickedDate("2027-12-01", "2026-12-23")).toBe("Wed 1 Dec 2027");
     expect(pickedDate("2025-12-24", "2026-12-23")).toBe("Wed 24 Dec 2025");
+  });
+});
+
+describe("the count beside a group's heading", () => {
+  const open = { done: false };
+  const ticked = { done: true };
+
+  it("leaves out a row just ticked in what's due, as the page's header does", () => {
+    expect(groupCount("overdue", [open, ticked])).toEqual({ count: 1, late: true });
+    expect(groupCount("overdue", [ticked])).toEqual({ count: "All done", late: false });
+    expect(groupCount("today", [open, open, ticked])).toEqual({ count: "2 left", late: false });
+  });
+
+  it("counts every row in what isn't due yet", () => {
+    expect(groupCount("week", [open, ticked])).toEqual({ count: 2, late: false });
   });
 });

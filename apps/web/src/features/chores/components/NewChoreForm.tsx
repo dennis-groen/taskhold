@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type RefObject } from "react";
 
-import { BigTitleInput } from "@/components/layout/AddSheet.tsx";
+import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
@@ -32,7 +32,7 @@ export function NewChoreForm({
   /** Kept by the sheet, so switching to To-do keeps what's typed */
   name: string;
   onNameChange: (name: string) => void;
-  nameRef: RefObject<HTMLInputElement | null>;
+  nameRef: RefObject<HTMLElement | null>;
   onAdded: () => void;
 }) {
   const errors = useFieldErrors<"name">();
@@ -56,13 +56,14 @@ export function NewChoreForm({
 
   return (
     <form noValidate onSubmit={submit} className={cn(SHEET_BODY, "overflow-y-auto pt-3")}>
-      <BigTitleInput
-        ref={nameRef}
+      <NameField
+        big
+        inputRef={nameRef}
         aria-label="Chore"
         placeholder="Take out the bins"
         value={name}
-        onChange={(event) => {
-          onNameChange(event.target.value);
+        onChange={(typed) => {
+          onNameChange(typed);
           errors.clear();
         }}
         maxLength={60}

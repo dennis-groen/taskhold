@@ -3,7 +3,8 @@ import { useId, useState, type FormEvent, type RefObject } from "react";
 import { DuePicker } from "@/components/DuePicker.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { CalendarBlankIcon, LockIcon, NoteIcon } from "@/components/icons.ts";
-import { BigTitleInput, Tile } from "@/components/layout/AddSheet.tsx";
+import { Tile } from "@/components/layout/AddSheet.tsx";
+import { NameField } from "@/components/NameField.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,7 +29,7 @@ export function NewTodoForm({
   /** Kept by the sheet, so switching to Chore keeps what's typed */
   name: string;
   onNameChange: (name: string) => void;
-  nameRef: RefObject<HTMLInputElement | null>;
+  nameRef: RefObject<HTMLElement | null>;
   onAdded: () => void;
 }) {
   const ids = { due: useId(), notes: useId() };
@@ -52,13 +53,14 @@ export function NewTodoForm({
 
   return (
     <form noValidate onSubmit={submit} className={cn(SHEET_BODY, "overflow-y-auto pt-3")}>
-      <BigTitleInput
-        ref={nameRef}
+      <NameField
+        big
+        inputRef={nameRef}
         aria-label="To-do"
         placeholder="Call the dentist"
         value={name}
-        onChange={(event) => {
-          onNameChange(event.target.value);
+        onChange={(typed) => {
+          onNameChange(typed);
           errors.clear();
         }}
         maxLength={100}

@@ -1,17 +1,7 @@
 [
   {
-    "page": "/chores",
-    "control": "Clear done",
-    "reason": "Pre-existing: the button is 36px tall and the row below covers its lower edge."
-  },
-  {
     "page": "/lists/:id",
     "control": "Clear filter",
     "reason": "Pre-existing: Buy again's clear button is 36px, inside the filter field."
-  },
-  {
-    "page": "/personal",
-    "control": "Clear done",
-    "reason": "Pre-existing: the button is 36px tall and the row below covers its lower edge."
   }
 ]

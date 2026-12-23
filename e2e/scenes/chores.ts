@@ -39,7 +39,9 @@ export const chores: Scene = async (page, { shot }) => {
   await shot("done-sheet");
   await close();
 
-  // The first is the field; the + it folds into has the same name
+  // Back up, where the dock shows its field; the + it folds into has the same name
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settled();
   await page.getByRole("button", { name: "Add a chore" }).first().tap();
   await tile("Repeat").tap();
   await sheet.getByRole("button", { name: "On set days" }).tap();

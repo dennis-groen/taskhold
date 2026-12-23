@@ -45,11 +45,13 @@ export function TodoRow({
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className={cn(
-          "min-w-0 flex-1 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60",
-        )}
+        // Padding at both ends keeps the focus ring off the words
+        className="-ml-2 -mr-1 pl-2 pr-2 ticks-left:-ml-1 ticks-left:-mr-2 ticks-left:pl-1 ticks-left:pr-2 min-w-0 flex-1 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
-        <span id={nameId} className="block truncate text-[1.0625rem] font-[550]">
+        <span
+          id={nameId}
+          className="line-clamp-2 text-[1.0625rem] leading-snug font-[550] wrap-break-word"
+        >
           <span className="tick-label" data-done={todo.done || undefined}>
             {todo.name}
           </span>
