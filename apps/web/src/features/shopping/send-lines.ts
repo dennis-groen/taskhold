@@ -72,20 +72,26 @@ function mismatchText({ name, onList, mismatch }: NeededItem): string[] {
 
 export type ListWithItems = { id: string; name: string; items: readonly ShoppingItem[] };
 
+/** How much of what's needed is ticked off, in the cart: none of it, some of it, or all */
+export type InCart = "none" | "some" | "all";
+
 /**
- * The first of `lists` where everything `lines` ask for is waiting already, so sending them there
- * would add nothing, with the amounts on it that fall short. Null when there's none.
+ * The first of `lists` with everything `lines` ask for on it, so there's nothing to send, with the
+ * amounts on it that fall short. One where it's all still waiting goes before one where some of it
+ * is in the cart. Null when there's none.
  */
 export function listHolding(
   lines: readonly string[],
   lists: readonly ListWithItems[],
-): { list: ListWithItems; short: string[] } | null {
-  for (const list of lists) {
+): { list: ListWithItems; short: string[]; inCart: InCart } | null {
+  const holding = lists.flatMap((list) => {
     const things = neededItems(lines, list.items);
-    if (things.length > 0 && things.every(({ onList }) => onList?.checked === false))
-      return { list, short: things.flatMap(mismatchText) };
-  }
-  return null;
+    if (things.length === 0 || things.some(({ onList }) => !onList)) return [];
+    const ticked = things.filter(({ onList }) => onList?.checked).length;
+    const inCart: InCart = ticked === 0 ? "none" : ticked < things.length ? "some" : "all";
+    return [{ list, short: things.flatMap(mismatchText), inCart }];
+  });
+  return holding.find(({ inCart }) => inCart === "none") ?? holding[0] ?? null;
 }
 
 /**

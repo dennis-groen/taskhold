@@ -112,7 +112,7 @@ export function Dock({
         data-folded={folded || undefined}
         data-typing={typing || undefined}
         data-connection={rowShown || undefined}
-        className="fixed inset-x-2 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.75rem))] z-30 mx-auto max-w-[560px] rounded-[1.75rem] bg-dock p-1.5 shadow-[0_0_0_1px_var(--dock-line),var(--dock-shadow)] backdrop-blur-[22px] backdrop-saturate-[1.6] lg:hidden"
+        className="group/dock fixed inset-x-2 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.75rem))] z-30 mx-auto max-w-[560px] rounded-[1.75rem] bg-dock p-1.5 shadow-[0_0_0_1px_var(--dock-line),var(--dock-shadow)] backdrop-blur-[22px] backdrop-saturate-[1.6] lg:hidden"
       >
         <div
           ref={rowRef}
@@ -325,7 +325,14 @@ function NavLink({
               )}
             >
               {label}
-              {isPrivate && <LockIcon aria-hidden weight="bold" className="size-3" />}
+              {isPrivate && (
+                // Beside the + there's no room for it on the narrowest phones
+                <LockIcon
+                  aria-hidden
+                  weight="bold"
+                  className="size-3 max-[24rem]:group-data-folded/dock:hidden"
+                />
+              )}
             </span>
           </>
         );

@@ -45,4 +45,12 @@ describe.each([true, false])("NameField (big: %s)", (big) => {
     await screen.getByLabelText("Chore").fill("Clean the oven\r\n\n  and the hob");
     await expect.element(screen.getByLabelText("Chore")).toHaveValue("Clean the oven and the hob");
   });
+
+  it("says so when a name is as long as it can be", async () => {
+    const screen = await render(
+      <NameField big={big} aria-label="Chore" value={LONG} maxLength={60} onChange={vi.fn()} />,
+    );
+    expect(LONG).toHaveLength(60);
+    await expect.element(screen.getByText(/60 letters/)).toBeVisible();
+  });
 });

@@ -213,9 +213,9 @@ function SampleBeforeOn({
 }
 
 /** The line under the phone's switch */
-function deviceSub(state: DeviceState, time: string): string {
+function deviceSub(state: DeviceState, time: string): string | undefined {
   if (state === "blocked") return "Blocked in your phone's Settings";
-  if (state === "on") return "On for this device";
+  if (state === "on") return undefined;
   return `${time}, when chores or to-dos are due`;
 }
 

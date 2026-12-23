@@ -100,7 +100,7 @@ describe("the banner over Chores", () => {
   it("shows the viewer's own time away first, for them to change", () => {
     expect(choresBanner([samsTrip, christmas], household)).toEqual({
       headline: "You and Sam are going away",
-      line: "Sun 20 Dec – Sun 3 Jan · 3 chores wait",
+      line: "Sun 20 Dec – Sun 3 Jan",
       spoken: "Sun 20 Dec – Sun 3 Jan, 3 chores wait",
       action: "Change",
     });

@@ -12,6 +12,20 @@ export type OpeningOrder = {
   waiting: ReadonlySet<string>;
 };
 
+/** The past buys without those waiting on the list, for the panel right beside it */
+export function withoutWaiting(
+  catalog: BuyAgainCatalog,
+  waiting: ReadonlySet<string>,
+): BuyAgainCatalog {
+  const toAdd = ({ name }: { name: string }) => !waiting.has(itemKey(name));
+  const runningLow = catalog.runningLow.filter(toAdd);
+  const sections = catalog.sections
+    .map((section) => ({ ...section, items: section.items.filter(toAdd) }))
+    .filter(({ items }) => items.length > 0);
+  const total = sections.reduce((sum, { items }) => sum + items.length, runningLow.length);
+  return { ...catalog, runningLow, sections, total };
+}
+
 export function openingOrder(
   { runningLow }: Pick<BuyAgainCatalog, "runningLow">,
   items: readonly ShoppingItem[],

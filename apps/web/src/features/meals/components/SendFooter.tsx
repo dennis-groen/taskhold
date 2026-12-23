@@ -4,12 +4,10 @@ import { flushSync } from "react-dom";
 import { BasketIcon, CheckCircleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
+import { alreadyText, type AlreadyOn } from "../already-on.ts";
 import { lastListFirst, sendTarget } from "../last-list.ts";
 
 export type ShoppingList = { id: string; name: string };
-
-/** A list that has everything already, and what to say of amounts on it that fall short */
-export type AlreadyOn = { list: ShoppingList; short: string[] };
 
 /** Most short amounts spelled out, so the foot stays small under the meal */
 const MAX_SHORT = 2;
@@ -38,7 +36,10 @@ export function SendFooter({
   const [choosing, setChoosing] = useState(false);
   const listsRef = useRef<HTMLDivElement>(null);
   const target = sendTarget(lists);
-  const choices = lastListFirst(lists).filter(({ id }) => id !== already?.list.id);
+  const choices = lastListFirst(lists).filter(
+    // What's in the cart can go back on the same list, to buy it again
+    ({ id }) => id !== already?.list.id || already.inCart !== "none",
+  );
 
   function choose() {
     // The button goes away, so focus moves to the first list
@@ -76,9 +77,7 @@ export function SendFooter({
         <div className="flex min-h-12 items-center gap-3">
           <CheckCircleIcon aria-hidden weight="fill" className="size-6 shrink-0 text-area-fg" />
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 font-[650] break-words">
-              Everything's on {already.list.name}
-            </p>
+            <p className="line-clamp-2 font-[650] break-words">{alreadyText(already)}</p>
             {already.short.slice(0, MAX_SHORT).map((text, index) => (
               <p
                 key={`${index}-${text}`}
@@ -93,7 +92,7 @@ export function SendFooter({
           </div>
           {choices.length > 0 && (
             <Button variant="ghost" size="xl" className="shrink-0" onClick={choose}>
-              Another list
+              {already.inCart === "none" ? "Another list" : "Send again"}
             </Button>
           )}
         </div>

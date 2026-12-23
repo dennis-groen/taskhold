@@ -19,7 +19,7 @@ import {
   type FilterEnterTarget,
 } from "./buy-again.ts";
 import { announcementFor } from "./buy-again-said.ts";
-import { openingOrder, type OpeningOrder } from "./buy-again-opening.ts";
+import { openingOrder, withoutWaiting, type OpeningOrder } from "./buy-again-opening.ts";
 import { findOnList, itemKey, parseEntry, waitingOn, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
 import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
@@ -98,6 +98,8 @@ export type SheetView = {
   includeOtherLists: boolean;
   editing: boolean;
   catalog: BuyAgainCatalog;
+  /** Beside a list: nothing to show, as every past buy is waiting on it */
+  allOnList: boolean;
   /** Waiting items by item key */
   openByKey: ReadonlyMap<string, ShoppingItem>;
   /** Items waiting on the list, as the list page counts them */
@@ -161,6 +163,8 @@ export type BuyAgainSheetOpening = {
   undoHide: (key: string) => void;
   /** Forgets every hidden row now, e.g. when the page is hidden or goes away */
   commitHides: () => void;
+  /** The pointer or focus left the panel: its rows catch up with the list, unless still in use */
+  leave: () => void;
   /** The sheet closed: forgets hidden rows, and offers one Undo for what it put on the list */
   close: () => void;
 };
@@ -193,7 +197,8 @@ type Timeout = ReturnType<typeof setTimeout>;
  * Opens the Buy again sheet on `listId`, as `viewer`. `listName` is said until the list loads;
  * after that, the list's own name. Running low is judged at `now` for the whole opening, so rows
  * never reshuffle while someone is picking. A panel beside the list never closes, so it says when it's
- * `inUse`: only then do its rows hold still, and otherwise it's as if opened anew.
+ * `inUse`: only then do its rows hold still, and otherwise it's as if opened anew. It also leaves out
+ * what's waiting on the list, which shows right beside it, unless you filter or edit.
  */
 export function openBuyAgainSheet(
   queryClient: QueryClient,
@@ -202,7 +207,7 @@ export function openBuyAgainSheet(
     listName,
     viewer,
     now: openedAt = Temporal.Now.instant(),
-    inUse = () => true,
+    inUse,
   }: {
     listId: string;
     listName: string;
@@ -257,8 +262,12 @@ export function openBuyAgainSheet(
     return trimmed ? parseEntry(trimmed) : null;
   }
 
+  function leave() {
+    if (inUse && !inUse()) set({});
+  }
+
   function reorderUnlessInUse() {
-    if (inUse()) return;
+    if (!inUse || inUse()) return;
     now = Temporal.Now.instant();
     opened = null;
   }
@@ -277,12 +286,14 @@ export function openBuyAgainSheet(
 
     const trimmedQuery = state.query.trim();
     const typed = typedEntry();
-    const catalog = buyAgain.browse({
+    const everything = buyAgain.browse({
       query: resultsFor.trim() ? parseEntry(resultsFor).name : "",
       includeOtherLists: state.includeOtherLists,
       stickyRunningLowOrder: opened?.runningLow,
       waitingAtOpen: opened?.waiting,
     });
+    const shown = besideList(everything, resultsFor);
+    const { catalog } = shown;
     const { openByKey, openCount } = waitingOn(current?.items);
     const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in state.hidden));
     const bulkUndo = shownBulkUndo(toAdd);
@@ -297,7 +308,7 @@ export function openBuyAgainSheet(
       typedQuantity: typed?.quantity ?? null,
       includeOtherLists: state.includeOtherLists,
       editing: state.editing,
-      catalog,
+      ...shown,
       openByKey,
       openCount,
       toAdd,
@@ -311,6 +322,17 @@ export function openBuyAgainSheet(
       undoBar: state.undoBar,
       lastUndoBar: state.lastUndoBar,
     };
+  }
+
+  /** The panel leaves out what's waiting on the list next to it, unless you filter or edit */
+  function besideList(
+    everything: BuyAgainCatalog,
+    resultsFor: string,
+  ): Pick<SheetView, "catalog" | "allOnList"> {
+    if (!inUse || !opened || resultsFor.trim() || state.editing)
+      return { catalog: everything, allOnList: false };
+    const catalog = withoutWaiting(everything, opened.waiting);
+    return { catalog, allOnList: catalog.total === 0 && everything.total > 0 };
   }
 
   /**
@@ -523,6 +545,7 @@ export function openBuyAgainSheet(
     },
     hide: hides.hide,
     undoHide: hides.undo,
+    leave,
     commitHides: hides.commitAll,
     close: () => {
       if (closed) return;

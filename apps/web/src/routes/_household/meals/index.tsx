@@ -6,7 +6,7 @@ import { BasketIcon } from "@/components/icons.ts";
 import { Group } from "@/components/layout/Group.tsx";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { MealsPage } from "@/features/meals/components/MealsPage.tsx";
-import type { AlreadyOn } from "@/features/meals/components/SendFooter.tsx";
+import { alreadyText, type AlreadyOn } from "@/features/meals/already-on.ts";
 import type { SendToList } from "@/features/meals/components/MealSheet.tsx";
 import { ShopWeekSheet } from "@/features/meals/components/ShopWeekSheet.tsx";
 import { lastListFirst, rememberList, sendTarget } from "@/features/meals/last-list.ts";
@@ -105,7 +105,7 @@ function ShopForWeek({
           icon={BasketIcon}
           title={title}
           tone={already ? "plain" : "accent"}
-          sub={already ? alreadyText(already) : lunchCount(lunches.length)}
+          sub={already ? alreadySub(already) : lunchCount(lunches.length)}
           onClick={() => {
             // Kept while the review is open, whatever a housemate ticks off meanwhile
             setPicked((already?.list ?? sendTarget(lists) ?? lists[0])?.id ?? null);
@@ -145,8 +145,9 @@ function ShopForWeek({
 }
 
 /** "Everything's on Groceries", and how many amounts there fall short */
-function alreadyText({ list, short }: AlreadyOn): string {
-  const everything = `Everything's on ${list.name}`;
+function alreadySub(already: AlreadyOn): string {
+  const everything = alreadyText(already);
+  const { short } = already;
   if (short.length === 0) return everything;
   return `${everything}, ${short.length === 1 ? "1 amount" : `${short.length} amounts`} to check`;
 }

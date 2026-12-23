@@ -4,10 +4,12 @@ import { useRef, useState } from "react";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import { openBuyAgainSheet } from "../buy-again-sheet.ts";
+import { afterPaint } from "../buy-again-sheet.hooks.ts";
 import { BuyAgainBody } from "./BuyAgainSheet.tsx";
 
+// A click leaves its focus behind, so only focus from the keyboard or in the filter counts
 const inUse = () =>
-  document.querySelector("[data-buy-again-panel]:is(:hover, :focus-within)") !== null;
+  document.querySelector("[data-buy-again-panel]:is(:hover, :has(:focus-visible))") !== null;
 
 /**
  * Buy again beside an open list on a wide screen (`useBuyAgainBeside`), where the sheet would cover
@@ -38,6 +40,9 @@ export function BuyAgainPanel({
     <section
       data-buy-again-panel
       aria-labelledby="buy-again-panel"
+      // Once the browser has moved :hover and focus on
+      onPointerLeave={() => afterPaint(sheet.leave)}
+      onBlur={() => afterPaint(sheet.leave)}
       // From under the header to into the fade over the add bar
       className="sticky top-[calc(var(--compact-header-bottom,0px)+0.5rem)] -mx-4 mt-2 flex h-[calc(100dvh-var(--compact-header-bottom,0px)-7rem)] flex-col"
     >

@@ -20,7 +20,8 @@ function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
 /**
  * The name of a chore or to-do: one line of text that wraps, so a long name can be read while it's
  * typed. Enter submits the form, and pasted line breaks become spaces. `big` is the add sheet's
- * title, which steps down a size once it's long; otherwise it looks like the other fields.
+ * title, which steps down a size once it's long; otherwise it looks like the other fields. It says
+ * so when a name is as long as it can be, or the end of a longer one would go missing unseen.
  */
 export function NameField({
   value,
@@ -28,6 +29,7 @@ export function NameField({
   big = false,
   inputRef,
   placeholder,
+  maxLength,
   ...props
 }: Omit<
   ComponentProps<"textarea">,
@@ -67,6 +69,7 @@ export function NameField({
         enterKeyHint="done"
         value={value}
         placeholder={placeholder}
+        maxLength={maxLength}
         onChange={change}
         onKeyDown={keyDown}
         {...props}
@@ -86,6 +89,14 @@ export function NameField({
         )}
       >
         {`${value || placeholder} `}
+      </span>
+      {/* Always there, so it's read out when it fills */}
+      <span aria-live="polite" className="text-sm text-muted-foreground">
+        {maxLength !== undefined && value.length >= maxLength && (
+          <span className="block pt-1.5">
+            That's the most a name can hold: {maxLength} letters.
+          </span>
+        )}
       </span>
     </span>
   );

@@ -187,20 +187,28 @@ describe("tapping a past buy", () => {
     expect(names()).toEqual(opened);
   });
 
-  it("beside a list, holds its rows still only while it's in use", async () => {
+  it("beside a list, leaves out what waits there, and holds its rows still only while in use", async () => {
     vi.useFakeTimers({ now: now.epochMilliseconds, toFake: ["Date"] });
     let inUse = true;
     const { queryClient, sheet } = setup([bread], () => inUse);
     const runningLow = () => sheet.view().catalog.runningLow.map(({ name }) => name);
-    expect(runningLow().at(-1)).toBe("Bread");
+    // Bread is waiting on the list right beside it
+    expect(runningLow()).not.toContain("Bread");
     const [first = ""] = runningLow();
 
     sheet.tap(row(sheet, first));
     await settled(queryClient);
     expect(runningLow()[0]).toBe(first);
 
+    const redrawn = vi.fn<() => void>();
+    sheet.subscribe(redrawn);
+    sheet.leave();
+    expect(redrawn).not.toHaveBeenCalled();
+
     inUse = false;
-    expect(runningLow()[0]).not.toBe(first);
+    sheet.leave();
+    expect(redrawn).toHaveBeenCalledOnce();
+    expect(runningLow()).not.toContain(first);
     const key = listQuery("list").queryKey;
     queryClient.setQueryData(
       key,

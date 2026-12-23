@@ -310,11 +310,16 @@ export function BuyAgainBody({
         ref={bodyRef}
         tabIndex={-1}
         aria-busy={view.loadingList || undefined}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 outline-none"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 outline-none",
+          // The panel ends over the page, so its rows fade out rather than stop mid-card
+          panel && "mask-b-from-[calc(100%-2rem)] pb-8",
+        )}
       >
         <BuyAgainCatalog
           loadingList={view.loadingList}
           catalog={view.catalog}
+          allOnList={view.allOnList}
           listName={listName}
           trimmedQuery={trimmedQuery}
           includeOtherLists={view.includeOtherLists}

@@ -129,6 +129,7 @@ describe("what's on the list already", () => {
   });
 });
 
+const tick = (on: ShoppingItem) => ({ ...on, checked: true, checkedBy: me });
 const listOf = (id: string, items: ShoppingItem[]) => ({ id, name: id, items });
 
 describe("a list that has everything already", () => {
@@ -140,12 +141,20 @@ describe("a list that has everything already", () => {
     expect(listHolding(["feta", "2 onions"], lists)).toEqual({
       list: lists[1],
       short: ["Onion: 1 on the list, 2 needed"],
+      inCart: "none",
     });
   });
 
-  it("isn't one where something is ticked off or missing, or with nothing asked for", () => {
-    const bought = { ...feta, checked: true, checkedBy: me };
-    expect(listHolding(["feta", "onion"], [listOf("Groceries", [onion, bought])])).toBeNull();
+  it("says how much of it is in the cart, and goes by a list where it's all waiting first", () => {
+    const some = listOf("Market", [onion, tick(feta)]);
+    const all = listOf("Drugstore", [tick(onion), tick(feta)]);
+    expect(listHolding(["feta", "onion"], [some])).toMatchObject({ inCart: "some" });
+    expect(listHolding(["feta", "onion"], [all])).toMatchObject({ inCart: "all" });
+    const waiting = listOf("Groceries", [onion, feta]);
+    expect(listHolding(["feta", "onion"], [some, waiting])?.list).toBe(waiting);
+  });
+
+  it("isn't one where something is missing, or with nothing asked for", () => {
     expect(listHolding(["feta", "onion"], [listOf("Groceries", [onion])])).toBeNull();
     expect(listHolding([], [listOf("Groceries", [onion])])).toBeNull();
   });

@@ -67,7 +67,7 @@ export function ChoreRow({
           <span
             id={nameId}
             className={cn(
-              "line-clamp-2 text-[1.0625rem] leading-snug wrap-break-word",
+              "line-clamp-3 text-[1.0625rem] leading-snug wrap-break-word",
               nameWeight(chore, soon, settling),
             )}
           >

@@ -50,7 +50,7 @@ export function TodoRow({
       >
         <span
           id={nameId}
-          className="line-clamp-2 text-[1.0625rem] leading-snug font-[550] wrap-break-word"
+          className="line-clamp-3 text-[1.0625rem] leading-snug font-[550] wrap-break-word"
         >
           <span className="tick-label" data-done={todo.done || undefined}>
             {todo.name}

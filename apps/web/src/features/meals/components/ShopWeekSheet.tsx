@@ -19,7 +19,7 @@ export type ShopItem = {
   meals: string;
   /** It's waiting on the list already, so there's nothing to add */
   there: boolean;
-  /** Ticked off on the list: adding it puts it back to buy, with the amount it has there */
+  /** In the cart, so it starts left out: adding it puts it back to buy, with the amount it has */
   tickedOff: { amount: string | null } | null;
   /** When the list says, or will say, too little, or an amount that can't be compared */
   mismatch: { listed: string | null; needed: string } | null;
@@ -37,7 +37,7 @@ export function ShopWeekSheet({
   ...review
 }: ReviewProps & {
   open: boolean;
-  /** Changes each time it opens, so it opens with everything ticked */
+  /** Changes each time it opens, so it opens with everything ticked but the cart */
   visit: number;
   title: string;
   onClose: () => void;
@@ -68,15 +68,19 @@ type ReviewProps = {
 };
 
 function Review({ lists, list, onList, items, onSend }: ReviewProps) {
-  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  // What was tapped here; the rest follows the list, where a housemate may be ticking things off
+  const [picks, setPicks] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isChosen = (item: ShopItem) => picks.get(item.key) ?? !item.tickedOff;
   const toAdd = items.filter((item) => !item.there);
   const there = items.filter((item) => item.there);
-  const chosen = toAdd.filter((item) => !leftOut.has(item.key));
+  const chosen = toAdd.filter(isChosen);
+  const allInCart = toAdd.length > 0 && toAdd.every((item) => item.tickedOff);
 
-  function toggle(key: string) {
-    const next = new Set(leftOut);
-    if (!next.delete(key)) next.add(key);
-    setLeftOut(next);
+  function footer(): string {
+    if (chosen.length > 0) return `Add ${chosen.length} to ${list.name}`;
+    if (allInCart && there.length === 0) return "Everything's in the cart";
+    if (allInCart || toAdd.length === 0) return `Everything's on ${list.name}`;
+    return "Tick what to add";
   }
 
   return (
@@ -106,8 +110,8 @@ function Review({ lists, list, onList, items, onSend }: ReviewProps) {
               <AddRow
                 key={item.key}
                 item={item}
-                checked={!leftOut.has(item.key)}
-                onToggle={() => toggle(item.key)}
+                checked={isChosen(item)}
+                onToggle={() => setPicks(new Map(picks).set(item.key, !isChosen(item)))}
               />
             ))}
           </ul>
@@ -132,11 +136,7 @@ function Review({ lists, list, onList, items, onSend }: ReviewProps) {
           disabled={chosen.length === 0}
           onClick={() => onSend(new Set(chosen.map((item) => item.key)))}
         >
-          <span className="truncate">
-            {toAdd.length === 0
-              ? `Everything's on ${list.name}`
-              : `Add ${chosen.length} to ${list.name}`}
-          </span>
+          <span className="truncate">{footer()}</span>
         </Button>
       </div>
     </>
@@ -164,7 +164,7 @@ function AddRow({
           id={nameId}
           className={cn("block min-w-0 flex-1 py-1.5", !checked && "text-muted-foreground")}
         >
-          <ItemWords item={item} />
+          <ItemWords item={item} goesBack={checked} />
         </span>
         <span className="grid size-11 shrink-0 place-items-center">
           <Checkbox
@@ -182,7 +182,14 @@ function AddRow({
 }
 
 /** The thing and how much, which lunches it's for, and both amounts when the list says another */
-function ItemWords({ item: { name, amount, meals, mismatch, tickedOff } }: { item: ShopItem }) {
+function ItemWords({
+  item: { name, amount, meals, mismatch, tickedOff },
+  goesBack = false,
+}: {
+  item: ShopItem;
+  /** It's in the cart and picked, so it goes back on the list */
+  goesBack?: boolean;
+}) {
   return (
     <>
       <span className="flex items-baseline justify-between gap-3">
@@ -196,7 +203,8 @@ function ItemWords({ item: { name, amount, meals, mismatch, tickedOff } }: { ite
       <span className="block text-[0.8125rem] break-words text-muted-foreground">{meals}</span>
       {tickedOff && (
         <span className="block text-[0.8125rem] text-muted-foreground">
-          Ticked off now, goes back on{tickedOff.amount && ` with ${tickedOff.amount}`}
+          In the cart
+          {goesBack && `, goes back on${tickedOff.amount ? ` with ${tickedOff.amount}` : ""}`}
         </span>
       )}
       {mismatch && (

@@ -25,19 +25,20 @@ import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { firstName } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
+import type { AlreadyOn } from "../already-on.ts";
 import { rememberList } from "../last-list.ts";
 import type { MealCommands } from "../meal-commands.ts";
 import type { MealField } from "../meal-input.ts";
 import type { Cook, Meal, PlannedMeal } from "../meals.api.ts";
 import { MealForm } from "./MealForm.tsx";
 import { MoveSheet } from "./MoveSheet.tsx";
-import { SendFooter, type AlreadyOn, type ShoppingList } from "./SendFooter.tsx";
+import { SendFooter, type ShoppingList } from "./SendFooter.tsx";
 
 /** The household's shopping lists, and putting lines on one of them (shopping's quick add rules) */
 export type SendToList = {
   lists: ShoppingList[];
   send: (list: ShoppingList, lines: readonly string[]) => void;
-  /** The list that has all of `lines` waiting already, if one does */
+  /** The list that has all of `lines` already, waiting or in the cart, if one does */
   alreadyOn: (lines: readonly string[]) => AlreadyOn | null;
 };
 
