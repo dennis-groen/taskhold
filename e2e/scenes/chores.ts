@@ -60,14 +60,16 @@ export const chores: Scene = async (page, { shot }) => {
   await shot("todo-change");
 
   await page.goto("/personal");
+  // Out of the way, as the toast would lie over it
+  await page.getByRole("button", { name: "Clear done" }).tap();
   await page.getByRole("button", { name: /Plan Sam's birthday dinner/ }).tap();
   await sheet.getByRole("button", { name: "Move to chores" }).tap();
-  await page.getByText(/moved to Chores/).waitFor();
+  await page.getByText("Moved to Chores").waitFor();
   await settled();
   await shot("todo-moved");
 
-  // The left-handed layout, a setting kept on the phone (lib/tick-side.ts)
-  await page.evaluate(() => localStorage.setItem("taskhold:ticks", "left"));
+  await page.goto("/household/appearance");
+  await page.getByRole("radio", { name: "Left-handed" }).tap();
   await page.goto("/personal");
   await page.getByRole("button", { name: /Renew bike insurance/ }).waitFor();
   await shot("left-handed-todos");

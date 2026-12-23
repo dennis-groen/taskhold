@@ -80,9 +80,9 @@ const idsOnScreen = (queryClient: QueryClient) => onScreen(queryClient).map((tod
 
 /** An Undo toast that was offered: Undo, and closing without it (timed out, swiped or replaced) */
 function offer(index = -1) {
-  const call = vi.mocked(offerUndo).mock.calls.at(index);
-  if (!call) throw new Error("No Undo was offered");
-  const [message, undo, options] = call;
+  const offered = vi.mocked(offerUndo).mock.calls.at(index);
+  if (!offered) throw new Error("No Undo was offered");
+  const [message, undo, options] = offered;
   return { message, detail: options?.detail, undo, close: () => options?.onCommit?.() };
 }
 
@@ -96,8 +96,8 @@ describe("moving a to-do to chores", () => {
 
     expect(idsOnScreen(queryClient)).toEqual(["call"]);
     expect(offer()).toMatchObject({
-      message: "Post the letter moved to Chores",
-      detail: "Everyone sees it once this closes, and its notes are deleted.",
+      message: "Moved to Chores",
+      detail: "Everyone sees it once this closes. Its notes are deleted then.",
     });
     // Closing the app now loses nothing: no change is saved to send, and the to-do is still kept
     expect(api.moveToChores).not.toHaveBeenCalled();

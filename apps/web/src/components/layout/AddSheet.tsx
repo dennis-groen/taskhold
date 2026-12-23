@@ -61,7 +61,7 @@ export function BigTitleInput({ className, ...props }: ComponentProps<"input">) 
       autoComplete="off"
       enterKeyHint="done"
       className={cn(
-        "w-full bg-transparent text-[2rem] leading-tight font-[850] tracking-[-0.02em] outline-none [font-stretch:118%] placeholder:text-muted-foreground/50",
+        "min-h-11 w-full bg-transparent text-[2rem] leading-tight font-[850] tracking-[-0.02em] outline-none [font-stretch:118%] placeholder:text-muted-foreground/50",
         className,
       )}
       {...props}
@@ -143,7 +143,8 @@ export function Choices<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 text-[0.9375rem] font-[650] whitespace-nowrap outline-none transition-[background-color,color] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
+            // Its hit area takes in the row's padding, to 48px
+            "relative flex min-h-10 flex-1 items-center justify-center gap-1.5 after:absolute after:-inset-y-1 after:inset-x-0 rounded-[10px] px-2 text-[0.9375rem] font-[650] whitespace-nowrap outline-none transition-[background-color,color] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
             value === option.value
               ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/15"
               : "text-muted-foreground",

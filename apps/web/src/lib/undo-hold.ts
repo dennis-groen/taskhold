@@ -59,8 +59,7 @@ export function createUndoHold() {
      * when none of them are held, so renders stay stable.
      */
     onScreen<Row extends { id: string }>(queryClient: QueryClient, rows: Row[]): Row[] {
-      const held = storeOf(queryClient).ids;
-      return rows.some((row) => held.has(row.id)) ? rows.filter((row) => !held.has(row.id)) : rows;
+      return without(rows, storeOf(queryClient).ids);
     },
 
     /**
@@ -102,9 +101,14 @@ export function createUndoHold() {
 /** `rows` without the ones `hold` keeps off the screen, following it as that changes */
 export function useOnScreen<Row extends { id: string }>(hold: UndoHold, rows: Row[]): Row[] {
   const queryClient = useQueryClient();
-  useSyncExternalStore(
+  const held = useSyncExternalStore(
     (onChange) => hold.watch(queryClient, onChange),
     () => hold.ids(queryClient),
   );
-  return hold.onScreen(queryClient, rows);
+  // Handed the ids: React Compiler only works the rows out again when something passed in changes
+  return without(rows, held);
+}
+
+function without<Row extends { id: string }>(rows: Row[], held: ReadonlySet<string>): Row[] {
+  return rows.some((row) => held.has(row.id)) ? rows.filter((row) => !held.has(row.id)) : rows;
 }

@@ -73,9 +73,9 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
         queryClient,
         [id],
         {
-          message: `${todo.name} moved to Chores`,
+          message: "Moved to Chores",
           detail: todo.notes
-            ? "Everyone sees it once this closes, and its notes are deleted."
+            ? "Everyone sees it once this closes. Its notes are deleted then."
             : "Everyone sees it once this closes.",
         },
         () => runChange(queryClient, todoChanges.moveToChores, id),

@@ -84,7 +84,7 @@ export function ChoreRow({
           variant="done"
           // An edge either way, so the control is clear of the card (3:1) in both themes
           className={cn(
-            "border-[1.5px] border-area-fg",
+            "border-[1.5px] border-area-fg after:-inset-[5px]",
             soon &&
               "border-line-strong bg-transparent text-line-strong data-checked:border-primary dark:bg-transparent",
           )}
