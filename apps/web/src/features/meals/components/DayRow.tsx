@@ -56,7 +56,7 @@ export function DayRow({
           {meal ? (
             <span
               className={cn(
-                "block truncate text-[1.0625rem] font-[650]",
+                "line-clamp-2 text-[1.0625rem] leading-snug font-[650] break-words",
                 past && "text-muted-foreground",
               )}
             >

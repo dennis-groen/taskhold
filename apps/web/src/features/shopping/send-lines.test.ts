@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inform, offerUndo } from "@/lib/feedback.ts";
 import { registerChanges } from "@/lib/offline-changes.ts";
 
-import { neededItems, sendLines } from "./send-lines.ts";
+import { listHolding, neededItems, sendLines } from "./send-lines.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
@@ -126,6 +126,28 @@ describe("what's on the list already", () => {
         detail: "1 already there",
       },
     );
+  });
+});
+
+const listOf = (id: string, items: ShoppingItem[]) => ({ id, name: id, items });
+
+describe("a list that has everything already", () => {
+  const onion = item({ id: "onion", name: "Onion", quantity: "1" });
+  const feta = item({ id: "feta", name: "Feta" });
+
+  it("is the first where it's all waiting, with the amounts that fall short", () => {
+    const lists = [listOf("Market", [feta]), listOf("Groceries", [onion, feta])];
+    expect(listHolding(["feta", "2 onions"], lists)).toEqual({
+      list: lists[1],
+      short: ["Onion: 1 on the list, 2 needed"],
+    });
+  });
+
+  it("isn't one where something is ticked off or missing, or with nothing asked for", () => {
+    const bought = { ...feta, checked: true, checkedBy: me };
+    expect(listHolding(["feta", "onion"], [listOf("Groceries", [onion, bought])])).toBeNull();
+    expect(listHolding(["feta", "onion"], [listOf("Groceries", [onion])])).toBeNull();
+    expect(listHolding([], [listOf("Groceries", [onion])])).toBeNull();
   });
 });
 

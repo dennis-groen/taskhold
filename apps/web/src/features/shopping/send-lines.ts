@@ -70,6 +70,24 @@ function mismatchText({ name, onList, mismatch }: NeededItem): string[] {
   return [`${onList?.name ?? name}: ${listed} on the list, ${mismatch.needed} needed`];
 }
 
+export type ListWithItems = { id: string; name: string; items: readonly ShoppingItem[] };
+
+/**
+ * The first of `lists` where everything `lines` ask for is waiting already, so sending them there
+ * would add nothing, with the amounts on it that fall short. Null when there's none.
+ */
+export function listHolding(
+  lines: readonly string[],
+  lists: readonly ListWithItems[],
+): { list: ListWithItems; short: string[] } | null {
+  for (const list of lists) {
+    const things = neededItems(lines, list.items);
+    if (things.length > 0 && things.every(({ onList }) => onList?.checked === false))
+      return { list, short: things.flatMap(mismatchText) };
+  }
+  return null;
+}
+
 /**
  * Puts `lines` on the list and says what happened: "Added 4 to Groceries · 2 already there", with
  * Undo. A list that isn't on the device is fetched first; when that fails, the error is the

@@ -1,14 +1,18 @@
 import { useState, type ReactNode } from "react";
 
-import { CaretLeftIcon, CaretRightIcon } from "@/components/icons.ts";
+import { BasketIcon, CaretLeftIcon, CaretRightIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
+import { EmptyState } from "@/components/layout/EmptyState.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { today as todayOnDevice } from "@/lib/dates.ts";
+import { cn } from "cn";
 
 import type { Cook } from "../meals.api.ts";
 import { useMeals } from "../meals.hooks.ts";
 import { canShowWeek, foldEarlier, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
 import { EarlierDays } from "./EarlierDays.tsx";
-import { lunchesToShopFor, type ShopMeal } from "../week-shop.ts";
+import { lunchesToShopFor, noShopText, type ShopMeal } from "../week-shop.ts";
+import { starterOffer, starterWeek } from "../week-starter.ts";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
@@ -18,7 +22,7 @@ import { WeekStarter } from "./WeekStarter.tsx";
 /**
  * The household's lunches for one week, Monday to Sunday. Tapping an empty day plans it; tapping
  * a planned day opens its meal, and so does planning one. This week's past days fold under one
- * row; they can still be changed.
+ * row; they can still be changed. On a wide screen, Cook again and the week's shop sit beside it.
  */
 export function MealsPage({
   week,
@@ -46,7 +50,7 @@ export function MealsPage({
    */
   onSearch: (search: { week: string; day?: string; plan?: true }) => void;
 }) {
-  const { meals, plannedMeals, plan: _plan, ...commands } = useMeals();
+  const { meals, plannedMeals, plan, ...commands } = useMeals();
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
   const days = weekDays(week);
@@ -57,6 +61,12 @@ export function MealsPage({
 
   const lunches = lunchesToShopFor(days, today, { meals, plannedMeals });
   const { earlier, days: shownDays } = foldEarlier(days, today);
+
+  const shop = lunches.length > 0 && renderShopForWeek(lunches, weekName(week, today));
+  const offer = starterOffer(week, today, { meals, plannedMeals });
+  const [starterOn, setStarterOn] = useState<string | null>(null);
+  const nextStarterOn = starterWeek(starterOn, week, plannedCount, offer?.days ?? []);
+  if (nextStarterOn !== starterOn) setStarterOn(nextStarterOn);
 
   const dayRow = (date: string) => {
     const planned = plannedOn(date);
@@ -98,58 +108,76 @@ export function MealsPage({
         }
       />
 
-      <nav aria-label="Weeks" className="mt-3 flex items-center justify-between gap-2">
-        <WeekButton
-          label="Week before"
-          disabled={!canShowWeek(shiftWeek(week, -1), today)}
-          onClick={() => goToWeek(-1)}
-        >
-          <CaretLeftIcon weight="bold" className="size-5" />
-        </WeekButton>
-        {/* Far from this week, the label takes you back */}
-        {Math.abs(weeksFrom(today, week)) > 1 ? (
-          <button
-            type="button"
-            onClick={() => onSearch({ week: weekOf(today) })}
-            className="flex flex-col items-center rounded-2xl border border-border px-4 py-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:bg-muted"
-          >
-            <span aria-hidden className="text-[0.9375rem] font-[750]">
-              {weekLabel(week, today)}
-            </span>
-            <span className="text-[0.75rem] font-[650] text-area-fg">Back to this week</span>
-          </button>
-        ) : (
-          <p aria-hidden className="text-[0.9375rem] font-[750]">
-            {weekLabel(week, today)}
-          </p>
-        )}
-        {/* One region that stays, so each new week is read out */}
-        <p aria-live="polite" className="sr-only">
-          {weekLabel(week, today)}
-        </p>
-        <WeekButton
-          label="Week after"
-          disabled={!canShowWeek(shiftWeek(week, 1), today)}
-          onClick={() => goToWeek(1)}
-        >
-          <CaretRightIcon weight="bold" className="size-5" />
-        </WeekButton>
-      </nav>
+      <TwoColumns
+        main={
+          <>
+            <nav aria-label="Weeks" className="mt-3 flex items-center justify-between gap-2">
+              <WeekButton
+                label="Week before"
+                disabled={!canShowWeek(shiftWeek(week, -1), today)}
+                onClick={() => goToWeek(-1)}
+              >
+                <CaretLeftIcon weight="bold" className="size-5" />
+              </WeekButton>
+              {/* Far from this week, the label takes you back */}
+              {Math.abs(weeksFrom(today, week)) > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => onSearch({ week: weekOf(today) })}
+                  className="flex flex-col items-center rounded-2xl border border-border px-4 py-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:bg-muted"
+                >
+                  <span aria-hidden className="text-[0.9375rem] font-[750]">
+                    {weekLabel(week, today)}
+                  </span>
+                  <span className="text-[0.75rem] font-[650] text-area-fg">Back to this week</span>
+                </button>
+              ) : (
+                <p aria-hidden className="text-[0.9375rem] font-[750]">
+                  {weekLabel(week, today)}
+                </p>
+              )}
+              {/* One region that stays, so each new week is read out */}
+              <p aria-live="polite" className="sr-only">
+                {weekLabel(week, today)}
+              </p>
+              <WeekButton
+                label="Week after"
+                disabled={!canShowWeek(shiftWeek(week, 1), today)}
+                onClick={() => goToWeek(1)}
+              >
+                <CaretRightIcon weight="bold" className="size-5" />
+              </WeekButton>
+            </nav>
 
-      <WeekStarter week={week} today={today} plannedCount={plannedCount} />
+            {/* Over the week on a phone, where the rows fill in under it; beside it when wide */}
+            {offer && nextStarterOn && (
+              <WeekStarter offer={offer} today={today} onPlan={plan} className="mt-2 xl:hidden" />
+            )}
 
-      <div className="mt-2 card-group">
-        {earlier.length > 0 && (
-          <EarlierDays planned={earlier.filter(plannedOn).length}>
-            {earlier.map(dayRow)}
-          </EarlierDays>
-        )}
-        <ul aria-label="Lunches" className="py-1">
-          {shownDays.map(dayRow)}
-        </ul>
-      </div>
-
-      {lunches.length > 0 && renderShopForWeek(lunches, weekName(week, today))}
+            <div className="mt-2 card-group">
+              {earlier.length > 0 && (
+                <EarlierDays planned={earlier.filter(plannedOn).length}>
+                  {earlier.map(dayRow)}
+                </EarlierDays>
+              )}
+              <ul aria-label="Lunches" className="py-1">
+                {shownDays.map(dayRow)}
+              </ul>
+            </div>
+          </>
+        }
+        side={
+          <WeekSide
+            starter={
+              offer && (
+                <WeekStarter offer={offer} today={today} onPlan={plan} className="max-xl:hidden" />
+              )
+            }
+            shop={shop}
+            empty={noShopText(days, today, lunches.length)}
+          />
+        }
+      />
 
       <PlanSheet
         day={day}
@@ -175,6 +203,33 @@ export function MealsPage({
         onClose={() => setOpenId(null)}
       />
     </>
+  );
+}
+
+/**
+ * What goes with the week: Cook again (on a phone it's over the week instead) and the week's shop.
+ * Beside the week it's never without something, so the page keeps its width from week to week, and
+ * its first card lines up with the week's, under the week's name.
+ */
+function WeekSide({
+  starter,
+  shop,
+  empty,
+}: {
+  starter: ReactNode;
+  shop: ReactNode;
+  empty: string;
+}) {
+  return (
+    <div className="xl:pt-16">
+      {starter}
+      {shop && <div className={cn("mt-3", !starter && "xl:mt-0")}>{shop}</div>}
+      {!starter && !shop && (
+        <EmptyState icon={BasketIcon} className="max-xl:hidden">
+          {empty}
+        </EmptyState>
+      )}
+    </div>
   );
 }
 

@@ -6,14 +6,15 @@ import { BasketIcon } from "@/components/icons.ts";
 import { Group } from "@/components/layout/Group.tsx";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { MealsPage } from "@/features/meals/components/MealsPage.tsx";
+import type { AlreadyOn } from "@/features/meals/components/SendFooter.tsx";
 import type { SendToList } from "@/features/meals/components/MealSheet.tsx";
 import { ShopWeekSheet } from "@/features/meals/components/ShopWeekSheet.tsx";
-import { rememberList, sendTarget } from "@/features/meals/last-list.ts";
+import { lastListFirst, rememberList, sendTarget } from "@/features/meals/last-list.ts";
 import { shownWeek } from "@/features/meals/meal-week.ts";
 import { mealsQuery } from "@/features/meals/meals.queries.ts";
 import { mealsAskingFor, type ShopMeal } from "@/features/meals/week-shop.ts";
-import { neededItems } from "@/features/shopping/send-lines.ts";
-import { useSendLines } from "@/features/shopping/shopping.hooks.ts";
+import { listHolding, neededItems } from "@/features/shopping/send-lines.ts";
+import { useListsWithItems, useSendLines } from "@/features/shopping/shopping.hooks.ts";
 import { listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { today } from "@/lib/dates.ts";
 
@@ -51,9 +52,11 @@ function MealsRoute() {
   const navigate = Route.useNavigate();
   const { data: lists = [] } = useQuery(listsQuery());
   const sendLines = useSendLines(user);
+  const listsWithItems = useListsWithItems(lists);
   const sendToList: SendToList = {
     lists: lists.map((list) => ({ id: list.id, name: list.name })),
     send: (list, lines) => sendLines({ listId: list.id, listName: list.name, lines }),
+    alreadyOn: (lines) => listHolding(lines, lastListFirst(listsWithItems)),
   };
 
   return (
@@ -77,7 +80,7 @@ function MealsRoute() {
 function ShopForWeek({
   lunches,
   weekName,
-  sendToList: { lists, send },
+  sendToList: { lists, send, alreadyOn },
 }: {
   lunches: ShopMeal[];
   weekName: string;
@@ -86,24 +89,26 @@ function ShopForWeek({
   const [open, setOpen] = useState(false);
   const [visit, setVisit] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
-  const list = lists.find(({ id }) => id === picked) ?? sendTarget(lists) ?? lists[0];
+  const lines = lunches.flatMap((lunch) => lunch.ingredients);
+  const already = alreadyOn(lines);
+  const list =
+    lists.find(({ id }) => id === picked) ?? already?.list ?? sendTarget(lists) ?? lists[0];
   const { data } = useQuery({ ...listQuery(list?.id ?? ""), enabled: open && list !== undefined });
   if (!list) return null;
 
-  const needed = neededItems(
-    lunches.flatMap((lunch) => lunch.ingredients),
-    data?.items ?? [],
-  );
+  const needed = neededItems(lines, data?.items ?? []);
   const title = `Shop for ${weekName}`;
   return (
     <>
-      <Group className="mt-3">
+      <Group>
         <SettingButton
           icon={BasketIcon}
           title={title}
-          sub={`Ingredients for ${lunches.length === 1 ? "1 lunch" : `${lunches.length} lunches`}`}
+          tone={already ? "plain" : "accent"}
+          sub={already ? alreadyText(already) : lunchCount(lunches.length)}
           onClick={() => {
-            setPicked(null);
+            // Kept while the review is open, whatever a housemate ticks off meanwhile
+            setPicked((already?.list ?? sendTarget(lists) ?? lists[0])?.id ?? null);
             setVisit(visit + 1);
             setOpen(true);
           }}
@@ -137,4 +142,15 @@ function ShopForWeek({
       />
     </>
   );
+}
+
+/** "Everything's on Groceries", and how many amounts there fall short */
+function alreadyText({ list, short }: AlreadyOn): string {
+  const everything = `Everything's on ${list.name}`;
+  if (short.length === 0) return everything;
+  return `${everything}, ${short.length === 1 ? "1 amount" : `${short.length} amounts`} to check`;
+}
+
+function lunchCount(count: number): string {
+  return `Ingredients for ${count === 1 ? "1 lunch" : `${count} lunches`}`;
 }

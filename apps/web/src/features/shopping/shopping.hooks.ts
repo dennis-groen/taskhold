@@ -1,4 +1,10 @@
-import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  onlineManager,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
@@ -23,6 +29,7 @@ import {
   listQuery,
   photoQuery,
 } from "./shopping.queries.ts";
+import { LOAD_AHEAD } from "./lists-ahead.ts";
 import { sendLines, type SendLines } from "./send-lines.ts";
 
 /**
@@ -160,6 +167,21 @@ export function useListPreview(
   });
   const aisles = useListAisles(list);
   return list && listPreview(list, aisles, viewerId);
+}
+
+/**
+ * The lists with their items, for telling what's on them from another area. The first lists follow
+ * housemates' changes, as on the overview; one that isn't on the device is left out.
+ */
+export function useListsWithItems(lists: readonly ShoppingListSummary[]): ShoppingList[] {
+  const results = useQueries({
+    queries: lists.map(({ id }, index) => ({
+      ...listQuery(id),
+      enabled: index < LOAD_AHEAD,
+      refetchInterval: false as const,
+    })),
+  });
+  return results.flatMap(({ data }) => (data ? [data] : []));
 }
 
 /** The list the overview adds to, and picking another (add-target.ts) */
