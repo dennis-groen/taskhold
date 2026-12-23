@@ -162,7 +162,7 @@ The words are in [GLOSSARY.md](../GLOSSARY.md#meals).
 
 ## Layout
 
-Signed-in pages that need a household share one frame (`components/layout/HouseholdShell.tsx`): a left sidebar on wide screens and a frosted bottom dock on phones with the area's add control stacked over the Shopping, Chores, Meals, To-dos and Household tabs. Overview pages open with a coloured `AreaHeader` slab (`components/layout/AreaHeader.tsx`), with a scene drawn from what's in the area (`components/layout/Scene.tsx`), over hairline-divided groups (`components/layout/Group.tsx`). `/dashboard` redirects to `/lists`. Onboarding keeps the simpler `AppShell`.
+Signed-in pages that need a household share one frame (`components/layout/HouseholdShell.tsx`): a left sidebar on wide screens and a frosted bottom dock on phones with the area's add control stacked over the Shopping, Chores, Meals, To-dos and Household tabs. On every page with an add control, scrolling down folds it into a + beside the tabs; tapping the + opens the same thing. While someone types in it with the keyboard up, the tabs make room (Android). The browser's tab is named after the page (`lib/page-title.ts`), and keyboard and screen-reader users can skip to the content and land on a page's title after opening it. Overview pages open with a coloured `AreaHeader` slab (`components/layout/AreaHeader.tsx`), with a scene drawn from what's in the area (`components/layout/Scene.tsx`), over hairline-divided groups (`components/layout/Group.tsx`). `/dashboard` redirects to `/lists`. Onboarding keeps the simpler `AppShell`.
 
 ## Light and dark mode
 
