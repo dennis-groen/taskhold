@@ -3,10 +3,10 @@
 // precached. Left for later:
 // - Sentry, which can't send anything offline anyway
 // - pages that need a connection to do anything: signing in, setting up or joining a household, an
-//   invite, the account, notification settings (/join/:code only redirects: it has no page)
+//   invite, the account, notification settings
 // - What's new: it's opened from the toast after a new version arrives, which needed a
-//   connection, and its button looks for a newer one; the notes themselves stay precached for the
-//   toast
+//   connection, and its button looks for a newer one. Its notes too, which only ever grow: without
+//   them the toast waits for the next start with a connection
 // - the latin-ext and Vietnamese cuts of Archivo; until one is fetched, offline text that needs it
 //   falls back to the system font for those letters
 // - the manifest and the two icons only the browser itself fetches, to install the app or keep its
@@ -25,7 +25,9 @@ import type { ManifestTransform, RuntimeCaching } from "workbox-build";
 const LATER_MODULES = [
   "sentry.ts",
   "sentry-replay.ts",
+  "lib/whats-new.ts",
   "routes/index.tsx",
+  "routes/join.$code.tsx",
   "routes/onboarding.tsx",
   "routes/onboarding/index.tsx",
   "routes/onboarding/create.tsx",

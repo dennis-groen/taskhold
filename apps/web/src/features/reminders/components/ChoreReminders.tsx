@@ -7,11 +7,9 @@ import {
   BasketIcon,
   BellSlashIcon,
   ClockIcon,
-  ExportIcon,
   PaperPlaneTiltIcon,
-  PlusSquareIcon,
 } from "@/components/icons.ts";
-import { Group } from "@/components/layout/Group.tsx";
+import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
 import { SettingButton, SettingRow } from "@/components/layout/SettingRow.tsx";
 import { GroupNote } from "@/components/layout/SettingsPage.tsx";
@@ -22,12 +20,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 
+import { InstallSteps } from "./InstallSteps.tsx";
+import { NoReminders } from "./NoReminders.tsx";
+import { ReminderSample, type ReminderPreview } from "./ReminderSample.tsx";
 import type { ReminderStatus } from "../reminders.api.ts";
 import { useDeviceReminders, useReminderSettings, type DeviceState } from "../reminders.hooks.ts";
 import { reminderStatusQuery } from "../reminders.queries.ts";
-
-/** What today's reminder would say, from what's due now. The route works it out. */
-export type ReminderPreview = { title: string; body: string };
 
 /**
  * The Notifications page's body, with its loading, offline and unavailable states. The rows: the
@@ -65,16 +63,7 @@ export function ChoreReminders({ preview }: { preview: ReminderPreview | null })
   }
 
   if (!status.available) {
-    return (
-      <Group className="mt-2">
-        <SettingRow
-          icon={BellSlashIcon}
-          tone="muted"
-          title="Notifications"
-          sub="taskhold isn't sending notifications right now."
-        />
-      </Group>
-    );
+    return <NoReminders why="not-set-up" preview={preview} />;
   }
 
   return (
@@ -131,16 +120,7 @@ function ReminderSettings({
   const blocked = device.state === "blocked";
 
   if (device.state === "unsupported") {
-    return (
-      <Group className="mt-2">
-        <SettingRow
-          icon={BellSlashIcon}
-          tone="muted"
-          title="Notifications"
-          sub="This browser can't show notifications. Try taskhold in Chrome or Safari, or add it to your Home Screen."
-        />
-      </Group>
-    );
+    return <NoReminders why="browser" preview={preview} />;
   }
 
   return (
@@ -189,6 +169,7 @@ function ReminderSettings({
         Turn notifications on separately on each phone or browser. Which ones you get and the
         reminder time are the same on all of them.
       </GroupNote>
+      <SampleBeforeOn state={device.state} time={time} preview={preview} />
 
       <Drawer open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
         <SheetContent>
@@ -209,6 +190,25 @@ function ReminderSettings({
         </SheetContent>
       </Drawer>
     </>
+  );
+}
+
+/** While reminders are off here: what turning them on would bring */
+function SampleBeforeOn({
+  state,
+  time,
+  preview,
+}: {
+  state: DeviceState;
+  time: string;
+  preview: ReminderPreview | null;
+}) {
+  if (state !== "off" && state !== "needs-install") return null;
+  return (
+    <section>
+      <GroupHeading>{preview ? "Today's would say" : "What one looks like"}</GroupHeading>
+      <ReminderSample time={time} preview={preview} />
+    </section>
   );
 }
 
@@ -321,37 +321,15 @@ const TITLE = "text-[1.75rem] leading-[1.08] font-[850] tracking-[-0.02em] [font
 
 /** iPhone and iPad only notify from the Home Screen: three steps to get there */
 function InstallFirst() {
-  const steps = [
-    <>
-      Tap <b>Share</b>{" "}
-      <ExportIcon aria-hidden weight="bold" className="inline size-4.5 align-[-3px]" /> in Safari's
-      bar.
-    </>,
-    <>
-      Choose <b>Add to Home Screen</b>{" "}
-      <PlusSquareIcon aria-hidden weight="bold" className="inline size-4.5 align-[-3px]" />
-    </>,
-    <>Open taskhold from your Home Screen and turn on the reminder here.</>,
-  ];
   return (
     <div className={cn(SHEET_BODY, "pt-1")}>
       <DrawerTitle className={TITLE}>Add taskhold to your Home Screen first</DrawerTitle>
       <DrawerDescription className="mt-2 text-[0.9375rem] text-muted-foreground">
         iPhone only sends notifications to web apps on the Home Screen. It takes three taps.
       </DrawerDescription>
-      <ol className="mt-4 divide-y divide-border border-t border-border">
-        {steps.map((step, index) => (
-          <li key={index} className="flex items-start gap-3 py-3.5 text-[1.0625rem]">
-            <span
-              aria-hidden
-              className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-[750]"
-            >
-              {index + 1}
-            </span>
-            <span className="pt-0.5">{step}</span>
-          </li>
-        ))}
-      </ol>
+      <div className="mt-4 border-t border-border">
+        <InstallSteps />
+      </div>
     </div>
   );
 }
@@ -371,19 +349,8 @@ function AskFirst({
   return (
     <div className={cn(SHEET_BODY, "pt-1")}>
       <DrawerTitle className={TITLE}>One reminder a day, only when something's due</DrawerTitle>
-      <div aria-hidden className="mt-4 flex gap-3 rounded-[20px] bg-muted p-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-card shadow-card">
-          <BellIcon weight="fill" className="size-5 text-area-fg" />
-        </span>
-        <span className="min-w-0 flex-1 text-sm">
-          <span className="flex items-baseline justify-between gap-2">
-            <b className="font-[700]">{preview?.title ?? "2 due today"}</b>
-            <span className="text-xs text-muted-foreground tabular-nums">{time}</span>
-          </span>
-          <span className="block text-pretty text-muted-foreground">
-            {preview?.body ?? "Your chores and to-dos that are due, by name"}
-          </span>
-        </span>
+      <div aria-hidden className="mt-4">
+        <ReminderSample time={time} preview={preview} />
       </div>
       <DrawerDescription className="mt-3 text-[0.9375rem] text-pretty text-muted-foreground">
         At {time}, when your chores, Anyone's chores or your to-dos are due or late. Nothing on days

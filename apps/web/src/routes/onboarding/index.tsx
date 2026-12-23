@@ -1,17 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { DeleteAccountButton } from "@/features/auth/components/DeleteAccountButton.tsx";
+import { AccountMenu } from "@/features/auth/components/AccountMenu.tsx";
 import { HouseholdSetupPage } from "@/features/households/components/HouseholdSetupPage.tsx";
 
 export const Route = createFileRoute("/onboarding/")({
-  component: OnboardingIndex,
+  component: SetupRoute,
 });
 
-function OnboardingIndex() {
+function SetupRoute() {
   const { user } = Route.useRouteContext();
-  return (
-    <HouseholdSetupPage
-      accountAction={<DeleteAccountButton household={null} currentUserId={user.id} />}
-    />
-  );
+  return <HouseholdSetupPage account={<AccountMenu user={user} />} />;
 }

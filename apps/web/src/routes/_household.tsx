@@ -6,12 +6,13 @@ import {
   useMatchRoute,
   useRouter,
 } from "@tanstack/react-router";
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { JotButton } from "@/components/JotButton.tsx";
 import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
 import { HouseholdShell, type RailInfo } from "@/components/layout/HouseholdShell.tsx";
 import { SheetContent } from "@/components/layout/Sheet.tsx";
+import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
 import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
@@ -31,7 +32,7 @@ import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
-import type { ShellArea } from "@/lib/theme.ts";
+import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
 
 // Pages for people who belong to a household; loads that household once for all of them
 export const Route = createFileRoute("/_household")({
@@ -57,6 +58,7 @@ export const Route = createFileRoute("/_household")({
     return household;
   },
   component: HouseholdLayout,
+  pendingComponent: HouseholdOpening,
 });
 
 /**
@@ -73,6 +75,20 @@ function fetchOtherAreas(queryClient: QueryClient) {
   if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
   fetchListsAhead(queryClient);
   followListPhotos(queryClient);
+}
+
+/** While the household itself loads there's no shell yet: the page's skeleton where it will be */
+function HouseholdOpening() {
+  "use no memo";
+  const area = useShellArea();
+  useLayoutEffect(() => applyShellArea(area), [area]);
+  return (
+    <div className="min-h-dvh bg-canvas lg:pl-64">
+      <main className="mx-auto max-w-(--page-max) px-4 sm:px-6 sm:pt-[calc(1rem+env(safe-area-inset-top))] lg:px-8 lg:pt-8">
+        <PageSkeleton />
+      </main>
+    </div>
+  );
 }
 
 function HouseholdLayout() {

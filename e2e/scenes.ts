@@ -11,6 +11,8 @@ import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
 import { weekShop } from "./scenes/week-shop.ts";
 import { weekStarter } from "./scenes/week-starter.ts";
+import { whatsNew } from "./scenes/whats-new.ts";
+import { wrongAddress } from "./scenes/wrong-address.ts";
 
 export type SceneContext = {
   /** The first list's path in the demo household, as the overview orders lists */
@@ -40,4 +42,6 @@ export const SCENES: Record<string, Scene> = {
   "time-away": timeAway,
   "week-shop": weekShop,
   "week-starter": weekStarter,
+  "whats-new": whatsNew,
+  "wrong-address": wrongAddress,
 };

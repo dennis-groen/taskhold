@@ -1,9 +1,15 @@
-import { api, errorMessage, parseResponse, pathParam, type InferResponseType } from "@/lib/api.ts";
+import {
+  api,
+  errorCode,
+  errorMessage,
+  parseResponse,
+  pathParam,
+  type InferResponseType,
+} from "@/lib/api.ts";
 
 const households = api.households;
 
 export type Household = InferResponseType<typeof households.current.$get, 200>["household"];
-export type HouseholdMember = Household["members"][number];
 export type InvitePreview = InferResponseType<
   (typeof households.invites)[":code"]["preview"]["$post"],
   200
@@ -29,7 +35,10 @@ export type InviteLookup =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "found"; invite: InvitePreview }
-  | { status: "error"; message: string };
+  /** No household uses this code */
+  | { status: "wrong"; message: string }
+  /** The code couldn't be checked: no connection, or too many tries. It may well be right. */
+  | { status: "failed"; message: string };
 
 /** Looks up an invite code without throwing, so the result can go straight into UI state */
 export async function lookUpInvite(code: string): Promise<InviteLookup> {
@@ -39,8 +48,16 @@ export async function lookUpInvite(code: string): Promise<InviteLookup> {
     );
     return { status: "found", invite };
   } catch (err) {
-    return { status: "error", message: errorMessage(err, "Couldn't check this code. Try again.") };
+    return lookupProblem(err);
   }
+}
+
+/** Whether the code is wrong, or only couldn't be checked */
+export function lookupProblem(error: unknown): InviteLookup {
+  return {
+    status: errorCode(error) === "INVITE_NOT_FOUND" ? "wrong" : "failed",
+    message: errorMessage(error, "Couldn't check this code. Check your connection and try again."),
+  };
 }
 
 /** Leaves the household. If you were the last member, the household is deleted. */

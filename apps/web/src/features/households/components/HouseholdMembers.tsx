@@ -3,18 +3,22 @@ import type { ReactNode } from "react";
 import { CrownSimpleIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 
-import type { HouseholdMember } from "../households.api.ts";
+/** The role comes with the whole household, a moment after the names kept on the device */
+type Member = { id: string; name: string; image: string | null; role?: "owner" | "member" };
 
-/** Member rows, for inside a Group: a face in their colour, their name, and whether they own it */
-export function HouseholdMembers({
+/**
+ * Member rows, for inside a Group: a face in their colour, their name, and whether they own it.
+ * Without roles the rows keep their height, so nothing moves when those arrive.
+ */
+export function HouseholdMembers<T extends Member>({
   members,
   currentUserId,
   renderAction,
 }: {
-  members: HouseholdMember[];
+  members: T[];
   currentUserId: string;
   /** Optional control at the end of a member's row, e.g. a remove button */
-  renderAction?: (member: HouseholdMember) => ReactNode;
+  renderAction?: (member: T) => ReactNode;
 }) {
   return (
     <ul className="divide-y divide-border">
@@ -30,11 +34,11 @@ export function HouseholdMembers({
                 </span>
               )}
             </span>
-            <span className="flex items-center gap-1 text-sm text-muted-foreground">
+            <span className="flex min-h-5 items-center gap-1 text-sm text-muted-foreground">
               {member.role === "owner" && (
                 <CrownSimpleIcon aria-hidden weight="fill" className="size-3.5 text-area-fg" />
               )}
-              {member.role === "owner" ? "Owner" : "Member"}
+              {member.role && (member.role === "owner" ? "Owner" : "Member")}
             </span>
           </span>
           {renderAction?.(member)}
