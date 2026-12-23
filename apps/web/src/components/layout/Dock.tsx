@@ -63,12 +63,7 @@ export function Dock({
   // A short window has no room for the field until it's asked for
   const short = useMediaQuery(SHORT_WINDOW);
   const [unfolded, setUnfolded] = useState(false);
-  // A toast takes the add field's place, or it would lie over the next row to tick. Once the field
-  // is asked for it stays until that toast goes, so focus can come back to it from its sheet.
-  const toastShown = useToastShown();
-  const [askedFor, setAskedFor] = useState(false);
-  if (askedFor && !toastShown) setAskedFor(false);
-  const makesRoom = toastShown && !askedFor;
+  const [makesRoom, askForField] = useRoomForToast();
   const folded = canFold && (short ? !unfolded : scrolledAway || makesRoom);
   const typing = useKeyboardTakesRoom() && addFocused;
   const plusRef = useRef<HTMLButtonElement>(null);
@@ -90,7 +85,7 @@ export function Dock({
     flushSync(() => {
       expand();
       setUnfolded(Boolean(input));
-      setAskedFor(toastShown);
+      askForField();
     });
     if (input) {
       input.focus({ preventScroll: true });
@@ -247,6 +242,18 @@ function DockTabs({
       </nav>
     </div>
   );
+}
+
+/**
+ * Whether the add field folds for a toast, which takes its place: it would lie over the next row to
+ * tick otherwise. Once the field is asked for it stays until that toast goes, so focus can come back
+ * to it from its sheet.
+ */
+function useRoomForToast(): [makesRoom: boolean, askForField: () => void] {
+  const shown = useToastShown();
+  const [askedFor, setAskedFor] = useState(false);
+  if (askedFor && !shown) setAskedFor(false);
+  return [shown && !askedFor, () => setAskedFor(shown)];
 }
 
 /**
