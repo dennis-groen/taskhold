@@ -2,15 +2,16 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { CaretRightIcon, PlusIcon } from "@/components/icons.ts";
+import { BasketIcon, CaretRightIcon, PlusIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, ProgressRing } from "@/components/layout/AreaHeader.tsx";
 import { SharedWithLine } from "@/components/SharedWithLine.tsx";
 import { Button } from "@/components/ui/button";
 import type { Housemate } from "@/lib/shared-with.ts";
 
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
+import type { ListPreview } from "../list-preview.ts";
 import type { ShoppingListSummary } from "../shopping.api.ts";
-import { useBuyAgainHistoryCount, useManageLists } from "../shopping.hooks.ts";
+import { useBuyAgainHistoryCount, useListPreviews, useManageLists } from "../shopping.hooks.ts";
 import { listsQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
@@ -30,21 +31,33 @@ const STARTERS = [
   { name: "Party", hint: "For the next birthday" },
 ];
 
-/** "4 ticked of 11 items", with the numbers in bold */
-function Progress({ itemCount, openCount }: { itemCount: number; openCount: number }) {
-  if (itemCount === 0) return <>No items yet</>;
+/**
+ * What a list has on it, on one line cut off where the row ends: "Avocados, Bananas, Lemons…".
+ * How many there are is the ring's to say.
+ */
+function Contents({
+  itemCount,
+  openCount,
+  preview,
+}: {
+  itemCount: number;
+  openCount: number;
+  preview: ListPreview | undefined;
+}) {
+  if (itemCount === 0) return <>Nothing on it yet</>;
   if (openCount === 0) return <>All in the basket</>;
-  const ticked = itemCount - openCount;
-  const items = (
+  // Not on this device yet
+  if (!preview || preview.next.length === 0) {
+    return (
+      <>
+        {itemCount} {itemCount === 1 ? "item" : "items"}
+      </>
+    );
+  }
+  return (
     <>
-      <b className="font-[750] text-foreground">{itemCount}</b> {itemCount === 1 ? "item" : "items"}
-    </>
-  );
-  return ticked === 0 ? (
-    <>None ticked of {items}</>
-  ) : (
-    <>
-      <b className="font-[750] text-foreground">{ticked}</b> ticked of {items}
+      {preview.next.join(", ")}
+      {preview.more > 0 && ` and ${preview.more} more`}
     </>
   );
 }
@@ -52,6 +65,8 @@ function Progress({ itemCount, openCount }: { itemCount: number; openCount: numb
 /** All of the household's shopping lists, and the regulars to put back on one */
 export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] }) {
   const { data: lists } = useSuspenseQuery(listsQuery());
+  const { user } = householdRoute.useRouteContext();
+  const previews = useListPreviews(lists, user.id);
   const toGet = lists.reduce((sum, list) => sum + list.openCount, 0);
 
   return (
@@ -81,7 +96,12 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
         <>
           <ul className="mt-4 card-group">
             {lists.map((list, index) => (
-              <ListRow key={list.id} list={list} first={index === 0} />
+              <ListRow
+                key={list.id}
+                list={list}
+                preview={previews.get(list.id)}
+                first={index === 0}
+              />
             ))}
           </ul>
           <BuyAgainSection lists={lists} />
@@ -92,10 +112,18 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
 }
 
 /**
- * A list: its name and progress open it, the ring says what's left, and the ⋯ beside it
- * renames or deletes it.
+ * A list: its name and what's on it open it, the ring says how much is left, and the ⋯ beside it
+ * renames or deletes it. Someone out shopping for it is said in the area's colour.
  */
-function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean }) {
+function ListRow({
+  list,
+  preview,
+  first,
+}: {
+  list: ShoppingListSummary;
+  preview: ListPreview | undefined;
+  first: boolean;
+}) {
   return (
     <li className="relative flex items-center gap-1 pr-2">
       {!first && <span aria-hidden className="absolute inset-x-0 top-0 ml-5 h-px bg-border" />}
@@ -106,8 +134,14 @@ function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean })
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-xl font-bold tracking-[-0.01em]">{list.name}</span>
-          <span className="mt-1 block text-sm text-muted-foreground">
-            <Progress {...list} />
+          {preview?.trip && (
+            <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-area-fg">
+              <BasketIcon aria-hidden weight="bold" className="size-4 shrink-0" />
+              <span className="truncate">{preview.trip}</span>
+            </span>
+          )}
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+            <Contents itemCount={list.itemCount} openCount={list.openCount} preview={preview} />
           </span>
         </span>
         <ProgressRing done={list.itemCount - list.openCount} total={list.itemCount} />

@@ -1,4 +1,10 @@
-import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  onlineManager,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
@@ -7,7 +13,9 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 
 import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
-import type { BoughtItem, ShoppingList } from "./shopping.api.ts";
+import { listPreview, type ListPreview } from "./list-preview.ts";
+import { LOAD_AHEAD } from "./lists-ahead.ts";
+import type { BoughtItem, ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
 import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
@@ -144,6 +152,38 @@ export function useListAisles(list: ShoppingList | undefined): Aisles {
   return useMemo(
     () => listAisles({ choices, status, fetchStatus }, list),
     [choices, status, fetchStatus, list],
+  );
+}
+
+/**
+ * What each list has on it, for the overview's rows, by list id; a list that isn't on the device
+ * yet has none. The first lists are loaded already (lists-ahead.ts) and follow housemates' changes
+ * while the overview is open; the ones below only show what an earlier visit left.
+ */
+export function useListPreviews(
+  lists: readonly ShoppingListSummary[],
+  viewerId: string,
+): ReadonlyMap<string, ListPreview> {
+  const { data: choices, status, fetchStatus } = useQuery(aislesQuery());
+  const loaded = useQueries({
+    queries: lists.map(({ id }, index) => ({
+      ...listQuery(id),
+      enabled: index < LOAD_AHEAD,
+      // Live updates and changes made here refetch them; polling every list would be too much
+      refetchInterval: false as const,
+    })),
+  });
+  return new Map(
+    loaded.flatMap(({ data: list }) =>
+      list
+        ? [
+            [
+              list.id,
+              listPreview(list, listAisles({ choices, status, fetchStatus }, list), viewerId),
+            ] as const,
+          ]
+        : [],
+    ),
   );
 }
 
