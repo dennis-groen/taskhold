@@ -9,6 +9,7 @@ import { itemPhoto } from "./scenes/item-photo.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
+import { weekShop } from "./scenes/week-shop.ts";
 import { weekStarter } from "./scenes/week-starter.ts";
 
 export type SceneContext = {
@@ -37,5 +38,6 @@ export const SCENES: Record<string, Scene> = {
   "plain-lists": plainLists,
   "shopping-trip": shoppingTrip,
   "time-away": timeAway,
+  "week-shop": weekShop,
   "week-starter": weekStarter,
 };

@@ -1,12 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { useState } from "react";
 
+import { BasketIcon } from "@/components/icons.ts";
+import { Group } from "@/components/layout/Group.tsx";
+import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { MealsPage } from "@/features/meals/components/MealsPage.tsx";
 import type { SendToList } from "@/features/meals/components/MealSheet.tsx";
+import { ShopWeekSheet } from "@/features/meals/components/ShopWeekSheet.tsx";
+import { rememberList, sendTarget } from "@/features/meals/last-list.ts";
 import { shownWeek } from "@/features/meals/meal-week.ts";
 import { mealsQuery } from "@/features/meals/meals.queries.ts";
+import { mealsAskingFor, type ShopMeal } from "@/features/meals/week-shop.ts";
+import { neededItems } from "@/features/shopping/send-lines.ts";
 import { useSendLines } from "@/features/shopping/shopping.hooks.ts";
-import { listsQuery } from "@/features/shopping/shopping.queries.ts";
+import { listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { today } from "@/lib/dates.ts";
 
 const householdRoute = getRouteApi("/_household");
@@ -32,7 +40,7 @@ export const Route = createFileRoute("/_household/meals/")({
   component: MealsRoute,
 });
 
-// Meals and shopping meet here: Send to list puts a meal's ingredients on a shopping list
+// Meals and shopping meet here: a lunch's ingredients, or a whole week's, go on a shopping list
 function MealsRoute() {
   const household = householdRoute.useLoaderData();
   const { user } = householdRoute.useRouteContext();
@@ -55,7 +63,77 @@ function MealsRoute() {
       planning={search.plan === true}
       members={household.members}
       sendToList={sendToList}
+      renderShopForWeek={(lunches, weekName) =>
+        sendToList.lists.length > 0 && (
+          <ShopForWeek lunches={lunches} weekName={weekName} sendToList={sendToList} />
+        )
+      }
       onSearch={(next) => void navigate({ search: next, replace: true })}
     />
+  );
+}
+
+/** The row under the week that opens its lunches' ingredients, held against a shopping list */
+function ShopForWeek({
+  lunches,
+  weekName,
+  sendToList: { lists, send },
+}: {
+  lunches: ShopMeal[];
+  weekName: string;
+  sendToList: SendToList;
+}) {
+  const [open, setOpen] = useState(false);
+  const [visit, setVisit] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const list = lists.find(({ id }) => id === picked) ?? sendTarget(lists) ?? lists[0];
+  const { data } = useQuery({ ...listQuery(list?.id ?? ""), enabled: open && list !== undefined });
+  if (!list) return null;
+
+  const needed = neededItems(
+    lunches.flatMap((lunch) => lunch.ingredients),
+    data?.items ?? [],
+  );
+  const title = `Shop for ${weekName}`;
+  return (
+    <>
+      <Group className="mt-3">
+        <SettingButton
+          icon={BasketIcon}
+          title={title}
+          sub={`Ingredients for ${lunches.length === 1 ? "1 lunch" : `${lunches.length} lunches`}`}
+          onClick={() => {
+            setPicked(null);
+            setVisit(visit + 1);
+            setOpen(true);
+          }}
+        />
+      </Group>
+      <ShopWeekSheet
+        open={open}
+        visit={visit}
+        title={title}
+        onClose={() => setOpen(false)}
+        lists={lists}
+        list={list}
+        onList={({ id }) => setPicked(id)}
+        items={needed.map((item) => ({
+          key: item.key,
+          name: item.onList?.name ?? item.name,
+          amount: item.needed,
+          meals: mealsAskingFor(item.lines, lunches),
+          there: item.onList?.checked === false,
+          mismatch: item.mismatch,
+        }))}
+        onSend={(keys) => {
+          rememberList(list.id);
+          send(
+            list,
+            needed.flatMap((item) => (keys.has(item.key) ? item.lines : [])),
+          );
+          setOpen(false);
+        }}
+      />
+    </>
   );
 }

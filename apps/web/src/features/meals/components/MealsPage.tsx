@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { CaretLeftIcon, CaretRightIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
@@ -8,6 +8,7 @@ import type { Cook } from "../meals.api.ts";
 import { useMeals } from "../meals.hooks.ts";
 import { canShowWeek, foldEarlier, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
 import { EarlierDays } from "./EarlierDays.tsx";
+import { lunchesToShopFor, type ShopMeal } from "../week-shop.ts";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
@@ -25,6 +26,7 @@ export function MealsPage({
   planning,
   members,
   sendToList,
+  renderShopForWeek,
   onSearch,
 }: {
   /** The Monday of the week shown */
@@ -35,6 +37,8 @@ export function MealsPage({
   planning: boolean;
   members: Cook[];
   sendToList: SendToList;
+  /** The row under the week that shops for its lunches still to come, given their ingredients */
+  renderShopForWeek: (lunches: ShopMeal[], weekName: string) => ReactNode;
   /**
    * Shows a week, and opens the planning sheet for a day in it. Without a day, the week's next day
    * with nothing planned is picked (`shownWeek`), so a day is only in the address while it's
@@ -51,6 +55,7 @@ export function MealsPage({
   const plannedCount = days.filter(plannedOn).length;
   const open = plannedMeals.find((planned) => planned.id === openId) ?? null;
 
+  const lunches = lunchesToShopFor(days, today, { meals, plannedMeals });
   const { earlier, days: shownDays } = foldEarlier(days, today);
 
   const dayRow = (date: string) => {
@@ -144,6 +149,8 @@ export function MealsPage({
         </ul>
       </div>
 
+      {lunches.length > 0 && renderShopForWeek(lunches, weekName(week, today))}
+
       <PlanSheet
         day={day}
         today={today}
@@ -207,6 +214,13 @@ function weekLabel(week: string, today: string): string {
   // "16–22 Nov", or "30 Nov – 6 Dec" across two months
   if (monday.month === sunday.month) return `${monday.day}–${dayMonth(sunday)}`;
   return `${dayMonth(monday)} – ${dayMonth(sunday)}`;
+}
+
+/** The same in a sentence: "Shop for this week", "Shop for 7–13 Dec" */
+function weekName(week: string, today: string): string {
+  return Math.abs(weeksFrom(today, week)) > 1
+    ? weekLabel(week, today)
+    : weekLabel(week, today).toLowerCase();
 }
 
 /** "7 Dec" */
