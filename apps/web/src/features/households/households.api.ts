@@ -57,10 +57,7 @@ export async function lookUpInvite(code: string): Promise<InviteLookup> {
 export function lookupProblem(error: unknown): InviteLookup {
   return {
     status: errorCode(error) === "INVITE_NOT_FOUND" ? "wrong" : "failed",
-    message: errorMessage(
-      error,
-      "Couldn't check this code. Check your connection and try again.",
-    ),
+    message: errorMessage(error, "Couldn't check this code. Check your connection and try again."),
   };
 }
 

@@ -12,7 +12,6 @@ import { LeaveHouseholdButton } from "./LeaveHouseholdButton.tsx";
 import { RemoveMemberButton } from "./RemoveMemberButton.tsx";
 import { StreetScene } from "./StreetScene.tsx";
 import type { OpenHousehold } from "../household-check.ts";
-import type { Household } from "../households.api.ts";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -34,6 +33,8 @@ export function HouseholdOverviewPage({
   settings?: ReactNode;
   endDemo?: ReactNode;
 }) {
+  // Precached, and drawn a few times at most: memoising would only make it heavier. As in People.
+  "use no memo";
   const household = householdRoute.useLoaderData();
   const { user } = householdRoute.useRouteContext();
 
@@ -50,12 +51,7 @@ export function HouseholdOverviewPage({
       />
 
       <GroupHeading>People</GroupHeading>
-      {household.whole ? (
-        <People household={household.whole} currentUserId={user.id} canInvite={!endDemo} />
-      ) : (
-        // Opened from the device: the people with their roles follow in a moment, unless offline
-        household.offline && <Offline household={household} />
-      )}
+      <People household={household} currentUserId={user.id} canInvite={!endDemo} />
 
       {houseInfo && <Group className="mt-3">{houseInfo}</Group>}
 
@@ -76,51 +72,53 @@ export function HouseholdOverviewPage({
   );
 }
 
+/**
+ * Opened from the device, the names are there at once; who owns it and what an owner can do follow
+ * with the whole household, or once there's a connection
+ */
 function People({
   household,
   currentUserId,
   canInvite,
 }: {
-  household: Household;
+  household: OpenHousehold;
   currentUserId: string;
   canInvite: boolean;
 }) {
-  const isOwner = household.members.some(
-    (member) => member.id === currentUserId && member.role === "owner",
-  );
+  "use no memo";
+  const owner = household.whole?.members.find((member) => member.role === "owner");
+  const isOwner = owner?.id === currentUserId;
   return (
-    <Group>
-      <HouseholdMembers
-        members={household.members}
-        currentUserId={currentUserId}
-        renderAction={(member) =>
-          isOwner && member.id !== currentUserId ? (
-            <RemoveMemberButton member={member} householdName={household.name} />
-          ) : null
-        }
-      />
-      {canInvite && (
-        <SettingLink
-          to="/invite"
-          icon={UserPlusIcon}
-          tone="accent"
-          title="Invite someone"
-          sub={
-            household.members.length === 1
-              ? "It's just you so far. Share a code to get started."
-              : "Share a code with people you live with"
+    <>
+      <Group>
+        <HouseholdMembers
+          members={household.whole?.members ?? household.members}
+          currentUserId={currentUserId}
+          renderAction={(member) =>
+            isOwner && member.id !== currentUserId ? (
+              <RemoveMemberButton member={member} householdName={household.name} />
+            ) : null
           }
         />
+        {canInvite && !household.offline && (
+          <SettingLink
+            to="/invite"
+            icon={UserPlusIcon}
+            tone="accent"
+            title="Invite someone"
+            sub={
+              household.members.length === 1
+                ? "It's just you so far. Share a code to get started."
+                : "Share a code with people you live with"
+            }
+          />
+        )}
+      </Group>
+      {household.offline && (
+        <OfflineNote className="mt-3">
+          You're offline. Inviting and removing people wait until you're connected.
+        </OfflineNote>
       )}
-    </Group>
-  );
-}
-
-/** Roles and the invite code live on the server; settings and the account still work */
-function Offline({ household }: { household: OpenHousehold }) {
-  return (
-    <OfflineNote className="mt-2">
-      You're offline, so {household.name}'s people and invite code show once you're connected.
-    </OfflineNote>
+    </>
   );
 }

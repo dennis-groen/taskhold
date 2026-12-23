@@ -51,12 +51,7 @@ export function CreateHouseholdPage({ account }: { account: ReactNode }) {
 
   return (
     <>
-      <SetupSlab
-        title="Name your household"
-        people={[user]}
-        back="/onboarding"
-        account={account}
-      >
+      <SetupSlab title="Name your household" people={[user]} back="/onboarding" account={account}>
         Everyone who joins sees this name.
       </SetupSlab>
 

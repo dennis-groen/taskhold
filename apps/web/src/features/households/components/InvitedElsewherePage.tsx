@@ -33,7 +33,9 @@ export function InvitedElsewherePage({
         "w-full",
       )}
     >
-      <span className="truncate">{signIn ? "Back to the demo" : `Stay in ${mine.name}`}</span>
+      <span className="truncate">
+        {signIn ? "Back to the demo" : canSwitch ? `Stay in ${mine.name}` : "Go to Shopping"}
+      </span>
     </Link>
   );
   if (signIn) {
