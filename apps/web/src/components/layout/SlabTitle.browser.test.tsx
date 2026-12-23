@@ -40,6 +40,22 @@ it("breaks a word only when the smallest size doesn't fit it", async () => {
   expect(lines).toBeGreaterThan(1);
 });
 
+it("takes the picture away while the folded bar lies over the slab", async () => {
+  await page.viewport(360, 640);
+  const screen = await render(
+    <div style={{ height: 900 }}>
+      <AreaHeader title="Meals" scene={<svg data-testid="scene" viewBox="0 0 360 84" />} />
+    </div>,
+  );
+  const picture = screen.getByTestId("scene").element().parentElement;
+  const opacity = () => picture && getComputedStyle(picture).opacity;
+  expect(opacity()).toBe("1");
+  window.scrollTo(0, 80);
+  await expect.poll(opacity).toBe("0");
+  window.scrollTo(0, 0);
+  await expect.poll(opacity).toBe("1");
+});
+
 it("keeps what's on the right beside the title on a narrow phone", async () => {
   const { heading } = await titleOf(
     "Chores",
