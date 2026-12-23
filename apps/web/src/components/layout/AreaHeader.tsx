@@ -36,7 +36,7 @@ export function AreaHeader({
         {/* On the narrowest phones the right side wraps under the title rather than break a word. As
             tall as a 44px control needs, so titles sit level on every area. */}
         <div className="flex min-h-[3.375rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:min-h-[4.25rem] lg:pt-5">
-          <h1 ref={titleRef} className="text-title min-w-0 break-words">
+          <h1 ref={titleRef} className="text-title min-w-0 break-words outline-none">
             {title}
           </h1>
           {right && <div className="flex shrink-0 items-center gap-2 pb-1">{right}</div>}
@@ -153,7 +153,7 @@ export function Meter({
           className="relative h-2 flex-1 overflow-hidden rounded-[2px] bg-current/28"
         >
           <div
-            className="absolute inset-y-0 left-0 bg-current transition-[width] duration-300 ease-(--ease-out)"
+            className="absolute inset-y-0 left-0 bg-current transition-[width] duration-300 ease-(--ease-out) motion-reduce:transition-none"
             style={{ width: `${(done / total) * 100}%` }}
           />
         </div>
@@ -266,7 +266,7 @@ export function CompactHeader({
       <Cheer count={cheer} />
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
         {back}
-        <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
+        <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] outline-none font-[820] tracking-[-0.02em] [font-stretch:125%]">
           {title}
         </h1>
         {right}

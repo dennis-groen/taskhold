@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 // The colour pairs text is set in, read from the stylesheet itself, against WCAG AA for small text
-const css = readFileSync(path.join(import.meta.dirname, "globals.css"), "utf8");
+const STYLES = path.join(import.meta.dirname, "../apps/web/src/styles/globals.css");
+const css = readFileSync(STYLES, "utf8");
 
 /** The hex tokens declared in the block that starts with `opening` */
 function tokens(opening: string): Map<string, string> {

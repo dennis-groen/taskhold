@@ -215,7 +215,7 @@ async function startDemo(page: Page): Promise<string | null> {
 async function hideDemoBanner(context: BrowserContext) {
   await context.addInitScript(() => {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync('main > aside[aria-label="Demo"] { display: none !important; }');
+    sheet.replaceSync('aside[aria-label="Demo"] { display: none !important; }');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   });
 }
