@@ -1,7 +1,6 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/layout/AppShell.tsx";
-import { SignOutButton } from "@/features/auth/components/SignOutButton.tsx";
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: ({ context }) => {
@@ -12,9 +11,8 @@ export const Route = createFileRoute("/onboarding")({
 });
 
 function OnboardingLayout() {
-  const { user } = Route.useRouteContext();
   return (
-    <AppShell user={user} actions={<SignOutButton />}>
+    <AppShell>
       <Outlet />
     </AppShell>
   );

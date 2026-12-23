@@ -1,31 +1,22 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
-import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { Wordmark } from "@/components/Wordmark.tsx";
+import { applyShellArea } from "@/lib/theme.ts";
 
-/** Page frame for signed-in screens: wordmark, who's signed in, and account actions on the right */
-export function AppShell({
-  user,
-  actions,
-  children,
-}: {
-  user: { name: string; email: string; image: string | null };
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
+/**
+ * Page frame for signed-in people outside a household (setting one up, an invite link), in
+ * Household's yolk. Each page opens with a SetupSlab.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  // Before the first paint, or the slab would flash in Shopping's green
+  useLayoutEffect(() => {
+    applyShellArea("home");
+    return () => applyShellArea(null);
+  }, []);
   return (
     <div className="min-h-dvh bg-canvas">
-      <header className="mx-auto flex h-16 max-w-md items-center justify-between gap-4 px-5 pt-[env(safe-area-inset-top)] sm:px-0">
-        <Wordmark />
-        <div className="flex min-w-0 items-center gap-3">
-          <UserAvatar name={user.name} image={user.image} size="sm" />
-          <span className="hidden truncate text-sm text-muted-foreground sm:inline">
-            {user.email}
-          </span>
-          {actions}
-        </div>
-      </header>
-      <main className="mx-auto max-w-md px-5 pt-[min(6vh,3rem)] pb-16 sm:px-0">{children}</main>
+      <main className="mx-auto max-w-md px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-0">
+        {children}
+      </main>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 // precached. Left for later:
 // - Sentry, which can't send anything offline anyway
 // - pages that need a connection to do anything: signing in, setting up or joining a household, an
-//   invite, the account, notification settings (/join/:code only redirects: it has no page)
+//   invite, the account, notification settings
 // - What's new: it's opened from the toast after a new version arrives, which needed a
 //   connection, and its button looks for a newer one; the notes themselves stay precached for the
 //   toast
@@ -26,6 +26,7 @@ const LATER_MODULES = [
   "sentry.ts",
   "sentry-replay.ts",
   "routes/index.tsx",
+  "routes/join.$code.tsx",
   "routes/onboarding.tsx",
   "routes/onboarding/index.tsx",
   "routes/onboarding/create.tsx",

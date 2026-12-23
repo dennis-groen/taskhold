@@ -1,77 +1,106 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { BackLink } from "@/components/BackLink.tsx";
-import { PageHeading } from "@/components/layout/PageHeading.tsx";
+import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/api.ts";
+import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
+import { MAX_HOUSEHOLD_NAME, suggestHouseholdNames } from "../household-names.ts";
 import { createHousehold } from "../households.api.ts";
+import { SetupSlab } from "./SetupSlab.tsx";
 
 const routeApi = getRouteApi("/onboarding/create");
 
-export function CreateHouseholdPage() {
+export function CreateHouseholdPage({ account }: { account: ReactNode }) {
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
+  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const errors = useFieldErrors<"name">();
 
-  const lastName = user.name.trim().split(/\s+/).at(-1);
+  // The page is this one field
+  useEffect(() => nameRef.current?.focus(), []);
+
+  function changeName(next: string) {
+    setName(next);
+    setFailure(null);
+    errors.clear();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
-      setError("Give your household a name.");
+      errors.show({ field: "name", message: "Give your household a name." }, nameRef.current);
       return;
     }
-
     setCreating(true);
-    setError(null);
+    setFailure(null);
     try {
       await createHousehold(name);
       await navigate({ to: "/invite", search: { created: true } });
     } catch (err) {
-      setError(errorMessage(err, "Couldn't create the household. Try again."));
+      setFailure(errorMessage(err, "Couldn't create the household. Try again."));
       setCreating(false);
     }
   }
 
   return (
     <>
-      <BackLink to="/onboarding" />
-      <PageHeading title="Name your household">Everyone who joins sees this name.</PageHeading>
+      <SetupSlab
+        title="Name your household"
+        people={[user]}
+        back="/onboarding"
+        account={account}
+      >
+        Everyone who joins sees this name.
+      </SetupSlab>
 
-      <form onSubmit={(event) => void submit(event)} noValidate className="mt-8">
-        <Field data-invalid={error ? true : undefined}>
-          <FieldLabel htmlFor="household-name">Household name</FieldLabel>
-          <Input
-            id="household-name"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setError(null);
-            }}
-            placeholder={lastName ? `${lastName} household` : "Our household"}
-            maxLength={60}
-            autoComplete="off"
-            aria-invalid={error ? true : undefined}
-            className="h-12 rounded-xl px-4 text-base md:text-base"
-          />
-          {error ? (
-            <FieldError>{error}</FieldError>
-          ) : (
-            <FieldDescription>A family name or your street works well.</FieldDescription>
-          )}
-        </Field>
+      <form onSubmit={(event) => void submit(event)} noValidate className="mt-6">
+        <label htmlFor="household-name" className="text-sm font-[750]">
+          Household name
+        </label>
+        <Input
+          ref={nameRef}
+          id="household-name"
+          name="name"
+          value={name}
+          onChange={(event) => changeName(event.target.value)}
+          maxLength={MAX_HOUSEHOLD_NAME}
+          autoComplete="off"
+          {...errors.describe("name")}
+          className="mt-2 h-12 rounded-xl px-4 text-base md:text-base"
+        />
+        <FieldError error={errors.messageFor("name")} className="mt-2" />
 
-        <Button type="submit" size="lg" disabled={creating} className="mt-6">
+        <ul aria-label="Suggestions" className="mt-3 flex flex-wrap gap-2">
+          {suggestHouseholdNames(user.name).map((suggestion) => (
+            <li key={suggestion} className="max-w-full">
+              <Button
+                variant="chip"
+                aria-pressed={name === suggestion}
+                onClick={() => changeName(suggestion)}
+                className="max-w-full"
+              >
+                <span className="truncate">{suggestion}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+
+        <Button type="submit" size="xl" disabled={creating} className="mt-6 w-full">
           {creating && <Spinner />}
           Create household
         </Button>
+        {failure && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {failure}
+          </p>
+        )}
       </form>
     </>
   );

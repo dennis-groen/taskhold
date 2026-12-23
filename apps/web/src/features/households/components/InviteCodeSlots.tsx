@@ -1,3 +1,5 @@
+import type { MouseEvent, Ref } from "react";
+
 import {
   InputOTP,
   InputOTPGroup,
@@ -18,6 +20,8 @@ export function InviteCodeSlots({
   readOnly,
   invalid,
   reveal,
+  inputRef,
+  describedBy,
 }: {
   id: string;
   value: string;
@@ -26,6 +30,9 @@ export function InviteCodeSlots({
   invalid?: boolean;
   /** Plays the slots in one by one, for a freshly created code */
   reveal?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+  /** The id of the line that says what's wrong with the code */
+  describedBy?: string;
 }) {
   const slot = (index: number) => (
     <InputOTPSlot
@@ -44,7 +51,11 @@ export function InviteCodeSlots({
 
   return (
     <InputOTP
+      ref={inputRef}
       id={id}
+      aria-describedby={describedBy}
+      aria-invalid={invalid || undefined}
+      onClick={readOnly ? undefined : pickTappedCell}
       value={value}
       onChange={(next) => onChange?.(next.toUpperCase())}
       maxLength={INVITE_CODE_LENGTH}
@@ -61,4 +72,20 @@ export function InviteCodeSlots({
       <InputOTPGroup className="flex-1 gap-1.5">{[4, 5, 6, 7].map(slot)}</InputOTPGroup>
     </InputOTP>
   );
+}
+
+/**
+ * Selects the letter that was tapped, so typing replaces it. The cells are drawn under one
+ * invisible input, which by itself always puts the cursor at the end.
+ */
+function pickTappedCell(event: MouseEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  const cells = input
+    .closest("[data-input-otp-container]")
+    ?.querySelectorAll("[data-slot='input-otp-slot']");
+  const tapped = [...(cells ?? [])].findIndex((cell) => {
+    const { left, right } = cell.getBoundingClientRect();
+    return event.clientX >= left && event.clientX <= right;
+  });
+  if (tapped >= 0 && tapped < input.value.length) input.setSelectionRange(tapped, tapped + 1);
 }
