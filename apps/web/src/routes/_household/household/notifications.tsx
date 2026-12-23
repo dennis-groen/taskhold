@@ -4,10 +4,8 @@ import { dailyReminder, remindsAbout, type DueThing } from "@taskhold/api/remind
 
 import { SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { useChoreList } from "@/features/chores/chores.hooks.ts";
-import {
-  ChoreReminders,
-  type ReminderPreview,
-} from "@/features/reminders/components/ChoreReminders.tsx";
+import { ChoreReminders } from "@/features/reminders/components/ChoreReminders.tsx";
+import type { ReminderPreview } from "@/features/reminders/components/ReminderSample.tsx";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { today } from "@/lib/dates.ts";
 
@@ -27,7 +25,7 @@ function NotificationsRoute() {
 }
 
 /**
- * Today's reminder, as the first-run sheet shows it: the same text the API will send, worked out
+ * Today's reminder, as the page shows it before reminders are on: the same text the API will send, worked out
  * by the same rule from what this device has. Null when nothing is due, or before it's loaded.
  */
 function useReminderPreview(): ReminderPreview | null {
