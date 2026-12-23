@@ -6,18 +6,8 @@
   },
   {
     "page": "/lists/:id",
-    "control": "Browse all",
-    "reason": "Pre-existing: the empty-list launchpad's button takes taps 42px tall."
-  },
-  {
-    "page": "/lists/:id",
     "control": "Clear filter",
     "reason": "Pre-existing: Buy again's clear button is 36px, inside the filter field."
-  },
-  {
-    "page": "/lists/:id",
-    "control": "Done",
-    "reason": "Pre-existing: the empty-list launchpad's button takes taps 42px tall."
   },
   {
     "page": "/personal",

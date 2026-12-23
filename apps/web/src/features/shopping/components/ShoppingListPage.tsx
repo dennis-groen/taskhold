@@ -496,7 +496,7 @@ function EmptyListRestock({
             variant="ghost"
             size="sm"
             onClick={onBrowseAll}
-            className="h-9 gap-1 rounded-full px-3 text-area-fg after:-inset-y-1"
+            className="h-9 gap-1 rounded-full px-3 text-area-fg after:-inset-y-1.5"
           >
             <span>Browse all</span>
             <CaretRightIcon aria-hidden weight="bold" className="size-3.5" />
@@ -507,7 +507,7 @@ function EmptyListRestock({
               variant="secondary"
               size="sm"
               onClick={onDismiss}
-              className="h-9 rounded-full px-3.5 font-[700] after:-inset-y-1"
+              className="h-9 rounded-full px-3.5 font-[700] after:-inset-y-1.5"
             >
               Done
             </Button>
