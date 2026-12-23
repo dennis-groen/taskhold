@@ -76,7 +76,7 @@ export const plainLists: Scene = async (page, { shot }) => {
 
   // A mixed list: a few groceries, a few things for the house
   await backToLists(page);
-  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("main").getByRole("button", { name: "New list" }).click();
   await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("Saturday errands");
   await page.getByRole("dialog").getByRole("button", { name: "Make list" }).click();
   await addItems(page, "Saturday errands", [
@@ -103,7 +103,7 @@ async function openList(page: Page, name: string) {
 async function backToLists(page: Page) {
   await page.getByRole("link", { name: "Lists" }).first().click();
   await page.waitForURL(/\/lists$/);
-  await page.getByRole("button", { name: "New list" }).waitFor();
+  await page.getByRole("main").getByRole("button", { name: "New list" }).waitFor();
 }
 
 async function addItems(page: Page, listName: string, lines: string[]) {

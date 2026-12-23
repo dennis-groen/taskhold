@@ -134,7 +134,7 @@ function ListRow({ list, index }: { list: ShoppingListSummary; index: number }) 
       <Link
         to="/lists/$listId"
         params={{ listId: list.id }}
-        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-5 outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
+        className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-5 outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-xl font-bold tracking-[-0.01em]">{list.name}</span>
@@ -213,7 +213,7 @@ function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
   const chipRow = useBuyAgainChips(target.id, user);
 
   return (
-    <section aria-labelledby="buy-again-heading" className="mt-8 xl:mt-4">
+    <section aria-labelledby="buy-again-heading" className="mt-5 xl:mt-4">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           <h2 id="buy-again-heading" className="text-sm font-[750]">
