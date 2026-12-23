@@ -538,7 +538,11 @@
 }
 @media (width < 64rem) {
   :root:has([data-bottom-nav]) {
-    --scroll-pad-bottom: calc(var(--toast-bottom) + 1rem);
+    --scroll-pad-bottom: calc(10rem + env(safe-area-inset-bottom));
+  }
+  /* The offline row on top */
+  :root:has([data-connection]) {
+    --scroll-pad-bottom: calc(12.875rem + env(safe-area-inset-bottom));
   }
 }
 @media (width >= 64rem) {
