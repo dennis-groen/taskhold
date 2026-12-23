@@ -68,3 +68,30 @@ it.each([
     expect(document.activeElement?.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
   }
 });
+
+it("puts a phone's toast on the add field, clear of the rows above the dock", async () => {
+  await page.viewport(360, 640);
+  await render(
+    <>
+      <div data-add-bar style={{ display: "none" }} />
+      <div
+        data-bottom-nav
+        data-testid="dock"
+        style={{ position: "fixed", inset: "auto 8px 12px", height: 122, padding: 6 }}
+      >
+        <div data-add-field style={{ height: 52 }}>
+          <button type="button">Add a chore</button>
+        </div>
+      </div>
+      <div
+        data-testid="toast"
+        style={{ position: "fixed", bottom: "var(--toast-bottom)", height: 56 }}
+      />
+    </>,
+  );
+  expect(boxOf("toast").top).toBeGreaterThanOrEqual(boxOf("dock").top);
+  // Reached with the keyboard, the field isn't covered
+  await userEvent.keyboard("{Tab}");
+  expect(document.activeElement?.textContent).toBe("Add a chore");
+  expect(boxOf("toast").bottom).toBeLessThanOrEqual(boxOf("dock").top);
+});
