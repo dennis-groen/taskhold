@@ -24,11 +24,11 @@ export function NoReminders({
         <SettingRow
           icon={BellSlashIcon}
           tone="muted"
-          title="Notifications"
+          title={why === "browser" ? "Notifications" : "Reminders aren't available here yet"}
           sub={
             why === "browser"
               ? "This browser can't show them. taskhold in Chrome can, and so can Safari once it's on your Home Screen."
-              : "Whoever runs this taskhold hasn't set them up, so no reminders are sent."
+              : "What's due today is below, and always on Chores and To-dos."
           }
         />
       </Group>
