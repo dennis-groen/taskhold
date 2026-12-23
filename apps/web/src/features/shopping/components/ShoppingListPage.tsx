@@ -19,7 +19,6 @@ import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
-import type { Category } from "../categories.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
 import { useCategoryFolds } from "../category-folds.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
@@ -29,8 +28,14 @@ import {
   usePendingToggleIds,
   useShoppingList,
 } from "../shopping.hooks.ts";
-import { byCategory, groupItems, namesOf } from "../shopping-items.ts";
-import { newSinceTrip, tripOf } from "../shopping-trip.ts";
+import {
+  launchpadFor,
+  listBoard,
+  listCanvas,
+  waitingByAisle,
+  type Launchpad,
+} from "../list-board.ts";
+import { namesOf } from "../shopping-items.ts";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
@@ -43,8 +48,6 @@ import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
-
-const NONE: ReadonlySet<string> = new Set();
 
 /** How many past buys an empty list's launchpad offers */
 const LAUNCHPAD_CHIPS = 10;
@@ -80,33 +83,21 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
   const historyCount = useBuyAgainHistoryCount();
   const launchpad = useLaunchpad(listId, list.items.length, finished);
-  const showLaunchpad = !finished && historyCount > 0 && launchpad.open;
 
   // The household's moved items, in this list's own aisle order, unless it's a plain list
   const aisles = useListAisles(list);
-  const aisleSections = byCategory(list.items, aisles);
-  const sections = (aisleSections ?? [{ category: null, items: list.items }]).map(
-    ({ category, items }) => {
-      const { open, checked } = groupItems(items, settling);
-      return {
-        category,
-        items: [...open, ...checked],
-        left: open.filter((i) => !i.checked).length,
-      };
-    },
+  const board = listBoard(list, { aisles, settling, viewerId: user.id });
+  const canvas = listCanvas(
+    { itemCount: list.items.length },
+    { finished, historyCount, launchpadOpen: launchpad.open },
   );
-  const folds = useCategoryFolds(listId, sections, quiet);
+  const folds = useCategoryFolds(listId, board.sections, quiet);
 
   if (gone) return <ListNotFound />;
 
   const editing = list.items.find((item) => item.id === editingId) ?? null;
   const viewing = photoShown(list.items, sheet);
-  const ticked = list.items.filter((item) => item.checked);
-  const left = list.items.length - ticked.length;
-  // While you're out shopping: what housemates added since you left is marked New, and each tick
-  // buzzes, so you can tick without looking twice
-  const { trip, mine: shopping } = tripOf(list, user.id);
-  const newIds = shopping && trip ? newSinceTrip(list.items, trip, user.id) : NONE;
+  const { ticked, left, shopping, newIds } = board;
 
   const rowProps = (item: ShoppingItem) => ({
     item,
@@ -114,6 +105,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
     isNew: newIds.has(item.id),
     viewerId: user.id,
     onToggle: (isChecked: boolean) => {
+      // While you're out shopping each tick buzzes, so you can tick without looking twice
       if (shopping && isChecked) tapFeedback();
       if (isChecked) cheerOn(item);
       touched(item.id);
@@ -160,11 +152,11 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
         listId={list.id}
         viewer={user}
         newCount={newIds.size}
-        allTicked={list.items.length > 0 && left === 0}
+        allTicked={board.allTicked}
         hasHousemates={hasHousemates}
       />
 
-      <Fold open={showLaunchpad} speed="slow">
+      <Fold open={canvas.launchpad} speed="slow">
         <div className="pt-3 lg:pt-4">
           <EmptyListRestock
             listName={list.name}
@@ -182,7 +174,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
           key={`${listId}-${aisles.sorted}`}
           className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
         >
-          {sections.map(({ category, items, left: sectionLeft }) => {
+          {board.sections.map(({ category, items, left: sectionLeft }) => {
             return (
               <CategorySection
                 key={category ?? "all"}
@@ -204,19 +196,22 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
             );
           })}
         </div>
-      ) : finished || historyCount === 0 ? (
-        <EmptyState className="mt-6" icon={finished ? ConfettiIcon : BasketIcon}>
-          {finished ? "Shopping done. Nice one." : "Nothing to get. Add the first item below."}
+      ) : canvas.empty ? (
+        <EmptyState className="mt-6" icon={canvas.empty === "finished" ? ConfettiIcon : BasketIcon}>
+          {canvas.empty === "finished"
+            ? "Shopping done. Nice one."
+            : "Nothing to get. Add the first item below."}
         </EmptyState>
       ) : null}
 
-      <SortAislesLink shown={aisleSections !== null} onOpen={() => setSheet("aisles")} />
+      <SortAislesLink shown={board.inAisles} onOpen={() => setSheet("aisles")} />
 
       {ticked.length > 0 && (
         <ClearTicked
           ticked={ticked}
           allTicked={left === 0}
           shopping={shopping}
+          finishesTrip={board.clearFinishesTrip}
           listName={list.name}
           onClear={() => {
             clearChecked();
@@ -289,32 +284,12 @@ function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void 
   );
 }
 
-/** How many items each aisle has still to get */
-function waitingByAisle(
-  items: ShoppingItem[],
-  aisleOf: (name: string) => Category,
-): Map<Category, number> {
-  const waiting = new Map<Category, number>();
-  for (const item of items) {
-    if (item.checked) continue;
-    const aisle = aisleOf(item.name);
-    waiting.set(aisle, (waiting.get(aisle) ?? 0) + 1);
-  }
-  return waiting;
-}
-
-/**
- * Whether the empty-list launchpad is open. It stays open while you tap several items in a row,
- * instead of vanishing after the first tap. It opens again if the list empties while it's shown
- * (not after "Clear ticked", which congratulates instead), and starts afresh on another list.
- */
+/** Holds the empty-list launchpad's open state across renders; list-board.ts decides it */
 function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
-  const [state, setState] = useState(() => ({ listId, open: itemCount === 0 }));
-  if (state.listId !== listId) {
-    setState({ listId, open: itemCount === 0 });
-  } else if (itemCount === 0 && !finished && !state.open) {
-    setState({ listId, open: true });
-  }
+  const now = { listId, itemCount, finished };
+  const [state, setState] = useState<Launchpad>(() => launchpadFor(null, now));
+  const next = launchpadFor(state, now);
+  if (next !== state) setState(next);
   return {
     open: itemCount === 0 || state.open,
     dismiss: () => setState({ listId, open: false }),
@@ -330,6 +305,7 @@ function ClearTicked({
   ticked,
   allTicked,
   shopping,
+  finishesTrip: finishes,
   listName,
   onClear,
 }: {
@@ -337,10 +313,11 @@ function ClearTicked({
   allTicked: boolean;
   /** The viewer is out shopping for this list */
   shopping: boolean;
+  /** Clearing now ends the viewer's trip with everything ticked: "Done shopping" */
+  finishesTrip: boolean;
   listName: string;
   onClear: () => void;
 }) {
-  const finishes = shopping && allTicked;
   return (
     <>
       {allTicked && (
