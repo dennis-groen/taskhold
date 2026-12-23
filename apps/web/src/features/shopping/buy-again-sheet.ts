@@ -12,18 +12,20 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { pastBuyHides, type HiddenRows, type HideEvent } from "./buy-again-hides.ts";
 import {
   buyAgainFor,
-  filterEnterTarget,
   runningLowToAdd,
   type BuyAgainCatalog,
   type BuyAgainCatalogItem,
   type FilterEnterTarget,
 } from "./buy-again.ts";
-import { findOnList, itemKey, parseEntry, waitingOn, type Entry } from "./item-entry.ts";
+import { enterChoices } from "./buy-again-enter.ts";
+import { announcementFor } from "./buy-again-said.ts";
+import { openingOrder, withoutWaiting, type OpeningOrder } from "./buy-again-opening.ts";
+import { itemKey, parseEntry, waitingOn, type Entry } from "./item-entry.ts";
 import { stepQuantity } from "./item-quantity.ts";
 import { listEntry, offerUndoAll, type Outcome } from "./list-entry.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
-import { cachedAisles, type Aisles } from "./aisles.ts";
+import { cachedAisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
@@ -96,6 +98,8 @@ export type SheetView = {
   includeOtherLists: boolean;
   editing: boolean;
   catalog: BuyAgainCatalog;
+  /** Beside a list: nothing to show, as every past buy is waiting on it */
+  allOnList: boolean;
   /** Waiting items by item key */
   openByKey: ReadonlyMap<string, ShoppingItem>;
   /** Items waiting on the list, as the list page counts them */
@@ -124,7 +128,7 @@ export type SheetView = {
 
 export type BuyAgainSheetOpening = {
   readonly listId: string;
-  /** When Running low is judged, for the whole opening */
+  /** When Running low is judged: for the whole opening, or while a panel is in use (`inUse`) */
   readonly now: Temporal.Instant;
   /** Calls `onChange` whenever `snapshot()` changes; returns the unsubscribe */
   subscribe: (onChange: () => void) => () => void;
@@ -159,6 +163,8 @@ export type BuyAgainSheetOpening = {
   undoHide: (key: string) => void;
   /** Forgets every hidden row now, e.g. when the page is hidden or goes away */
   commitHides: () => void;
+  /** The pointer or focus left the panel: its rows catch up with the list, unless still in use */
+  leave: () => void;
   /** The sheet closed: forgets hidden rows, and offers one Undo for what it put on the list */
   close: () => void;
 };
@@ -190,7 +196,9 @@ type Timeout = ReturnType<typeof setTimeout>;
 /**
  * Opens the Buy again sheet on `listId`, as `viewer`. `listName` is said until the list loads;
  * after that, the list's own name. Running low is judged at `now` for the whole opening, so rows
- * never reshuffle while someone is picking.
+ * never reshuffle while someone is picking. A panel beside the list never closes, so it says when it's
+ * `inUse`: only then do its rows hold still, and otherwise it's as if opened anew. It also leaves out
+ * what's waiting on the list, which shows right beside it, unless you filter or edit.
  */
 export function openBuyAgainSheet(
   queryClient: QueryClient,
@@ -198,11 +206,19 @@ export function openBuyAgainSheet(
     listId,
     listName,
     viewer,
-    now = Temporal.Now.instant(),
-  }: { listId: string; listName: string; viewer: PersonSummary; now?: Temporal.Instant },
+    now: openedAt = Temporal.Now.instant(),
+    inUse,
+  }: {
+    listId: string;
+    listName: string;
+    viewer: PersonSummary;
+    now?: Temporal.Instant;
+    inUse?: () => boolean;
+  },
 ): BuyAgainSheetOpening {
   const entry = listEntry(queryClient, listId, viewer);
   let state = INITIAL;
+  let now = openedAt;
   const listeners = new Set<() => void>();
   const effectListeners = new Set<(effect: SheetEffect) => void>();
   const hides = pastBuyHides(queryClient, onHidesChange);
@@ -211,7 +227,7 @@ export function openBuyAgainSheet(
    * Which rows are running low, frozen once the list and history have loaded, so tapping never
    * moves a row (or the rows paired with it) between "Running low" and the aisles
    */
-  let runningLowOrder: RunningLowOrder | null = null;
+  let opened: OpeningOrder | null = null;
   /** What this opening put on the list, for one Undo when it closes */
   let putOnList: Outcome[] = [];
   /** An undone "Add all" whose items are back, so the button is "Add all N" again for good */
@@ -246,24 +262,38 @@ export function openBuyAgainSheet(
     return trimmed ? parseEntry(trimmed) : null;
   }
 
+  function leave() {
+    if (inUse && !inUse()) set({});
+  }
+
+  function reorderUnlessInUse() {
+    if (!inUse || inUse()) return;
+    now = Temporal.Now.instant();
+    opened = null;
+  }
+
   // --- What's shown -----------------------------------------------------------------------------
 
   function view(resultsFor: string = state.query): SheetView {
+    reorderUnlessInUse();
     const current = list();
     const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
     const aisles = cachedAisles(queryClient, current);
     const buyAgain = buyAgainFor(history, current, listId, now, aisles);
-    if (runningLowOrder === null && buyAgain.loaded) {
-      runningLowOrder = runningLowOrderOf(buyAgain.browse());
+    if (opened === null && buyAgain.loaded) {
+      opened = openingOrder(buyAgain.browse(), current?.items ?? []);
     }
 
     const trimmedQuery = state.query.trim();
     const typed = typedEntry();
-    const catalog = buyAgain.browse({
+    const everything = buyAgain.browse({
       query: resultsFor.trim() ? parseEntry(resultsFor).name : "",
       includeOtherLists: state.includeOtherLists,
-      stickyRunningLowOrder: runningLowOrder?.keys,
+      stickyRunningLowOrder: opened?.runningLow,
+      waitingAtOpen: opened?.waiting,
     });
+    const shown = besideList(everything, resultsFor);
+    const { catalog } = shown;
     const { openByKey, openCount } = waitingOn(current?.items);
     const toAdd = runningLowToAdd(catalog).filter((item) => !(itemKey(item.name) in state.hidden));
     const bulkUndo = shownBulkUndo(toAdd);
@@ -278,7 +308,7 @@ export function openBuyAgainSheet(
       typedQuantity: typed?.quantity ?? null,
       includeOtherLists: state.includeOtherLists,
       editing: state.editing,
-      catalog,
+      ...shown,
       openByKey,
       openCount,
       toAdd,
@@ -294,12 +324,23 @@ export function openBuyAgainSheet(
     };
   }
 
+  /** The panel leaves out what's waiting on the list next to it, unless you filter or edit */
+  function besideList(
+    everything: BuyAgainCatalog,
+    resultsFor: string,
+  ): Pick<SheetView, "catalog" | "allOnList"> {
+    if (!inUse || !opened || resultsFor.trim() || state.editing)
+      return { catalog: everything, allOnList: false };
+    const catalog = withoutWaiting(everything, opened.waiting);
+    return { catalog, allOnList: catalog.total === 0 && everything.total > 0 };
+  }
+
   /**
    * When everything running low was already waiting as the sheet opened, the card has nothing to
    * act on: fold it to one line so the past buys you can still add lead the sheet
    */
   function runningLowCollapsed(toAdd: readonly BuyAgainCatalogItem[], trimmedQuery: string) {
-    if (!runningLowOrder?.allOnList || toAdd.length > 0) return false;
+    if (!opened?.allOnList || toAdd.length > 0) return false;
     return !state.runningLowExpanded && !state.editing && !trimmedQuery;
   }
 
@@ -468,7 +509,9 @@ export function openBuyAgainSheet(
 
   return {
     listId,
-    now,
+    get now() {
+      return now;
+    },
     subscribe: (onChange) => {
       listeners.add(onChange);
       return () => listeners.delete(onChange);
@@ -502,6 +545,7 @@ export function openBuyAgainSheet(
     },
     hide: hides.hide,
     undoHide: hides.undo,
+    leave,
     commitHides: hides.commitAll,
     close: () => {
       if (closed) return;
@@ -514,76 +558,4 @@ export function openBuyAgainSheet(
       putOnList = [];
     },
   };
-}
-
-type RunningLowOrder = { keys: string[]; allOnList: boolean };
-
-/** What's still to add leads; rows already on the list go last (and stay put after that) */
-function runningLowOrderOf({ runningLow }: BuyAgainCatalog): RunningLowOrder {
-  return {
-    keys: [
-      ...runningLow.filter((item) => !item.onList),
-      ...runningLow.filter((item) => item.onList),
-    ].map((item) => itemKey(item.name)),
-    allOnList: runningLow.length > 0 && runningLow.every((item) => item.onList),
-  };
-}
-
-/**
- * What Enter acts on for what's typed (null while editing), the row it would change, and the card
- * that adds exactly what was typed
- */
-function enterChoices(
-  catalog: BuyAgainCatalog,
-  current: ShoppingList | undefined,
-  typed: Entry | null,
-  openByKey: ReadonlyMap<string, ShoppingItem>,
-  aisles: Aisles,
-): Pick<SheetView, "enter" | "enterKey" | "addTyped"> {
-  if (!current || !typed?.name) return { enter: null, enterKey: null, addTyped: null };
-  const target = filterEnterTarget(
-    catalog.sections.flatMap((section) => section.items),
-    typed.name,
-  );
-  const typedOnList = findOnList(current.items, typed.name);
-  // Already waiting with the amount typed (or none typed), so Enter would only say so
-  const waitingAsTyped = (item: ShoppingItem | undefined) =>
-    item !== undefined && !item.checked && (!typed.quantity || typed.quantity === item.quantity);
-  const targetKey = target.kind === "item" ? itemKey(target.item.name) : null;
-  return {
-    enter: target,
-    // Only mark what Enter would change: a highlight would promise an action that doesn't happen
-    enterKey: targetKey !== null && !waitingAsTyped(openByKey.get(targetKey)) ? targetKey : null,
-    // Offer adding exactly what was typed whenever no past buy has that name
-    addTyped:
-      targetKey === itemKey(typed.name)
-        ? null
-        : {
-            name: typed.name,
-            quantity: typed.quantity,
-            existing: typedOnList,
-            enterTarget: target.kind === "add" && !waitingAsTyped(typedOnList),
-            aisle: aisles.sorted ? aisles.of(typed.name) : null,
-          },
-  };
-}
-
-/** What the sheet says out loud after putting something on the list, or taking it back */
-function announcementFor(outcome: Outcome, listName: string): string | null {
-  switch (outcome.kind) {
-    case "added":
-      return `Added ${outcome.quantity ? `${outcome.quantity} ` : ""}${outcome.name} to ${listName}`;
-    case "unticked":
-      return `${outcome.item.name} is back on ${listName}`;
-    case "amount-set":
-      return `${outcome.item.name} set to ${outcome.amount}`;
-    case "already-there":
-      return `${outcome.item.name} is already on ${listName}`;
-    case "taken-off":
-      return `Took ${outcome.name} off ${listName}`;
-    case "ticked-again":
-      return `${outcome.item.name} ticked off again`;
-    case "clash":
-      return null;
-  }
 }

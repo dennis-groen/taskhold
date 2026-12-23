@@ -13,6 +13,7 @@
     "vitest.browser.config.ts",
     "content-security-policy.ts",
     "app-chunks.ts",
+    "color-mix-fallbacks.ts",
     "icon-weights.ts",
     "offline-files.ts"
   ]

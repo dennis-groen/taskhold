@@ -1,10 +1,12 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { DotsThreeIcon } from "@/components/icons.ts";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -20,12 +22,18 @@ import { formatMenuLabel, groupMenuItems, type MoreMenuItem } from "./more-menu-
 export function MoreMenu({
   label,
   items,
+  face,
+  heading,
   onSlab = false,
   className,
 }: {
   /** Names the button for screen readers: "More for Groceries" */
   label: string;
   items: MoreMenuItem[];
+  /** In place of the ⋯, e.g. whose menu it is */
+  face?: ReactNode;
+  /** Above the actions, e.g. who is signed in */
+  heading?: ReactNode;
   /** Sits on an area's colour, so it takes the slab's text colour */
   onSlab?: boolean;
   className?: string;
@@ -44,13 +52,18 @@ export function MoreMenu({
           className,
         )}
       >
-        <DotsThreeIcon weight="bold" className="size-6" />
+        {face ?? <DotsThreeIcon weight="bold" className="size-6" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         sideOffset={6}
         className="w-auto min-w-56 rounded-[18px] bg-popover p-1.5 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.35)] ring-1 ring-border transition-[opacity,scale] duration-150 ease-(--ease-out) before:hidden data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none"
       >
+        {heading && (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="max-w-72 px-3 pt-2 pb-1.5">{heading}</DropdownMenuLabel>
+          </DropdownMenuGroup>
+        )}
         {sections.map((section, index) => (
           <Fragment key={section.group}>
             {index > 0 && <DropdownMenuSeparator className="mx-2 my-1" />}

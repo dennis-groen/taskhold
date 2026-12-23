@@ -57,6 +57,7 @@ function StickyCardHead({ children }: { children: ReactNode }) {
 export function BuyAgainCatalog({
   loadingList,
   catalog,
+  allOnList,
   listName,
   trimmedQuery,
   includeOtherLists,
@@ -87,6 +88,7 @@ export function BuyAgainCatalog({
 }: {
   loadingList: boolean;
   catalog: CatalogData;
+  allOnList: boolean;
   listName: string;
   trimmedQuery: string;
   includeOtherLists: boolean;
@@ -117,6 +119,13 @@ export function BuyAgainCatalog({
   onUndoHideRow: (key: string) => void;
 }) {
   if (loadingList) return <CatalogSkeleton />;
+  if (allOnList) {
+    return (
+      <p className="px-6 py-10 text-center text-sm text-pretty text-muted-foreground">
+        Everything you've bought before is on {listName} already.
+      </p>
+    );
+  }
   if (catalog.total === 0) {
     return (
       <CatalogEmpty

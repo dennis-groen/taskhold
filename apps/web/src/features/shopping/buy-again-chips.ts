@@ -27,6 +27,8 @@ export type ChipOptions = {
   typed?: string;
   /** Show no more than this many */
   limit?: number;
+  /** On a list nothing was ever bought from, offer the regulars of the household's other lists */
+  fromOtherLists?: boolean;
   /** When the list has it already: ask (the dock's clash card) or settle it straight away */
   onClash?: PutOptions["onClash"];
 };
@@ -35,6 +37,8 @@ export type BuyAgainChipRow = {
   chips: BuyAgainChip[];
   /** Names the row for screen readers */
   label: string;
+  /** They're regulars of other lists, since this one has none yet */
+  fromOtherLists: boolean;
   /** Chips say whether they're added, and a tap on an added one takes it back. Not while typing. */
   toggles: boolean;
   /**
@@ -53,7 +57,7 @@ export function buyAgainChips(
   queryClient: QueryClient,
   listId: string,
   viewer: PersonSummary,
-  { now, typed = "", limit, onClash = "settle" }: ChipOptions,
+  { now, typed = "", limit, fromOtherLists = false, onClash = "settle" }: ChipOptions,
 ): BuyAgainChipRow {
   const list = queryClient.getQueryData(listQuery(listId).queryKey);
   const history = queryClient.getQueryData(historyQuery().queryKey) ?? [];
@@ -62,7 +66,8 @@ export function buyAgainChips(
   const isTyping = Boolean(asked?.name);
   const typedQuantity = isTyping ? (asked?.quantity ?? null) : null;
 
-  const offered = buyAgainFor(history, list, listId, now)
+  const borrow = fromOtherLists && !history.some((bought) => bought.listIds?.includes(listId));
+  const offered = buyAgainFor(history, list, borrow ? undefined : listId, now)
     .offer(asked?.name ?? "", entry.addedIds())
     .slice(0, limit);
   const chips = offered.map(({ name, quantity }) => ({
@@ -76,6 +81,7 @@ export function buyAgainChips(
   return {
     chips,
     label: isTyping ? "Bought before" : "Buy again",
+    fromOtherLists: borrow,
     toggles: !isTyping,
 
     tap: (name) =>

@@ -33,7 +33,7 @@ export function DemoBanner({ endsAt }: { endsAt: string }) {
   return (
     <aside
       aria-label="Demo"
-      className="mt-3 flex items-center gap-3 rounded-2xl bg-area-tint px-4 py-2.5 lg:mt-0 lg:mb-4"
+      className="mt-3 flex items-center gap-3 rounded-2xl bg-area-tint px-4 py-2.5 sm:mt-0 sm:mb-4"
     >
       <p className="min-w-0 flex-1 text-sm leading-snug">
         <b className="font-[700]">Demo household</b>

@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { whatsNewOnStart, whatsNewToastText, type WhatsNewEntry } from "./whats-new.ts";
+import { byMonth, type WhatsNewEntry } from "./whats-new.ts";
+import {
+  markWhatsNewRead,
+  takeWhatsNew,
+  unreadWhatsNew,
+  whatsNewOnStart,
+  whatsNewToastText,
+} from "./whats-new-seen.ts";
 
 // Newest first, as the list is written
 const setDays: WhatsNewEntry = {
@@ -58,4 +65,40 @@ describe("the toast after a switch", () => {
   it("says nothing when there's nothing new", () => {
     expect(whatsNewToastText([], true)).toBeNull();
   });
+});
+
+describe("what's unread", () => {
+  beforeEach(() => {
+    const kept = new Map([["taskhold-whats-new-seen", "set-days"]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    });
+    return () => vi.unstubAllGlobals();
+  });
+
+  it("stays unread after its toast, until the page has been opened", () => {
+    expect(takeWhatsNew(entries)).toEqual([houseInfo]);
+    // The next start has no toast for it, and it's still unread
+    expect(takeWhatsNew(entries)).toEqual([]);
+    expect(unreadWhatsNew()).toEqual(["house-info"]);
+
+    markWhatsNewRead();
+    expect(unreadWhatsNew()).toEqual([]);
+  });
+
+  it("adds what comes later to what's unread already", () => {
+    takeWhatsNew(entries);
+    takeWhatsNew([{ ...houseInfo, id: "meals" }, ...entries]);
+    expect(unreadWhatsNew()).toEqual(["meals", "house-info"]);
+  });
+});
+
+it("groups entries by month, newest first", () => {
+  const december = { ...houseInfo, id: "meals", date: "2026-12-03" };
+  expect(byMonth([december, ...entries])).toEqual([
+    { month: "2026-12", entries: [december] },
+    { month: "2026-11", entries: [houseInfo, setDays] },
+  ]);
 });

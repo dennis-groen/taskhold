@@ -13,7 +13,7 @@ export function PageHeading({
 }) {
   return (
     <header>
-      <h1 className="text-title break-words">{title}</h1>
+      <h1 className="text-title break-words outline-none">{title}</h1>
       {children && (
         // A div, not a p: the line can hold faces (SharedWithLine) as well as text
         <div className="mt-2 text-[0.9375rem] leading-6 text-pretty text-muted-foreground">

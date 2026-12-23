@@ -1,21 +1,33 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { CaretRightIcon, PlusIcon } from "@/components/icons.ts";
+import { BasketIcon, CaretRightIcon, PlusIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, ProgressRing } from "@/components/layout/AreaHeader.tsx";
+import { Sheet, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { SharedWithLine } from "@/components/SharedWithLine.tsx";
 import { Button } from "@/components/ui/button";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { formFocusTarget } from "@/lib/form-focus.ts";
 import type { Housemate } from "@/lib/shared-with.ts";
 
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
+import type { ListPreview } from "../list-preview.ts";
+import { LOAD_AHEAD } from "../lists-ahead.ts";
 import type { ShoppingListSummary } from "../shopping.api.ts";
-import { useBuyAgainHistoryCount, useManageLists } from "../shopping.hooks.ts";
+import {
+  useAddTarget,
+  useBuyAgainHistoryCount,
+  useListPreview,
+  useManageLists,
+} from "../shopping.hooks.ts";
 import { listsQuery } from "../shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
+import { DockCardRoom } from "./DockCard.tsx";
 import { ListMenu } from "./ListMenu.tsx";
-import { ListPicker } from "./ListPicker.tsx";
+import { ListNameForm } from "./ListNameForm.tsx";
 import { PantryScene } from "./PantryScene.tsx";
 
 const householdRoute = getRouteApi("/_household");
@@ -30,21 +42,33 @@ const STARTERS = [
   { name: "Party", hint: "For the next birthday" },
 ];
 
-/** "4 ticked of 11 items", with the numbers in bold */
-function Progress({ itemCount, openCount }: { itemCount: number; openCount: number }) {
-  if (itemCount === 0) return <>No items yet</>;
-  if (openCount === 0) return <>All in the basket</>;
-  const ticked = itemCount - openCount;
-  const items = (
+/**
+ * What a list has on it, on one line cut off where the row ends: "Avocados, Bananas, Lemons…".
+ * How many there are is the ring's to say.
+ */
+function Contents({
+  itemCount,
+  openCount,
+  preview,
+}: {
+  itemCount: number;
+  openCount: number;
+  preview: ListPreview | undefined;
+}) {
+  if (itemCount === 0) return <>Nothing on it yet</>;
+  if (openCount === 0) return <>All in the cart</>;
+  // Not on this device yet
+  if (!preview || preview.next.length === 0) {
+    return (
+      <>
+        {itemCount} {itemCount === 1 ? "item" : "items"}
+      </>
+    );
+  }
+  return (
     <>
-      <b className="font-[750] text-foreground">{itemCount}</b> {itemCount === 1 ? "item" : "items"}
-    </>
-  );
-  return ticked === 0 ? (
-    <>None ticked of {items}</>
-  ) : (
-    <>
-      <b className="font-[750] text-foreground">{ticked}</b> ticked of {items}
+      {preview.next.join(", ")}
+      {preview.more > 0 && ` and ${preview.more} more`}
     </>
   );
 }
@@ -52,6 +76,8 @@ function Progress({ itemCount, openCount }: { itemCount: number; openCount: numb
 /** All of the household's shopping lists, and the regulars to put back on one */
 export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] }) {
   const { data: lists } = useSuspenseQuery(listsQuery());
+  const { target } = useAddTarget(lists);
+  const historyCount = useBuyAgainHistoryCount();
   const toGet = lists.reduce((sum, list) => sum + list.openCount, 0);
 
   return (
@@ -78,36 +104,48 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
       {lists.length === 0 ? (
         <Starters />
       ) : (
-        <>
-          <ul className="mt-4 card-group">
-            {lists.map((list, index) => (
-              <ListRow key={list.id} list={list} first={index === 0} />
-            ))}
-          </ul>
-          <BuyAgainSection lists={lists} />
-        </>
+        <TwoColumns
+          main={
+            <ul className="mt-4 card-group">
+              {lists.map((list, index) => (
+                <ListRow key={list.id} list={list} index={index} />
+              ))}
+              <NewListRow />
+            </ul>
+          }
+          side={target && historyCount > 0 && <BuyAgainForList target={target} />}
+        />
       )}
+      <DockCardRoom />
     </>
   );
 }
 
 /**
- * A list: its name and progress open it, the ring says what's left, and the ⋯ beside it
- * renames or deletes it.
+ * A list: its name and what's on it open it, the ring says how much is left, and the ⋯ beside it
+ * renames or deletes it. Someone out shopping for it is said in the area's colour.
  */
-function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean }) {
+function ListRow({ list, index }: { list: ShoppingListSummary; index: number }) {
+  const { user } = householdRoute.useRouteContext();
+  const preview = useListPreview(list.id, { follow: index < LOAD_AHEAD, viewerId: user.id });
   return (
     <li className="relative flex items-center gap-1 pr-2">
-      {!first && <span aria-hidden className="absolute inset-x-0 top-0 ml-5 h-px bg-border" />}
+      {index > 0 && <span aria-hidden className="absolute inset-x-0 top-0 ml-5 h-px bg-border" />}
       <Link
         to="/lists/$listId"
         params={{ listId: list.id }}
-        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-5 outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
+        className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-5 outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-xl font-bold tracking-[-0.01em]">{list.name}</span>
-          <span className="mt-1 block text-sm text-muted-foreground">
-            <Progress {...list} />
+          {preview?.trip && (
+            <span className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-area-fg">
+              <BasketIcon aria-hidden weight="bold" className="size-4 shrink-0" />
+              <span className="truncate">{preview.trip}</span>
+            </span>
+          )}
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+            <Contents itemCount={list.itemCount} openCount={list.openCount} preview={preview} />
           </span>
         </span>
         <ProgressRing done={list.itemCount - list.openCount} total={list.itemCount} />
@@ -117,39 +155,69 @@ function ListRow({ list, first }: { list: ShoppingListSummary; first: boolean })
   );
 }
 
-/**
- * "Buy again" on the overview: the household's regulars as chips, put back on the list chosen
- * above them with one tap.
- */
-function BuyAgainSection({ lists }: { lists: ShoppingListSummary[] }) {
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const target = lists.find((list) => list.id === pickedId) ?? lists[0];
-  const historyCount = useBuyAgainHistoryCount();
+/** The last row: names a new list in a sheet, and opens it */
+function NewListRow() {
+  const navigate = useNavigate();
+  const { create } = useManageLists();
+  const [naming, setNaming] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const open = (listId: string) => {
+    setNaming(false);
+    void navigate({ to: "/lists/$listId", params: { listId } });
+  };
 
-  if (!target || historyCount === 0) return null;
-  return <BuyAgainForList target={target} lists={lists} onPick={setPickedId} />;
+  return (
+    <li className="relative">
+      <span aria-hidden className="absolute inset-x-0 top-0 ml-5 h-px bg-border" />
+      <button
+        type="button"
+        onClick={() => setNaming(true)}
+        className="flex min-h-13 w-full items-center gap-2 px-5 text-left text-[0.9375rem] font-semibold text-area-fg outline-none transition-colors duration-150 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/70 lg:rounded-2xl"
+      >
+        <PlusIcon aria-hidden weight="bold" className="size-4" />
+        New list
+      </button>
+      <Sheet open={naming} onOpenChange={setNaming}>
+        <SheetContent
+          initialFocus={(openedBy) =>
+            formFocusTarget(formRef.current, { forTyping: true, openedBy })
+          }
+        >
+          <SheetEyebrow icon={BasketIcon}>Shopping</SheetEyebrow>
+          <SheetHeader className="pt-1">
+            <DrawerTitle>New list</DrawerTitle>
+            <DrawerDescription>Everyone in your household sees it.</DrawerDescription>
+          </SheetHeader>
+          {/* Mounted only while open, so it starts empty each time */}
+          {naming && (
+            <ListNameForm
+              formRef={formRef}
+              saveLabel="Make list"
+              onSave={(name) => open(create(name))}
+              onOpen={open}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+    </li>
+  );
 }
 
-/** Buy again chips for the list picked above them */
-function BuyAgainForList({
-  target,
-  lists,
-  onPick,
-}: {
-  target: ShoppingListSummary;
-  lists: ShoppingListSummary[];
-  onPick: (listId: string) => void;
-}) {
+/**
+ * "Buy again" on the overview: the household's regulars as chips, put back with one tap on the list
+ * the dock's field adds to.
+ */
+function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
   const { user } = householdRoute.useRouteContext();
   const [restockOpen, setRestockOpen] = useState(false);
   const chipRow = useBuyAgainChips(target.id, user);
 
   return (
-    <section aria-labelledby="buy-again-heading" className="mt-8">
+    <section aria-labelledby="buy-again-heading" className="mt-5 xl:mt-4">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           <h2 id="buy-again-heading" className="text-sm font-[750]">
-            Buy again
+            Buy again<span className="sr-only"> for {target.name}</span>
           </h2>
           <Button
             type="button"
@@ -162,7 +230,6 @@ function BuyAgainForList({
             <CaretRightIcon aria-hidden weight="bold" className="size-3" />
           </Button>
         </div>
-        <ListPicker lists={lists} value={target.id} onChange={onPick} />
       </div>
       {chipRow.chips.length > 0 ? (
         <BuyAgainChips
@@ -172,7 +239,7 @@ function BuyAgainForList({
             chipRow.tap(name);
           }}
           toggles={chipRow.toggles}
-          className="-mx-4 -my-1 px-4 sm:-mx-6 sm:px-6 lg:-mx-1 lg:px-1"
+          className="-mx-4 -my-1 px-4 sm:-mx-6 sm:px-6 lg:-mx-1 lg:px-1 xl:flex-wrap"
         />
       ) : (
         <p className="text-sm text-muted-foreground">

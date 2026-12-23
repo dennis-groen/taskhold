@@ -1,6 +1,5 @@
 import { useId } from "react";
 
-import { CalendarBlankIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
@@ -10,7 +9,7 @@ import type { Todo } from "../todos.api.ts";
 
 /**
  * One to-do: the square box on the right ticks it off (square, as it's yours alone); tapping the
- * rest opens it. The first line of its notes shows under the name.
+ * rest opens it. When it's due and the first line of its notes show under the name.
  */
 export function TodoRow({
   todo,
@@ -38,28 +37,29 @@ export function TodoRow({
     <li
       data-settling={settling ? (todo.done ? "checked" : "open") : undefined}
       className={cn(
-        "relative flex gap-1 pr-[11px] pl-5 ticks-left:flex-row-reverse ticks-left:pr-5 ticks-left:pl-[11px] before:absolute before:top-0 before:right-0 before:left-5 before:h-px before:bg-border first:before:hidden",
-        oneLine ? "min-h-14 items-center" : "items-start",
+        "relative flex items-center gap-1 pr-[11px] pl-5 ticks-left:flex-row-reverse ticks-left:pr-5 ticks-left:pl-[11px] before:absolute before:top-0 before:right-0 before:left-5 before:h-px before:bg-border first:before:hidden",
+        oneLine ? "min-h-14" : "min-h-16",
       )}
     >
       <button
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className={cn(
-          "min-w-0 flex-1 self-stretch rounded-lg text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60",
-          oneLine ? "py-2" : "py-3",
-        )}
+        // Padding at both ends keeps the focus ring off the words
+        className="-ml-2 -mr-1 pl-2 pr-2 ticks-left:-ml-1 ticks-left:-mr-2 ticks-left:pl-1 ticks-left:pr-2 min-w-0 flex-1 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
-        <span id={nameId} className="block truncate text-[1.0625rem] font-[550]">
+        <span
+          id={nameId}
+          className="line-clamp-3 text-[1.0625rem] leading-snug font-[550] wrap-break-word"
+        >
           <span className="tick-label" data-done={todo.done || undefined}>
             {todo.name}
           </span>
           {unsynced && <span className="sr-only">, not synced yet</span>}
         </span>
-        <TodoDetail id={detailId} note={note} due={due} overdue={overdue} />
+        {!oneLine && <TodoDetail id={detailId} note={note} due={due} overdue={overdue} />}
       </button>
-      <span className={cn("relative grid size-11 shrink-0 place-items-center", !oneLine && "mt-1")}>
+      <span className="relative grid size-11 shrink-0 place-items-center">
         <Checkbox
           aria-labelledby={nameId}
           aria-describedby={oneLine ? undefined : detailId}
@@ -88,7 +88,7 @@ function todoDetail(
   };
 }
 
-/** The lines under the name: the note, then the due date (red when it's late) */
+/** The line under the name, as a chore's reads: when it's due (red when it's late), then the note */
 function TodoDetail({
   id,
   note,
@@ -101,19 +101,17 @@ function TodoDetail({
   overdue: boolean;
 }) {
   return (
-    <span id={id}>
-      {note && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{note}</span>}
+    <span
+      id={id}
+      className="mt-[3px] flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground"
+    >
       {due !== null && (
-        <span
-          className={cn(
-            "mt-[3px] inline-flex items-center gap-[5px] text-[0.8125rem] font-[650] tabular-nums",
-            overdue ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          <CalendarBlankIcon aria-hidden weight="bold" className="size-3.5" />
-          {due}
-        </span>
+        <span className={cn("tabular-nums", overdue && "font-[650] text-destructive")}>{due}</span>
       )}
+      {due !== null && note && (
+        <span aria-hidden className="size-[3px] shrink-0 rounded-full bg-current opacity-60" />
+      )}
+      {note && <span className="min-w-0 truncate">{note}</span>}
     </span>
   );
 }

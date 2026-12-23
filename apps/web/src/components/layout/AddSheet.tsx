@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { BroomIcon, LockIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
@@ -31,7 +31,7 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
               className={cn(
                 "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[12px] text-[0.9375rem] font-[700] outline-none transition-[background-color,color,box-shadow] duration-200 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
                 kind === option
-                  ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-input"
+                  ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/15"
                   : "text-muted-foreground",
               )}
             >
@@ -54,30 +54,16 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
   );
 }
 
-/** The title typed big, as it will read on the list */
-export function BigTitleInput({ className, ...props }: ComponentProps<"input">) {
-  return (
-    <input
-      autoComplete="off"
-      enterKeyHint="done"
-      className={cn(
-        "w-full bg-transparent text-[2rem] leading-tight font-[850] tracking-[-0.02em] outline-none [font-stretch:118%] placeholder:text-muted-foreground/50",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 /**
  * One of the tiles under the title (Who, Due, Repeat): its name small, its value big. Tapping it
- * opens its choices under the row.
+ * opens its choices under the row. `wide` takes a row of its own, with the value beside the name.
  */
 export function Tile({
   icon,
   label,
   value,
   open,
+  wide = false,
   onClick,
   controls,
 }: {
@@ -85,6 +71,7 @@ export function Tile({
   label: string;
   value: ReactNode;
   open: boolean;
+  wide?: boolean;
   onClick: () => void;
   /** The id of the choices it opens */
   controls: string;
@@ -96,15 +83,23 @@ export function Tile({
       aria-controls={controls}
       onClick={onClick}
       className={cn(
-        "min-w-0 flex-auto rounded-[16px] px-3.5 py-2.5 text-left outline-none transition-[background-color,box-shadow,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.97] motion-reduce:active:scale-100",
+        "min-w-0 flex-1 rounded-[16px] px-3.5 py-2.5 text-left outline-none transition-[background-color,box-shadow,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.97] motion-reduce:active:scale-100",
+        wide && "col-span-full flex min-h-12 items-center justify-between gap-4",
         open ? "bg-area-tint shadow-[inset_0_0_0_2px_var(--color-area-fg)]" : "bg-muted",
       )}
     >
-      <span className="flex items-center gap-1.5 text-[0.8125rem] font-[600] text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-[600] text-muted-foreground">
         {icon}
         {label}
       </span>
-      <span className="mt-0.5 block truncate text-[1.0625rem] font-[750]">{value}</span>
+      <span
+        className={cn(
+          "text-[1.0625rem] font-[750]",
+          wide ? "text-right text-balance" : "mt-0.5 block truncate",
+        )}
+      >
+        {value}
+      </span>
     </button>
   );
 }
@@ -133,9 +128,10 @@ export function Choices<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 text-[0.9375rem] font-[650] whitespace-nowrap outline-none transition-[background-color,color] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
+            // Its hit area takes in the row's padding, to 48px
+            "relative flex min-h-10 flex-1 items-center justify-center gap-1.5 after:absolute after:-inset-y-1 after:inset-x-0 rounded-[10px] px-2 text-[0.9375rem] font-[650] whitespace-nowrap outline-none transition-[background-color,color] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
             value === option.value
-              ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-input"
+              ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/15"
               : "text-muted-foreground",
           )}
         >

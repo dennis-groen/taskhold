@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import type { ComponentProps } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { TrashIcon } from "@/components/icons.ts";
@@ -15,19 +16,17 @@ export type HouseholdSummary = {
   members: { id: string; name: string; role: "owner" | "member" }[];
 };
 
-export function DeleteAccountButton({
-  household,
-  currentUserId,
-}: {
+type AccountToDelete = {
   /** Null when the person isn't in a household */
   household: HouseholdSummary | null;
   currentUserId: string;
-}) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+};
 
+/** The settings row that opens the dialog */
+export function DeleteAccountButton(account: AccountToDelete) {
   return (
-    <ConfirmDialog
+    <DeleteAccountDialog
+      {...account}
       trigger={
         <SettingButton
           icon={TrashIcon}
@@ -36,6 +35,23 @@ export function DeleteAccountButton({
           sub="Removes your account and private to-dos for good"
         />
       }
+    />
+  );
+}
+
+/** Asks first, spelling out what goes. Opened by its `trigger`, or with `open` from a menu. */
+export function DeleteAccountDialog({
+  household,
+  currentUserId,
+  ...opening
+}: AccountToDelete &
+  Pick<ComponentProps<typeof ConfirmDialog>, "trigger" | "open" | "onOpenChange">) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  return (
+    <ConfirmDialog
+      {...opening}
       title="Delete your account?"
       description={`${consequences(household, currentUserId)} This can't be undone.`}
       confirmLabel="Delete account"

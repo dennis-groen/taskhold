@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 
 import { BackLink } from "@/components/BackLink.tsx";
 import {
@@ -13,16 +14,19 @@ import {
 import { CompactHeader } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { Fold } from "@/components/layout/Fold.tsx";
-import { Button } from "@/components/ui/button";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { tapFeedback } from "@/lib/haptics.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
-import { useSettlingItems } from "@/lib/use-settling-items.ts";
+import { useKeptFocus } from "@/lib/use-kept-focus.ts";
+
+import { cn } from "cn";
 
 import type { BuyAgainChipRow } from "../buy-again-chips.ts";
 import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
-import { useCategoryFolds } from "../category-folds.hooks.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import {
+  useBuyAgainBeside,
   useBuyAgainHistoryCount,
   useListAisles,
   usePendingToggleIds,
@@ -30,21 +34,29 @@ import {
 } from "../shopping.hooks.ts";
 import {
   launchpadFor,
-  listBoard,
   listCanvas,
   waitingByAisle,
   type Launchpad,
+  type ListSection,
 } from "../list-board.ts";
+import { cartPreview } from "../list-cart.ts";
+import { nextToShop } from "../list-preview.ts";
+import { useShoppingCard } from "../shopping-card.hooks.ts";
+import { listsQuery } from "../shopping.queries.ts";
+import { showsAddedBy } from "../shopping-trip.ts";
 import { namesOf } from "../shopping-items.ts";
+import { AisleGroup } from "./AisleGroup.tsx";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
+import { BuyAgainPanel } from "./BuyAgainPanel.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
-import { CategorySection } from "./CategorySection.tsx";
+import { DockCardRoom } from "./DockCard.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
+import { InCart } from "./InCart.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListNotFound } from "./ListNotFound.tsx";
 import { PhotoViewer } from "./PhotoViewer.tsx";
-import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
+import { HousemateOut, ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
@@ -53,20 +65,30 @@ const routeApi = getRouteApi("/_household/lists/$listId");
 const LAUNCHPAD_CHIPS = 10;
 
 /**
- * One list, made for the aisle: a compact bar keeps rows on screen, each supermarket section
- * sits in its own card, and the tick is on the right under the thumb. A ticked item sinks to the
- * bottom of its card, and once every item in a section is ticked and settled the card folds to
- * its header so remaining aisles rise up. Adding happens in the dock's field below.
+ * One list, made for the aisle: a compact bar keeps rows on screen, what's to get sits on one card
+ * under slim aisle labels that stay in view, and the tick is on the right under the thumb. A ticked
+ * item folds away into In cart below, where the list is cleared. Adding happens in the dock's
+ * field below.
  */
 export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) {
   const { listId } = routeApi.useParams();
+  // Afresh for each list, so what's held and said on one never carries over to the next
+  return <OpenList key={listId} listId={listId} hasHousemates={hasHousemates} />;
+}
+
+function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: boolean }) {
   const { user } = routeApi.useRouteContext();
   const navigate = useNavigate();
   const { list, gone, toggle, edit, remove, clearChecked, sortAisles, switchAisles, ...photo } =
     useShoppingList(listId, user);
-  // Ticks stay where they are for a moment, so a wrong one can be taken back in place. No list
-  // ref: rows don't fold away, they move down their own section and completed cards fold once quiet.
-  const { settling, quiet, touched } = useSettlingItems();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useKeptFocus(
+    pageRef,
+    (root) =>
+      root.querySelector<HTMLElement>("[data-in-cart-trigger]") ??
+      root.querySelector<HTMLElement>("[role='checkbox']"),
+    list.items.length > 0,
+  );
   // The slab cheers when this person ticks the list's last item
   const { cheer, ticked: cheerOn } = useCheer(list.items, isOpen);
   // Ticks saved here and not yet synced, so their mark can say so
@@ -80,18 +102,27 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const [sheet, setSheet] = useState<"restock" | "aisles" | { photoOf: string } | null>(null);
   const sheetOpener = (name: "restock" | "aisles") => (open: boolean) =>
     setSheet(open ? name : null);
-  const chipRow = useBuyAgainChips(listId, user, { limit: LAUNCHPAD_CHIPS });
+  const chipRow = useBuyAgainChips(listId, user, {
+    limit: LAUNCHPAD_CHIPS,
+    fromOtherLists: true,
+  });
   const historyCount = useBuyAgainHistoryCount();
+  const beside = useBuyAgainBeside();
   const launchpad = useLaunchpad(listId, list.items.length, finished);
 
   // The household's moved items, in this list's own aisle order, unless it's a plain list
   const aisles = useListAisles(list);
-  const board = listBoard(list, { aisles, settling, viewerId: user.id });
+  const { board, settling, tapped, listRef, announcement } = useShoppingCard(list, aisles, user.id);
   const canvas = listCanvas(
     { itemCount: list.items.length },
-    { finished, historyCount, launchpadOpen: launchpad.open },
+    {
+      finished,
+      // The panel beside the list offers what the launchpad would
+      historyCount: beside ? 0 : historyCount,
+      launchpadOpen: launchpad.open,
+      borrowedUnused: chipRow.fromOtherLists && !chipRow.chips.some((chip) => chip.added),
+    },
   );
-  const folds = useCategoryFolds(listId, board.sections, quiet);
 
   if (gone) return <ListNotFound />;
 
@@ -99,21 +130,26 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   const viewing = photoShown(list.items, sheet);
   const { ticked, left, shopping, newIds } = board;
 
-  const rowProps = (item: ShoppingItem) => ({
-    item,
-    unsynced: unsynced.has(item.id),
-    isNew: newIds.has(item.id),
-    viewerId: user.id,
-    onToggle: (isChecked: boolean) => {
-      // While you're out shopping each tick buzzes, so you can tick without looking twice
-      if (shopping && isChecked) tapFeedback();
-      if (isChecked) cheerOn(item);
-      touched(item.id);
-      toggle(item.id, isChecked);
-    },
-    onEdit: () => setEditingId(item.id),
-    onShowPhoto: () => setSheet({ photoOf: item.id }),
-  });
+  const row = (item: ShoppingItem) => (
+    <ShoppingItemRow
+      key={item.id}
+      item={item}
+      settling={settling.has(item.id)}
+      unsynced={unsynced.has(item.id)}
+      isNew={newIds.has(item.id)}
+      viewerId={user.id}
+      showAddedBy={showsAddedBy({ onMyTrip: shopping, isNew: newIds.has(item.id) })}
+      onToggle={(isChecked) => {
+        // While you're out shopping each tick buzzes, so you can tick without looking twice
+        if (shopping && isChecked) tapFeedback();
+        if (isChecked) cheerOn(item);
+        tapped(item, isChecked);
+        toggle(item.id, isChecked);
+      }}
+      onEdit={() => setEditingId(item.id)}
+      onShowPhoto={() => setSheet({ photoOf: item.id })}
+    />
+  );
 
   return (
     <>
@@ -140,85 +176,105 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
             <span>
               <b className="text-count mr-[3px] text-base">{left}</b> to get
             </span>
-            <span>
-              <b className="text-count mr-[3px] text-base">{ticked.length}</b> ticked
-            </span>
+            {/* With a housemate out, the meter alone says how many are ticked */}
+            {board.housemateTrip ? (
+              <HousemateOut trip={board.housemateTrip} />
+            ) : (
+              <span>
+                <b className="text-count mr-[3px] text-base">{ticked.length}</b> ticked
+              </span>
+            )}
           </>
         }
         meter={{ done: ticked.length, total: list.items.length }}
       />
 
-      <ShoppingTripBar
-        listId={list.id}
-        viewer={user}
-        newCount={newIds.size}
-        allTicked={board.allTicked}
-        hasHousemates={hasHousemates}
-      />
+      {/* Always there, so screen readers hear each change (see useShoppingCard) */}
+      <output className="sr-only">{announcement}</output>
 
-      <Fold open={canvas.launchpad} speed="slow">
-        <div className="pt-3 lg:pt-4">
-          <EmptyListRestock
-            listName={list.name}
-            hasItems={list.items.length > 0}
-            chipRow={chipRow}
-            onBrowseAll={() => setSheet("restock")}
-            onDismiss={launchpad.dismiss}
-          />
-        </div>
-      </Fold>
+      <TwoColumns
+        side={beside && <BuyAgainPanel listId={listId} listName={list.name} viewer={user} />}
+        main={
+          <>
+            <ShoppingTripBar
+              listId={list.id}
+              viewer={user}
+              newCount={newIds.size}
+              allTicked={board.allTicked}
+              hasHousemates={hasHousemates}
+              hasItems={list.items.length > 0}
+            />
 
-      {list.items.length > 0 ? (
-        <div
-          // Fades in again when the list switches between aisles and A to Z
-          key={`${listId}-${aisles.sorted}`}
-          className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
-        >
-          {board.sections.map(({ category, items, left: sectionLeft }) => {
-            return (
-              <CategorySection
-                key={category ?? "all"}
-                category={category}
-                left={sectionLeft}
-                total={items.length}
-                folded={folds.isFolded(category)}
-                canFold={folds.canFold(category)}
-                onToggleFold={() => category && folds.toggle(category)}
+            {/* Room at the sides and below for the card's lift, which the Fold would clip */}
+            <Fold
+              open={canvas.launchpad}
+              speed="slow"
+              className={cn("-mx-2", canvas.launchpad && "-mb-3")}
+            >
+              <div className="px-2 pt-3 pb-3 lg:pt-4">
+                <EmptyListRestock
+                  listName={list.name}
+                  hasItems={list.items.length > 0}
+                  chipRow={chipRow}
+                  onBrowseAll={() => setSheet("restock")}
+                  onDismiss={launchpad.dismiss}
+                />
+              </div>
+            </Fold>
+
+            {list.items.length > 0 ? (
+              <AislesAndCart
+                // Fades in again when the list switches between aisles and A to Z
+                key={String(aisles.sorted)}
+                pageRef={pageRef}
+                listRef={listRef}
+                sections={board.sections}
+                row={row}
               >
-                {items.map((item) => (
-                  <ShoppingItemRow
-                    key={item.id}
-                    settling={settling.has(item.id)}
-                    {...rowProps(item)}
-                  />
-                ))}
-              </CategorySection>
-            );
-          })}
-        </div>
-      ) : canvas.empty ? (
-        <EmptyState className="mt-6" icon={canvas.empty === "finished" ? ConfettiIcon : BasketIcon}>
-          {canvas.empty === "finished"
-            ? "Shopping done. Nice one."
-            : "Nothing to get. Add the first item below."}
-        </EmptyState>
-      ) : null}
+                {board.cart.length > 0 && (
+                  <InCart
+                    count={ticked.length}
+                    last={cartPreview(board.cart, user.id, shopping)}
+                    allTicked={board.allTicked}
+                    action={
+                      <ClearTicked
+                        ticked={ticked}
+                        allTicked={board.allTicked}
+                        shopping={shopping}
+                        finishesTrip={board.clearFinishesTrip}
+                        listName={list.name}
+                        onClear={() => {
+                          clearChecked();
+                          setFinished(left === 0);
+                        }}
+                      />
+                    }
+                  >
+                    {board.cart.map(row)}
+                  </InCart>
+                )}
+              </AislesAndCart>
+            ) : canvas.empty ? (
+              <EmptyState
+                className="mt-6"
+                icon={canvas.empty === "finished" ? ConfettiIcon : BasketIcon}
+              >
+                {canvas.empty === "finished" ? (
+                  <>
+                    Shopping done. Nice one.
+                    <NextList doneId={listId} />
+                  </>
+                ) : (
+                  "Nothing to get. Add the first item below."
+                )}
+              </EmptyState>
+            ) : null}
 
-      <SortAislesLink shown={board.inAisles} onOpen={() => setSheet("aisles")} />
-
-      {ticked.length > 0 && (
-        <ClearTicked
-          ticked={ticked}
-          allTicked={left === 0}
-          shopping={shopping}
-          finishesTrip={board.clearFinishesTrip}
-          listName={list.name}
-          onClear={() => {
-            clearChecked();
-            setFinished(left === 0);
-          }}
-        />
-      )}
+            <SortAislesLink shown={board.inAisles} onOpen={() => setSheet("aisles")} />
+            <DockCardRoom />
+          </>
+        }
+      />
 
       <AisleOrderSheet
         open={sheet === "aisles"}
@@ -250,7 +306,7 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
       <PhotoViewer item={viewing} onClose={() => setSheet(null)} />
 
       <BuyAgainSheet
-        open={sheet === "restock"}
+        open={sheet === "restock" && !beside}
         onOpenChange={sheetOpener("restock")}
         listId={listId}
         listName={list.name}
@@ -260,13 +316,69 @@ export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) 
   );
 }
 
+/** What's to get on one card, aisle by aisle, and In cart (the children) below it */
+function AislesAndCart({
+  pageRef,
+  listRef,
+  sections,
+  row,
+  children,
+}: {
+  pageRef: RefObject<HTMLDivElement | null>;
+  listRef: RefObject<HTMLDivElement | null>;
+  sections: ListSection[];
+  row: (item: ShoppingItem) => ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      ref={pageRef}
+      className="mt-3 space-y-3 transition-[opacity,translate] duration-200 ease-(--ease-out) lg:mt-4 lg:space-y-4 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+    >
+      {sections.length > 0 && (
+        <div
+          ref={listRef}
+          data-focus-zone
+          // Clipped without becoming a scroller, which would stop the labels sticking
+          className="overflow-clip rounded-[20px] bg-card shadow-card [&>div:first-child>h2]:border-t-0"
+        >
+          {sections.map(({ category, items, left }) => (
+            <AisleGroup key={category ?? "all"} category={category} left={left}>
+              {items.map(row)}
+            </AisleGroup>
+          ))}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** After Done shopping, the way on to the next list with something to get */
+function NextList({ doneId }: { doneId: string }) {
+  const { data: lists = [] } = useQuery(listsQuery());
+  const next = nextToShop(lists, doneId);
+  if (!next) return null;
+  return (
+    <Link
+      to="/lists/$listId"
+      params={{ listId: next.id }}
+      className={cn(buttonVariants({ variant: "soft", size: "lg" }), "mt-4 max-w-full")}
+    >
+      <span className="truncate">{next.name}</span>
+      <span className="shrink-0">· {next.openCount} to get</span>
+      <CaretRightIcon aria-hidden weight="bold" className="size-4" />
+    </Link>
+  );
+}
+
 /** The item whose photo is open; null once a housemate removes it, or its photo, while it's open */
 function photoShown(items: ShoppingItem[], sheet: string | { photoOf: string } | null) {
   if (typeof sheet !== "object" || sheet === null) return null;
   return items.find((item) => item.id === sheet.photoOf && item.photoId) ?? null;
 }
 
-/** Under the aisle cards, where someone who just walked them in the wrong order looks next */
+/** Under the list, where someone who just walked them in the wrong order looks next */
 function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void }) {
   if (!shown) return null;
   return (
@@ -275,7 +387,7 @@ function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void 
         type="button"
         variant="ghost"
         onClick={onOpen}
-        className="gap-1.5 rounded-full text-muted-foreground"
+        className="min-h-11 gap-1.5 rounded-full text-muted-foreground"
       >
         <ArrowsDownUpIcon aria-hidden weight="bold" className="size-4" />
         Sort aisles to match your shop
@@ -297,9 +409,9 @@ function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
 }
 
 /**
- * "Everything's in the basket" once all are ticked, and the button that clears the ticked ones.
- * Clearing ends your own trip too (the API does both), so on your trip with everything ticked it's
- * the one step that finishes the shop: "Done shopping".
+ * Inside In cart: the button that clears the ticked ones. Clearing ends your own trip too (the API
+ * does both), so on your trip with everything ticked it's the one step that finishes the shop:
+ * "Done shopping". The names are for screen readers; the rows above show them.
  */
 function ClearTicked({
   ticked,
@@ -320,27 +432,28 @@ function ClearTicked({
 }) {
   return (
     <>
-      {allTicked && (
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
+      {/* On your trip the bar above says it already */}
+      {allTicked && !shopping && (
+        <p className="mb-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
-          Everything's in the basket
+          Everything's in the cart
         </p>
       )}
-      <div className="mt-6">
-        <Button
-          size="xl"
-          variant={finishes ? "default" : "secondary"}
-          className="w-full"
-          onClick={onClear}
-        >
-          {finishes ? "Done shopping" : `Clear ${ticked.length} ticked`}
-        </Button>
-        <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
-          {shopping && !finishes && "Also ends your trip. "}
-          Takes {namesOf(ticked.map((item) => item.name))} off {listName} for everyone
-          {finishes ? " and ends your trip" : ""}. Buy again still remembers them.
-        </p>
-      </div>
+      <Button
+        size="xl"
+        variant={finishes ? "default" : "secondary"}
+        className="w-full"
+        onClick={onClear}
+      >
+        {finishes ? "Done shopping" : `Clear ${ticked.length} ticked`}
+      </Button>
+      <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
+        {shopping ? "Clears them for everyone and ends your trip" : "Clears them for everyone"}
+        <span className="sr-only">
+          : {namesOf(ticked.map((item) => item.name))} off {listName}. Buy again still remembers
+          them
+        </span>
+      </p>
     </>
   );
 }
@@ -383,10 +496,12 @@ function EmptyListRestock({
             >
               {chips.length > 0 ? "Buy again" : "Ready to restock?"}
             </h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {chips.length > 0
-                ? `Tap to add to ${listName}, or type below.`
-                : "Browse what you've bought before, or type below."}
+            <p className="text-xs text-balance text-muted-foreground">
+              {chips.length === 0
+                ? "Browse past buys, or type below."
+                : chipRow.fromOtherLists
+                  ? "What you often get for your other lists."
+                  : `Tap to add to ${listName}, or type below.`}
             </p>
           </div>
         </div>
@@ -396,7 +511,7 @@ function EmptyListRestock({
             variant="ghost"
             size="sm"
             onClick={onBrowseAll}
-            className="h-9 gap-1 rounded-full px-3 text-area-fg after:-inset-y-1"
+            className="h-9 gap-1 rounded-full px-3 text-area-fg after:-inset-y-1.5"
           >
             <span>Browse all</span>
             <CaretRightIcon aria-hidden weight="bold" className="size-3.5" />
@@ -407,7 +522,7 @@ function EmptyListRestock({
               variant="secondary"
               size="sm"
               onClick={onDismiss}
-              className="h-9 rounded-full px-3.5 font-[700] after:-inset-y-1"
+              className="h-9 rounded-full px-3.5 font-[700] after:-inset-y-1.5"
             >
               Done
             </Button>

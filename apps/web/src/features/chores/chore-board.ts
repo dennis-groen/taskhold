@@ -6,7 +6,10 @@ import { dueGroup, rowDueLabel, type DueGroup } from "@/lib/dates.ts";
 import { midSentence } from "./chore-dates.ts";
 import type { Chore } from "./chores.api.ts";
 
-export type ChoreGroupKind = "overdue" | "today" | "upcoming" | "waiting" | "anytime";
+export type ChoreGroupKind = DueGroup | "waiting";
+
+/** Whose chores the page shows */
+export type ChoreFilter = "all" | "mine";
 
 export type ChoreGroup = {
   kind: ChoreGroupKind;
@@ -22,29 +25,44 @@ export type ChoreGroup = {
 };
 
 /**
- * Chores look a week ahead less than to-dos do: what isn't late or today is just upcoming. Chores
- * held while people are away wait in a group of their own, after what's coming up.
+ * The groups to-dos have too, so the week ahead stands apart from what's further off. Chores held
+ * while people are away wait in a group of their own, after what's coming up.
  */
-const GROUPS: { kind: ChoreGroupKind; label: string; due: DueGroup[] | "held" }[] = [
-  { kind: "overdue", label: "Overdue", due: ["overdue"] },
-  { kind: "today", label: "Today", due: ["today"] },
-  { kind: "upcoming", label: "Upcoming", due: ["week", "later"] },
-  { kind: "waiting", label: "Waiting", due: "held" },
-  { kind: "anytime", label: "No date", due: ["anytime"] },
+const GROUPS: { kind: ChoreGroupKind; label: string }[] = [
+  { kind: "overdue", label: "Overdue" },
+  { kind: "today", label: "Today" },
+  { kind: "week", label: "This week" },
+  { kind: "later", label: "Later" },
+  { kind: "waiting", label: "Waiting" },
+  { kind: "anytime", label: "No date" },
 ];
+
+/** `chores` as the filter shows them, which the header counts and hangs on its line too */
+export function filterChores(
+  chores: readonly Chore[],
+  filter: ChoreFilter,
+  viewerId: string,
+): Chore[] {
+  return chores.filter((chore) => filter === "all" || chore.assignee?.id === viewerId);
+}
+
+/** Whether a group's chores are due already; the rest are quieter, so these stand out */
+export function isDueNow(kind: ChoreGroupKind): boolean {
+  return kind === "overdue" || kind === "today";
+}
 
 /** The groups `open` falls into on `today`, in page order, leaving out empty ones */
 export function choreGroups(open: readonly Chore[], today: string): ChoreGroup[] {
-  return GROUPS.flatMap(({ kind, label, due }) => {
+  return GROUPS.flatMap(({ kind, label }) => {
     const chosen =
-      due === "held"
+      kind === "waiting"
         ? open.filter((chore) => chore.held)
-        : open.filter((chore) => !chore.held && due.includes(dueGroup(chore.dueOn, today)));
+        : open.filter((chore) => !chore.held && dueGroup(chore.dueOn, today) === kind);
     if (chosen.length === 0) return [];
     // A held chore's day can be later than its place, so each group sorts its own
     const chores = chosen.toSorted((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? ""));
     // Held chores that all come back the same day say it once, over them
-    const backOn = due === "held" ? sharedDay(chores) : null;
+    const backOn = kind === "waiting" ? sharedDay(chores) : null;
     const back = backOn && `back ${midSentence(rowDueLabel(backOn, today) ?? "Today")}`;
     return [
       {

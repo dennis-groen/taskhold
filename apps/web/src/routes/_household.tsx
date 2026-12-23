@@ -4,17 +4,21 @@ import {
   createFileRoute,
   redirect,
   useMatchRoute,
+  useMatches,
+  useParams,
   useRouter,
 } from "@tanstack/react-router";
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { JotButton } from "@/components/JotButton.tsx";
 import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
 import { HouseholdShell, type RailInfo } from "@/components/layout/HouseholdShell.tsx";
-import { SheetContent } from "@/components/layout/Sheet.tsx";
+import { Sheet, SheetContent } from "@/components/layout/Sheet.tsx";
+import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
+import { tripsQuery } from "@/features/away/away.queries.ts";
 import { choresQuery } from "@/features/chores/chores.queries.ts";
 import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
 import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
@@ -26,12 +30,13 @@ import { mealsQuery } from "@/features/meals/meals.queries.ts";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
 import { followListPhotos } from "@/features/shopping/item-photos.ts";
 import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
-import { listsQuery } from "@/features/shopping/shopping.queries.ts";
+import { isListGone, listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
+import { useTodoList } from "@/features/todos/todos.hooks.ts";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
-import type { ShellArea } from "@/lib/theme.ts";
+import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
 
 // Pages for people who belong to a household; loads that household once for all of them
 export const Route = createFileRoute("/_household")({
@@ -57,12 +62,13 @@ export const Route = createFileRoute("/_household")({
     return household;
   },
   component: HouseholdLayout,
+  pendingComponent: HouseholdOpening,
 });
 
 /**
  * Loads the areas not visited yet in the background, and the first lists' items, so the first tap
- * on Chores, Meals, To-dos or a list opens straight away instead of waiting for the API. What's
- * already loaded is left to refresh when its page opens.
+ * on Chores, Meals, To-dos, Away or a list opens straight away instead of waiting for the API, and
+ * opens without a connection too. What's already loaded is left to refresh when its page opens.
  */
 function fetchOtherAreas(queryClient: QueryClient) {
   const missing = (queryKey: QueryKey) => !queryClient.getQueryState(queryKey);
@@ -71,8 +77,23 @@ function fetchOtherAreas(queryClient: QueryClient) {
   if (missing(mealsQuery().queryKey)) void queryClient.prefetchQuery(mealsQuery());
   if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
   if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
+  if (missing(tripsQuery().queryKey)) void queryClient.prefetchQuery(tripsQuery());
   fetchListsAhead(queryClient);
   followListPhotos(queryClient);
+}
+
+/** While the household itself loads there's no shell yet: the page's skeleton where it will be */
+function HouseholdOpening() {
+  "use no memo";
+  const area = useShellArea();
+  useLayoutEffect(() => applyShellArea(area), [area]);
+  return (
+    <div className="min-h-dvh bg-canvas lg:pl-64">
+      <main className="mx-auto max-w-(--page-max) px-4 sm:px-6 sm:pt-[calc(1rem+env(safe-area-inset-top))] lg:px-8 lg:pt-8">
+        <PageSkeleton />
+      </main>
+    </div>
+  );
 }
 
 function HouseholdLayout() {
@@ -83,8 +104,8 @@ function HouseholdLayout() {
   const household = Route.useLoaderData();
   const overdue = useOverdueCount();
   const rail = useRailInfo(household.name, user, overdue);
-  const matchRoute = useMatchRoute();
   const area = useShellArea();
+  const notAPage = useNotAPage();
   const [adding, setAdding] = useState<AddKind | null>(null);
   // Typed into the add sheet; kept when switching between Chore and To-do
   const [name, setName] = useState("");
@@ -96,9 +117,9 @@ function HouseholdLayout() {
   return (
     <HouseholdShell
       area={area}
-      addButton={dockAdd(area, user, startAdding)}
-      // An open list is scrolled through in the aisle; there the tick matters more than the field
-      foldAddOnScroll={Boolean(matchRoute({ to: "/lists/$listId" }))}
+      addButton={notAPage ? null : dockAdd(area, user, startAdding)}
+      // With no lists yet, Shopping's field makes the first one
+      addLabel={area === "shop" && rail.lists.length > 0 ? "Add an item" : ADD_LABEL[area]}
       badges={{ chores: overdue }}
       rail={rail}
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
@@ -131,6 +152,27 @@ function useShellArea(): ShellArea {
   }
   return "shop";
 }
+
+/** At a wrong address, or a list that's gone, there's nothing to add to */
+function useNotAPage(): boolean {
+  const { listId } = useParams({ strict: false });
+  // Deleted while it's open: the page finds out as it asks again, this only listens
+  const { error } = useQuery({ ...listQuery(listId ?? ""), enabled: false });
+  const wrongAddress = useMatches({
+    select: (matches) =>
+      matches.some(({ routeId, status }) => routeId === "/_household/$" || status === "notFound"),
+  });
+  return wrongAddress || isListGone(error);
+}
+
+/** What the add field adds in each area, for the + it folds into */
+const ADD_LABEL: Record<ShellArea, string | undefined> = {
+  shop: "New list",
+  chores: "Add a chore",
+  meals: "Plan a lunch",
+  todos: "Jot a to-do",
+  home: undefined,
+};
 
 /**
  * The dock's add control for the area: a button that opens the add sheet, or the shopping field.
@@ -171,7 +213,7 @@ function AddThingSheet({
   const chore = shownKind === "chore";
 
   return (
-    <Drawer open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
+    <Sheet open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
       <SheetContent initialFocus={nameRef}>
         <DrawerTitle className="sr-only">{chore ? "New chore" : "New to-do"}</DrawerTitle>
         <DrawerDescription className="sr-only">
@@ -204,7 +246,7 @@ function AddThingSheet({
             />
           ))}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
@@ -218,7 +260,7 @@ function useRailInfo(
   overdue: number,
 ): RailInfo {
   const { data: lists = [] } = useQuery(listsQuery());
-  const { data: todos = [] } = useQuery(todosQuery());
+  const todos = useTodoList();
   const toGet = lists.reduce((sum, list) => sum + list.openCount, 0);
   const openTodos = todos.filter((todo) => !todo.done).length;
   return {

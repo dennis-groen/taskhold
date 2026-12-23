@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import {
+  Sheet,
   SHEET_BODY,
   SHEET_ICON_BUTTON,
   SheetContent,
@@ -11,20 +12,21 @@ import {
 import { BroomIcon, CheckIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
-import { daysBetween, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { daysBetween, rowDueLabel, shortDate } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { canUndoNewest, choreActions } from "../chore-actions.ts";
+import { canUndoNewest, choreActions, doneNote, lastDoneLabel } from "../chore-actions.ts";
 import { heldUntil, repeatLabel, whoIsBack } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
-import { ChoreForm, type Member } from "./ChoreForm.tsx";
+import type { Member } from "./ChoreFields.tsx";
+import { ChoreForm } from "./ChoreForm.tsx";
 
 /**
  * A chore, read first: when it's due, how it repeats, whose it is and when it was last done, with
@@ -50,7 +52,7 @@ export function ChoreSheet({
   onClose: () => void;
 }) {
   return (
-    <Drawer open={chore !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={chore !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent>
         {chore && (
           <SheetBody
@@ -66,7 +68,7 @@ export function ChoreSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
@@ -123,15 +125,9 @@ function SheetBody({
             Everyone in the household sees the change.
           </DrawerDescription>
           <ChoreForm
-            initial={{
-              name: chore.name,
-              repeat: chore.repeat,
-              dueOn: chore.dueOn,
-              assigneeId: chore.assignee?.id ?? null,
-            }}
+            chore={chore}
             members={members}
             viewerId={viewer.id}
-            submitLabel="Save changes"
             formRef={formRef}
             onSubmit={(input) => {
               save(chore, input);
@@ -139,8 +135,10 @@ function SheetBody({
             }}
             footer={
               <Button
-                variant="secondary"
+                type="button"
+                variant="destructive-ghost"
                 size="xl"
+                className="mt-2 rounded-2xl"
                 onClick={() => {
                   // Gone from the list straight away, with a moment to undo before it's deleted
                   remove(chore);
@@ -219,7 +217,7 @@ function who(person: PersonSummary | null | undefined, viewerId: string): string
 function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string; today: string }) {
   const due = !chore.done && chore.dueOn ? chore.dueOn : null;
   const late = due !== null && daysBetween(today, due) < 0;
-  const last = chore.lastCompletion;
+  const { data: detail } = useQuery(choreQuery(chore.id));
   return (
     <dl className="mt-5 grid grid-cols-2 gap-2">
       <Fact label="Due">
@@ -249,13 +247,7 @@ function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string
           "Anyone"
         )}
       </Fact>
-      <Fact label="Last done">
-        {last && !last.skipped ? (
-          <span className="first-letter:uppercase">{pastDateLabel(last.completedOn, today)}</span>
-        ) : (
-          "Not yet"
-        )}
-      </Fact>
+      <Fact label="Last done">{lastDoneLabel(chore, detail?.history, today)}</Fact>
     </dl>
   );
 }
@@ -276,6 +268,7 @@ function ChoreActionButtons({
 }) {
   const actions = useChoreActions(viewer);
   const { markDone: marking, skip: skipping, putOff: puttingOff } = choreActions(chore, today);
+  const done = doneNote(chore, today);
   return (
     <div className="mt-5">
       {marking ? (
@@ -305,17 +298,17 @@ function ChoreActionButtons({
         <div className="flex min-h-16 flex-col items-center justify-center rounded-2xl bg-area-tint px-4 py-2.5 text-center">
           <span className="flex items-center gap-2 font-[750] text-area-fg">
             <CheckIcon weight="bold" aria-hidden className="size-5" />
-            Done today
+            {done.title}
           </span>
-          <span className="text-[0.8125rem] text-muted-foreground">
-            Marking it again changes nothing
-          </span>
+          {done.detail && (
+            <span className="text-[0.8125rem] text-muted-foreground">{done.detail}</span>
+          )}
         </div>
       )}
 
       {(skipping || puttingOff) && (
         <>
-          <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className={cn("mt-2 grid gap-2", skipping && puttingOff && "grid-cols-2")}>
             {skipping && (
               <TwoLineButton
                 title="Skip this time"
@@ -338,8 +331,8 @@ function ChoreActionButtons({
             )}
           </div>
           <p className="mt-2 px-1 text-[0.8125rem] text-muted-foreground">
-            {skipping && "Skipping goes in the history, so nobody has to tick it. "}
-            {puttingOff && "Putting off only moves the date."}
+            {skipping && "Skip moves it on to its next time and says so in the history. "}
+            {puttingOff && "Put off only changes the date."}
           </p>
         </>
       )}

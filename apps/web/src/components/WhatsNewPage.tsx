@@ -1,9 +1,22 @@
-import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
-import { ArrowsClockwiseIcon } from "@/components/icons.ts";
+import {
+  ArrowsClockwiseIcon,
+  BasketIcon,
+  BroomIcon,
+  CaretDownIcon,
+  ForkKnifeIcon,
+  HouseIcon,
+  ListChecksIcon,
+  SparkleIcon,
+  type Icon,
+} from "@/components/icons.ts";
+import { Fold } from "@/components/layout/Fold.tsx";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { GroupNote, SettingsPage } from "@/components/layout/SettingsPage.tsx";
+import { buttonVariants } from "@/components/ui/button";
 import { shortDate } from "@/lib/dates.ts";
 import { cn } from "cn";
 import {
@@ -12,7 +25,8 @@ import {
   takeSwitchByHand,
   type NewVersionCheck,
 } from "@/lib/new-version.ts";
-import { WHATS_NEW } from "@/lib/whats-new.ts";
+import { WHATS_NEW, byMonth, type WhatsNewEntry } from "@/lib/whats-new.ts";
+import { markWhatsNewRead, unreadWhatsNew } from "@/lib/whats-new-seen.ts";
 
 /**
  * Where checking by hand has got: under way (downloading a new version, with how much of it is
@@ -28,13 +42,124 @@ type CheckState =
 /** "Checking…" stays up at least this long, so a quick answer doesn't look like nothing happened */
 const SHORTEST_CHECK = Temporal.Duration.from({ milliseconds: 800 });
 
+/** Each area's icon and colours, for the tile in front of an entry about it */
+const AREA: Record<NonNullable<WhatsNewEntry["area"]>, { icon: Icon; tile: string }> = {
+  shop: { icon: BasketIcon, tile: "bg-(--shop-tint) text-(--shop-fg)" },
+  chores: { icon: BroomIcon, tile: "bg-(--cho-tint) text-(--cho-fg)" },
+  meals: { icon: ForkKnifeIcon, tile: "bg-(--meal-tint) text-(--meal-fg)" },
+  todos: { icon: ListChecksIcon, tile: "bg-(--todo-tint) text-(--todo-fg)" },
+  home: { icon: HouseIcon, tile: "bg-(--home-tint) text-(--home-fg)" },
+};
+const WHOLE_APP = { icon: SparkleIcon, tile: "bg-muted text-muted-foreground" };
+
 /**
- * What's new: every entry, newest first, and a way to check for a new version by hand instead of
- * waiting for the app to find it
+ * What's new: the entries by month, newest first, one line each until it's tapped. At the foot, a
+ * way to check for a new version by hand instead of waiting for the app to find it.
  */
 export function WhatsNewPage() {
+  // The marks stay while the page is open, though from now on nothing is unread
+  const [unread] = useState(unreadWhatsNew);
+  useEffect(markWhatsNewRead, []);
   // A switch by hand reloads onto this page: start by saying whether the new version came
-  const [check, setCheck] = useState<CheckState | null>(takeSwitchByHand);
+  const [switched] = useState(takeSwitchByHand);
+  const version = <VersionCheck before={switched} />;
+
+  return (
+    <SettingsPage title="What's new">
+      {switched && version}
+      {byMonth(WHATS_NEW).map(({ month, entries }) => (
+        <section key={month}>
+          <GroupHeading>{monthName(month)}</GroupHeading>
+          <Group>
+            {entries.map((entry) => (
+              <Entry
+                key={entry.id}
+                entry={entry}
+                isNew={unread.includes(entry.id)}
+                startOpen={entry === WHATS_NEW[0]}
+              />
+            ))}
+          </Group>
+        </section>
+      ))}
+      {!switched && <div className="mt-10">{version}</div>}
+    </SettingsPage>
+  );
+}
+
+/** One change: its title and the start of its text, which unfolds with a way to see it */
+function Entry({
+  entry,
+  isNew,
+  startOpen,
+}: {
+  entry: WhatsNewEntry;
+  isNew: boolean;
+  startOpen: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  const textId = useId();
+  const { icon: AreaIcon, tile } = entry.area ? AREA[entry.area] : WHOLE_APP;
+  return (
+    <div>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={textId}
+          onClick={() => setOpen(!open)}
+          className="flex min-h-15 w-full items-center gap-3.5 px-4 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted"
+        >
+          <span
+            aria-hidden
+            className={cn("grid size-10 shrink-0 place-items-center rounded-[12px]", tile)}
+          >
+            <AreaIcon className="size-[22px]" />
+          </span>
+          <span className="min-w-0 flex-1 text-base font-[650] text-pretty">
+            {entry.title}
+            {isNew && (
+              <span className="ml-2 rounded-md bg-area-tab px-[7px] py-0.5 align-[1px] text-xs font-bold text-area-tab-on">
+                New
+              </span>
+            )}
+          </span>
+          <CaretDownIcon
+            aria-hidden
+            weight="bold"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      </h3>
+      <Fold open={open} speed="fast">
+        <div id={textId} className="pr-4 pb-4 pl-[4.375rem]">
+          <p className="text-[0.9375rem] text-pretty">{entry.body}</p>
+          <div
+            className={cn("mt-2 flex items-center justify-between gap-3", entry.link && "min-h-11")}
+          >
+            <span className="text-sm text-muted-foreground">{shortDate(entry.date)}</span>
+            {entry.link && (
+              <Link
+                to={entry.link}
+                className={buttonVariants({ variant: "secondary", size: "lg" })}
+                aria-label={`Show me: ${entry.title}`}
+              >
+                Show me
+              </Link>
+            )}
+          </div>
+        </div>
+      </Fold>
+    </div>
+  );
+}
+
+/** The row that looks for a new version, and says how that's going */
+function VersionCheck({ before }: { before: "switched" | "same" | null }) {
+  const [check, setCheck] = useState<CheckState | null>(before);
   const runCheck = async () => {
     setCheck("checking");
     const [found] = await Promise.all([
@@ -47,7 +172,7 @@ export function WhatsNewPage() {
     check === "checking" || check === "switching" || (typeof check === "object" && check !== null);
 
   return (
-    <SettingsPage title="What's new">
+    <>
       <Group>
         <SettingButton
           icon={ArrowsClockwiseIcon}
@@ -63,18 +188,16 @@ export function WhatsNewPage() {
         />
       </Group>
       <GroupNote>taskhold moves to a new version by itself while it's in the background.</GroupNote>
-
-      {WHATS_NEW.map((entry) => (
-        <section key={entry.id} aria-labelledby={`whats-new-${entry.id}`}>
-          <GroupHeading>
-            <span id={`whats-new-${entry.id}`}>{entry.title}</span>
-          </GroupHeading>
-          <p className="px-1 text-sm text-muted-foreground">{shortDate(entry.date)}</p>
-          <p className="px-1 pt-1 text-base text-pretty">{entry.body}</p>
-        </section>
-      ))}
-    </SettingsPage>
+    </>
   );
+}
+
+/** "2026-12" as "December 2026" */
+function monthName(month: string) {
+  return Temporal.PlainDate.from(`${month}-01`).toLocaleString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
 }
 
 /** The check row's second line: how checking by hand is going, or which version this is */

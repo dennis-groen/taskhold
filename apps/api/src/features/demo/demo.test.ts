@@ -104,6 +104,41 @@ describe("starting the demo", () => {
     expect([...lastCooked.values()].filter((day) => day < restFrom)).toHaveLength(6);
   });
 
+  it("fills each chore's history newest first, with the last one as when it was last done", async () => {
+    const { api } = await startDemo();
+    const { chores } = await json(await api.chores.$get(), 200);
+    const withHistory = chores.filter((chore) => chore.lastCompletion !== null);
+    expect(withHistory.length).toBeGreaterThan(5);
+    for (const { id, name, lastCompletion } of withHistory) {
+      const { chore } = await json(
+        await api.chores[":choreId"].$get({ param: { choreId: id } }),
+        200,
+      );
+      const days = chore.history.map((entry) => entry.completedOn);
+      expect(days, name).toEqual(days.toSorted().toReversed());
+      expect(lastCompletion?.completedOn, name).toBe(days[0]);
+      // Marked on the day it says, so none is recent enough for the app to offer Undo
+      expect(
+        chore.history.map((entry) => entry.createdAt.slice(0, 10)),
+        name,
+      ).toEqual(days);
+    }
+  });
+
+  it("puts a chore's due date back when its newest completion is undone", async () => {
+    const { api } = await startDemo();
+    const { chores } = await json(await api.chores.$get(), 200);
+    const plants = chores.find((chore) => chore.name === "Water the plants");
+    const { chore } = await json(
+      await api.chores[":choreId"].undo.$post({
+        param: { choreId: plants?.id ?? "" },
+      }),
+      200,
+    );
+    expect(chore.dueOn).toBe(plants?.lastCompletion?.completedOn);
+    expect(chore.dueOn).toBe(utcToday().subtract({ days: 4 }).toString());
+  });
+
   it("isn't there unless DEMO_MODE is on", async () => {
     env.DEMO_MODE = false;
     expect(await errorCode(await anonymous.demo.$post(), 404)).toBe("DEMO_OFF");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { openDays, starterWeek } from "./week-starter.ts";
+import type { Meal } from "./meals.api.ts";
+import { openDays, starterOffer, starterWeek } from "./week-starter.ts";
 
 // Monday 14 to Sunday 20 December 2026, today Wednesday 16
 const WEEK = "2026-12-14";
@@ -60,5 +61,23 @@ describe("starterWeek", () => {
 
   it("closes when the week on screen changes to one already planned", () => {
     expect(starterWeek(WEEK, "2026-12-21", 1, ["2026-12-22"])).toBeNull();
+  });
+});
+
+const soup: Meal = { id: "soup", name: "Soup", ingredients: [], note: null, forgotten: false };
+const on = (day: string) => ({ id: day, mealId: "soup", day, cook: null });
+
+describe("what the starter offers", () => {
+  const cooked = on("2026-11-02");
+
+  it("has the open days and the meals cooked before", () => {
+    const offer = starterOffer(WEEK, TODAY, { meals: [soup], plannedMeals: [cooked] });
+    expect(offer).toEqual({ days: openDays(WEEK, TODAY, []), chips: [soup] });
+  });
+
+  it("has nothing for a full week, or before anything was cooked", () => {
+    const full = [cooked, ...openDays(WEEK, TODAY, []).map(on)];
+    expect(starterOffer(WEEK, TODAY, { meals: [soup], plannedMeals: full })).toBeNull();
+    expect(starterOffer(WEEK, TODAY, { meals: [soup], plannedMeals: [] })).toBeNull();
   });
 });

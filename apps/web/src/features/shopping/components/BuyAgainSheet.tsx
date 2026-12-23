@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { ClockCounterClockwiseIcon } from "@/components/icons.ts";
-import { SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 import { useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
 import { cn } from "cn";
@@ -69,7 +69,7 @@ export function BuyAgainSheet({
     : undefined;
 
   return (
-    <Drawer
+    <Sheet
       open={open}
       onOpenChange={(nextOpen, eventDetails) => {
         if (
@@ -97,7 +97,7 @@ export function BuyAgainSheet({
         className="bg-canvas transition-[transform,height,opacity,filter,bottom,max-height] after:bg-canvas [--drawer-content-max-height:min(86dvh,46rem)] data-[swipe-direction=down]:bottom-(--kb,0px) motion-reduce:transition-[transform,height,opacity,filter]"
       >
         {opening.mounted && opening.sheet && (
-          <BuyAgainSheetContent
+          <BuyAgainBody
             key={opening.id}
             sheet={opening.sheet}
             viewerId={viewer.id}
@@ -107,20 +107,23 @@ export function BuyAgainSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
-function BuyAgainSheetContent({
+/** What's in the sheet, and in the panel beside a list (BuyAgainPanel), which has no Done or ✕ */
+export function BuyAgainBody({
   sheet,
   viewerId,
-  keyboardUp,
+  panel = false,
+  keyboardUp = false,
   bodyRef,
   searchRef,
 }: {
   sheet: BuyAgainSheetOpening;
   viewerId: string;
-  keyboardUp: boolean;
+  panel?: boolean;
+  keyboardUp?: boolean;
   bodyRef: RefObject<HTMLDivElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
 }) {
@@ -212,6 +215,20 @@ function BuyAgainSheetContent({
   }
 
   const showFooter = !view.editing && !keyboardUp && !touchTyping;
+  const editButton = view.hasHistory && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={() => sheet.setEditing(!view.editing)}
+      className={cn(
+        "h-11 rounded-full px-3.5 text-sm font-[700]",
+        view.editing ? "bg-area-tint text-area-fg" : "text-muted-foreground",
+      )}
+    >
+      {view.editing ? "Done" : "Edit"}
+    </Button>
+  );
   const addTypedCard = view.addTyped ? (
     <BuyAgainQuickAddCard
       name={view.addTyped.name}
@@ -238,32 +255,25 @@ function BuyAgainSheetContent({
       }
       className="flex min-h-0 flex-1 flex-col"
     >
-      <SheetEyebrow
-        icon={ClockCounterClockwiseIcon}
-        actions={
-          view.hasHistory && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => sheet.setEditing(!view.editing)}
-              className={cn(
-                "h-11 rounded-full px-3.5 text-sm font-[700]",
-                view.editing ? "bg-area-tint text-area-fg" : "text-muted-foreground",
-              )}
-            >
-              {view.editing ? "Done" : "Edit"}
-            </Button>
-          )
-        }
-      >
-        Buy again · {listName}
-      </SheetEyebrow>
-      <DrawerTitle className="sr-only">Buy again for {listName}</DrawerTitle>
-      <DrawerDescription className="sr-only">
-        Tap past buys to put them on {listName}, adjust amounts, or tap Edit to hide items you no
-        longer buy.
-      </DrawerDescription>
+      {panel ? (
+        <div className="flex min-h-11 items-center justify-between pr-4 pl-5">
+          <h2 id="buy-again-panel" className="text-sm font-[750]">
+            Buy again
+          </h2>
+          {editButton}
+        </div>
+      ) : (
+        <>
+          <SheetEyebrow icon={ClockCounterClockwiseIcon} actions={editButton}>
+            Buy again · {listName}
+          </SheetEyebrow>
+          <DrawerTitle className="sr-only">Buy again for {listName}</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            Tap past buys to put them on {listName}, adjust amounts, or tap Edit to hide items you
+            no longer buy.
+          </DrawerDescription>
+        </>
+      )}
 
       <BuyAgainSearchBar
         searchRef={searchRef}
@@ -300,11 +310,16 @@ function BuyAgainSheetContent({
         ref={bodyRef}
         tabIndex={-1}
         aria-busy={view.loadingList || undefined}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 outline-none"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 outline-none",
+          // The panel ends over the page, so its rows fade out rather than stop mid-card
+          panel && "mask-b-from-[calc(100%-2rem)] pb-8",
+        )}
       >
         <BuyAgainCatalog
           loadingList={view.loadingList}
           catalog={view.catalog}
+          allOnList={view.allOnList}
           listName={listName}
           trimmedQuery={trimmedQuery}
           includeOtherLists={view.includeOtherLists}
@@ -348,6 +363,7 @@ function BuyAgainSheetContent({
         openCount={view.openCount}
         listName={listName}
         ready={ready}
+        panel={panel}
       />
     </div>
   );

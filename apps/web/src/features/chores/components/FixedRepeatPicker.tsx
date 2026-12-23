@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 
 import { LAST_DAY } from "@taskhold/api/chore-schedule";
 
-import { monthDayName, monthlyAround, weekdayName, weeklyAround } from "../chore-dates.ts";
+import { monthDayName, weekdayName } from "../chore-dates.ts";
 import type { FixedRepeatInput } from "../chores.api.ts";
+import { EveryStepper } from "./EveryStepper.tsx";
 
 /** Monday first, as ISO numbers them */
 const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -19,28 +20,25 @@ const WEEKDAY_NAMES = [
   "Saturday",
   "Sunday",
 ];
-const EVERY_WEEKS = [1, 2, 3, 4];
+/** The most weeks apart: past a month, a day of the month says it better */
+const MAX_WEEKS = 4;
 const MONTH_DAYS = [...Array.from({ length: 28 }, (_, index) => index + 1), LAST_DAY];
 
 /**
  * Which calendar days a fixed chore falls on: weekdays every week or every few weeks, or one day
- * of the month. `around` is the date a new rule starts from: its weekday, or its day of the month.
+ * of the month.
  */
 export function FixedRepeatPicker({
   rule,
-  around,
   onChange,
+  onUnit,
 }: {
   rule: FixedRepeatInput;
-  around: string;
   onChange: (rule: FixedRepeatInput) => void;
+  /** Weekdays or a day of the month: which one it starts on is repeat-and-due.ts's to say */
+  onUnit: (unit: FixedRepeatInput["unit"]) => void;
 }) {
   const dayId = useId();
-
-  function pickUnit(unit: FixedRepeatInput["unit"]) {
-    if (unit === rule.unit) return;
-    onChange(unit === "month" ? monthlyAround(around) : weeklyAround(around));
-  }
 
   function toggleWeekday(day: number) {
     if (rule.unit !== "week") return;
@@ -60,7 +58,7 @@ export function FixedRepeatPicker({
           { value: "week", label: "Weekly" },
           { value: "month", label: "Monthly" },
         ]}
-        onChange={pickUnit}
+        onChange={onUnit}
       />
       {rule.unit === "week" ? (
         <>
@@ -80,15 +78,16 @@ export function FixedRepeatPicker({
               </Button>
             ))}
           </fieldset>
-          <Choices
-            label="Every"
-            value={String(rule.every)}
-            options={EVERY_WEEKS.map((every) => ({
-              value: String(every),
-              label: every === 1 ? "Every week" : every === 2 ? "Every other" : `Every ${every}`,
-            }))}
-            onChange={(every) => onChange({ ...rule, every: Number(every) })}
-          />
+          <div className="flex items-center gap-3 text-sm font-[650] text-muted-foreground">
+            Every
+            <EveryStepper
+              value={rule.every}
+              max={MAX_WEEKS}
+              label="Every how many weeks"
+              onChange={(every) => onChange({ ...rule, every })}
+            />
+            {rule.every === 1 ? "week" : "weeks"}
+          </div>
         </>
       ) : (
         <label

@@ -5,21 +5,6 @@
     "reason": "Pre-existing offlineSince kept at module level so the offline row's timing survives remounts; move it into connection-row.ts."
   },
   {
-    "file": "apps/web/src/features/chores/components/ChoreForm.tsx",
-    "maxUseState": 8,
-    "reason": "Pre-existing form field states (title, cadence, due date, repeat kind/unit/days); shrink as form state consolidates."
-  },
-  {
-    "file": "apps/web/src/features/house-info/components/CopyLine.tsx",
-    "maxStatefulEffects": 2,
-    "reason": "Pre-existing visibility-hide and copied-label reset timers; shrink if moved to a shared hook or plain helper."
-  },
-  {
-    "file": "apps/web/src/features/meals/components/MealSheet.tsx",
-    "maxUseState": 6,
-    "reason": "Pre-existing sheet view and meal form field states; shrink as form state consolidates."
-  },
-  {
     "file": "apps/web/src/features/reminders/components/ChoreReminders.tsx",
     "maxUseState": 5,
     "reason": "Pre-existing reminder settings, test result, and sheet states; shrink when settings UI simplifies."

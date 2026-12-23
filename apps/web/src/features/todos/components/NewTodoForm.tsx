@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent, type RefObject } from "react";
 
+import { DuePicker } from "@/components/DuePicker.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { CalendarBlankIcon, LockIcon, NoteIcon } from "@/components/icons.ts";
-import { BigTitleInput, Choices, Tile } from "@/components/layout/AddSheet.tsx";
+import { Tile } from "@/components/layout/AddSheet.tsx";
+import { NameField } from "@/components/NameField.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,14 +29,13 @@ export function NewTodoForm({
   /** Kept by the sheet, so switching to Chore keeps what's typed */
   name: string;
   onNameChange: (name: string) => void;
-  nameRef: RefObject<HTMLInputElement | null>;
+  nameRef: RefObject<HTMLElement | null>;
   onAdded: () => void;
 }) {
   const ids = { due: useId(), notes: useId() };
   const errors = useFieldErrors<"name">();
   const { add } = useTodos();
   const today = todayOnDevice();
-  const tomorrow = Temporal.PlainDate.from(today).add({ days: 1 }).toString();
   const [dueOn, setDueOn] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [open, setOpen] = useState<Open>(null);
@@ -51,14 +52,15 @@ export function NewTodoForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className={cn(SHEET_BODY, "pt-3")}>
-      <BigTitleInput
-        ref={nameRef}
+    <form noValidate onSubmit={submit} className={cn(SHEET_BODY, "overflow-y-auto pt-3")}>
+      <NameField
+        big
+        inputRef={nameRef}
         aria-label="To-do"
         placeholder="Call the dentist"
         value={name}
-        onChange={(event) => {
-          onNameChange(event.target.value);
+        onChange={(typed) => {
+          onNameChange(typed);
           errors.clear();
         }}
         maxLength={100}
@@ -87,30 +89,13 @@ export function NewTodoForm({
 
       {open === "due" && (
         <div id={ids.due} className="mt-3 border-t border-border pt-4">
-          <Choices
-            label="Due"
-            value={
-              dueOn === today ? "today" : dueOn === tomorrow ? "tomorrow" : dueOn ? "on" : "none"
-            }
-            options={[
-              { value: "none", label: "No date" },
-              { value: "today", label: "Today" },
-              { value: "tomorrow", label: "Tomorrow" },
-            ]}
-            onChange={(choice) => {
-              setDueOn(choice === "today" ? today : choice === "tomorrow" ? tomorrow : null);
-              setOpen(null);
-            }}
+          <DuePicker
+            value={dueOn}
+            today={today}
+            optional
+            onChange={setDueOn}
+            onChosen={() => setOpen(null)}
           />
-          <label className="mt-3 flex items-center gap-3 text-sm font-[650] text-muted-foreground">
-            Or on
-            <input
-              type="date"
-              value={dueOn ?? ""}
-              onChange={(event) => setDueOn(event.target.value || null)}
-              className="h-11 flex-1 rounded-xl bg-muted px-3 text-base text-foreground tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/80"
-            />
-          </label>
         </div>
       )}
 

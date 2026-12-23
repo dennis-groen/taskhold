@@ -60,7 +60,7 @@ export function AislePicker({
         aria-labelledby={`${ids.label} ${ids.now}`}
         aria-describedby={note ? ids.note : undefined}
         onClick={() => setOpen(!open)}
-        className="flex h-14 items-center gap-3 rounded-2xl bg-muted px-3 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/80"
+        className="flex h-12 items-center gap-3 rounded-xl border border-input bg-card px-2.5 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80"
       >
         <span
           aria-hidden
@@ -68,7 +68,7 @@ export function AislePicker({
         >
           <AisleIcon weight="bold" className="size-4" />
         </span>
-        <span id={ids.now} className="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold">
+        <span id={ids.now} className="min-w-0 flex-1 truncate text-base">
           {aisle}
         </span>
         <span className="flex shrink-0 items-center gap-1 text-[0.8125rem] font-semibold text-area-fg">

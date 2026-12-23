@@ -4,13 +4,14 @@ import { cn } from "cn";
 
 import { CaretRightIcon, EyeIcon, EyeSlashIcon, PlusIcon } from "@/components/icons.ts";
 import {
+  Sheet,
   SHEET_BODY,
   SHEET_ICON_BUTTON,
   SheetContent,
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -43,6 +44,8 @@ type Handlers = {
   onAdd: (content: EntryContent) => void;
   onSave: (id: string, content: EntryContent) => void;
   onDelete: (id: string) => void;
+  /** Who changed an entry last and when: "Changed by Sam yesterday" */
+  changed: (entry: Entry) => string;
 };
 
 /**
@@ -59,7 +62,7 @@ export function EntrySheet({
   const form = open !== null && !("choosing" in open) ? open : null;
   return (
     <>
-      <Drawer open={choosing !== undefined} onOpenChange={(isOpen) => !isOpen && close()}>
+      <Sheet open={choosing !== undefined} onOpenChange={(isOpen) => !isOpen && close()}>
         <SheetContent>
           <ChooseKind onKind={(kind) => onOpen({ choosing: kind })} />
           {/* Inside the list's sheet, so it stacks on it: closing it goes back to the list */}
@@ -71,7 +74,7 @@ export function EntrySheet({
             {...handlers}
           />
         </SheetContent>
-      </Drawer>
+      </Sheet>
       <FormDrawer open={form} onClose={close} onDone={close} {...handlers} />
     </>
   );
@@ -86,6 +89,7 @@ function FormDrawer({
   onAdd,
   onSave,
   onDelete,
+  changed,
 }: {
   open: FormFor | null;
   /** On top of the list of kinds, with Back instead of ✕ */
@@ -100,7 +104,7 @@ function FormDrawer({
   const editing = shown !== null && "entry" in shown;
 
   return (
-    <Drawer open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Sheet open={open !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <SheetContent
         initialFocus={(openedBy) =>
           formFocusTarget(formRef.current, { forTyping: !editing, openedBy })
@@ -123,6 +127,7 @@ function FormDrawer({
             key={shown.entry.id}
             kind={shown.entry.kind}
             entry={shown.entry}
+            changed={changed(shown.entry)}
             formRef={formRef}
             onSubmit={(content) => {
               onSave(shown.entry.id, content);
@@ -135,7 +140,7 @@ function FormDrawer({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
@@ -195,6 +200,7 @@ const HIDES: Partial<Record<EntryKind, string>> = {
 function EntryForm({
   kind,
   entry,
+  changed,
   formRef,
   stacked = false,
   onSubmit,
@@ -202,6 +208,7 @@ function EntryForm({
 }: {
   kind: EntryKind;
   entry?: Entry;
+  changed?: string;
   formRef: RefObject<HTMLFormElement | null>;
   stacked?: boolean;
   onSubmit: (content: EntryContent) => void;
@@ -249,7 +256,7 @@ function EntryForm({
             {entry ? entry.title : meta.add}
           </DrawerTitle>
           <DrawerDescription className="mt-1 text-sm text-muted-foreground">
-            {entry ? "Everyone in the household sees the change." : meta.hint}
+            {entry ? `${changed}. Everyone in the household sees what you change.` : meta.hint}
           </DrawerDescription>
         </div>
 
@@ -618,10 +625,17 @@ function HiddenSwitch({
         <span className="block text-sm text-pretty text-muted-foreground">
           {disabled
             ? `Write ${what} above to hide it as dots.`
-            : `Hides ${what} until someone taps the eye, so it isn't read over their shoulder.`}
+            : `Hides ${what} until someone taps Show, so it isn't read over their shoulder.`}
         </span>
       </label>
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+        // Reaches 44px down
+        className="after:-inset-y-3"
+      />
     </div>
   );
 }

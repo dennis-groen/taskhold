@@ -13,6 +13,7 @@ import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { BuyAgainSheetOpening, SheetEffect, SheetView } from "./buy-again-sheet.ts";
 import { listVisit } from "./list-entry.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
+import { useNowSinceForeground } from "./shopping.hooks.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
 /** Runs once React has painted, e.g. to move focus onto something it just rendered */
@@ -63,6 +64,8 @@ export function useBuyAgainSheet(
   const queryClient = useQueryClient();
   useQuery(listQuery(sheet.listId));
   useQuery(historyQuery());
+  // The panel beside a list can stay up for days
+  useNowSinceForeground();
   useWaitingVars(shoppingChanges.add);
   const visit = listVisit(queryClient, sheet.listId);
   useSyncExternalStore(visit.subscribe, visit.snapshot);

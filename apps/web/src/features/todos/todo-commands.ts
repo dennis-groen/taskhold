@@ -3,12 +3,18 @@
 // (todos.changes.ts). The hooks only hand it the QueryClient; components only show the outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
-import { notifyAction } from "@/lib/feedback.ts";
-import { startChange } from "@/lib/offline-changes.ts";
+import { runChange, startChange } from "@/lib/offline-changes.ts";
+import { createUndoHold } from "@/lib/undo-hold.ts";
 
 import type { Todo, TodoInput } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
 import { todosQuery } from "./todos.queries.ts";
+
+/**
+ * To-dos moved to Chores here that are waiting out their Undo: a move shares the to-do and deletes
+ * its notes, so it's sent only once it can't be taken back, and housemates never see a chore vanish
+ */
+export const movingTodos = createUndoHold();
 
 export type TodoCommands = {
   add: (input: TodoInput) => void;
@@ -23,14 +29,15 @@ export type TodoCommands = {
   /** Deletes the done ones, with Undo */
   clearDone: () => void;
   /**
-   * Makes it a household chore: gone from the to-dos straight away, and sent once there is a
-   * connection. `onView` is the toast's View button. A failure brings it back with a notice.
+   * Makes it a household chore: gone from the to-dos straight away, with Undo, and sent once that
+   * closes and there is a connection. A failure brings it back with a notice.
    */
-  moveToChores: (id: string, onView: () => void) => void;
+  moveToChores: (id: string) => void;
 };
 
 export function todoCommands(queryClient: QueryClient): TodoCommands {
-  const todos = (): Todo[] => queryClient.getQueryData(todosQuery().queryKey) ?? [];
+  const todos = (): Todo[] =>
+    movingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
   const find = (id: string) => todos().find((todo) => todo.id === id);
 
   return {
@@ -52,20 +59,26 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
     clearDone: () => {
       const count = todos().filter((todo) => todo.done).length;
       if (count === 0) return;
+      // The API clears every done to-do, so one on its way to Chores has to go there first
+      movingTodos.commitNow(queryClient);
       startChange(queryClient, todoChanges.clearDone, null, {
         message: count === 1 ? "1 to-do cleared" : `${count} to-dos cleared`,
       });
     },
-    moveToChores: (id, onView) => {
+    moveToChores: (id) => {
+      // Nothing for a second tap: it's off the screen already
       const todo = find(id);
       if (!todo) return;
-      startChange(queryClient, todoChanges.moveToChores, id);
-      notifyAction(
-        "Moved to Chores",
-        { label: "View", onClick: onView },
-        todo.notes
-          ? `${todo.name} is shared with everyone now. Its notes were deleted.`
-          : `${todo.name} is shared with everyone now.`,
+      movingTodos.hold(
+        queryClient,
+        [id],
+        {
+          message: "Moved to Chores",
+          detail: todo.notes
+            ? "Everyone sees it once this closes. Its notes are deleted then."
+            : "Everyone sees it once this closes.",
+        },
+        () => runChange(queryClient, todoChanges.moveToChores, id),
       );
     },
   };

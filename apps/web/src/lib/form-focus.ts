@@ -29,6 +29,16 @@ export function formFocusTarget(
   return form.querySelector<HTMLElement>(FIELD) ?? form;
 }
 
+/**
+ * How a sheet was opened, for its `initialFocus`. Base UI only knows when its own Trigger opened it,
+ * and says "" for a sheet opened by state, as nearly all of ours are. Then the device decides: where
+ * the main pointer is a finger, the keyboard would cover what a tap opened.
+ */
+export function openedHow<How extends OpenedBy>(openedBy: How): How | "touch" {
+  const finger = openedBy === "" && window.matchMedia("(pointer: coarse)").matches;
+  return finger ? "touch" : openedBy;
+}
+
 /** How a click came about, for a form that opens in place of what was tapped (a pencil) */
 export function openedByOf(event: MouseEvent): OpenedBy {
   const native = event.nativeEvent;

@@ -1,38 +1,38 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
+import { DuePicker } from "@/components/DuePicker.tsx";
+import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { today as todayOnDevice } from "@/lib/dates.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
 import type { TodoInput } from "../todos.api.ts";
 
-const EMPTY: TodoInput = { name: "", notes: null, dueOn: null };
-
 /**
- * What to do, an optional due date and optional notes. Used to add a to-do and to change one.
+ * What to do, an optional due date and optional notes. For changing one; NewTodoForm adds one.
  * `onSubmit` throws when saving fails; the form shows the message and keeps what was typed.
  */
 export function TodoForm({
-  initial = EMPTY,
+  initial,
   submitLabel,
   formRef,
   onSubmit,
   footer,
 }: {
-  initial?: TodoInput;
+  initial: TodoInput;
   submitLabel: string;
   /** For the sheet to put focus in when the form opens (lib/form-focus.ts) */
-  formRef?: RefObject<HTMLFormElement | null>;
+  formRef: RefObject<HTMLFormElement | null>;
   onSubmit: (input: TodoInput) => void;
-  /** Extra actions under the submit button, e.g. Delete */
-  footer?: ReactNode;
+  /** Under Save, set apart: Delete */
+  footer: ReactNode;
 }) {
-  const ids = { name: useId(), due: useId(), notes: useId() };
+  const ids = { name: useId(), notes: useId() };
   const [name, setName] = useState(initial.name);
-  const [dueOn, setDueOn] = useState(initial.dueOn ?? "");
+  const [dueOn, setDueOn] = useState(initial.dueOn);
   const [notes, setNotes] = useState(initial.notes ?? "");
   const errors = useFieldErrors<"name">();
 
@@ -46,7 +46,7 @@ export function TodoForm({
       return;
     }
     // Shows straight away; a failure shows as a notice (see todos.changes.ts)
-    onSubmit({ name: name.trim(), notes: notes.trim() || null, dueOn: dueOn || null });
+    onSubmit({ name: name.trim(), notes: notes.trim() || null, dueOn });
   }
 
   return (
@@ -59,39 +59,24 @@ export function TodoForm({
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.name}>To-do</Label>
-        <Input
+        <NameField
           id={ids.name}
           name="name"
           placeholder="Call the dentist"
           value={name}
-          onChange={(event) => {
-            setName(event.target.value);
+          onChange={(typed) => {
+            setName(typed);
             errors.clear();
           }}
           maxLength={100}
-          autoComplete="off"
           {...errors.describe("name")}
-          className="h-12 rounded-xl px-4 text-base md:text-base"
         />
         <FieldError error={errors.messageFor("name")} />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.due}>Due</Label>
-        <div className="flex gap-2">
-          <Input
-            id={ids.due}
-            type="date"
-            value={dueOn}
-            onChange={(event) => setDueOn(event.target.value)}
-            className="h-12 min-w-0 flex-1 rounded-xl px-4 text-base tabular-nums md:text-base"
-          />
-          {dueOn && (
-            <Button type="button" variant="ghost" size="xl" onClick={() => setDueOn("")}>
-              No date
-            </Button>
-          )}
-        </div>
+      <div>
+        <p className="mb-2 text-sm font-semibold">Due</p>
+        <DuePicker value={dueOn} today={todayOnDevice()} optional onChange={setDueOn} />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -107,10 +92,12 @@ export function TodoForm({
         />
       </div>
 
-      <Button type="submit" size="xl">
-        {submitLabel}
-      </Button>
-      {footer}
+      <div className="flex flex-col gap-2">
+        <Button type="submit" size="xl" className="rounded-2xl">
+          {submitLabel}
+        </Button>
+        {footer}
+      </div>
     </form>
   );
 }

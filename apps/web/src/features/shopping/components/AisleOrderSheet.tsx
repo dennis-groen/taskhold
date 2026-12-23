@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { ArrowDownIcon, ArrowLineUpIcon, ArrowUpIcon } from "@/components/icons.ts";
-import { SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
+import { ArrowDownIcon, ArrowLineUpIcon, ArrowUpIcon, BasketIcon } from "@/components/icons.ts";
+import { Sheet, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
 import { isUsualOrder, moveAisle } from "../aisles.ts";
@@ -38,7 +38,7 @@ export function AisleOrderSheet({
   if (opened.open !== open) setOpened({ open, times: opened.times + (open ? 1 : 0) });
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="max-h-[94dvh]">
         <OrderForm
           key={opened.times}
@@ -51,7 +51,7 @@ export function AisleOrderSheet({
           }}
         />
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
@@ -96,7 +96,8 @@ function OrderForm({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <SheetHeader className="pb-1">
+      <SheetEyebrow icon={BasketIcon}>{listName}</SheetEyebrow>
+      <SheetHeader className="pt-1 pb-1">
         <DrawerTitle>Sort aisles</DrawerTitle>
         <DrawerDescription>
           In the order you walk through the shop. Only {listName} changes, for everyone.

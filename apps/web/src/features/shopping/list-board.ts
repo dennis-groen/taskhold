@@ -1,28 +1,34 @@
-// What a shopping list looks like right now: its cards, its counts, what's New on your trip, and
+// What a shopping list looks like right now: its aisles and what's in the cart, its counts, what's New on your trip, and
 // what the canvas shows around them. Pure, so the list page only renders what this decides.
 import { inAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
-import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
+import type { ShoppingItem, ShoppingList, ShoppingTrip } from "./shopping.api.ts";
 import { newSinceTrip, tripOf } from "./shopping-trip.ts";
 
 export type ListSection = {
-  /** null for a plain list's one card */
+  /** Null when nothing needs a label: a plain list, or a list with one aisle */
   category: Category | null;
-  /** Open first (A to Z, settling ticks in place), then the cart, latest first */
+  /** To get, A to Z, with ticks still settling in their place */
   items: ShoppingItem[];
   /** Still to get in this section; a settling tick isn't */
   left: number;
 };
 
 export type ListBoard = {
+  /** Aisles with something in them, in walking order; none once everything's in the cart */
   sections: ListSection[];
-  /** Sorted into aisles with at least one item: shows the Sort aisles link */
+  /** Ticked and settled, latest first */
+  cart: ShoppingItem[];
+  /** Things to get in more than one aisle: shows the Sort aisles link */
   inAisles: boolean;
   left: number;
+  /** Everything ticked, settling ticks too */
   ticked: ShoppingItem[];
   allTicked: boolean;
   /** The viewer is out shopping for this list */
   shopping: boolean;
+  /** A housemate's trip for this list, for the bar at the top */
+  housemateTrip: ShoppingTrip | null;
   /** Housemates' additions since the viewer left, only on their own trip */
   newIds: ReadonlySet<string>;
   /** Clear ticked on your own trip with everything ticked is "Done shopping" */
@@ -30,26 +36,25 @@ export type ListBoard = {
 };
 
 const NONE: ReadonlySet<string> = new Set();
+const NO_HOLDS: ReadonlyMap<string, string> = new Map();
 
 export function listBoard(
   list: ShoppingList,
   {
     aisles,
     settling,
+    heldInCart = NO_HOLDS,
     viewerId,
-  }: { aisles: Aisles; settling: ReadonlySet<string>; viewerId: string },
+  }: {
+    aisles: Aisles;
+    /** Ticks and unticks held where they were made: yours, and housemates' ticks */
+    settling: ReadonlySet<string>;
+    /** Of those, the ones unticked in the cart, with when each had been ticked */
+    heldInCart?: ReadonlyMap<string, string>;
+    viewerId: string;
+  },
 ): ListBoard {
-  const aisleSections = byCategory(list.items, aisles);
-  const sections = (aisleSections ?? [{ category: null, items: list.items }]).map(
-    ({ category, items }) => {
-      const { open, checked } = groupItems(items, settling);
-      return {
-        category,
-        items: [...open, ...checked],
-        left: open.filter((item) => !item.checked).length,
-      };
-    },
-  );
+  const { sections, cart } = aislesAndCart(list.items, aisles, settling, heldInCart);
   const ticked = list.items.filter((item) => item.checked);
   const left = list.items.length - ticked.length;
   const allTicked = list.items.length > 0 && left === 0;
@@ -57,11 +62,14 @@ export function listBoard(
   const { trip, mine: shopping } = tripOf(list, viewerId);
   return {
     sections,
-    inAisles: aisleSections !== null,
+    cart,
+    inAisles:
+      sections.filter((section) => section.category !== null && section.left > 0).length > 1,
     left,
     ticked,
     allTicked,
     shopping,
+    housemateTrip: shopping ? null : trip,
     newIds: shopping && trip ? newSinceTrip(list.items, trip, viewerId) : NONE,
     // Clearing ends your own trip too (the API does both), so then it's the step that finishes it
     clearFinishesTrip: shopping && allTicked,
@@ -75,10 +83,18 @@ export function listCanvas(
     finished,
     historyCount,
     launchpadOpen,
-  }: { finished: boolean; historyCount: number; launchpadOpen: boolean },
+    borrowedUnused = false,
+  }: {
+    finished: boolean;
+    historyCount: number;
+    launchpadOpen: boolean;
+    /** The launchpad offers other lists' regulars, and none of them has been added */
+    borrowedUnused?: boolean;
+  },
 ): { launchpad: boolean; empty: "finished" | "first-item" | null } {
   return {
-    launchpad: !finished && historyCount > 0 && launchpadOpen,
+    // Other lists' regulars step aside once the list has things of its own instead
+    launchpad: !finished && historyCount > 0 && launchpadOpen && !(borrowedUnused && itemCount > 0),
     // "Clear ticked" congratulates instead of asking for a first item. With Buy again history,
     // the launchpad is the empty list's whole canvas.
     empty: itemCount > 0 ? null : finished ? "finished" : historyCount === 0 ? "first-item" : null,
@@ -133,28 +149,30 @@ function alphabetical(a: ShoppingItem, b: ShoppingItem): number {
 }
 
 /**
- * Splits items into what's left to buy (A to Z) and what's in the cart (latest first, so a tick
- * you just made is easy to find). Items in `settling` were just ticked off here: they stay in
- * place among the open ones for now.
+ * What's to get under its aisle, and what's in the cart. A held tick stays in its aisle, so rows
+ * don't move under a thumb; an untick made in the cart stays there, in its place, the same way.
  */
-function groupItems(items: ShoppingItem[], settling: ReadonlySet<string>) {
-  const inCart = (item: ShoppingItem) => item.checked && !settling.has(item.id);
-  const open = items.filter((item) => !inCart(item)).toSorted(alphabetical);
-  const checked = items
-    .filter(inCart)
-    .toSorted((a, b) => newestFirst(a.checkedAt ?? a.createdAt, b.checkedAt ?? b.createdAt));
-  return { open, checked };
-}
-
-/**
- * Items under their aisle, in the list's walking order, leaving out empty ones. Null for a plain
- * list (plain-lists.ts), and for an empty one, so the list shows no headings at all.
- */
-function byCategory(
+function aislesAndCart(
   items: ShoppingItem[],
   aisles: Aisles,
-): { category: Category; items: ShoppingItem[] }[] | null {
-  if (!aisles.sorted) return null;
-  const sections = inAisles(items, (item) => item.name, aisles);
-  return sections.length === 0 ? null : sections;
+  held: ReadonlySet<string>,
+  heldInCart: ReadonlyMap<string, string>,
+): { sections: ListSection[]; cart: ShoppingItem[] } {
+  const inCart = (item: ShoppingItem) =>
+    held.has(item.id) ? heldInCart.has(item.id) : item.checked;
+  // An untick held in the cart has lost its checkedAt; it keeps the place it had when tapped
+  const tickedAt = (item: ShoppingItem) =>
+    item.checkedAt ?? heldInCart.get(item.id) ?? item.createdAt;
+  const cart = items.filter(inCart).toSorted((a, b) => newestFirst(tickedAt(a), tickedAt(b)));
+
+  const grouped = aisles.sorted ? inAisles(items, (item) => item.name, aisles) : [];
+  // Judged on everything on the list, so the last aisle keeps its label as the others empty
+  const labelled = grouped.length > 1;
+  const sections = (labelled ? grouped : [{ category: null, items }])
+    .map(({ category, items: inAisle }) => {
+      const here = inAisle.filter((item) => !inCart(item)).toSorted(alphabetical);
+      return { category, items: here, left: here.filter((item) => !item.checked).length };
+    })
+    .filter((section) => section.items.length > 0);
+  return { sections, cart };
 }

@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { createSettling, SETTLE_AFTER_MS, type Fold, type SettleClock } from "./settling.ts";
+import {
+  createScrollBack,
+  createSettling,
+  HOLD_AT_LEAST_MS,
+  SETTLE_AFTER_MS,
+  splitAtViewTop,
+  type Fold,
+  type SettleClock,
+} from "./settling.ts";
 
 /** Timers the test moves on by hand */
 class FakeClock implements SettleClock {
-  private now = 0;
+  private time = 0;
   private timers: { at: number; run: () => void }[] = [];
 
+  now = () => this.time;
+
   after = (run: () => void, ms: number) => {
-    const timer = { at: this.now + ms, run };
+    const timer = { at: this.time + ms, run };
     this.timers.push(timer);
     return () => {
       this.timers = this.timers.filter((each) => each !== timer);
@@ -20,15 +30,15 @@ class FakeClock implements SettleClock {
   }
 
   advance(ms: number): void {
-    const until = this.now + ms;
+    const until = this.time + ms;
     for (;;) {
       const next = this.timers.filter((t) => t.at <= until).toSorted((a, b) => a.at - b.at)[0];
       if (!next) break;
       this.timers = this.timers.filter((each) => each !== next);
-      this.now = next.at;
+      this.time = next.at;
       next.run();
     }
-    this.now = until;
+    this.time = until;
   }
 }
 
@@ -236,5 +246,88 @@ describe("settling just-ticked rows", () => {
     unsubscribe();
     settling.touch("b");
     expect(heard).toBe(3);
+  });
+});
+
+describe("rows someone else changed", () => {
+  it("are held for a wait of their own when nothing is settling", () => {
+    const { clock, fold, settling, held } = setUp();
+    settling.holdForOthers(["a", "b"]);
+    expect(held()).toEqual(["a", "b"]);
+    clock.advance(SETTLE_AFTER_MS - 1);
+    expect(fold.started).toBe(0);
+    clock.advance(1);
+    expect(fold.started).toBe(1);
+  });
+
+  it("join your own ticks' wait instead of making it longer", () => {
+    const { clock, fold, settling, held } = setUp();
+    settling.touch("mine");
+    clock.advance(1_000);
+    settling.holdForOthers(["theirs"]);
+    expect(held()).toEqual(["mine", "theirs"]);
+    clock.advance(SETTLE_AFTER_MS - 1_000);
+    expect(fold.started).toBe(1);
+  });
+
+  it("stay long enough to be seen when that wait is about to end", () => {
+    const { clock, fold, settling } = setUp();
+    settling.touch("mine");
+    clock.advance(SETTLE_AFTER_MS - 100);
+    settling.holdForOthers(["theirs"]);
+    clock.advance(HOLD_AT_LEAST_MS - 1);
+    expect(fold.started).toBe(0);
+    clock.advance(1);
+    expect(fold.started).toBe(1);
+  });
+});
+
+describe("a press or a scroll", () => {
+  it("restarts a running wait, so nothing folds under a reaching finger", () => {
+    const { clock, fold, settling } = setUp();
+    settling.touch("a");
+    clock.advance(SETTLE_AFTER_MS - 1);
+    settling.stir();
+    clock.advance(SETTLE_AFTER_MS - 1);
+    expect(fold.started).toBe(0);
+    clock.advance(1);
+    expect(fold.started).toBe(1);
+  });
+
+  it("starts no wait when nothing is settling", () => {
+    const { clock, settling } = setUp();
+    settling.stir();
+    expect(clock.pending).toBe(0);
+  });
+});
+
+const part = (name: string, top: number, height = 44) => ({ part: name, top, height });
+
+describe("rows leaving above the view", () => {
+  it("fold where they are when they're in view", () => {
+    expect(splitAtViewTop([part("milk", 300)], 120)).toEqual({ fold: ["milk"], scrollBack: 0 });
+  });
+
+  it("go at once with the page scrolling back by their height, partly hidden ones too", () => {
+    expect(
+      splitAtViewTop([part("milk", -200), part("eggs", 100, 76), part("tea", 400)], 120),
+    ).toEqual({ fold: ["tea"], scrollBack: 120 });
+  });
+
+  it("send the page back by their height from where it was last scrolled to, once", () => {
+    const back = createScrollBack();
+    back.leaving(120, 500);
+    back.scrolled(540);
+    expect(back.gone()).toBe(420);
+    expect(back.gone()).toBeNull();
+  });
+
+  it("don't move the page when nothing left from above, or a tap put them back", () => {
+    const back = createScrollBack();
+    back.leaving(0, 500);
+    expect(back.gone()).toBeNull();
+    back.leaving(44, 500);
+    back.calledOff();
+    expect(back.gone()).toBeNull();
   });
 });

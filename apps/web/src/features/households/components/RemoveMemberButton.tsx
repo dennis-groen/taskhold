@@ -6,14 +6,14 @@ import { UserMinusIcon } from "@/components/icons.ts";
 import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { notify } from "@/lib/feedback.ts";
 
-import { removeMember, type HouseholdMember } from "../households.api.ts";
+import { removeMember } from "../households.api.ts";
 
 /** A member's ⋯ menu, for the owner: Remove asks first, then takes them out of the household */
 export function RemoveMemberButton({
   member,
   householdName,
 }: {
-  member: HouseholdMember;
+  member: { id: string; name: string };
   householdName: string;
 }) {
   const router = useRouter();

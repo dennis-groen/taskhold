@@ -3,11 +3,13 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { CheckIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
+import { SlabTitle } from "./SlabTitle.tsx";
+
 /**
  * The block of area colour at the top of an overview page (Shopping, Chores, To-dos, Household):
- * a big wide title, the counts that matter, who shares it, and the area's scene. It runs under the
- * status bar. Once the title scrolls away, a 52px bar in the same colour folds down from the top
- * and keeps the title in view.
+ * a big wide title, the counts that matter, who shares it, and the area's scene. On a phone it runs
+ * under the status bar; from a tablet up it's a card on the canvas. Once the title scrolls away, a
+ * 52px bar in the same colour folds down from the top and keeps the title in view.
  */
 export function AreaHeader({
   title,
@@ -31,14 +33,12 @@ export function AreaHeader({
 
   return (
     <>
-      <header className="relative -mx-4 overflow-clip rounded-b-[28px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:mx-0 lg:mt-0 lg:rounded-[28px]">
+      <header className="relative -mx-4 overflow-clip rounded-b-[28px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:mx-0 sm:rounded-[28px] sm:pt-0">
         <Cheer count={cheer} />
-        {/* On the narrowest phones the right side wraps under the title rather than break a word. As
-            tall as a 44px control needs, so titles sit level on every area. */}
-        <div className="flex min-h-[3.375rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 lg:min-h-[4.25rem] lg:pt-5">
-          <h1 ref={titleRef} className="text-title min-w-0 break-words">
-            {title}
-          </h1>
+        {/* As tall as a 44px control needs, so titles sit level on every area. On a narrow phone the
+            title steps down rather than push the right side onto a line of its own. */}
+        <div className="flex min-h-[3.375rem] items-end gap-2 pt-1.5 pr-4 pl-5 sm:min-h-[4.25rem] sm:pt-5">
+          <SlabTitle ref={titleRef} title={title} />
           {right && <div className="flex shrink-0 items-center gap-2 pb-1">{right}</div>}
         </div>
         {meta && (
@@ -47,17 +47,28 @@ export function AreaHeader({
           </p>
         )}
         {/* Keyed by the cheer, so everything in it lands again when the last one is ticked off */}
-        {scene ? <div key={cheer}>{scene}</div> : <div className="h-1.5" />}
+        {scene && (
+          <div
+            key={cheer}
+            // Gone while the folded bar lies over the slab, or a page that scrolls only a little
+            // would end with the bar cutting through it
+            data-folded={folded || undefined}
+            className="transition-opacity duration-200 data-folded:opacity-0 short:hidden"
+          >
+            {scene}
+          </div>
+        )}
+        <div className={cn("h-1.5", scene && "hidden short:block")} />
       </header>
 
-      {/* The folded bar. A copy of the title, so screen readers skip it. On wide screens it's as
-          wide as the slab: HouseholdShell's 680px column less its padding. */}
+      {/* The folded bar. A copy of the title, so screen readers skip it. From a
+          tablet up it's as wide as the slab: HouseholdShell's column less its padding. */}
       <div
         aria-hidden
         data-folded={folded || undefined}
-        className="pointer-events-none fixed inset-x-0 top-0 z-20 -translate-y-full rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on opacity-0 transition-[translate,opacity] duration-200 ease-(--ease-out) data-folded:translate-y-0 data-folded:opacity-100 motion-reduce:translate-y-0 lg:left-64 lg:bg-transparent"
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 -translate-y-full rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on opacity-0 transition-[translate,opacity] duration-200 ease-(--ease-out) data-folded:translate-y-0 data-folded:opacity-100 motion-reduce:translate-y-0 sm:bg-transparent sm:px-6 sm:pt-0 lg:left-64 lg:px-8"
       >
-        <div className="mx-auto flex h-[3.25rem] max-w-[680px] items-center px-5 sm:px-7 lg:max-w-[616px] lg:rounded-b-[22px] lg:bg-area lg:px-5">
+        <div className="mx-auto flex h-[3.25rem] items-center px-5 sm:h-[calc(3.25rem+env(safe-area-inset-top))] sm:max-w-[calc(var(--page-max)-3rem)] sm:rounded-b-[22px] sm:bg-area sm:pt-[env(safe-area-inset-top)] lg:max-w-[calc(var(--page-max)-4rem)]">
           <span className="truncate text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
             {title}
           </span>
@@ -153,7 +164,7 @@ export function Meter({
           className="relative h-2 flex-1 overflow-hidden rounded-[2px] bg-current/28"
         >
           <div
-            className="absolute inset-y-0 left-0 bg-current transition-[width] duration-300 ease-(--ease-out)"
+            className="absolute inset-y-0 left-0 bg-current transition-[width] duration-300 ease-(--ease-out) motion-reduce:transition-none"
             style={{ width: `${(done / total) * 100}%` }}
           />
         </div>
@@ -258,15 +269,19 @@ export function CompactHeader({
   /** Goes up when the last thing is ticked off here: light sweeps across the slab once */
   cheer?: number;
 }) {
+  const ref = useStuckBottom();
   return (
-    // On wide screens it sticks 16px down (lg:top-4, the clip-path's 16px). The canvas around its top (a shadow, so it follows the
+    // From a tablet up it sticks 16px below the status bar (the clip-path's 1rem and inset). The canvas around its top (a shadow, so it follows the
     // round corners) hides the rows scrolling past above it. On a phone it sticks 1px
     // past the top, or rounding lets a sliver of the rows show there.
-    <header className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:-mx-6 lg:top-4 lg:mx-0 lg:rounded-[22px] lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:h-[22px] lg:before:rounded-t-[22px] lg:before:shadow-[0_0_0_40px_var(--canvas)] lg:before:[clip-path:inset(-16px_-16px_0)]">
+    <header
+      ref={ref}
+      className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:top-[calc(1rem+env(safe-area-inset-top))] sm:mx-0 sm:rounded-[22px] sm:pt-0 sm:before:pointer-events-none sm:before:absolute sm:before:inset-x-0 sm:before:top-0 sm:before:h-[22px] sm:before:rounded-t-[22px] sm:before:shadow-[0_0_0_60px_var(--canvas)] sm:before:[clip-path:inset(calc(-1rem-env(safe-area-inset-top))_-16px_1px)]"
+    >
       <Cheer count={cheer} />
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">
         {back}
-        <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] font-[820] tracking-[-0.02em] [font-stretch:125%]">
+        <h1 className="min-w-0 flex-1 truncate pl-1.5 text-[1.3125rem] outline-none font-[820] tracking-[-0.02em] [font-stretch:125%]">
           {title}
         </h1>
         {right}
@@ -279,6 +294,36 @@ export function CompactHeader({
       )}
     </header>
   );
+}
+
+/**
+ * Where the compact header's bottom edge sits while it's stuck, as `--compact-header-bottom` on
+ * <html>, so an aisle's label can pin right under it and scroll-padding keeps focus clear of it.
+ * Measured, so safe areas, text size and the wide layout are all counted.
+ */
+function useStuckBottom() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = ref.current;
+    if (!header) return () => {};
+    const root = document.documentElement;
+    const sync = () => {
+      const top = Number.parseFloat(getComputedStyle(header).top) || 0;
+      root.style.setProperty("--compact-header-bottom", `${top + header.offsetHeight}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(header);
+    // Wide, the header floats 1rem down without changing size, which the observer wouldn't see
+    const wide = window.matchMedia("(min-width: 64rem)");
+    wide.addEventListener("change", sync);
+    return () => {
+      observer.disconnect();
+      wide.removeEventListener("change", sync);
+      root.style.removeProperty("--compact-header-bottom");
+    };
+  }, []);
+  return ref;
 }
 
 /** The sweep of light, drawn afresh each time `count` goes up. Only decoration: the counts say it. */

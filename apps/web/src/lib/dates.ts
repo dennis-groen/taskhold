@@ -31,13 +31,27 @@ export function dueGroup(dueOn: string | null, on: string): DueGroup {
   return days < 7 ? "week" : "later";
 }
 
-/** "today", "yesterday", "3 days ago", "Oct 14" */
+/**
+ * The count beside a group's heading. For what's due it's what's left, so a row ticked and held in
+ * place for a moment isn't counted, as it isn't in the page's header; `late` while any are overdue.
+ */
+export function groupCount(
+  group: string,
+  rows: readonly { done: boolean }[],
+): { count: number | string; late: boolean } {
+  if (group !== "overdue" && group !== "today") return { count: rows.length, late: false };
+  const left = rows.filter((row) => !row.done).length;
+  if (left === 0) return { count: "All done", late: false };
+  return group === "today" ? { count: `${left} left`, late: false } : { count: left, late: true };
+}
+
+/** "today", "yesterday", "3 days ago", "Wed 14 Oct" */
 export function pastDateLabel(date: string, on: string): string {
   const days = daysBetween(date, on);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
-  return Temporal.PlainDate.from(date).toLocaleString("en", { day: "numeric", month: "short" });
+  return shortDate(date);
 }
 
 /** "Sat 21 Nov": a date with its weekday, as rows show it */
@@ -48,6 +62,18 @@ export function shortDate(date: string): string {
     month: "short",
   });
 }
+
+/**
+ * A picked date as its field shows it: "Tue 29 Dec", with the year once the same day and month could
+ * mean another one ("Wed 1 Dec 2027")
+ */
+export function pickedDate(date: string, on: string): string {
+  const far = Math.abs(daysBetween(on, date)) > FAR_OFF_DAYS;
+  return far ? `${shortDate(date)} ${Temporal.PlainDate.from(date).year}` : shortDate(date);
+}
+
+/** About eleven months: past this, a day and month alone could be last year's or next year's */
+const FAR_OFF_DAYS = 330;
 
 /**
  * When something is due, said as briefly as a row allows: "Yesterday" or "3 days late" when it's

@@ -9,6 +9,7 @@ import {
 } from "@tanstack/query-persist-client-core";
 import type { DehydrateOptions, Mutation, Query, QueryClient } from "@tanstack/react-query";
 
+import { isUnreachable } from "./api.ts";
 import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
 import { AREAS } from "./offline-changes.ts";
 import { photoStore } from "./photo-store.ts";
@@ -43,7 +44,10 @@ export type Kept = "viewer" | "household";
  */
 export const dehydrateOptions: DehydrateOptions = {
   shouldDehydrateQuery: (query: Query) =>
-    query.state.status === "success" &&
+    query.state.data !== undefined &&
+    // A refresh that got no answer (a weak signal) counts as failed while the data is still there,
+    // and that's exactly when the copy is needed. The API turning it down (a deleted list) isn't.
+    (query.state.status === "success" || isUnreachable(query.state.error)) &&
     SAVED_AREAS.has(query.queryKey[0]) &&
     // A photo can't be saved as JSON; photo-store.ts keeps photos
     !(query.state.data instanceof Blob),
@@ -51,6 +55,26 @@ export const dehydrateOptions: DehydrateOptions = {
     mutation.state.status === "pending" &&
     (mutation.state.isPaused || mutation.meta?.idempotent === true),
 };
+
+/** Forgets that a refresh failed: what's restored is the data, and opening its page tries again */
+function asLoaded(client: PersistedClient): PersistedClient {
+  return {
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries: client.clientState.queries.map((query) => ({
+        ...query,
+        state: {
+          ...query.state,
+          status: "success" as const,
+          error: null,
+          fetchFailureCount: 0,
+          fetchFailureReason: null,
+        },
+      })),
+    },
+  };
+}
 
 /**
  * Marks every saved change as waiting, so `resumePausedMutations` sends it after a restore. One
@@ -79,7 +103,7 @@ function createPersister(): Persister & { flush: () => void; discard: () => void
     clearTimeout(timer);
     timer = undefined;
     if (!pending) return;
-    const client = asWaiting(pending);
+    const client = asLoaded(asWaiting(pending));
     pending = null;
     // Storage full or switched off: the app works as before, it just won't keep waiting changes across a restart
     writeStorage(STORAGE_KEY, JSON.stringify(client));
