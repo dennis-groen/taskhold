@@ -35,6 +35,7 @@ function selectChores(executor: Executor) {
     executor
       .select({
         id: chore.id,
+        householdId: chore.householdId,
         name: chore.name,
         ...repeatColumns,
         dueOn: chore.dueOn,
@@ -76,15 +77,20 @@ function toChoreRecord(row: ChoreRow): ChoreRecord {
   };
 }
 
-/** Soonest due first; chores without a due date last */
-export async function findChores(
-  householdId: string,
+/**
+ * Each household's chores, by household id: soonest due first, those without a due date last. A
+ * household without chores is left out.
+ */
+export async function findChoresOfAll(
+  householdIds: readonly string[],
   executor: Executor = db,
-): Promise<ChoreRecord[]> {
+): Promise<Map<string, ChoreRecord[]>> {
+  if (householdIds.length === 0) return new Map();
   const rows = await selectChores(executor)
-    .where(eq(chore.householdId, householdId))
+    .where(inArray(chore.householdId, [...householdIds]))
     .orderBy(sql`${chore.dueOn} asc nulls last`, asc(chore.createdAt));
-  return rows.map(toChoreRecord);
+  const byHousehold = Map.groupBy(rows, (row) => row.householdId);
+  return new Map([...byHousehold].map(([id, chores]) => [id, chores.map(toChoreRecord)]));
 }
 
 export async function findChore(
@@ -97,6 +103,19 @@ export async function findChore(
   return rows[0] ? toChoreRecord(rows[0]) : null;
 }
 
+/** A chore's row as it is once locked */
+type LockedChore = Pick<
+  ChoreRecord,
+  "id" | "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor" | "dueOn"
+> & { assigneeId: string | null };
+
+const lockedFields = {
+  id: chore.id,
+  ...repeatColumns,
+  dueOn: chore.dueOn,
+  assigneeId: chore.assigneeId,
+};
+
 /**
  * Locks the chore until the transaction ends, so completing and undoing it happen one at a time.
  * Returns null when the household has no chore with that id.
@@ -104,19 +123,23 @@ export async function findChore(
 export async function lockChore(
   ref: { householdId: string; choreId: string },
   tx: Transaction,
-): Promise<
-  | (Pick<
-      ChoreRecord,
-      "id" | "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor" | "dueOn"
-    > & { assigneeId: string | null })
-  | null
-> {
+): Promise<LockedChore | null> {
   const rows = await tx
-    .select({ id: chore.id, ...repeatColumns, dueOn: chore.dueOn, assigneeId: chore.assigneeId })
+    .select(lockedFields)
     .from(chore)
     .where(and(eq(chore.id, ref.choreId), eq(chore.householdId, ref.householdId)))
     .for("update");
   return rows[0] ?? null;
+}
+
+/** Locks all the household's chores until the transaction ends, in one order for every caller */
+export function lockChores(householdId: string, tx: Transaction): Promise<LockedChore[]> {
+  return tx
+    .select(lockedFields)
+    .from(chore)
+    .where(eq(chore.householdId, householdId))
+    .orderBy(asc(chore.id))
+    .for("update");
 }
 
 /** Returns false when a chore with that id already exists, e.g. a retried request */
@@ -144,6 +167,30 @@ export async function updateChore(
     .where(and(eq(chore.id, ref.choreId), eq(chore.householdId, ref.householdId)))
     .returning({ id: chore.id });
   return rows.length > 0;
+}
+
+/** Gives each of these chores of the household its own new due date, in one query */
+export async function updateDueDates(
+  householdId: string,
+  moves: readonly { choreId: string; dueOn: Temporal.PlainDate }[],
+  tx: Transaction,
+): Promise<void> {
+  if (moves.length === 0) return;
+  const dates = moves.map(
+    ({ choreId, dueOn }) => sql`when ${choreId} then ${dueOn.toString()}::date`,
+  );
+  await tx
+    .update(chore)
+    .set({ dueOn: sql`case ${chore.id} ${sql.join(dates, sql` `)} end` })
+    .where(
+      and(
+        eq(chore.householdId, householdId),
+        inArray(
+          chore.id,
+          moves.map(({ choreId }) => choreId),
+        ),
+      ),
+    );
 }
 
 /** Deletes the chore and its history (ON DELETE CASCADE). Returns false when there was no such chore. */

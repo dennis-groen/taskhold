@@ -39,15 +39,30 @@ export async function readChores(
   householdId: string,
   options: ReadOptions = {},
 ): Promise<ShownChore[]> {
+  return (await readChoresOfAll([householdId], options)).get(householdId) ?? [];
+}
+
+/** Each household's chores as readChores gives them, by household id, in the same few queries */
+export async function readChoresOfAll(
+  householdIds: readonly string[],
+  options: ReadOptions = {},
+): Promise<Map<string, ShownChore[]>> {
   const { executor } = options;
-  const records = await choresRepo.findChores(householdId, executor);
+  const chores = await choresRepo.findChoresOfAll(householdIds, executor);
   const latest = await choresRepo.findLatestCompletions(
-    records.map((record) => record.id),
+    [...chores.values()].flat().map((record) => record.id),
     executor,
   );
-  const away = await awayOf(householdId, options);
-  annotate("chores", { trips: away.trips.length });
-  return records.map((record) => shownChore(record, latest.get(record.id) ?? null, away));
+  const awayIn = await awayOfAll(householdIds, options);
+  const shown = new Map<string, ShownChore[]>();
+  for (const [householdId, records] of chores) {
+    const away = awayIn(householdId);
+    shown.set(
+      householdId,
+      records.map((record) => shownChore(record, latest.get(record.id) ?? null, away)),
+    );
+  }
+  return shown;
 }
 
 /**
@@ -68,19 +83,27 @@ export async function readChore(
   const record = await choresRepo.findChore(ref, executor);
   if (!record) return null;
   const [latest] = await choresRepo.findCompletions(choreId, 1, executor);
-  return shownChore(record, latest ?? null, await awayOf(householdId, options));
+  return shownChore(record, latest ?? null, (await awayOfAll([householdId], options))(householdId));
 }
 
 /** Who's away in a household, and when, as heldDueOn needs it */
 type Away = { trips: Trip[]; memberIds: string[]; today: Temporal.PlainDate };
 
-async function awayOf(householdId: string, options: ReadOptions): Promise<Away> {
+/** Reads who's away in these households. Returns the function that gives one household's. */
+async function awayOfAll(
+  householdIds: readonly string[],
+  options: ReadOptions,
+): Promise<(householdId: string) => Away> {
   const { executor, today = Temporal.Now.plainDateISO("UTC") } = options;
-  const trips = await awayService.findTripsOf(householdId, executor);
+  const trips = await awayService.findTripsOfAll(householdIds, executor);
   // Without trips nothing is held, and the members needn't be read
-  const memberIds =
-    trips.length > 0 ? await householdsService.memberIdsOf(householdId, executor) : [];
-  return { trips, memberIds, today };
+  const memberIds = await householdsService.memberIdsOfAll([...trips.keys()], executor);
+  annotate("chores", { trips: [...trips.values()].flat().length });
+  return (householdId) => ({
+    trips: trips.get(householdId) ?? [],
+    memberIds: memberIds.get(householdId) ?? [],
+    today,
+  });
 }
 
 function shownChore(record: ChoreRecord, latest: CompletionRecord | null, away: Away): ShownChore {

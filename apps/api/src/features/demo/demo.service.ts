@@ -7,7 +7,7 @@ import { oneAtATime } from "../../lib/one-at-a-time.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as authService from "../auth/auth.service.ts";
 import * as householdsService from "../households/households.service.ts";
-import { announce } from "../live/live-changes.ts";
+import { announce, announceAll } from "../live/live-changes.ts";
 import * as shoppingService from "../shopping/shopping.service.ts";
 import { buildDemoSeed } from "./demo-seed.ts";
 import * as demoRepo from "./demo.repo.ts";
@@ -165,10 +165,7 @@ export async function housemateActs(
   const housemate = members.find((member) => member.id !== userId);
   if (!housemate) throw notInDemo();
 
-  const summaries = await shoppingService.getLists(housemate.id);
-  const lists = await Promise.all(
-    summaries.map((summary) => shoppingService.getList(housemate.id, summary.id)),
-  );
+  const lists = await shoppingService.getFullLists(housemate.id);
   // The list they're out shopping for comes first
   lists.sort(
     (a, b) =>
@@ -210,7 +207,10 @@ export async function removeExpiredDemos(
     const strays = await demoRepo.findStrayAnonymousUsersBefore(cutoff, CLEANUP_BATCH, tx);
     const userIds = [...demos.flatMap((demo) => demo.memberIds), ...strays];
     await demoRepo.deleteDemos({ householdIds: demos.map((demo) => demo.id), userIds }, tx);
-    for (const id of userIds) await announce({ userId: id, topic: "account" }, tx);
+    await announceAll(
+      userIds.map((userId) => ({ userId, topic: "account" })),
+      tx,
+    );
     return { households: demos.length, accounts: userIds.length };
   });
 }

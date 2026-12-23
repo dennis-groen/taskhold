@@ -18,6 +18,7 @@ import * as choresRepo from "./chores.repo.ts";
 import {
   readChore,
   readChores,
+  readChoresOfAll,
   repeatOf,
   repeatValues,
   scheduleOf,
@@ -284,18 +285,25 @@ export async function clearDoneChores(userId: string): Promise<number> {
 }
 
 /**
- * For reminders: the person's chores the daily reminder is about (`remindsAbout`), with their due
- * dates. `dailyReminder` decides which of them are due.
+ * For reminders: each person's chores the daily reminder is about (`remindsAbout`), with their due
+ * dates, by user id. `dailyReminder` decides which of them are due. Someone in no household is
+ * left out.
  */
-export async function findChoresToRemind(userId: string): Promise<DueThing[]> {
-  const household = await householdsService.findMembership(userId);
-  if (!household) return [];
-
+export async function findChoresToRemind(
+  userIds: readonly string[],
+): Promise<Map<string, DueThing[]>> {
+  const households = await householdsService.householdIdsOf(userIds);
   // Held against the UTC date, like the list, not the person's own
-  return (await readChores(household.id))
-    .map(toChore)
-    .filter((chore) => remindsAbout(chore, userId))
-    .map(({ name, dueOn }) => ({ name, dueOn }));
+  const chores = await readChoresOfAll([...new Set(households.values())]);
+  return new Map(
+    [...households].map(([userId, householdId]) => [
+      userId,
+      (chores.get(householdId) ?? [])
+        .map(toChore)
+        .filter((chore) => remindsAbout(chore, userId))
+        .map(({ name, dueOn }) => ({ name, dueOn })),
+    ]),
+  );
 }
 
 /**
@@ -342,23 +350,20 @@ function settleHousehold(
     const memberIds = await householdsService.memberIdsOf(householdId, tx);
     const withAll = { trips, memberIds, today: utcToday };
     const withRest = { ...withAll, trips: trips.filter((trip) => !endedIds.has(trip.id)) };
-    let written = 0;
-    for (const { id } of await choresRepo.findChores(householdId, tx)) {
-      // Locked like any other write to the chore, so a tap at the same time can't be lost
-      const ref = { householdId, choreId: id };
-      const current = await choresRepo.lockChore(ref, tx);
-      if (!current) continue;
+    const moves: { choreId: string; dueOn: Temporal.PlainDate }[] = [];
+    // Locked like any other write to a chore, so a tap at the same time can't be lost
+    for (const current of await choresRepo.lockChores(householdId, tx)) {
       const chore = { ...scheduleOf(current, null), assigneeId: current.assigneeId };
       const { dueOn } = heldDueOn(chore, withAll);
       if (!dueOn || !current.dueOn || dueOn.equals(current.dueOn)) continue;
       if (heldDueOn(chore, withRest).dueOn?.equals(dueOn)) continue;
-      await choresRepo.updateChore(ref, { dueOn }, tx);
-      written += 1;
+      moves.push({ choreId: current.id, dueOn });
     }
+    await choresRepo.updateDueDates(householdId, moves, tx);
     await awayService.deleteTrips([...endedIds], tx);
     // Trips went, so time away changed whether or not a chore did
     announce();
-    return written;
+    return moves.length;
   });
 }
 

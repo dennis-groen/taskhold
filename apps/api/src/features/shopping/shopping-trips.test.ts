@@ -289,6 +289,19 @@ describe("telling the shopper what's new", () => {
     ]);
   });
 
+  it("tells each shopper only about their own list", async () => {
+    const first = await outShopping();
+    const second = await outShopping();
+    await add(first.housemate, first.list.id, "oat milk");
+    await add(second.housemate, second.list.id, "eggs");
+
+    await shoppingService.tellShoppersWhatsNew(settled(), first.push.send);
+
+    const told = (phone: string) => first.push.to(phone).map((s) => s.message.body);
+    expect(told(first.shopperPhone)).toEqual(["Oat milk · from Hannah"]);
+    expect(told(second.shopperPhone)).toEqual(["Eggs · from Hannah"]);
+  });
+
   it("waits for a burst to settle, and tells it once", async () => {
     const { housemate, list, shopperPhone, push } = await outShopping();
     await add(housemate, list.id, "oat milk");

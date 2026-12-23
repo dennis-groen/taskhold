@@ -78,6 +78,12 @@ export async function getList(userId: string, listId: string): Promise<ShoppingL
   return loadList(list);
 }
 
+/** All the household's lists, oldest first, each as getList gives it */
+export async function getFullLists(userId: string): Promise<ShoppingList[]> {
+  const household = await householdsService.getMembershipOf(userId);
+  return loadLists(await shoppingRepo.findLists(household.id));
+}
+
 export async function renameList(userId: string, listId: string, name: string): Promise<void> {
   annotate("shopping", { list_id: listId });
   await writeShopping(userId, async (scope) => {
@@ -376,12 +382,27 @@ async function findListIn(scope: HouseholdScope, listId: string) {
 
 /** A list with its items and the trip running for it, if any */
 async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Promise<ShoppingList> {
-  const items = await shoppingRepo.findItems(list.id, executor);
-  const trip = await shoppingTrips.runningTrip(list.id, executor);
-  annotate("shopping", { item_count: items.length });
-  // An aisle renamed since the order was saved drops out, and the app puts it back in its usual place
-  const aisleOrder = list.aisleOrder?.filter(isAisle) ?? null;
-  return { ...list, items: items.map(toItem), trip, aisleOrder };
+  const [loaded] = await loadLists([list], executor);
+  if (!loaded) throw listNotFound();
+  annotate("shopping", { item_count: loaded.items.length });
+  return loaded;
+}
+
+/** These lists, each with its items and running trip, in the same two queries however many */
+async function loadLists(
+  lists: readonly shoppingRepo.ListRecord[],
+  executor?: Executor,
+): Promise<ShoppingList[]> {
+  const ids = lists.map((list) => list.id);
+  const items = await shoppingRepo.findItemsOfAll(ids, executor);
+  const trips = await shoppingTrips.runningTrips(ids, executor);
+  return lists.map((list) => ({
+    ...list,
+    items: (items.get(list.id) ?? []).map(toItem),
+    trip: trips.get(list.id) ?? null,
+    // An aisle renamed since the order was saved drops out, and the app puts it back in its usual place
+    aisleOrder: list.aisleOrder?.filter(isAisle) ?? null,
+  }));
 }
 
 const toItem = shoppingRepo.asShownItem;

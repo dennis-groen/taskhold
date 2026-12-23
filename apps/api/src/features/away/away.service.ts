@@ -62,6 +62,14 @@ export function findTripsOf(householdId: string, executor?: Executor): Promise<T
   return awayRepo.findTrips(householdId, executor);
 }
 
+/** Each household's trips, by household id; one without trips is left out */
+export function findTripsOfAll(
+  householdIds: readonly string[],
+  executor?: Executor,
+): Promise<Map<string, Trip[]>> {
+  return awayRepo.findTripsOfAll(householdIds, executor);
+}
+
 export function createTrip(userId: string, input: CreateTripInput): Promise<Trip> {
   return writeAway(userId, async (scope) => {
     const { householdId, tx } = scope;
@@ -252,11 +260,8 @@ async function tripOnIfAny(
 
 /** Everyone on it is in the household, and on no other trip on any of its days */
 async function checkTrip(scope: HouseholdScope, trip: Trip): Promise<void> {
-  for (const memberId of trip.memberIds) {
-    if (!(await householdsService.isMemberOf(scope.householdId, memberId, scope.tx))) {
-      throw memberNotInHousehold();
-    }
-  }
+  const members = new Set(await householdsService.memberIdsOf(scope.householdId, scope.tx));
+  if (!trip.memberIds.every((memberId) => members.has(memberId))) throw memberNotInHousehold();
   const others = await awayRepo.findTrips(scope.householdId, scope.tx);
   if (clashingTrip(trip, others)) throw overlaps();
 }
@@ -277,12 +282,16 @@ async function insertTripWithMembers(scope: HouseholdScope, trip: Trip): Promise
   return inserted;
 }
 
-/** Whether the person is on a trip on `day` (their own date): they get no reminders then */
-export async function isAway(userId: string, day: Temporal.PlainDate): Promise<boolean> {
-  const household = await householdsService.findMembership(userId);
-  if (!household) return false;
-  const trips = await awayRepo.findTrips(household.id);
-  return trips.some((trip) => isOnTripOn(trip, userId, day));
+/** Which of these people are on a trip on `day` (their own date): they get no reminders then */
+export async function findAway(
+  people: readonly { userId: string; day: Temporal.PlainDate }[],
+): Promise<Set<string>> {
+  const households = await householdsService.householdIdsOf(people.map(({ userId }) => userId));
+  const trips = await awayRepo.findTripsOfAll([...new Set(households.values())]);
+  const away = people.filter(({ userId, day }) =>
+    trips.get(households.get(userId) ?? "")?.some((trip) => isOnTripOn(trip, userId, day)),
+  );
+  return new Set(away.map(({ userId }) => userId));
 }
 
 /** For writing held dates into chores: trips over before `day` everywhere, and trips nobody's on */

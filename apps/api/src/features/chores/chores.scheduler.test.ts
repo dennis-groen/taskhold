@@ -84,4 +84,29 @@ describe("settling time away that's over", () => {
 
     expect(await choresOf(owner)).toMatchObject([{ id: anyones.id, dueOn: inDays(-2).toString() }]);
   });
+
+  it("gives each chore a trip held its own date, and leaves the others alone", async () => {
+    const owner = await signUp("Owner");
+    const partner = await signUp("Partner");
+    await householdWith(owner, partner);
+    const early = await choreOf(owner, { dueOn: inDays(-9).toString(), assigneeId: owner.id });
+    const late = await choreOf(owner, { dueOn: inDays(-5).toString(), assigneeId: partner.id });
+    const theirs = await choreOf(owner, { dueOn: inDays(3).toString(), assigneeId: partner.id });
+    await pastTrip([owner], -10, -7);
+    await pastTrip([partner], -6, -3);
+
+    await settleEndedTrips(utcToday());
+
+    const stored = await db
+      .select({ id: choreTable.id, dueOn: choreTable.dueOn })
+      .from(choreTable)
+      .where(inArray(choreTable.id, [early.id, late.id, theirs.id]));
+    expect(new Map(stored.map(({ id, dueOn }) => [id, dueOn?.toString()]))).toEqual(
+      new Map([
+        [early.id, inDays(-6).toString()],
+        [late.id, inDays(-2).toString()],
+        [theirs.id, inDays(3).toString()],
+      ]),
+    );
+  });
 });

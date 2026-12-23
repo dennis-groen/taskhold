@@ -17,9 +17,19 @@ const ofHousehold = (ref: TripRef) =>
  * has nobody to hold chores for, so it isn't one.
  */
 export async function findTrips(householdId: string, executor: Executor = db): Promise<Trip[]> {
+  return (await findTripsOfAll([householdId], executor)).get(householdId) ?? [];
+}
+
+/** Each household's trips as findTrips gives them, by household id; one without trips is left out */
+export async function findTripsOfAll(
+  householdIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, Trip[]>> {
+  if (householdIds.length === 0) return new Map();
   const rows = await executor
     .select({
       id: awayTrip.id,
+      householdId: awayTrip.householdId,
       firstDay: awayTrip.firstDay,
       lastDay: awayTrip.lastDay,
       userId: householdMember.userId,
@@ -27,7 +37,7 @@ export async function findTrips(householdId: string, executor: Executor = db): P
     .from(awayTrip)
     .innerJoin(awayMember, eq(awayMember.tripId, awayTrip.id))
     .innerJoin(householdMember, eq(householdMember.id, awayMember.memberId))
-    .where(eq(awayTrip.householdId, householdId))
+    .where(inArray(awayTrip.householdId, [...householdIds]))
     .orderBy(
       asc(awayTrip.firstDay),
       asc(awayTrip.createdAt),
@@ -35,12 +45,18 @@ export async function findTrips(householdId: string, executor: Executor = db): P
       asc(householdMember.userId),
     );
   const trips = new Map<string, Trip>();
-  for (const { userId, ...trip } of rows) {
-    const found = trips.get(trip.id);
-    if (found) found.memberIds.push(userId);
-    else trips.set(trip.id, { ...trip, memberIds: [userId] });
+  const byHousehold = new Map<string, Trip[]>();
+  for (const { userId, householdId, ...days } of rows) {
+    const found = trips.get(days.id);
+    if (found) {
+      found.memberIds.push(userId);
+      continue;
+    }
+    const trip = { ...days, memberIds: [userId] };
+    trips.set(trip.id, trip);
+    byHousehold.set(householdId, [...(byHousehold.get(householdId) ?? []), trip]);
   }
-  return [...trips.values()];
+  return byHousehold;
 }
 
 export async function findTrip(ref: TripRef, executor: Executor = db): Promise<Trip | null> {
