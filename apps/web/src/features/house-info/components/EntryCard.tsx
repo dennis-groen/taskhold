@@ -4,8 +4,7 @@ import { PencilSimpleIcon, QrCodeIcon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 
 import { canRing } from "../entry-draft.ts";
-import { isKnownKind } from "../entry-groups.ts";
-import { KIND_ICONS, OTHER_KIND_ICON } from "../entry-kinds.ts";
+import { kindOf, OTHER_KIND } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { CopyLine } from "./CopyLine.tsx";
 
@@ -26,8 +25,9 @@ export function EntryCard({
   onShowQr: () => void;
 }) {
   const titleId = useId();
-  const known = isKnownKind(entry.kind);
-  const KindIcon = isKnownKind(entry.kind) ? KIND_ICONS[entry.kind] : OTHER_KIND_ICON;
+  const meta = kindOf(entry.kind);
+  const known = meta !== null;
+  const KindIcon = meta?.icon ?? OTHER_KIND.icon;
   // Only a number with digits gets a call button (an older app may have saved one without)
   const phone = entry.kind === "contact" && canRing(entry.fields.phone) ? entry.fields.phone : "";
 

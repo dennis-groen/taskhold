@@ -25,6 +25,11 @@
     "reason": "Constructs minimal entry fixtures including a future unknown kind to test the Other fallback group."
   },
   {
+    "file": "apps/web/src/features/house-info/departure-notice.test.ts",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a kind from a newer version",
+    "reason": "Constructs an entry of a kind the Entry union doesn't include, to test how a departure notice names a kind from a newer version of the app."
+  },
+  {
     "file": "apps/web/src/features/reminders/device-notifications.test.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the module reads",
     "reason": "Minimal PushSubscription stub providing only the fields device-notifications reads."

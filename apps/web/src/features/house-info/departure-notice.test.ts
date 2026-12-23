@@ -76,4 +76,15 @@ describe("the notice after someone leaves", () => {
     expect(departureNotice(changed)).toBeNull();
     expect(departureNotice({ departure: null, entries: info.entries })).toBeNull();
   });
+
+  it("names an entry of a kind this build doesn't know by its title", () => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a kind from a newer version
+    const parcel = {
+      ...entry("parcel", "Parcel locker", "2026-11-01T09:00:00Z"),
+      kind: "locker",
+      fields: {},
+    } as unknown as Entry;
+    const info: HouseInfo = { departure: { names: ["Sam"], leftAt }, entries: [parcel] };
+    expect(departureNotice(info)?.text).toBe("Sam left. They knew Parcel locker.");
+  });
 });

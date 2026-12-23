@@ -3,6 +3,7 @@
 // closes, since a change the API refuses later rolls back and loses what was typed.
 import { PHONE_CHARACTERS } from "@taskhold/api/entry-lines";
 
+import { kindInfo } from "./entry-kinds.ts";
 import type { EntryContent, EntryKind } from "./house-info.api.ts";
 
 export type WifiSecurity = "WPA" | "WEP" | "nopass";
@@ -21,14 +22,6 @@ export type EntryDraft = {
   sensitive: boolean;
 };
 
-/** Whether a new entry of the kind starts hidden: the ones with a password or a code in them */
-const HIDDEN_AT_FIRST: Record<EntryKind, boolean> = {
-  wifi: true,
-  code: true,
-  contact: false,
-  note: false,
-};
-
 const EMPTY = {
   network: "",
   password: "",
@@ -44,8 +37,30 @@ const EMPTY = {
 
 /** The form for a new entry of `kind`, or for changing `entry` */
 export function draftFrom(kind: EntryKind, entry?: EntryContent): EntryDraft {
-  if (!entry) return { ...EMPTY, sensitive: HIDDEN_AT_FIRST[kind] };
+  if (!entry) return { ...EMPTY, sensitive: kindInfo(kind).hiddenAtFirst };
   return { ...EMPTY, ...entry.fields, sensitive: entry.sensitive };
+}
+
+/**
+ * "Show as dots" for this draft: what it hides, and how it's set; null when there's nothing to
+ * hide. Mirrors what `contentFrom` saves: an open network has no password to hide, and an empty
+ * note has no text yet, so its switch stays put, off and disabled, and the Add button doesn't jump
+ * as the first letter is typed.
+ */
+export function hideSwitch(
+  kind: EntryKind,
+  draft: EntryDraft,
+): { what: string; checked: boolean; disabled: boolean } | null {
+  const what = kindInfo(kind).hides;
+  if (what === null || (kind === "wifi" && draft.security === "nopass")) return null;
+  if (kind === "note" && !t(draft.text)) return { what, checked: false, disabled: true };
+  return { what, checked: draft.sensitive, disabled: false };
+}
+
+/** The draft after picking a network's security: giving an open network a password starts it hidden again, like a new one */
+export function withSecurity(draft: EntryDraft, security: WifiSecurity): EntryDraft {
+  if (draft.security === "nopass") return { ...draft, security, sensitive: true };
+  return { ...draft, security };
 }
 
 const t = (value: string) => value.trim();

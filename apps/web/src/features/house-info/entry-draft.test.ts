@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contentFrom, draftFrom } from "./entry-draft.ts";
+import { contentFrom, draftFrom, hideSwitch, withSecurity } from "./entry-draft.ts";
 
 describe("what the entry form sends", () => {
   it("starts a new code and Wi-Fi hidden, a note shown", () => {
@@ -66,5 +66,50 @@ describe("what the entry form sends", () => {
       sensitive: false,
     } as const;
     expect(contentFrom("contact", draftFrom("contact", content))).toEqual({ content });
+  });
+});
+
+describe("the Show as dots switch", () => {
+  it("isn't there for a contact, which has nothing to hide", () => {
+    expect(hideSwitch("contact", draftFrom("contact"))).toBeNull();
+  });
+
+  it("isn't there for an open network", () => {
+    expect(hideSwitch("wifi", { ...draftFrom("wifi"), security: "nopass" })).toBeNull();
+  });
+
+  it("hides a network's password, checked when it's set to show as dots", () => {
+    const draft = draftFrom("wifi");
+    expect(hideSwitch("wifi", draft)).toEqual({
+      what: "the password",
+      checked: true,
+      disabled: false,
+    });
+    expect(hideSwitch("wifi", { ...draft, sensitive: false })).toMatchObject({ checked: false });
+  });
+
+  it("is off and disabled on a note with no text, even when it's set to hide", () => {
+    const draft = { ...draftFrom("note"), sensitive: true };
+    expect(hideSwitch("note", draft)).toEqual({
+      what: "the note",
+      checked: false,
+      disabled: true,
+    });
+    expect(hideSwitch("note", { ...draft, text: "   " })).toMatchObject({ disabled: true });
+    expect(hideSwitch("note", { ...draft, text: "Tuesday" })).toEqual({
+      what: "the note",
+      checked: true,
+      disabled: false,
+    });
+  });
+
+  it("starts the password hidden when an open network is given one", () => {
+    const open = { ...draftFrom("wifi"), security: "nopass", sensitive: false } as const;
+    expect(withSecurity(open, "WPA")).toEqual({ ...open, security: "WPA", sensitive: true });
+  });
+
+  it("leaves hiding as it was when a network with a password changes security", () => {
+    const shown = { ...draftFrom("wifi"), sensitive: false };
+    expect(withSecurity(shown, "WEP")).toEqual({ ...shown, security: "WEP" });
   });
 });
