@@ -24,6 +24,7 @@ const THEME_NAMES: Record<ThemeChoice, string> = { light: "Light", dark: "Dark",
  * route beside this file.
  */
 function HouseholdRoute() {
+  "use no memo";
   const { user, demoEndsAt } = householdRoute.useRouteContext();
   const household = householdRoute.useLoaderData();
   const { choice } = useTheme();

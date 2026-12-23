@@ -9,6 +9,8 @@ import { plainLists } from "./scenes/plain-lists.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
 import { weekStarter } from "./scenes/week-starter.ts";
+import { whatsNew } from "./scenes/whats-new.ts";
+import { wrongAddress } from "./scenes/wrong-address.ts";
 
 export type SceneContext = {
   /** The first list's path in the demo household, as the overview orders lists */
@@ -36,4 +38,6 @@ export const SCENES: Record<string, Scene> = {
   "shopping-trip": shoppingTrip,
   "time-away": timeAway,
   "week-starter": weekStarter,
+  "whats-new": whatsNew,
+  "wrong-address": wrongAddress,
 };

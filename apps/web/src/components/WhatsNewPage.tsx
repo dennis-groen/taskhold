@@ -137,7 +137,9 @@ function Entry({
       <Fold open={open} speed="fast">
         <div id={textId} className="pr-4 pb-4 pl-[4.375rem]">
           <p className="text-[0.9375rem] text-pretty">{entry.body}</p>
-          <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
+          <div
+            className={cn("mt-2 flex items-center justify-between gap-3", entry.link && "min-h-11")}
+          >
             <span className="text-sm text-muted-foreground">{shortDate(entry.date)}</span>
             {entry.link && (
               <Link
