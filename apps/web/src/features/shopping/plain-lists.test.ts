@@ -131,11 +131,11 @@ describe("switching during a trip", () => {
 
 describe("the add field's hint", () => {
   it("keeps the grocery example on a list with aisles", () => {
-    expect(addHint("Groceries", 12, true)).toBe('Add to Groceries, e.g. "2 milk"');
+    expect(addHint("Groceries", 12, true)).toBe('Add, e.g. "2 milk"');
   });
 
   it("shows the example on an empty list, where people learn quick add", () => {
-    expect(addHint("Weekend", 0, false)).toBe('Add to Weekend, e.g. "2 milk"');
+    expect(addHint("Weekend", 0, false)).toBe('Add, e.g. "2 milk"');
   });
 
   it("says only where things go on a plain list", () => {

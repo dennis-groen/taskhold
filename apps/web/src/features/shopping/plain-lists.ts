@@ -88,8 +88,9 @@ export function aisleChoiceFor(
 
 /**
  * The add field's hint. A list with aisles, and an empty one (where people learn quick add), shows
- * the example; a plain list just says where things go, so the hint stays short and never changes.
+ * the example whole on the narrowest phone, without the name above it; a plain list says where
+ * things go.
  */
 export function addHint(listName: string, itemCount: number, sorted: boolean): string {
-  return sorted || itemCount === 0 ? `Add to ${listName}, e.g. "2 milk"` : `Add to ${listName}`;
+  return sorted || itemCount === 0 ? 'Add, e.g. "2 milk"' : `Add to ${listName}`;
 }

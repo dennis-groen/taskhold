@@ -16,7 +16,7 @@ export const housemateTicks: Scene = async (page, { firstList, housemate, shot }
   // Scrolled down to the last aisle, Noor ticks something you've already passed: what you're
   // looking at mustn't move when it folds away above you
   // A longer list, so Produce (where Noor ticks next) can be scrolled out of view above
-  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
+  const field = page.getByRole("textbox", { name: /^Add to / }).locator("visible=true");
   for (const name of [
     "rice",
     "lentils",

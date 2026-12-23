@@ -36,8 +36,8 @@ export function ClashCard({
             {item.checked
               ? `${ticker} ticked it. Untick it to get it again.`
               : item.quantity
-                ? `Waiting, ${item.quantity}.`
-                : "Still waiting to be bought."}
+                ? `Still to buy: ${item.quantity}.`
+                : "Still to buy."}
           </span>
         </span>
       </output>

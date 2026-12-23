@@ -26,7 +26,8 @@ export function TwoColumns({ main, side }: { main: ReactNode; side?: ReactNode }
       className={cn(two && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-4")}
     >
       <div className="min-w-0">{main}</div>
-      {two && <div className="min-w-0">{side}</div>}
+      {/* As tall as the row, so something in it can stick while `main` scrolls */}
+      {two && <div className="min-w-0 xl:self-stretch">{side}</div>}
     </div>
   );
 }

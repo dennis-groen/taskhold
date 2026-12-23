@@ -166,7 +166,7 @@ function EditItemForm({
             autoComplete="off"
             enterKeyHint="done"
             {...errors.describe("name")}
-            className="h-14 rounded-2xl border-transparent bg-muted px-4 text-lg font-semibold md:text-lg dark:bg-muted"
+            className="h-12 rounded-xl px-4 text-base md:text-base"
           />
           <FieldError error={errors.messageFor("name")} />
         </div>
@@ -179,7 +179,7 @@ function EditItemForm({
               variant="outline"
               size="icon-xl"
               aria-label="One fewer"
-              className="size-14 rounded-2xl"
+              className="size-12 rounded-xl"
               aria-controls={ids.quantity}
               disabled={fewer === null}
               onClick={() => fewer !== null && setQuantity(fewer)}
@@ -194,14 +194,14 @@ function EditItemForm({
               maxLength={20}
               autoComplete="off"
               enterKeyHint="done"
-              className="h-14 min-w-0 flex-1 rounded-2xl border-transparent bg-muted px-4 text-center text-lg font-semibold tabular-nums md:text-lg dark:bg-muted"
+              className="h-12 min-w-0 flex-1 rounded-xl px-4 text-center text-base tabular-nums md:text-base"
             />
             <Button
               type="button"
               variant="outline"
               size="icon-xl"
               aria-label="One more"
-              className="size-14 rounded-2xl"
+              className="size-12 rounded-xl"
               aria-controls={ids.quantity}
               disabled={more === null}
               onClick={() => more !== null && setQuantity(more)}

@@ -12,7 +12,8 @@ import { addedByOther } from "../shopping-items.ts";
 
 /**
  * One item. The round tick on the right, under the thumb, ticks it off; tapping the name or the
- * amount opens the sheet to change either, or remove the item. Each row is one line: an item a
+ * amount opens the sheet to change either, or remove the item. A row is one 44px line, or
+ * two for a long name, so it can be read whole in the shop: an item a
  * housemate added carries their small avatar after its name, one with a photo a camera that opens
  * it, and a ticked item says who ticked it just before the tick, with a dot in their colour.
  */
@@ -129,7 +130,10 @@ function ItemName({
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span id={nameId} className="min-w-0 truncate text-[1.0625rem] font-medium">
+      <span
+        id={nameId}
+        className="line-clamp-2 min-w-0 text-[1.0625rem] leading-6 font-medium wrap-anywhere"
+      >
         <span className="tick-label" data-done={item.checked || undefined}>
           {item.name}
         </span>

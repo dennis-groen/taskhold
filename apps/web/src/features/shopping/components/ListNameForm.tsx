@@ -77,7 +77,7 @@ export function ListNameForm({
           autoComplete="off"
           enterKeyHint="done"
           {...errors.describe("name")}
-          className="h-14 rounded-2xl border-0 bg-muted px-4 text-[1.0625rem] md:text-[1.0625rem]"
+          className="h-12 rounded-xl px-4 text-base md:text-base"
         />
         <FieldError error={errors.messageFor("name")} />
         <output className="text-sm text-muted-foreground">

@@ -4,7 +4,7 @@ import type { Scene } from "../scenes.ts";
 
 export const listStartAndEnd: Scene = async (page, { shot }) => {
   await page.goto("/lists");
-  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("main").getByRole("button", { name: "New list" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("textbox", { name: "Name" }).fill("Weekend at the lake");
   await page.waitForTimeout(400);

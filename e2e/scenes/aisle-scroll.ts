@@ -10,7 +10,7 @@ export const aisleScroll: Scene = async (page, { firstList, shot }) => {
   await page.goto(firstList);
   await page.getByRole("main").waitFor();
   // A longer list, so a middle aisle can be scrolled up to the header
-  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
+  const field = page.getByRole("textbox", { name: /^Add to / }).locator("visible=true");
   for (const name of ["Rice", "Lentils", "Crisps", "Biscuits", "Bin bags", "Shampoo"]) {
     await field.fill(name);
     await field.press("Enter");

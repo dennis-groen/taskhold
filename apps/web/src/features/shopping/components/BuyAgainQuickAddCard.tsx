@@ -83,6 +83,6 @@ function quickAddWords(
       quantity && quantity !== existing.quantity
         ? `Update "${existing.name}" to ${quantity}`
         : `"${existing.name}" is already on ${listName}`,
-    sub: existing.quantity ? `Waiting, ${existing.quantity}` : "Already waiting on this list",
+    sub: existing.quantity ? `Still to buy: ${existing.quantity}` : "Already on this list",
   };
 }

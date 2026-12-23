@@ -4,6 +4,7 @@ import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
+import { useMediaQuery } from "@/lib/use-media-query.ts";
 import { useObjectUrl } from "@/lib/use-object-url.ts";
 
 import { addTarget, targetList } from "./add-target.ts";
@@ -220,6 +221,12 @@ export function useNowSinceForeground(): Temporal.Instant {
 export function useBuyAgainHistoryCount(): number {
   const history = useQuery(historyQuery()).data ?? NO_HISTORY;
   return history.length;
+}
+
+/** Whether an open list has Buy again as a panel beside it: where TwoColumns has room for two */
+export function useBuyAgainBeside(): boolean {
+  const wide = useMediaQuery("(width >= 80rem)");
+  return useBuyAgainHistoryCount() > 0 && wide;
 }
 
 /**

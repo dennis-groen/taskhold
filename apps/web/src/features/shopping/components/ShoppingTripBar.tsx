@@ -74,18 +74,18 @@ export function ShoppingTripBar({
   ) : null;
 }
 
-/** In the list's bar while a housemate is out for it: "Noor is out shopping · 12 min" */
+/** In the list's bar while a housemate is out for it, leaving room for the meter: "Noor's out · 12 min" */
 export function HousemateOut({ trip }: { trip: ShoppingTrip }) {
   const name = firstName(trip.shopper?.name ?? "Someone");
   const gone = timeOut(trip, Temporal.Now.instant());
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex max-w-1/2 min-w-0 items-center gap-1.5">
       <BasketIcon aria-hidden weight="bold" className="size-4 shrink-0" />
       <span className="sr-only">
         {name} is out shopping, {gone.spoken}
       </span>
       <span aria-hidden className="truncate">
-        {name} is out shopping
+        {name}'s out
       </span>
       <span aria-hidden className="shrink-0">
         · {gone.short}

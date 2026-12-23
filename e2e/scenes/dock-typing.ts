@@ -33,7 +33,7 @@ export const dockTyping: Scene = async (page, { firstList, shot }) => {
   await page.getByRole("menuitemradio", { name: "Drugstore" }).click();
   await page.getByRole("textbox", { name: "Add to Drugstore" }).waitFor();
 
-  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("main").getByRole("button", { name: "New list" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("textbox", { name: "Name" }).fill("groceries");
   await sheet.getByRole("button", { name: "Open Groceries" }).waitFor();

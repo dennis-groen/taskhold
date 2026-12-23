@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { ArrowDownIcon, ArrowLineUpIcon, ArrowUpIcon } from "@/components/icons.ts";
-import { Sheet, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
+import { ArrowDownIcon, ArrowLineUpIcon, ArrowUpIcon, BasketIcon } from "@/components/icons.ts";
+import { Sheet, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
@@ -96,7 +96,8 @@ function OrderForm({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <SheetHeader className="pb-1">
+      <SheetEyebrow icon={BasketIcon}>{listName}</SheetEyebrow>
+      <SheetHeader className="pt-1 pb-1">
         <DrawerTitle>Sort aisles</DrawerTitle>
         <DrawerDescription>
           In the order you walk through the shop. Only {listName} changes, for everyone.
