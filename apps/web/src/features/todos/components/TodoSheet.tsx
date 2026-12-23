@@ -20,7 +20,7 @@ import { TodoForm } from "./TodoForm.tsx";
 
 /**
  * A to-do, read first: its title and notes, Mark done under the thumb, then moving it to the
- * household's chores or deleting it. The pencil turns the sheet into the form to change it.
+ * household's chores. The pencil turns the sheet into the form to change or delete it.
  */
 export function TodoSheet({
   todo,
@@ -121,6 +121,20 @@ function SheetBody({
               onSave(input);
               setEditing(false);
             }}
+            footer={
+              <Button
+                type="button"
+                variant="destructive-ghost"
+                size="xl"
+                className="rounded-2xl"
+                onClick={() => {
+                  onDelete();
+                  onClose();
+                }}
+              >
+                Delete to-do
+              </Button>
+            }
           />
         </div>
       ) : (
@@ -160,7 +174,7 @@ function SheetBody({
             size="xl"
             className="mt-2 w-full rounded-2xl"
             onClick={() => {
-              // Gone from the to-dos straight away, and sent once there is a connection
+              // Gone from the to-dos straight away, and sent once its Undo has passed
               onMove(todo);
               onClose();
             }}
@@ -170,20 +184,8 @@ function SheetBody({
           </Button>
           <p className="mt-2 px-1 text-[0.8125rem] text-pretty text-muted-foreground">
             It becomes a one-off chore for anyone in the household.
-            {todo.notes && " Notes aren't shared: they're deleted with the to-do."}
+            {todo.notes && " Notes aren't shared: they're deleted, after a moment to undo."}
           </p>
-
-          <Button
-            variant="ghost"
-            size="xl"
-            className="mt-4 w-full rounded-2xl text-destructive hover:text-destructive"
-            onClick={() => {
-              onDelete();
-              onClose();
-            }}
-          >
-            Delete to-do
-          </Button>
         </div>
       )}
     </>

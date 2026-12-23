@@ -32,7 +32,7 @@ export type DemoSeed = {
     repeat: RepeatRule | null;
     dueOn: Temporal.PlainDate | null;
     assigneeId: string | null;
-    history: { completedById: string; completedOn: Temporal.PlainDate; skipped: boolean }[];
+    history: DemoCompletion[];
   }[];
   todos: {
     name: string;
@@ -49,6 +49,16 @@ export type DemoSeed = {
     note: string | null;
   }[];
   plannedMeals: { mealId: string; day: Temporal.PlainDate; cookId: string | null }[];
+};
+
+type DemoCompletion = {
+  completedById: string;
+  completedOn: Temporal.PlainDate;
+  skipped: boolean;
+  /** When it was marked, which the history is sorted by and shows */
+  createdAt: Temporal.Instant;
+  /** What it was due before, so Undo puts it back. Null for a chore without a date. */
+  previousDueOn: Temporal.PlainDate | null;
 };
 
 type ListKey = "groceries" | "bbq" | "hardware" | "drugstore";
@@ -183,11 +193,9 @@ function buildRest(
         dueOn: daysAgo(1),
         assigneeId: null,
         // Last done four days ago, so it's a day overdue
-        history: [4, 7, 10, 13, 16, 19, 22].map((days, i) => ({
-          completedById: [noor, you, sam][i % 3] ?? you,
-          completedOn: daysAgo(days),
-          skipped: false,
-        })),
+        history: [4, 7, 10, 13, 16, 19, 22].map((days, i) =>
+          completion([noor, you, sam][i % 3] ?? you, daysAgo(days)),
+        ),
       },
       {
         id: crypto.randomUUID(),
@@ -196,17 +204,18 @@ function buildRest(
         dueOn: today.add({ days: 3 }),
         assigneeId: noor,
         history: [
-          { completedById: noor, completedOn: daysAgo(11), skipped: false },
-          { completedById: noor, completedOn: daysAgo(25), skipped: true },
-          { completedById: sam, completedOn: daysAgo(26), skipped: false },
-          { completedById: noor, completedOn: daysAgo(40), skipped: false },
+          // A day late, so it's next due two weeks after that
+          completion(noor, daysAgo(11), { dueOn: daysAgo(12) }),
+          completion(noor, daysAgo(26), { skipped: true }),
+          completion(noor, daysAgo(40)),
+          completion(sam, daysAgo(54)),
         ],
       },
       oneOff("Defrost the freezer", you, today.add({ days: 10 })),
       oneOff("Pay the energy bill", noor, today.add({ days: 5 })),
       {
         ...oneOff("Descale the kettle", sam, null),
-        history: [{ completedById: sam, completedOn: daysAgo(2), skipped: false }],
+        history: [completion(sam, daysAgo(2), { dueOn: null })],
       },
     ],
     todos: [
@@ -268,11 +277,7 @@ function buildRest(
       dueOn,
       assigneeId: sam,
       history: [1, 2, 3, 4]
-        .map((n) => ({
-          completedById: n === 2 ? noor : sam,
-          completedOn: dueOn.subtract({ weeks: 2 * n }),
-          skipped: false,
-        }))
+        .map((n) => completion(n === 2 ? noor : sam, dueOn.subtract({ weeks: 2 * n })))
         .filter(
           (entry) => Temporal.PlainDate.compare(entry.completedOn, daysAgo(HISTORY_DAYS)) > 0,
         ),
@@ -299,16 +304,31 @@ function buildRest(
       dueOn: today.add({ days: dueInDays }),
       assigneeId,
       history: [0, 1, 2, 3, 4]
-        .map((n) => ({
-          completedById: n === 2 ? helper : assigneeId,
-          completedOn: daysAgo(lastDone + n * period),
-          skipped: false,
-        }))
+        .map((n) => completion(n === 2 ? helper : assigneeId, daysAgo(lastDone + n * period)))
         .filter(
           (entry) => Temporal.PlainDate.compare(entry.completedOn, daysAgo(HISTORY_DAYS)) > 0,
         ),
     };
   }
+}
+
+/**
+ * An entry in a chore's history: done on `on`, the day it was due unless `dueOn` says otherwise, at
+ * a time of day that differs from one day to the next
+ */
+function completion(
+  completedById: string,
+  on: Temporal.PlainDate,
+  { dueOn = on, skipped = false }: { dueOn?: Temporal.PlainDate | null; skipped?: boolean } = {},
+): DemoCompletion {
+  const plainTime = Temporal.PlainTime.from({ hour: 9 + (on.day % 11), minute: (on.day * 7) % 60 });
+  return {
+    completedById,
+    completedOn: on,
+    skipped,
+    createdAt: on.toZonedDateTime({ timeZone: "UTC", plainTime }).toInstant(),
+    previousDueOn: dueOn,
+  };
 }
 
 /** A chore done once, or not yet */

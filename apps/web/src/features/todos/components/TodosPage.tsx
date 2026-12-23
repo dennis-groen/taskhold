@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { CheckCircleIcon, LockIcon, NotePencilIcon } from "@/components/icons.ts";
@@ -23,7 +22,6 @@ import type { Todo } from "../todos.api.ts";
 export function TodosPage() {
   const { todos, save, setDone, remove, clearDone, moveToChores } = useTodos();
   const [openId, setOpenId] = useState<string | null>(null);
-  const navigate = useNavigate();
   const today = todayOnDevice();
   const unsynced = usePendingTickIds();
 
@@ -137,7 +135,7 @@ export function TodosPage() {
           touched(todo.id);
           setDone(todo.id, !todo.done);
         }}
-        onMove={(todo) => moveToChores(todo.id, () => void navigate({ to: "/chores" }))}
+        onMove={(todo) => moveToChores(todo.id)}
         onClose={() => setOpenId(null)}
       />
     </>

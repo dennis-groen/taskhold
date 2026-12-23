@@ -5,13 +5,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { runChange, startChange, type UndoOffer } from "@/lib/offline-changes.ts";
+import { createUndoHold } from "@/lib/undo-hold.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
 import type { Chore, ChoreInput } from "./chores.api.ts";
 import { actionToast, choreActions, type ChoreAction } from "./chore-actions.ts";
 import { sameRepeat } from "./chore-dates.ts";
-import { heldIds, holdForUndo, subscribeHeld } from "./chore-delete-hold.ts";
 import { choreChanges, markedDone } from "./chores.changes.ts";
+
+/** Chores deleted here that are waiting out their Undo, as deleting one takes its history too */
+export const deletedChores = createUndoHold();
 
 type Assignee = NonNullable<Chore["assignee"]>;
 
@@ -124,41 +127,19 @@ export function manageChoreCommands(
       });
     },
     remove: (chore) =>
-      holdForUndo(queryClient, [chore.id], `${chore.name} deleted`, () => remove(chore.id)),
+      deletedChores.hold(queryClient, [chore.id], { message: `${chore.name} deleted` }, () =>
+        remove(chore.id),
+      ),
     clearDone: (done) => {
       const ids = done.map((chore) => chore.id);
-      holdForUndo(
+      deletedChores.hold(
         queryClient,
         ids,
-        done.length === 1 ? "1 chore cleared" : `${done.length} chores cleared`,
+        { message: done.length === 1 ? "1 chore cleared" : `${done.length} chores cleared` },
         () => Promise.all(ids.map(remove)),
       );
     },
   };
-}
-
-/**
- * `chores` without the ones deleted on this client that are waiting out their Undo, or for their
- * delete to be saved, so a housemate's refetch meanwhile doesn't bring them back. The same array
- * when none of them are held, so renders stay stable.
- */
-export function choresOnScreen(queryClient: QueryClient, chores: Chore[]): Chore[] {
-  const held = heldIds(queryClient);
-  if (!chores.some((chore) => held.has(chore.id))) return chores;
-  return chores.filter((chore) => !held.has(chore.id));
-}
-
-/**
- * Calls `onChange` whenever the chores held for Undo on this client change, for
- * useSyncExternalStore with `heldVersion` as its snapshot. Returns the function that stops it.
- */
-export function watchHeld(queryClient: QueryClient, onChange: () => void): () => void {
-  return subscribeHeld(queryClient, onChange);
-}
-
-/** Which chores are held on this client: a new value only when that changes */
-export function heldVersion(queryClient: QueryClient): unknown {
-  return heldIds(queryClient);
 }
 
 /** Only what's different from the chore, so an edit doesn't undo a housemate's change to the rest */

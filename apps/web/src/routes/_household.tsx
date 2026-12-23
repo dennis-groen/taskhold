@@ -29,6 +29,7 @@ import { followListPhotos } from "@/features/shopping/item-photos.ts";
 import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
 import { listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
+import { useTodoList } from "@/features/todos/todos.hooks.ts";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
@@ -242,7 +243,7 @@ function useRailInfo(
   overdue: number,
 ): RailInfo {
   const { data: lists = [] } = useQuery(listsQuery());
-  const { data: todos = [] } = useQuery(todosQuery());
+  const todos = useTodoList();
   const toGet = lists.reduce((sum, list) => sum + list.openCount, 0);
   const openTodos = todos.filter((todo) => !todo.done).length;
   return {

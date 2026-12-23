@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import { CaretLeftIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { Drawer, DrawerClose, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
+import { openedHow } from "@/lib/form-focus.ts";
 import { useMediaQuery } from "@/lib/use-media-query.ts";
 
 /**
@@ -24,7 +25,11 @@ export function Sheet(props: Omit<ComponentProps<typeof Drawer>, "swipeDirection
 }
 
 /** What's in a `Sheet`: at the bottom as wide as a page at most, or a 440px panel, full height */
-export function SheetContent({ className, ...props }: ComponentProps<typeof DrawerContent>) {
+export function SheetContent({
+  className,
+  initialFocus,
+  ...props
+}: ComponentProps<typeof DrawerContent>) {
   return (
     <DrawerContent
       className={cn(
@@ -33,6 +38,11 @@ export function SheetContent({ className, ...props }: ComponentProps<typeof Draw
         "data-[swipe-direction=right]:max-h-none data-[swipe-direction=right]:w-[27.5rem] data-[swipe-direction=right]:rounded-l-[1.75rem] data-[swipe-direction=right]:border-l-0 data-[swipe-direction=right]:shadow-raised data-[swipe-direction=right]:duration-300 data-[swipe-direction=right]:data-ending-style:duration-300",
         className,
       )}
+      initialFocus={
+        typeof initialFocus === "function"
+          ? (openedBy) => initialFocus(openedHow(openedBy))
+          : initialFocus
+      }
       {...props}
     />
   );

@@ -10,3 +10,7 @@ Deleting a chore, and Clear done on chores, take the chores off the screen strai
 ## Consequences
 
 If the app is closed inside the Undo window, the delete is never sent and the chore comes back; deleting it again fixes that. Housemates keep seeing the chore for those few seconds.
+
+## Also: moving a to-do to Chores
+
+A move waits the same way (`lib/undo-hold.ts` holds both). Sent at once, taking it back would need the new chore's id, which only the API knows, and housemates would see a chore, and perhaps tick it, that then vanishes. Closed inside the window, the to-do stays private and unmoved.
