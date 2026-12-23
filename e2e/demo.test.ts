@@ -23,13 +23,15 @@ test("a visitor starts the demo and sees a housemate's change arrive", async ({ 
   await expect(page).toHaveURL(/\/lists/);
   await expect(page.getByRole("complementary", { name: "Demo" })).toBeVisible();
   const groceries = page.getByRole("main").getByRole("link", { name: /^Groceries/ });
-  const toGet = Number(/(\d+) to get/.exec((await groceries.textContent()) ?? "")?.[1]);
+  // The ring draws the number too, right before the words that say it
+  const count = groceries.getByText(/^\d+ to get$/);
+  const toGet = Number.parseInt((await count.textContent()) ?? "", 10);
   expect(toGet).toBeGreaterThan(0);
 
   // A housemate ticks an item, and the change reaches the list through the live updates stream
   await page.getByRole("button", { name: "Housemate's turn" }).click();
   await expect(page.getByText("Noor ticked Oat milk")).toBeVisible();
-  await expect(groceries).toContainText(`${toGet - 1} to get`);
+  await expect(count).toHaveText(`${toGet - 1} to get`);
 
   // Move across every household tab on the client so dock/route transition crashes surface in CI
   const nav = page.getByRole("navigation", { name: "Main" });
