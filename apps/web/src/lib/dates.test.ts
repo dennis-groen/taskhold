@@ -1,7 +1,7 @@
 import { Temporal as PolyfilledTemporal } from "temporal-polyfill";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { daysBetween, dueGroup, pastDateLabel, pastDayPhrase } from "./dates.ts";
+import { daysBetween, dueGroup, pastDateLabel, pastDayPhrase, pickedDate } from "./dates.ts";
 
 // Browsers without Temporal (Safari) run these helpers on the polyfill, so check both
 describe.each([
@@ -39,6 +39,15 @@ describe.each([
     expect(pastDateLabel(today, today)).toBe("today");
     expect(pastDateLabel("2026-10-31", today)).toBe("yesterday");
     expect(pastDateLabel("2026-10-27", today)).toBe("5 days ago");
-    expect(pastDateLabel("2026-10-14", today)).toBe("Oct 14");
+    expect(pastDateLabel("2026-10-14", today)).toBe("Wed 14 Oct");
+  });
+});
+
+describe("a picked date in its field", () => {
+  it("shows the weekday, and the year only when it's far off", () => {
+    expect(pickedDate("2026-12-29", "2026-12-23")).toBe("Tue 29 Dec");
+    expect(pickedDate("2027-01-04", "2026-12-23")).toBe("Mon 4 Jan");
+    expect(pickedDate("2027-12-01", "2026-12-23")).toBe("Wed 1 Dec 2027");
+    expect(pickedDate("2025-12-24", "2026-12-23")).toBe("Wed 24 Dec 2025");
   });
 });

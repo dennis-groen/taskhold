@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { actionToast, canUndoNewest, choreActions } from "./chore-actions.ts";
+import {
+  actionToast,
+  canUndoNewest,
+  doneNote,
+  lastDoneLabel,
+  choreActions,
+} from "./chore-actions.ts";
 import type { Chore } from "./chores.api.ts";
 
 // Monday 9 November 2026. The schedule rules themselves are the API's (chore-schedule.ts) and
@@ -113,5 +119,48 @@ describe("taking back the newest entry in a chore's history", () => {
 
   it("stands once a day has passed", () => {
     expect(canUndoNewest(history, at("2026-11-10T08:00:00Z"))).toBe(false);
+  });
+});
+
+describe("when the sheet says a chore was last done", () => {
+  const last = (lastCompletion: Chore["lastCompletion"]) => ({ lastCompletion });
+
+  it("looks past a skip to the last time someone did it", () => {
+    const skipped = entry(today, true);
+    const history = [skipped, entry("2026-11-02", true), entry("2026-10-26", false)];
+    expect(lastDoneLabel(last(skipped), history, today)).toBe("Mon 26 Oct");
+  });
+
+  it("doesn't claim a skipped chore was never done before its history has loaded", () => {
+    expect(lastDoneLabel(last(entry(today, true)), undefined, today)).toBe("Skipped last time");
+  });
+
+  it("says not yet when nobody has done it", () => {
+    const skipped = entry(today, true);
+    expect(lastDoneLabel(last(null), undefined, today)).toBe("Not yet");
+    expect(lastDoneLabel(last(skipped), [skipped], today)).toBe("Not yet");
+  });
+
+  it("starts with a capital", () => {
+    expect(lastDoneLabel(last(entry(today, false)), undefined, today)).toBe("Today");
+  });
+});
+
+describe("what stands in for Mark done", () => {
+  it("dates a one-off chore by the day it was done, not today", () => {
+    const once: Chore = { ...weekly, repeat: null, done: true };
+    expect(doneNote({ ...once, lastCompletion: entry("2026-11-07", false) }, today)).toEqual({
+      title: "Done 2 days ago",
+    });
+    expect(doneNote({ ...once, lastCompletion: entry(today, false) }, today).title).toBe(
+      "Done today",
+    );
+  });
+
+  it("says a repeating chore done today needn't be marked again", () => {
+    expect(doneNote({ ...weekly, lastCompletion: entry(today, false) }, today)).toEqual({
+      title: "Done today",
+      detail: "Marking it again changes nothing",
+    });
   });
 });
