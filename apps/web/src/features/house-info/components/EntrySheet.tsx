@@ -627,7 +627,14 @@ function HiddenSwitch({
             : `Hides ${what} until someone taps Show, so it isn't read over their shoulder.`}
         </span>
       </label>
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
+        // Reaches 44px down
+        className="after:-inset-y-3"
+      />
     </div>
   );
 }

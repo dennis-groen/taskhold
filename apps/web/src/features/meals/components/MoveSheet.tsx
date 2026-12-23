@@ -6,6 +6,9 @@ import { cn } from "cn";
 
 import type { PlannedMeal } from "../meals.api.ts";
 
+const DAY =
+  "relative h-auto flex-col items-center gap-0 rounded-xl px-0 py-1.5 text-[0.8125rem] leading-tight";
+
 /** Moves a planned lunch to another day of its week, stacked on its sheet */
 export function MoveSheet({
   open,
@@ -42,31 +45,36 @@ export function MoveSheet({
               const here = date === planned.day;
               const other = here ? undefined : plannedOn(date);
               const day = Temporal.PlainDate.from(date);
-              return (
-                <Button
-                  key={date}
-                  variant="chip"
-                  disabled={here}
-                  // Shown as chosen, in the chip's own style (light and dark)
-                  aria-pressed={here || undefined}
-                  onClick={() => {
-                    onMove(date);
-                  }}
-                  className={cn(
-                    "relative h-auto flex-col gap-0 rounded-xl px-0 py-1.5 text-[0.8125rem] leading-tight",
-                    here && "disabled:opacity-100",
-                  )}
-                >
-                  {/* Read as "Move to Mon 30, swapping with Lasagne": the name holds what shows */}
-                  {!here && <span className="sr-only">Move to </span>}
+              const weekdayAndDate = (
+                <>
                   <span>
                     {day.toLocaleString("en-GB", { weekday: "short" })}
                     <span className="sr-only"> </span>
                   </span>
                   <span className="text-[0.9375rem] font-[750] tabular-nums">{day.day}</span>
-                  <span className="sr-only">
-                    {here ? ", planned here" : other ? `, swapping with ${other}` : ""}
+                </>
+              );
+              // Where it is now: marked, and nothing to tap
+              if (here) {
+                return (
+                  <span
+                    key={date}
+                    className={cn(
+                      DAY,
+                      "flex border border-primary/30 bg-primary-soft font-semibold text-primary-soft-foreground",
+                    )}
+                  >
+                    {weekdayAndDate}
+                    <span className="sr-only">, planned here</span>
                   </span>
+                );
+              }
+              return (
+                <Button key={date} variant="chip" className={DAY} onClick={() => onMove(date)}>
+                  {/* Read as "Move to Mon 30, swapping with Lasagne": the name holds what shows */}
+                  <span className="sr-only">Move to </span>
+                  {weekdayAndDate}
+                  {other && <span className="sr-only">, swapping with {other}</span>}
                   <span
                     aria-hidden
                     className={cn(

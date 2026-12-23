@@ -38,6 +38,10 @@ export const weekShop: Scene = async (page, { shot }) => {
   await lunches.nth(1).click();
   await sheet.getByRole("button", { name: "Send to Groceries" }).waitFor();
   await page.waitForTimeout(500);
+  const toast = await page.locator("[data-sonner-toast]").first().boundingBox();
+  const close = await sheet.getByRole("button", { name: "Close" }).boundingBox();
+  if (toast && close && toast.y + toast.height > close.y)
+    throw new Error("The toast covers the open sheet's controls");
   await shot("toast-over-sheet");
   await sheet.getByRole("button", { name: "Close" }).click();
   await sheet.waitFor({ state: "hidden" });
