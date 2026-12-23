@@ -224,6 +224,8 @@
   --muted: #ecebe5;
   --muted-foreground: #5c5e64;
   --destructive: #c42b1f;
+  /* Text on a solid red badge */
+  --destructive-on: #ffffff;
   --border: #e2e0da;
   /* Unticked rings and field outlines: 3:1 against the canvas */
   --line-strong: #8a8984;
@@ -256,7 +258,8 @@
      tint: a soft fill. btn: filled buttons. tab: the active tab's pill. */
   --shop-slab: #0b7f4b;
   --shop-on: #ffffff;
-  --shop-fg: #0b7f4b;
+  /* A step darker than the slab, so it reads on its own tint (4.5:1) as on the canvas */
+  --shop-fg: #0a7646;
   --shop-tint: #e2f0e7;
   --shop-btn: #0b7f4b;
   --shop-btn-on: #ffffff;
@@ -332,6 +335,7 @@
   --muted: #24262b;
   --muted-foreground: #a3a6ad;
   --destructive: #ff7b6e;
+  --destructive-on: #0d0e10;
   --border: #26282d;
   --line-strong: #71747b;
   --input: #71747b;
@@ -484,6 +488,40 @@
   /* Kept to the specificity of the rules around it, so an open sheet's offset still wins */
   :root:has([data-connection][data-folded]) {
     --toast-bottom: calc(7.875rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+  }
+}
+/* On wide screens it clears the add bar at the foot of the column, and is centred on the column
+   rather than the window: half the sidebar's 16rem to the right */
+@media (width >= 64rem) {
+  :root:has([data-add-bar]) {
+    --toast-bottom: 6.75rem;
+  }
+  :root:has([data-rail]) [data-sonner-toaster] {
+    margin-left: 8rem;
+  }
+}
+
+/*
+ * Tabbing to a control, or scrolling to a row, keeps it clear of the header stuck to the top and of
+ * the dock or add bar over the foot. A page with more stuck to its top sets --scroll-pad-top, with
+ * a selector at least as specific as `:root:has([attribute])`.
+ */
+:root {
+  --scroll-pad-top: 6.5rem;
+  --scroll-pad-bottom: 1rem;
+  scroll-padding-block: var(--scroll-pad-top) var(--scroll-pad-bottom);
+}
+@media (width < 64rem) {
+  :root:has([data-bottom-nav]) {
+    --scroll-pad-bottom: calc(var(--toast-bottom) + 1rem);
+  }
+}
+@media (width >= 64rem) {
+  :root {
+    --scroll-pad-top: 7.5rem;
+  }
+  :root:has([data-add-bar]) {
+    --scroll-pad-bottom: 7rem;
   }
 }
 /* A toast glides with the dock when it folds on scroll, rather than jumping */
@@ -960,7 +998,7 @@
  * a moment (data-flash) so the eye finds it.
  */
 li[data-new] {
-  scroll-margin-block: 7rem;
+  scroll-margin-block: 1rem;
   transition: background-color 600ms var(--ease-out);
 }
 li[data-new][data-flash] {

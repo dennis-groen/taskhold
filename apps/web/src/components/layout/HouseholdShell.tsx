@@ -139,6 +139,7 @@ export function HouseholdShell({
       <ConnectionStatus status={connection} open={waitingOpen} onOpenChange={setWaitingOpen} />
       <nav
         aria-label="Main"
+        data-rail
         className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar px-3 pt-7 pb-5 lg:flex"
       >
         <Wordmark className="px-3" />
@@ -186,7 +187,10 @@ export function HouseholdShell({
 
       {/* On wide screens the add field sits at the foot of the page column, over a fade */}
       {addButton && (
-        <div className="pointer-events-none fixed right-0 bottom-0 left-64 z-20 hidden bg-linear-to-t from-canvas from-50% to-canvas/0 pt-10 pb-5 lg:block">
+        <div
+          data-add-bar
+          className="pointer-events-none fixed right-0 bottom-0 left-64 z-20 hidden bg-linear-to-t from-canvas from-50% to-canvas/0 pt-10 pb-5 lg:block"
+        >
           <div className="pointer-events-auto mx-auto max-w-[680px] px-8">
             <div className="rounded-[1.75rem] bg-dock p-1.5 shadow-[0_0_0_1px_var(--dock-line),var(--dock-shadow)] backdrop-blur-[22px]">
               {addButton}
@@ -373,7 +377,7 @@ function NavLink({
               {badge > 0 && (
                 <b
                   aria-hidden
-                  className="absolute -top-1 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1 text-[0.6875rem] leading-none font-[800] text-white ring-2 ring-dock tabular-nums transition-[scale,opacity] duration-200 ease-(--ease-out) starting:scale-50 starting:opacity-0"
+                  className="absolute -top-1 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1 text-[0.6875rem] leading-none font-[800] text-(--destructive-on) ring-2 ring-dock tabular-nums transition-[scale,opacity] duration-200 ease-(--ease-out) starting:scale-50 starting:opacity-0"
                 >
                   {badge}
                 </b>
