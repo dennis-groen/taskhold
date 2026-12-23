@@ -9,8 +9,8 @@ import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import type { Chore, ChoreInput } from "../chores.api.ts";
-import { clearsHistory } from "../repeat-and-due.ts";
-import { ChoreFields, choreDraftOf, type Member } from "./ChoreFields.tsx";
+import { choreDraftOf, clearsHistory } from "../repeat-and-due.ts";
+import { ChoreFields, type Member } from "./ChoreFields.tsx";
 
 /**
  * Changing a chore: its name, then who it's for, when it's due and how it repeats with the same

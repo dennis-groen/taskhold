@@ -1,6 +1,6 @@
 // Chores and to-dos beyond their pages: a chore's sheet, the form to change it with each tile open,
 // the warning before a repeating chore loses its history, a new chore on set days, the Mine
-// filter, and a to-do's sheet and form.
+// filter, a to-do's sheet and form, and both pages in the left-handed layout.
 import type { Scene } from "../scenes.ts";
 
 export const chores: Scene = async (page, { shot }) => {
@@ -58,4 +58,13 @@ export const chores: Scene = async (page, { shot }) => {
   await sheet.getByRole("button", { name: "Change Renew bike insurance" }).tap();
   await settled();
   await shot("todo-change");
+
+  // The left-handed layout, a setting kept on the phone (lib/tick-side.ts)
+  await page.evaluate(() => localStorage.setItem("taskhold:ticks", "left"));
+  await page.goto("/personal");
+  await page.getByRole("button", { name: /Renew bike insurance/ }).waitFor();
+  await shot("left-handed-todos");
+  await page.goto("/chores");
+  await page.getByRole("button", { name: /Water the plants/ }).waitFor();
+  await shot("left-handed");
 };

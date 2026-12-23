@@ -48,8 +48,6 @@ export function ChoreRow({
   const nameId = useId();
   const subId = useId();
   const doneBy = chore.lastCompletion?.completedBy;
-  // Neither due nor just ticked
-  const quiet = soon || (chore.done && !settling);
   const sub = choreSubParts(chore, { today, viewerId, backShown: backShown === true }, justDone);
 
   return (
@@ -67,7 +65,7 @@ export function ChoreRow({
         <span className="min-w-0 flex-1">
           <span
             id={nameId}
-            className={cn("block truncate text-[1.0625rem]", quiet ? "font-[480]" : "font-[680]")}
+            className={cn("block truncate text-[1.0625rem]", nameWeight(chore, soon, settling))}
           >
             <span className="tick-label" data-done={chore.done || undefined}>
               {chore.name}
@@ -95,6 +93,11 @@ export function ChoreRow({
       </span>
     </li>
   );
+}
+
+/** Lighter for a chore that isn't due yet or is done; one just ticked stays as it was a moment */
+function nameWeight(chore: Chore, soon: boolean, settling: boolean): string {
+  return soon || (chore.done && !settling) ? "font-[480]" : "font-[680]";
 }
 
 /**
@@ -218,9 +221,9 @@ function heldPart(
 function repeatPart(chore: Chore): ReactNode[] {
   if (!chore.repeat) return [];
   return [
-    <span key="repeat" className="inline-flex items-center gap-1">
-      <RepeatIcon aria-hidden weight="bold" className="size-[15px]" />
-      {repeatLabel(chore.repeat)}
+    <span key="repeat" className="flex min-w-0 items-center gap-1">
+      <RepeatIcon aria-hidden weight="bold" className="size-[15px] shrink-0" />
+      <span className="truncate">{repeatLabel(chore.repeat)}</span>
     </span>,
   ];
 }

@@ -9,15 +9,15 @@ import { rowDueLabel, shortDate } from "@/lib/dates.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 
 import { repeatLabel } from "../chore-dates.ts";
-import type { ChoreInput, FixedRepeatInput, RepeatInput } from "../chores.api.ts";
+import type { FixedRepeatInput, RepeatInput } from "../chores.api.ts";
 import {
-  draftOf,
   MAX_EVERY,
   pickDue,
   pickFixedUnit,
   pickKind,
   pickRepeat,
   repeatKind,
+  type ChoreDraft,
   type RepeatDraft,
 } from "../repeat-and-due.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
@@ -26,17 +26,6 @@ import { FixedDayChoices } from "./FixedDayChoices.tsx";
 import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
 
 export type Member = { id: string; name: string; image: string | null };
-
-/** Everything about a chore but its name, while it's being added or changed */
-export type ChoreDraft = { assigneeId: string | null; when: RepeatDraft };
-
-export function choreDraftOf({
-  assigneeId,
-  repeat,
-  dueOn,
-}: Pick<ChoreInput, "assigneeId" | "repeat" | "dueOn">): ChoreDraft {
-  return { assigneeId, when: draftOf({ repeat, dueOn }) };
-}
 
 /**
  * Who, Due and Repeat as tiles that each open their choices underneath: the same for adding a chore

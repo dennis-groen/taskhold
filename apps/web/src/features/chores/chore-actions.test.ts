@@ -122,9 +122,9 @@ describe("taking back the newest entry in a chore's history", () => {
   });
 });
 
-describe("when the sheet says a chore was last done", () => {
-  const last = (lastCompletion: Chore["lastCompletion"]) => ({ lastCompletion });
+const last = (lastCompletion: Chore["lastCompletion"]) => ({ lastCompletion });
 
+describe("when the sheet says a chore was last done", () => {
   it("looks past a skip to the last time someone did it", () => {
     const skipped = entry(today, true);
     const history = [skipped, entry("2026-11-02", true), entry("2026-10-26", false)];

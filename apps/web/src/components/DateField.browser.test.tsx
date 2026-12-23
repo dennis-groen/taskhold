@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { DateField } from "./DateField.tsx";
@@ -33,5 +34,39 @@ describe("DateField", () => {
     await screen.getByLabelText("Due").fill("");
     await expect.element(screen.getByRole("status")).toHaveTextContent("none");
     await expect.element(screen.getByText("Pick a day")).toBeInTheDocument();
+  });
+
+  it("can be typed key by key, and one that's required keeps its last date when it's emptied", async () => {
+    const reported: (string | null)[] = [];
+    function Repeating() {
+      const [due, setDue] = useState<string | null>("2026-12-22");
+      return (
+        <>
+          <DateField
+            aria-label="Due"
+            required
+            value={due}
+            today="2026-12-23"
+            onChange={(date) => {
+              reported.push(date);
+              setDue(date);
+            }}
+          />
+          <button type="button">Save</button>
+        </>
+      );
+    }
+    const screen = await render(<Repeating />);
+    const input = screen.getByLabelText("Due");
+    await userEvent.tab();
+    await userEvent.keyboard("01022027");
+    await expect.element(input).toHaveValue("2027-01-02");
+    expect(reported.at(-1)).toBe("2027-01-02");
+    expect(reported.every((date) => date !== null && date >= "2026")).toBe(true);
+
+    await userEvent.keyboard("{Backspace}");
+    await expect.element(input).toHaveValue("");
+    await screen.getByRole("button", { name: "Save" }).click();
+    await expect.element(input).toHaveValue("2027-01-02");
   });
 });

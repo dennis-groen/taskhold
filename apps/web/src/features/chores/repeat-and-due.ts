@@ -2,7 +2,7 @@
 // has a due date, and a fixed chore is due on one of its fixed days). Adding a chore and changing
 // one both go through here, by way of the same fields (components/RepeatAndDueFields.tsx).
 import { fixedDueOn, monthlyAround, sameRepeat, weeklyAround } from "./chore-dates.ts";
-import type { Chore, FixedRepeatInput, RepeatInput } from "./chores.api.ts";
+import type { ChoreInput, Chore, FixedRepeatInput, RepeatInput } from "./chores.api.ts";
 
 /** A chore's repeat rule and due date, which change together. `dueOn: null` is "no date". */
 export type RepeatAndDue = { repeat: RepeatInput | null; dueOn: string | null };
@@ -124,4 +124,15 @@ export function clearsHistory(
   repeat: RepeatInput | null,
 ): boolean {
   return chore.repeat !== null && repeat === null && chore.lastCompletion !== null;
+}
+
+/** Everything about a chore but its name, while it's being added or changed */
+export type ChoreDraft = { assigneeId: string | null; when: RepeatDraft };
+
+export function choreDraftOf({
+  assigneeId,
+  repeat,
+  dueOn,
+}: Pick<ChoreInput, "assigneeId" | "repeat" | "dueOn">): ChoreDraft {
+  return { assigneeId, when: draftOf({ repeat, dueOn }) };
 }

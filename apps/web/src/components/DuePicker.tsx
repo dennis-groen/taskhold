@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { DateField } from "@/components/DateField.tsx";
 import { Choices } from "@/components/layout/AddSheet.tsx";
 
@@ -20,6 +22,7 @@ export function DuePicker({
   /** After one of the taps, which are the whole answer; picking a date can go on */
   onChosen?: () => void;
 }) {
+  const dateId = useId();
   const tomorrow = Temporal.PlainDate.from(today).add({ days: 1 }).toString();
   const days = { today, tomorrow, none: null };
   return (
@@ -46,16 +49,18 @@ export function DuePicker({
           onChosen?.();
         }}
       />
-      <label className="flex items-center gap-3 text-sm font-[650] text-muted-foreground">
-        Or on
+      <div className="flex items-center gap-3 text-sm font-[650] text-muted-foreground">
+        <label htmlFor={dateId}>Or on</label>
         <DateField
+          id={dateId}
           name="due"
           value={value}
           today={today}
+          required={!optional}
           onChange={onChange}
           className="flex-1 font-normal text-foreground"
         />
-      </label>
+      </div>
     </div>
   );
 }
