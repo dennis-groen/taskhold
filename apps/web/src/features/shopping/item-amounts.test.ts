@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addAmounts, fitAmount, sameAmount } from "./item-amounts.ts";
+import { addAmounts, fitAmount, coversAmount } from "./item-amounts.ts";
 
 describe("adding up the amounts of one thing", () => {
   it.each([
@@ -21,10 +21,13 @@ describe("adding up the amounts of one thing", () => {
     expect(addAmounts(["1 kg", "200 g", "2", "1 kg"])).toBe("2 kg + 200 g + 2");
   });
 
-  it("counts a line without an amount as one beside a line with one, and as nothing alone", () => {
+  it("counts a line without an amount as one beside plain counts, and adds nothing to a unit", () => {
     expect(addAmounts([null, "2"])).toBe("3");
+    expect(addAmounts([null, "2", "200 g"])).toBe("3 + 200 g");
+    expect(addAmounts([null, "200 g"])).toBe("200 g");
     expect(addAmounts([null, null])).toBeNull();
-    expect(addAmounts([null, "200 g"])).toBe("1 + 200 g");
+    // A one that was written down is kept
+    expect(addAmounts(["1", "200 g"])).toBe("1 + 200 g");
   });
 
   it("fits an item's 20 characters by leaving whole amounts out, never cutting one", () => {
@@ -35,11 +38,25 @@ describe("adding up the amounts of one thing", () => {
     expect(fitAmount("12 bottles + 200 g + 3 cartons")).toBe("12 bottles + 200 g");
   });
 
-  it("tells the same amount written differently from another one", () => {
-    expect(sameAmount("500g", "500 g")).toBe(true);
-    expect(sameAmount(null, "1")).toBe(true);
-    expect(sameAmount("2+200 g", "200 g + 2")).toBe(true);
-    expect(sameAmount("2", "3")).toBe(false);
-    expect(sameAmount("2 kg", "2 g")).toBe(false);
+  it.each([
+    ["12", "6"],
+    ["500g", "500 g"],
+    [null, "1"],
+    ["3 tins", "1 tin"],
+    ["200 g + 2", "2 + 100 g"],
+    ["a few", "A few"],
+  ])("finds %s enough for %s", (listed, needed) => {
+    expect(coversAmount(listed, needed)).toBe(true);
+  });
+
+  it.each([
+    ["1", "2"],
+    [null, "2"],
+    ["1 kg", "200 g"],
+    ["2", "200 g"],
+    ["2", "2 + 200 g"],
+    ["a few", "3"],
+  ])("doesn't find %s enough for %s", (listed, needed) => {
+    expect(coversAmount(listed, needed)).toBe(false);
   });
 });

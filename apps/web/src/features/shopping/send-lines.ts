@@ -8,7 +8,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { inform, offerUndo } from "@/lib/feedback.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import { addAmounts, fitAmount, sameAmount } from "./item-amounts.ts";
+import { addAmounts, fitAmount, coversAmount } from "./item-amounts.ts";
 import { findOnList, itemKey, parseEntry } from "./item-entry.ts";
 import { listEntry } from "./list-entry.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
@@ -31,7 +31,10 @@ export type NeededItem = {
   lines: string[];
   /** The item on the list that's the same thing, waiting or ticked */
   onList: ShoppingItem | undefined;
-  /** What the list will say instead of `needed`: another amount already there, or too long a sum */
+  /**
+   * When the list says, or will say, too little, or an amount that can't be compared with what's
+   * needed: another one already there, or a sum too long for an item
+   */
   mismatch: { listed: string | null; needed: string } | null;
 };
 
@@ -55,7 +58,7 @@ export function neededItems(
     const needed = addAmounts(amounts);
     const onList = findOnList(items, name);
     const listed = onList ? onList.quantity : needed && fitAmount(needed);
-    const mismatch = needed === null || sameAmount(listed, needed) ? null : { listed, needed };
+    const mismatch = needed === null || coversAmount(listed, needed) ? null : { listed, needed };
     return { key, name, needed, lines: from, onList, mismatch };
   });
 }

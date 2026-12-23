@@ -13,6 +13,7 @@ const thing = (name: string, fields: Partial<ShopItem> = {}): ShopItem => ({
   amount: null,
   meals: "Lasagne",
   there: false,
+  tickedOff: null,
   mismatch: null,
   ...fields,
 });

@@ -123,6 +123,7 @@ function ShopForWeek({
           amount: item.needed,
           meals: mealsAskingFor(item.lines, lunches),
           there: item.onList?.checked === false,
+          tickedOff: item.onList?.checked ? { amount: item.onList.quantity } : null,
           mismatch: item.mismatch,
         }))}
         onSend={(keys) => {

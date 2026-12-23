@@ -54,17 +54,18 @@ function partOf(amount: string): Part {
 
 /**
  * The amounts of one thing together, as they'd be written on a list, or null when no line gives
- * one. Beside a line that does, a line without an amount counts as one, as an item without an
- * amount means on a list.
+ * one. A line without an amount counts as one beside a plain count ("onion" and "2 onions" are 3).
+ * Beside only amounts with a unit it adds nothing: "butter" and "200 g butter" are 200 g.
  */
 export function addAmounts(amounts: readonly (string | null)[]): string | null {
-  if (amounts.every((amount) => amount === null)) return null;
+  const parts = amounts.map((amount) => (amount === null ? null : partOf(amount)));
+  const counted = parts.some((part) => part?.unit === "");
   const byUnit = new Map<string, Part[]>();
-  for (const amount of amounts) {
-    const part = partOf(amount ?? "1");
-    byUnit.set(part.unit, [...(byUnit.get(part.unit) ?? []), part]);
+  for (const given of parts) {
+    const part = given ?? (counted ? partOf("1") : null);
+    if (part) byUnit.set(part.unit, [...(byUnit.get(part.unit) ?? []), part]);
   }
-  return [...byUnit.values()].map(sumOf).join(" + ");
+  return byUnit.size === 0 ? null : [...byUnit.values()].map(sumOf).join(" + ");
 }
 
 /** Parts in one unit as one amount; a single one stays as it was written */
@@ -89,16 +90,23 @@ export function fitAmount(amount: string): string {
   return parts.join(" + ").slice(0, MAX_LENGTH);
 }
 
-/** Whether two amounts say the same: "500g" and "500 g", and nothing and "1" */
-export function sameAmount(a: string | null, b: string | null): boolean {
-  return canonical(a) === canonical(b);
+/**
+ * Whether an item listed with `listed` is enough for `needed`: at least as much in every unit
+ * needed. An item without an amount is one. False too when the units can't be compared.
+ */
+export function coversAmount(listed: string | null, needed: string): boolean {
+  const has = countsByUnit(listed?.trim() || "1");
+  return [...countsByUnit(needed)].every(([unit, count]) => {
+    const there = has.get(unit);
+    // Words without a number ("a few") are only enough for the same words
+    return there !== undefined && (Number.isNaN(count) || there >= count);
+  });
 }
 
-function canonical(amount: string | null): string {
-  return (amount?.trim() || "1")
-    .split("+")
-    .map((part) => partOf(part))
-    .map(({ count, unit }) => `${count} ${unit}`)
-    .toSorted()
-    .join("+");
+function countsByUnit(amount: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const { unit, count } of amount.split("+").map(partOf)) {
+    counts.set(unit, (counts.get(unit) ?? 0) + count);
+  }
+  return counts;
 }

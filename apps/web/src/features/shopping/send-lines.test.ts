@@ -89,6 +89,46 @@ describe("what lines ask for", () => {
   });
 });
 
+function mismatchOf(line: string, quantity: string | null) {
+  return neededItems([line], [item({ id: "x", name: "Eggs", quantity })])[0]?.mismatch;
+}
+
+describe("what's on the list already", () => {
+  it("says nothing when it covers what's needed", () => {
+    expect(mismatchOf("6 eggs", "12")).toBeNull();
+    expect(mismatchOf("eggs", "12")).toBeNull();
+  });
+
+  it("gives both amounts when it falls short or can't be compared", () => {
+    expect(mismatchOf("6 eggs", "4")).toEqual({ listed: "4", needed: "6" });
+    expect(mismatchOf("6 eggs", "1 box")).toEqual({ listed: "1 box", needed: "6" });
+  });
+
+  it("counts what's added and what's put back, and not what's waiting", async () => {
+    const queryClient = setup([
+      item({ id: "eggs", name: "Eggs", quantity: "12", checked: true, checkedBy: me }),
+      item({ id: "milk", name: "Milk", quantity: "2" }),
+    ]);
+    await sendLines(queryClient, {
+      listId: "list",
+      listName: "Groceries",
+      viewer: me,
+      lines: ["6 eggs", "1 milk", "Feta"],
+    });
+    await settled();
+
+    expect(itemsOn(queryClient).filter((i) => !i.checked)).toHaveLength(3);
+    expect(itemsOn(queryClient).find((i) => i.id === "eggs")?.quantity).toBe("12");
+    expect(offerUndo).toHaveBeenCalledExactlyOnceWith(
+      "Added 2 to Groceries",
+      expect.any(Function),
+      {
+        detail: "1 already there",
+      },
+    );
+  });
+});
+
 describe("sending a meal's ingredients to a list", () => {
   it("adds what's missing with its amount, skips what's waiting and unticks what's ticked", async () => {
     const queryClient = setup([

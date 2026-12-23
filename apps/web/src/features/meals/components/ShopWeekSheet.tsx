@@ -19,7 +19,9 @@ export type ShopItem = {
   meals: string;
   /** It's waiting on the list already, so there's nothing to add */
   there: boolean;
-  /** When the list says, or will say, another amount than the lunches need */
+  /** Ticked off on the list: adding it puts it back to buy, with the amount it has there */
+  tickedOff: { amount: string | null } | null;
+  /** When the list says, or will say, too little, or an amount that can't be compared */
   mismatch: { listed: string | null; needed: string } | null;
 };
 
@@ -180,18 +182,23 @@ function AddRow({
 }
 
 /** The thing and how much, which lunches it's for, and both amounts when the list says another */
-function ItemWords({ item: { name, amount, meals, mismatch } }: { item: ShopItem }) {
+function ItemWords({ item: { name, amount, meals, mismatch, tickedOff } }: { item: ShopItem }) {
   return (
     <>
       <span className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 text-[1.0625rem] font-medium break-words">{name}</span>
-        {amount && !mismatch && (
+        {amount && !mismatch && !tickedOff && (
           <span className="max-w-[60%] shrink-0 text-right text-[0.9375rem] font-semibold break-words text-muted-foreground tabular-nums">
             {amount}
           </span>
         )}
       </span>
-      <span className="block truncate text-[0.8125rem] text-muted-foreground">{meals}</span>
+      <span className="block text-[0.8125rem] break-words text-muted-foreground">{meals}</span>
+      {tickedOff && (
+        <span className="block text-[0.8125rem] text-muted-foreground">
+          Ticked off now, goes back on{tickedOff.amount && ` with ${tickedOff.amount}`}
+        </span>
+      )}
       {mismatch && (
         <span className="block text-[0.8125rem] font-[650]">
           {mismatch.listed ?? "No amount"} on the list, {mismatch.needed} needed
