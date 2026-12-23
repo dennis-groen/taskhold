@@ -10,7 +10,6 @@ import {
 const households = api.households;
 
 export type Household = InferResponseType<typeof households.current.$get, 200>["household"];
-export type HouseholdMember = Household["members"][number];
 export type InvitePreview = InferResponseType<
   (typeof households.invites)[":code"]["preview"]["$post"],
   200
