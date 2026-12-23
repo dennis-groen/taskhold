@@ -75,7 +75,7 @@ test("the notification switches turn the moment they're tapped", async ({ page }
   await page.goto("/household/notifications");
 
   // A tap shows straight away, long before the push service and the API answer
-  const notifications = page.getByRole("switch", { name: /Notifications on this phone/ });
+  const notifications = page.getByRole("switch", { name: /Notifications on this device/ });
   await expect(notifications).not.toBeChecked();
   await notifications.click();
   await expect(notifications).toBeChecked({ timeout: SLOW_MS / 3 });

@@ -56,7 +56,7 @@ export function ChoreReminders({ preview }: { preview: ReminderPreview | null })
             onClick={() => void refetch()}
           />
         ) : (
-          <SettingRow icon={BellIcon} title="Notifications on this phone" end={<Spinner />} />
+          <SettingRow icon={BellIcon} title="Notifications on this device" end={<Spinner />} />
         )}
       </Group>
     );
@@ -129,7 +129,7 @@ function ReminderSettings({
         <SettingRow
           icon={blocked ? BellSlashIcon : BellIcon}
           tone={blocked ? "muted" : undefined}
-          title="Notifications on this phone"
+          title="Notifications on this device"
           sub={deviceSub(device.state, time)}
           htmlFor={switchId}
           end={
@@ -215,7 +215,7 @@ function SampleBeforeOn({
 /** The line under the phone's switch */
 function deviceSub(state: DeviceState, time: string): string {
   if (state === "blocked") return "Blocked in your phone's Settings";
-  if (state === "on") return "On for this phone";
+  if (state === "on") return "On for this device";
   return `${time}, when chores or to-dos are due`;
 }
 
@@ -309,7 +309,7 @@ function ReminderChoices({
         icon={PaperPlaneTiltIcon}
         title="Send a test"
         liveSub
-        sub={testResult ?? "Arrives on every phone with notifications on"}
+        sub={testResult ?? "Arrives on every device with notifications on"}
         disabled={pending}
         onClick={onTest}
       />
