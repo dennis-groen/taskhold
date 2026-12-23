@@ -3,12 +3,13 @@ import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import {
   ArrowsDownUpIcon,
+  BasketIcon,
   PencilSimpleIcon,
   NoteIcon,
   TagIcon,
   TrashIcon,
 } from "@/components/icons.ts";
-import { Sheet, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
+import { Sheet, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { formFocusTarget } from "@/lib/form-focus.ts";
@@ -100,7 +101,8 @@ export function ListMenu({
             formFocusTarget(renameRef.current, { forTyping: true, openedBy })
           }
         >
-          <SheetHeader>
+          <SheetEyebrow icon={BasketIcon}>{list.name}</SheetEyebrow>
+          <SheetHeader className="pt-1">
             <DrawerTitle>Rename list</DrawerTitle>
             <DrawerDescription>Everyone in your household sees the new name.</DrawerDescription>
           </SheetHeader>

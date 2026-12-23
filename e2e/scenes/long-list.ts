@@ -34,7 +34,7 @@ export const longList: Scene = async (page, { firstList, shot }) => {
   if (!firstList) throw new Error("The demo has no list");
   await page.goto(firstList);
   await page.getByRole("main").waitFor();
-  const field = page.getByPlaceholder(/^Add to /).locator("visible=true");
+  const field = page.getByRole("textbox", { name: /^Add to / }).locator("visible=true");
   for (const name of MORE) {
     await field.fill(name);
     await field.press("Enter");

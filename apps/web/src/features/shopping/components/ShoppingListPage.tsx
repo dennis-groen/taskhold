@@ -176,6 +176,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
             <span>
               <b className="text-count mr-[3px] text-base">{left}</b> to get
             </span>
+            {/* With a housemate out, the meter alone says how many are ticked */}
             {board.housemateTrip ? (
               <HousemateOut trip={board.housemateTrip} />
             ) : (
@@ -185,8 +186,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
             )}
           </>
         }
-        // A housemate's trip takes the meter's place; In cart counts what they've ticked
-        meter={board.housemateTrip ? undefined : { done: ticked.length, total: list.items.length }}
+        meter={{ done: ticked.length, total: list.items.length }}
       />
 
       {/* Always there, so screen readers hear each change (see useShoppingCard) */}
@@ -436,7 +436,7 @@ function ClearTicked({
       {allTicked && !shopping && (
         <p className="mb-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
-          Everything's in the basket
+          Everything's in the cart
         </p>
       )}
       <Button

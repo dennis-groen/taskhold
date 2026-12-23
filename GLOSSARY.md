@@ -43,7 +43,7 @@ An item still to be bought.
 _Avoid_: open, unchecked, pending
 
 **Ticked**:
-An item someone has put in the basket. The list remembers who ticked it.
+An item someone has put in the cart. The list remembers who ticked it.
 _Avoid_: checked, bought, done
 
 **In cart**:

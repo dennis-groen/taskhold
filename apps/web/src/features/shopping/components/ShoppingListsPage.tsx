@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import { BasketIcon, CaretRightIcon, PlusIcon } from "@/components/icons.ts";
 import { AreaHeader, Count, ProgressRing } from "@/components/layout/AreaHeader.tsx";
-import { Sheet, SheetContent, SheetHeader } from "@/components/layout/Sheet.tsx";
+import { Sheet, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { SharedWithLine } from "@/components/SharedWithLine.tsx";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ function Contents({
   preview: ListPreview | undefined;
 }) {
   if (itemCount === 0) return <>Nothing on it yet</>;
-  if (openCount === 0) return <>All in the basket</>;
+  if (openCount === 0) return <>All in the cart</>;
   // Not on this device yet
   if (!preview || preview.next.length === 0) {
     return (
@@ -183,7 +183,8 @@ function NewListRow() {
             formFocusTarget(formRef.current, { forTyping: true, openedBy })
           }
         >
-          <SheetHeader>
+          <SheetEyebrow icon={BasketIcon}>Shopping</SheetEyebrow>
+          <SheetHeader className="pt-1">
             <DrawerTitle>New list</DrawerTitle>
             <DrawerDescription>Everyone in your household sees it.</DrawerDescription>
           </SheetHeader>
@@ -216,7 +217,7 @@ function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
       <div className="flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           <h2 id="buy-again-heading" className="text-sm font-[750]">
-            Buy again
+            Buy again<span className="sr-only"> for {target.name}</span>
           </h2>
           <Button
             type="button"
@@ -229,9 +230,6 @@ function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
             <CaretRightIcon aria-hidden weight="bold" className="size-3" />
           </Button>
         </div>
-        <p className="min-w-0 truncate text-[0.8125rem] text-muted-foreground">
-          Adds to <b className="font-[750] text-foreground">{target.name}</b>
-        </p>
       </div>
       {chipRow.chips.length > 0 ? (
         <BuyAgainChips
