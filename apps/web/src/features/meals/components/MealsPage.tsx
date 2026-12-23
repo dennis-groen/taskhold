@@ -6,7 +6,8 @@ import { today as todayOnDevice } from "@/lib/dates.ts";
 
 import type { Cook } from "../meals.api.ts";
 import { useMeals } from "../meals.hooks.ts";
-import { canShowWeek, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
+import { canShowWeek, foldEarlier, shiftWeek, weekDays, weekOf } from "../meal-week.ts";
+import { EarlierDays } from "./EarlierDays.tsx";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet, type SendToList } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
@@ -15,8 +16,8 @@ import { WeekStarter } from "./WeekStarter.tsx";
 
 /**
  * The household's lunches for one week, Monday to Sunday. Tapping an empty day plans it; tapping
- * a planned day opens its meal, and so does planning one. Past days are muted but can still be
- * changed.
+ * a planned day opens its meal, and so does planning one. This week's past days fold under one
+ * row; they can still be changed.
  */
 export function MealsPage({
   week,
@@ -49,6 +50,27 @@ export function MealsPage({
   const mealOf = (mealId: string) => meals.find((meal) => meal.id === mealId);
   const plannedCount = days.filter(plannedOn).length;
   const open = plannedMeals.find((planned) => planned.id === openId) ?? null;
+
+  const { earlier, days: shownDays } = foldEarlier(days, today);
+
+  const dayRow = (date: string) => {
+    const planned = plannedOn(date);
+    return (
+      <DayRow
+        key={date}
+        day={date}
+        today={today}
+        picked={date === day}
+        afterPicked={date === Temporal.PlainDate.from(day).add({ days: 1 }).toString()}
+        meal={planned ? mealOf(planned.mealId) : undefined}
+        cook={planned?.cook ?? null}
+        onTap={() => {
+          if (planned) setOpenId(planned.id);
+          else onSearch({ week, day: date, plan: true });
+        }}
+      />
+    );
+  };
 
   const goToWeek = (weeks: number) => {
     onSearch({ week: shiftWeek(week, weeks) });
@@ -111,26 +133,16 @@ export function MealsPage({
 
       <WeekStarter week={week} today={today} plannedCount={plannedCount} />
 
-      <ul aria-label="Lunches" className="mt-2 card-group py-1">
-        {days.map((date) => {
-          const planned = plannedOn(date);
-          return (
-            <DayRow
-              key={date}
-              day={date}
-              today={today}
-              picked={date === day}
-              afterPicked={date === Temporal.PlainDate.from(day).add({ days: 1 }).toString()}
-              meal={planned ? mealOf(planned.mealId) : undefined}
-              cook={planned?.cook ?? null}
-              onTap={() => {
-                if (planned) setOpenId(planned.id);
-                else onSearch({ week, day: date, plan: true });
-              }}
-            />
-          );
-        })}
-      </ul>
+      <div className="mt-2 card-group">
+        {earlier.length > 0 && (
+          <EarlierDays planned={earlier.filter(plannedOn).length}>
+            {earlier.map(dayRow)}
+          </EarlierDays>
+        )}
+        <ul aria-label="Lunches" className="py-1">
+          {shownDays.map(dayRow)}
+        </ul>
+      </div>
 
       <PlanSheet
         day={day}
