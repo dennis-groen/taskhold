@@ -1,6 +1,8 @@
 // Toasts: the brief slips above the dock. Every one in the app goes through here (lint enforces
 // it), so they follow the rules in apps/web/DESIGN.md ("Toasts"): when one shows at all, how long
 // it stays, and only one at a time.
+import { useSyncExternalStore } from "react";
+
 import { errorMessage } from "./api.ts";
 
 // Sonner isn't in the chunks the first paint waits for: it loads with the Toaster (routes/__root.tsx)
@@ -48,6 +50,26 @@ let current: ToastId | undefined;
 /** Each toast's id is made here, so it's known before Sonner has loaded */
 let lastId = 0;
 
+/** Told whenever a toast comes or goes */
+const watchers = new Set<() => void>();
+const tellWatchers = () => {
+  for (const watcher of watchers) watcher();
+};
+
+/** Whether a toast is on screen: the dock folds its add field to make room for it */
+export function useToastShown(): boolean {
+  return useSyncExternalStore(
+    watchToasts,
+    () => current !== undefined,
+    () => false,
+  );
+}
+
+function watchToasts(watcher: () => void) {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+}
+
 /**
  * Shows a toast in place of the one on screen. The one it replaces closes as if it timed out, so
  * an Undo in it is saved.
@@ -94,6 +116,7 @@ function show(
     });
   });
   current = id;
+  tellWatchers();
   startClock(id, SHOWN_FOR_MS[kind][detail ? 1 : 0]);
 }
 
@@ -101,6 +124,7 @@ function show(
 function closed(id: ToastId) {
   if (id !== current) return;
   current = undefined;
+  tellWatchers();
   stopClock();
 }
 

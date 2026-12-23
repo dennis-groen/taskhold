@@ -12,7 +12,12 @@ export function PageSkeleton() {
   "use no memo";
   const path = useLocation({ select: (location) => location.pathname });
   return (
-    <output aria-label="Loading" className="block">
+    // Household and its settings are as wide as this on a desktop once they're here
+    <output
+      aria-label="Loading"
+      data-wide-page={path.startsWith("/household") || undefined}
+      className="block"
+    >
       <SkeletonSlab shape={pageShape(path)} />
       <div className="mt-8 motion-safe:animate-[skeleton-breathe_1.6s_ease-in-out_infinite]">
         <div className="h-4 w-28 rounded-md bg-foreground/6" />

@@ -4,6 +4,8 @@ import {
   createFileRoute,
   redirect,
   useMatchRoute,
+  useMatches,
+  useParams,
   useRouter,
 } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -28,7 +30,7 @@ import { mealsQuery } from "@/features/meals/meals.queries.ts";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
 import { followListPhotos } from "@/features/shopping/item-photos.ts";
 import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
-import { listsQuery } from "@/features/shopping/shopping.queries.ts";
+import { isListGone, listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { useTodoList } from "@/features/todos/todos.hooks.ts";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
@@ -102,8 +104,8 @@ function HouseholdLayout() {
   const household = Route.useLoaderData();
   const overdue = useOverdueCount();
   const rail = useRailInfo(household.name, user, overdue);
-  const matchRoute = useMatchRoute();
   const area = useShellArea();
+  const notAPage = useNotAPage();
   const [adding, setAdding] = useState<AddKind | null>(null);
   // Typed into the add sheet; kept when switching between Chore and To-do
   const [name, setName] = useState("");
@@ -115,8 +117,9 @@ function HouseholdLayout() {
   return (
     <HouseholdShell
       area={area}
-      addButton={dockAdd(area, user, startAdding)}
-      addLabel={matchRoute({ to: "/lists/$listId" }) ? "Add an item" : ADD_LABEL[area]}
+      addButton={notAPage ? null : dockAdd(area, user, startAdding)}
+      // With no lists yet, Shopping's field makes the first one
+      addLabel={area === "shop" && rail.lists.length > 0 ? "Add an item" : ADD_LABEL[area]}
       badges={{ chores: overdue }}
       rail={rail}
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
@@ -148,6 +151,18 @@ function useShellArea(): ShellArea {
     return "home";
   }
   return "shop";
+}
+
+/** At a wrong address, or a list that's gone, there's nothing to add to */
+function useNotAPage(): boolean {
+  const { listId } = useParams({ strict: false });
+  // Deleted while it's open: the page finds out as it asks again, this only listens
+  const { error } = useQuery({ ...listQuery(listId ?? ""), enabled: false });
+  const wrongAddress = useMatches({
+    select: (matches) =>
+      matches.some(({ routeId, status }) => routeId === "/_household/$" || status === "notFound"),
+  });
+  return wrongAddress || isListGone(error);
 }
 
 /** What the add field adds in each area, for the + it folds into */

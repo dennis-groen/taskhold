@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { CheckIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
+import { SlabTitle } from "./SlabTitle.tsx";
+
 /**
  * The block of area colour at the top of an overview page (Shopping, Chores, To-dos, Household):
  * a big wide title, the counts that matter, who shares it, and the area's scene. On a phone it runs
@@ -33,12 +35,10 @@ export function AreaHeader({
     <>
       <header className="relative -mx-4 overflow-clip rounded-b-[28px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:mx-0 sm:rounded-[28px] sm:pt-0">
         <Cheer count={cheer} />
-        {/* On the narrowest phones the right side wraps under the title rather than break a word. As
-            tall as a 44px control needs, so titles sit level on every area. */}
-        <div className="flex min-h-[3.375rem] flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-1.5 pr-4 pl-5 sm:min-h-[4.25rem] sm:pt-5">
-          <h1 ref={titleRef} className="text-title min-w-0 break-words outline-none">
-            {title}
-          </h1>
+        {/* As tall as a 44px control needs, so titles sit level on every area. On a narrow phone the
+            title steps down rather than push the right side onto a line of its own. */}
+        <div className="flex min-h-[3.375rem] items-end gap-2 pt-1.5 pr-4 pl-5 sm:min-h-[4.25rem] sm:pt-5">
+          <SlabTitle ref={titleRef} title={title} />
           {right && <div className="flex shrink-0 items-center gap-2 pb-1">{right}</div>}
         </div>
         {meta && (
@@ -48,7 +48,13 @@ export function AreaHeader({
         )}
         {/* Keyed by the cheer, so everything in it lands again when the last one is ticked off */}
         {scene && (
-          <div key={cheer} className="short:hidden">
+          <div
+            key={cheer}
+            // Gone while the folded bar lies over the slab, or a page that scrolls only a little
+            // would end with the bar cutting through it
+            data-folded={folded || undefined}
+            className="transition-opacity duration-200 data-folded:opacity-0 short:hidden"
+          >
             {scene}
           </div>
         )}
