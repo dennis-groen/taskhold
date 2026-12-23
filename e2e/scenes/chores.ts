@@ -60,8 +60,6 @@ export const chores: Scene = async (page, { shot }) => {
   await shot("todo-change");
 
   await page.goto("/personal");
-  // Out of the way, as the toast would lie over it
-  await page.getByRole("button", { name: "Clear done" }).tap();
   await page.getByRole("button", { name: /Plan Sam's birthday dinner/ }).tap();
   await sheet.getByRole("button", { name: "Move to chores" }).tap();
   await page.getByText("Moved to Chores").waitFor();
