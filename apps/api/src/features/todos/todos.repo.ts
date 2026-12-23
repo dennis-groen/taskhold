@@ -1,6 +1,6 @@
 // Data access for private to-dos: the only place that queries the todo table.
 // Every query is scoped to the owner, so someone else's to-do id reads as missing.
-import { and, asc, count, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
 import type { Todo } from "./todos.schema.ts";
@@ -32,24 +32,35 @@ export function findTodos(userId: string, executor: Executor = db): Promise<Todo
     .orderBy(sql`${todo.dueOn} asc nulls last`, asc(todo.createdAt), asc(todo.id));
 }
 
-/** The person's to-dos still to do that are due on or before `today`, soonest due first */
-export function findDueTodos(
-  userId: string,
-  today: Temporal.PlainDate,
+/**
+ * Each person's to-dos still to do that are due on or before their own `today`, soonest due
+ * first, by user id. Someone with none is left out.
+ */
+export async function findDueTodos(
+  people: readonly { userId: string; today: Temporal.PlainDate }[],
   executor: Executor = db,
-): Promise<{ name: string; dueOn: Temporal.PlainDate | null }[]> {
-  return executor
-    .select({ name: todo.name, dueOn: todo.dueOn })
-    .from(todo)
-    .where(
-      and(
-        eq(todo.userId, userId),
-        isNull(todo.doneAt),
-        isNotNull(todo.dueOn),
-        lte(todo.dueOn, today),
+): Promise<Map<string, { name: string; dueOn: Temporal.PlainDate | null }[]>> {
+  if (people.length === 0) return new Map();
+  // Time zones put people on two or three dates at once, never more
+  const byDate = Map.groupBy(people, ({ today }) => today.toString());
+  const dueByTheirDate = [...byDate].map(([today, on]) =>
+    and(
+      inArray(
+        todo.userId,
+        on.map(({ userId }) => userId),
       ),
-    )
+      lte(todo.dueOn, Temporal.PlainDate.from(today)),
+    ),
+  );
+  const rows = await executor
+    .select({ userId: todo.userId, name: todo.name, dueOn: todo.dueOn })
+    .from(todo)
+    .where(and(isNull(todo.doneAt), isNotNull(todo.dueOn), or(...dueByTheirDate)))
     .orderBy(asc(todo.dueOn), asc(todo.createdAt), asc(todo.id));
+  const byPerson = Map.groupBy(rows, ({ userId }) => userId);
+  return new Map(
+    [...byPerson].map(([userId, due]) => [userId, due.map(({ name, dueOn }) => ({ name, dueOn }))]),
+  );
 }
 
 export async function findTodo(

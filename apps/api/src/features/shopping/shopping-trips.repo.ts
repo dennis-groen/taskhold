@@ -1,9 +1,10 @@
 // Data access for shopping trips: someone out shopping for a list, who was told, and what's new on
 // the list since they left. Split from shopping.repo.ts, which holds the lists, items and aisles.
-import { and, asc, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
+import { householdMember } from "../households/households.table.ts";
 import { shoppingItem, shoppingList, shoppingTrip } from "./shopping.table.ts";
 
 export type RunningTrip = {
@@ -18,8 +19,19 @@ export async function findRunningTrip(
   since: Temporal.Instant,
   executor: Executor = db,
 ): Promise<RunningTrip | null> {
+  return (await findRunningTrips([listId], since, executor)).get(listId) ?? null;
+}
+
+/** The trip running on each of these lists (only one can be), by list id */
+export async function findRunningTrips(
+  listIds: readonly string[],
+  since: Temporal.Instant,
+  executor: Executor = db,
+): Promise<Map<string, RunningTrip>> {
+  if (listIds.length === 0) return new Map();
   const rows = await executor
     .select({
+      listId: shoppingTrip.listId,
       id: shoppingTrip.id,
       startedAt: shoppingTrip.startedAt,
       shopperId: user.id,
@@ -29,19 +41,21 @@ export async function findRunningTrip(
     .leftJoin(user, eq(user.id, shoppingTrip.shopperId))
     .where(
       and(
-        eq(shoppingTrip.listId, listId),
+        inArray(shoppingTrip.listId, [...listIds]),
         isNull(shoppingTrip.endedAt),
         gte(shoppingTrip.startedAt, since),
       ),
-    )
-    .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    id: row.id,
-    startedAt: row.startedAt,
-    shopper: row.shopperId !== null ? { id: row.shopperId, name: row.shopperName ?? "" } : null,
-  };
+    );
+  return new Map(
+    rows.map(({ listId, id, startedAt, shopperId, shopperName }) => [
+      listId,
+      {
+        id,
+        startedAt,
+        shopper: shopperId !== null ? { id: shopperId, name: shopperName ?? "" } : null,
+      },
+    ]),
+  );
 }
 
 export type EndedTrip = { id: string; shopperId: string; notified: boolean };
@@ -121,34 +135,37 @@ export async function findTripsWithNews(
 }
 
 /**
- * What the shopper's phone marks New, up to `settledBefore`: items still to get that someone other
- * than the shopper added after the trip started, oldest first, with who added them
+ * What each trip's shopper's phone marks New, up to `settledBefore`, by trip id: items still to
+ * get that someone other than the shopper added after the trip started, oldest first, with who
+ * added them
  */
-export async function findNewSinceTrip(
-  trip: { id: string; listId: string; shopperId: string },
+export async function findNewSinceTrips(
+  tripIds: readonly string[],
   settledBefore: Temporal.Instant,
   executor: Executor = db,
-): Promise<{ name: string; addedBy: string | null }[]> {
-  return executor
-    .select({ name: shoppingItem.name, addedBy: user.name })
+): Promise<Map<string, { name: string; addedBy: string | null }[]>> {
+  if (tripIds.length === 0) return new Map();
+  const rows = await executor
+    .select({ tripId: shoppingTrip.id, name: shoppingItem.name, addedBy: user.name })
     .from(shoppingItem)
-    .innerJoin(shoppingTrip, eq(shoppingTrip.id, trip.id))
+    .innerJoin(shoppingTrip, eq(shoppingTrip.listId, shoppingItem.listId))
     .leftJoin(user, eq(user.id, shoppingItem.addedById))
     .where(
       and(
-        eq(shoppingItem.listId, trip.listId),
+        inArray(shoppingTrip.id, [...tripIds]),
         isNull(shoppingItem.checkedAt),
-        sql`${shoppingItem.addedById} is distinct from ${trip.shopperId}`,
+        sql`${shoppingItem.addedById} is distinct from ${shoppingTrip.shopperId}`,
         sql`${shoppingItem.createdAt} > ${shoppingTrip.startedAt}`,
         lte(shoppingItem.createdAt, settledBefore),
       ),
     )
     .orderBy(asc(shoppingItem.createdAt), asc(shoppingItem.id));
+  return Map.groupBy(rows, ({ tripId }) => tripId);
 }
 
 /**
- * Moves the trip's told mark from `from` to `until`, if it's still running and nobody moved the
- * mark first. Returns whether this call did, so two API instances never tell the same news twice.
+ * Moves the trip's told mark from `from` to `until`, if it's still running, the shopper is
+ * still in the household and nobody moved the mark first. Returns whether this call did, so two API instances never tell the same news twice.
  */
 export async function claimTripNews(
   tripId: string,
@@ -166,6 +183,17 @@ export async function claimTripNews(
         from === null
           ? isNull(shoppingTrip.toldShopperUntil)
           : eq(shoppingTrip.toldShopperUntil, from),
+        exists(
+          executor
+            .select({ id: householdMember.id })
+            .from(householdMember)
+            .where(
+              and(
+                eq(householdMember.userId, shoppingTrip.shopperId),
+                eq(householdMember.householdId, shoppingTrip.householdId),
+              ),
+            ),
+        ),
       ),
     )
     .returning({ id: shoppingTrip.id });

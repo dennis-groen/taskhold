@@ -4,7 +4,7 @@
 // Every change to who is in a household runs in a transaction that locks the household row,
 // so concurrent joins, leaves and removals in one household happen one at a time.
 import { transaction, type Executor, type Transaction } from "../../db/db.ts";
-import { announce } from "../live/live-changes.ts";
+import { announceAll, type LiveChange } from "../live/live-changes.ts";
 import { oneAtATime } from "../../lib/one-at-a-time.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as authService from "../auth/auth.service.ts";
@@ -136,7 +136,12 @@ async function runAnnounced<T>(
   const result = await work(() => {
     changed = true;
   });
-  if (changed) for (const topic of topics) await announce({ householdId, topic }, tx);
+  if (changed) {
+    await announceAll(
+      topics.map((topic) => ({ householdId, topic })),
+      tx,
+    );
+  }
   return result;
 }
 
@@ -204,13 +209,15 @@ export async function createDemoHousehold(
 ): Promise<string> {
   const created = await insertWithFreshInviteCode({ name: input.name, demo: true }, tx);
   const members = [
-    { userId: input.ownerId, role: "owner" as const },
-    ...input.memberIds.map((userId) => ({ userId, role: "member" as const })),
+    { householdId: created.id, userId: input.ownerId, role: "owner" as const },
+    ...input.memberIds.map((userId) => ({
+      householdId: created.id,
+      userId,
+      role: "member" as const,
+    })),
   ];
-  for (const member of members) {
-    const added = await householdsRepo.insertMember({ householdId: created.id, ...member }, tx);
-    if (!added) throw alreadyInHousehold();
-  }
+  const added = await householdsRepo.insertMembers(members, tx);
+  if (added < members.length) throw alreadyInHousehold();
   await membershipChanged({ userId: input.ownerId }, tx);
   return created.id;
 }
@@ -411,9 +418,24 @@ async function membershipChanged(
   target: { householdId?: string; userId?: string },
   tx: Transaction,
 ): Promise<void> {
-  if (target.householdId)
-    await announce({ householdId: target.householdId, topic: "household" }, tx);
-  if (target.userId) await announce({ userId: target.userId, topic: "household" }, tx);
+  const { householdId, userId } = target;
+  const changes: LiveChange[] = [];
+  if (householdId) changes.push({ householdId, topic: "household" });
+  if (userId) changes.push({ userId, topic: "household" });
+  await announceAll(changes, tx);
+}
+
+/** The household each of these people is in, by user id; someone in none is left out */
+export function householdIdsOf(userIds: readonly string[]): Promise<Map<string, string>> {
+  return householdsRepo.findHouseholdIds(userIds);
+}
+
+/** The ids of everyone in each of these households, by household id */
+export function memberIdsOfAll(
+  householdIds: readonly string[],
+  executor?: Executor,
+): Promise<Map<string, string[]>> {
+  return householdsRepo.findMemberIds(householdIds, executor);
 }
 
 /** The ids of everyone in the household */

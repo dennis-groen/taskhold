@@ -21,10 +21,10 @@
 // give back who to tell (TripNews), sent with tell() after commit. This is the only caller of
 // shopping-trips.repo.ts (lint enforces it for the shopping service).
 import type { Executor } from "../../db/db.ts";
+import { inBatches } from "../../lib/in-batches.ts";
 import { logger } from "../../lib/logger.ts";
 import { sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";
 import { annotate, describeError } from "../../lib/wide-event.ts";
-import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import * as remindersService from "../reminders/reminders.service.ts";
 import * as tripsRepo from "./shopping-trips.repo.ts";
@@ -56,9 +56,12 @@ function cutOff(now: Temporal.Instant): Temporal.Instant {
   return now.subtract(TRIP_LASTS);
 }
 
-/** The trip running for the list, if any (rule 3) */
-export function runningTrip(listId: string, executor?: Executor): Promise<ShoppingTrip | null> {
-  return tripsRepo.findRunningTrip(listId, cutOff(Temporal.Now.instant()), executor);
+/** The trip running for each of these lists (rule 3), by list id */
+export function runningTrips(
+  listIds: readonly string[],
+  executor?: Executor,
+): Promise<Map<string, ShoppingTrip>> {
+  return tripsRepo.findRunningTrips(listIds, cutOff(Temporal.Now.instant()), executor);
 }
 
 /**
@@ -191,34 +194,48 @@ export async function tellShoppersWhatsNew(
   const settledBefore = now.subtract(NEWS_SETTLES);
   const trips = await tripsRepo.findTripsWithNews(cutOff(now), settledBefore);
   let told = 0;
-  for (const trip of trips) {
-    try {
-      if (await tellShopper(trip, settledBefore, send)) told += 1;
-    } catch (err) {
-      // One trip's trouble mustn't keep the others waiting
+  await inBatches(trips, {
+    read: (batch) => readNews(batch, settledBefore),
+    handle: async (trip, news) => {
+      if (await tellShopper(trip, news, settledBefore, send)) told += 1;
+    },
+    // One trip's trouble mustn't keep the others waiting
+    failed: (trip, err) =>
       logger.warn(
         { component: "shopping", trip_id: trip.id, error: describeError(err) },
         "Couldn't tell a shopper what's new on their list",
-      );
-    }
-  }
+      ),
+  });
   return told;
+}
+
+/** What telling these trips' shoppers needs, read together so more trips don't mean more queries */
+async function readNews(trips: readonly tripsRepo.TripWithNews[], settledBefore: Temporal.Instant) {
+  const shopperIds = trips.map((trip) => trip.shopperId);
+  return {
+    items: await tripsRepo.findNewSinceTrips(
+      trips.map((trip) => trip.id),
+      settledBefore,
+    ),
+    devices: await remindersService.findTripListeners(shopperIds),
+  };
 }
 
 async function tellShopper(
   trip: tripsRepo.TripWithNews,
+  { items, devices }: Awaited<ReturnType<typeof readNews>>,
   settledBefore: Temporal.Instant,
   send: SendPush,
 ): Promise<boolean> {
+  // Claimed one by one, right before sending. Someone who left the household mid-trip mustn't hear
+  // what's on its list: the claim checks they're still in it.
   if (!(await tripsRepo.claimTripNews(trip.id, trip.toldShopperUntil, settledBefore))) {
     return false;
   }
-  // Someone who left the household mid-trip mustn't hear what's on its list
-  if (!(await householdsService.isMemberOf(trip.householdId, trip.shopperId))) return false;
-  const news = newOnList(trip.listName, await tripsRepo.findNewSinceTrip(trip, settledBefore));
+  const news = newOnList(trip.listName, items.get(trip.id) ?? []);
   if (!news) return false;
-  await remindersService.tellTripListeners(
-    [trip.shopperId],
+  await remindersService.deliver(
+    devices.get(trip.shopperId) ?? [],
     // Each telling buzzes again, though it replaces the last: the phone is in a pocket
     { ...news, url: `/lists/${trip.listId}`, tag: `shopping-new-${trip.id}`, renotify: true },
     send,

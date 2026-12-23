@@ -23,11 +23,13 @@ export async function getTodos(userId: string): Promise<Todo[]> {
 }
 
 /**
- * For reminders: the person's to-dos still to do that are due on or before `today`. To-dos are
- * private to the person, so these are only ever sent to their own devices.
+ * For reminders: each person's to-dos still to do that are due on or before their own `today`, by
+ * user id. To-dos are private to the person, so these are only ever sent to their own devices.
  */
-export function findDueTodos(userId: string, today: Temporal.PlainDate): Promise<DueThing[]> {
-  return todosRepo.findDueTodos(userId, today);
+export function findDueTodos(
+  people: readonly { userId: string; today: Temporal.PlainDate }[],
+): Promise<Map<string, DueThing[]>> {
+  return todosRepo.findDueTodos(people);
 }
 
 export async function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {

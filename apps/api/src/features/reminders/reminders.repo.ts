@@ -75,25 +75,38 @@ export async function deleteSubscription(
 }
 
 /** For subscriptions the push service says no longer exist */
-export async function deleteSubscriptionByEndpoint(
-  endpoint: string,
+export async function deleteSubscriptionsByEndpoint(
+  endpoints: readonly string[],
   executor: Executor = db,
 ): Promise<void> {
-  await executor.delete(pushSubscription).where(eq(pushSubscription.endpoint, endpoint));
+  if (endpoints.length === 0) return;
+  await executor.delete(pushSubscription).where(inArray(pushSubscription.endpoint, [...endpoints]));
 }
+
+const subscriptionFields = {
+  endpoint: pushSubscription.endpoint,
+  p256dh: pushSubscription.p256dh,
+  auth: pushSubscription.auth,
+};
 
 export async function findSubscriptions(
   userId: string,
   executor: Executor = db,
 ): Promise<SubscriptionRecord[]> {
-  return executor
-    .select({
-      endpoint: pushSubscription.endpoint,
-      p256dh: pushSubscription.p256dh,
-      auth: pushSubscription.auth,
-    })
+  return (await findSubscriptionsOfAll([userId], executor)).get(userId) ?? [];
+}
+
+/** Each person's devices, by user id; someone without any is left out */
+export async function findSubscriptionsOfAll(
+  userIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, SubscriptionRecord[]>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await executor
+    .select({ userId: pushSubscription.userId, ...subscriptionFields })
     .from(pushSubscription)
-    .where(eq(pushSubscription.userId, userId));
+    .where(inArray(pushSubscription.userId, [...userIds]));
+  return Map.groupBy(rows, ({ userId }) => userId);
 }
 
 export async function findSetting(
@@ -193,19 +206,17 @@ export async function claimTestSend(
   return rows.length > 0;
 }
 
-/** Devices of the given people who haven't turned shopping trip notifications off */
+/** Devices of the given people who haven't turned shopping trip notifications off, and whose they are */
 export async function findTripListenerDevices(
-  userIds: string[],
+  userIds: readonly string[],
   executor: Executor = db,
-): Promise<SubscriptionRecord[]> {
+): Promise<(SubscriptionRecord & { userId: string })[]> {
   if (userIds.length === 0) return [];
   return executor
-    .select({
-      endpoint: pushSubscription.endpoint,
-      p256dh: pushSubscription.p256dh,
-      auth: pushSubscription.auth,
-    })
+    .select({ userId: pushSubscription.userId, ...subscriptionFields })
     .from(pushSubscription)
     .innerJoin(reminderSetting, eq(reminderSetting.userId, pushSubscription.userId))
-    .where(and(inArray(pushSubscription.userId, userIds), eq(reminderSetting.shoppingTrips, true)));
+    .where(
+      and(inArray(pushSubscription.userId, [...userIds]), eq(reminderSetting.shoppingTrips, true)),
+    );
 }

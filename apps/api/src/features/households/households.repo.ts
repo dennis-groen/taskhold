@@ -8,6 +8,7 @@ import {
   eq,
   gt,
   gte,
+  inArray,
   isNull,
   lt,
   lte,
@@ -44,6 +45,34 @@ export async function findMembershipByUserId(
     .where(eq(householdMember.userId, userId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** The household each of these people is in, by user id; someone in none is left out */
+export async function findHouseholdIds(
+  userIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await executor
+    .select({ userId: householdMember.userId, householdId: householdMember.householdId })
+    .from(householdMember)
+    .where(inArray(householdMember.userId, [...userIds]));
+  return new Map(rows.map((row) => [row.userId, row.householdId]));
+}
+
+/** The user ids of each household's members, first to join first, by household id */
+export async function findMemberIds(
+  householdIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, string[]>> {
+  if (householdIds.length === 0) return new Map();
+  const rows = await executor
+    .select({ userId: householdMember.userId, householdId: householdMember.householdId })
+    .from(householdMember)
+    .where(inArray(householdMember.householdId, [...householdIds]))
+    .orderBy(asc(householdMember.joinedAt));
+  const members = Map.groupBy(rows, (row) => row.householdId);
+  return new Map([...members].map(([id, of]) => [id, of.map((row) => row.userId)]));
 }
 
 /** Whether the user is currently a member of this household */
@@ -117,12 +146,21 @@ export async function insertMember(
   values: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">,
   executor: Executor = db,
 ): Promise<boolean> {
+  return (await insertMembers([values], executor)) > 0;
+}
+
+/** Returns how many were added: anyone who already belongs to a household isn't */
+export async function insertMembers(
+  members: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">[],
+  executor: Executor = db,
+): Promise<number> {
+  if (members.length === 0) return 0;
   const rows = await executor
     .insert(householdMember)
-    .values(values)
+    .values(members)
     .onConflictDoNothing({ target: householdMember.userId })
     .returning({ id: householdMember.id });
-  return rows.length > 0;
+  return rows.length;
 }
 
 /**

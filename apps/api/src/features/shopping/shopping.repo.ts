@@ -45,17 +45,28 @@ export async function findListsByHousehold(
     .orderBy(asc(shoppingList.createdAt));
 }
 
+const listFields = {
+  id: shoppingList.id,
+  name: shoppingList.name,
+  aisleOrder: shoppingList.aisleOrder,
+  sortByAisle: shoppingList.sortByAisle,
+};
+
+/** The household's lists, oldest first */
+export function findLists(householdId: string, executor: Executor = db): Promise<ListRecord[]> {
+  return executor
+    .select(listFields)
+    .from(shoppingList)
+    .where(eq(shoppingList.householdId, householdId))
+    .orderBy(asc(shoppingList.createdAt));
+}
+
 export async function findList(
   ref: { householdId: string; listId: string },
   executor: Executor = db,
 ): Promise<ListRecord | null> {
   const rows = await executor
-    .select({
-      id: shoppingList.id,
-      name: shoppingList.name,
-      aisleOrder: shoppingList.aisleOrder,
-      sortByAisle: shoppingList.sortByAisle,
-    })
+    .select(listFields)
     .from(shoppingList)
     .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
     .limit(1);
@@ -129,6 +140,7 @@ function selectItems(executor: Executor) {
   return executor
     .select({
       id: shoppingItem.id,
+      listId: shoppingItem.listId,
       name: shoppingItem.name,
       quantity: shoppingItem.quantity,
       addedById: addedBy.id,
@@ -169,10 +181,20 @@ export function asShownItem(record: ItemRecord): ShoppingItem {
 
 /** Newest first */
 export async function findItems(listId: string, executor: Executor = db): Promise<ItemRecord[]> {
+  return (await findItemsOfAll([listId], executor)).get(listId) ?? [];
+}
+
+/** The items of each of these lists, newest first, by list id; an empty list is left out */
+export async function findItemsOfAll(
+  listIds: readonly string[],
+  executor: Executor = db,
+): Promise<Map<string, ItemRecord[]>> {
+  if (listIds.length === 0) return new Map();
   const rows = await selectItems(executor)
-    .where(eq(shoppingItem.listId, listId))
+    .where(inArray(shoppingItem.listId, [...listIds]))
     .orderBy(desc(shoppingItem.createdAt), desc(shoppingItem.id));
-  return rows.map(toItemRecord);
+  const byList = Map.groupBy(rows, (row) => row.listId);
+  return new Map([...byList].map(([listId, items]) => [listId, items.map(toItemRecord)]));
 }
 
 export async function findItem(

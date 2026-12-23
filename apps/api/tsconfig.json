@@ -2,6 +2,8 @@
   // Editors, `pnpm typecheck` and type-aware lint: the app, its co-located tests and test/
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // Map.groupBy: the API runs on Node only, the web app also in older browsers
+    "lib": ["ES2023", "ES2024.Collection", "ESNext.Temporal"],
     "module": "nodenext",
     "types": ["node"],
     "allowImportingTsExtensions": true,

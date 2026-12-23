@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
+import * as awayService from "../away/away.service.ts";
+import * as choresService from "../chores/chores.service.ts";
+import * as todosService from "../todos/todos.service.ts";
+import { startEvent } from "../../lib/wide-event.ts";
 import * as remindersRepo from "./reminders.repo.ts";
 import * as remindersService from "./reminders.service.ts";
 import type { PushMessage, PushResult, PushTarget } from "../../lib/push.ts";
@@ -62,6 +66,17 @@ async function todoOf(person: TestUser, name: string, dueOn?: Temporal.PlainDate
     json: { name, ...(dueOn && { dueOn: dueOn.toString() }) },
   });
   return (await json(response, 201)).todo;
+}
+
+/** How many queries reading these people's chores, to-dos and time away for a reminder takes */
+function queriesFor(people: TestUser[]) {
+  return startEvent("test", async (event) => {
+    const due = people.map(({ id }) => ({ userId: id, today: utcToday(), day: utcToday() }));
+    await choresService.findChoresToRemind(people.map(({ id }) => id));
+    await todosService.findDueTodos(due);
+    await awayService.findAway(due);
+    return event.db.queries;
+  });
 }
 
 describe("turning reminders on", () => {
@@ -195,6 +210,43 @@ describe("the daily summary", () => {
 
     expect(result.failed).toBeGreaterThanOrEqual(1);
     expect(push.to(luckyPhone)).toHaveLength(1);
+  });
+
+  it("sends everyone in a run their own household's chores and their own to-dos", async () => {
+    const [ann, ben, cas] = [await signUp(), await signUp(), await signUp()];
+    await householdWith(ann, ben);
+    await householdWith(cas);
+    const today = utcToday();
+    await choreOf(ann, { name: "Bins", dueOn: today });
+    await choreOf(ann, { name: "Plants", dueOn: today, assigneeId: ben.id });
+    await choreOf(cas, { name: "Windows", dueOn: today });
+    await todoOf(ann, "Call the dentist", today);
+    // Already tomorrow where Cas is, so a to-do due then counts for them and not for Ann
+    await todoOf(ann, "Tomorrow's errand", today.add({ days: 1 }));
+    await todoOf(cas, "Tomorrow's errand", today.add({ days: 1 }));
+    const phones = [await turnOn(ann), await turnOn(ben), await turnOn(cas, "Pacific/Kiritimati")];
+
+    const push = recorder();
+    await remindersService.sendDueReminders(todayAt("20:00"), push.send);
+
+    expect(phones.map((phone) => push.to(phone).map((s) => s.message.body))).toEqual([
+      ["Bins and Call the dentist"],
+      ["Bins and Plants"],
+      ["Windows and Tomorrow's errand"],
+    ]);
+  });
+
+  it("reads what a run needs in as many queries for three households as for one", async () => {
+    const people = [await signUp(), await signUp(), await signUp()];
+    for (const person of people) {
+      await householdWith(person);
+      await choreOf(person, { name: "Bins", dueOn: utcToday() });
+      const day = utcToday().toString();
+      const trip = { firstDay: day, lastDay: day, memberIds: [person.id] };
+      await json(await person.api.away.$post({ json: trip }), 201);
+    }
+
+    expect(await queriesFor(people)).toBe(await queriesFor(people.slice(0, 1)));
   });
 
   it("a person who turns the daily reminder off gets no summary", async () => {

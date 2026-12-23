@@ -3,6 +3,7 @@
 // assigned to them or to nobody; their to-dos are their own, in a household or not. Someone away
 // gets none. Each device subscribes on its own; the time is per person.
 import { transaction } from "../../db/db.ts";
+import { inBatches } from "../../lib/in-batches.ts";
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured, sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";
 import { annotate, describeError } from "../../lib/wide-event.ts";
@@ -119,48 +120,81 @@ export async function sendDueReminders(
   let people = 0;
   let notifications = 0;
   let failed = 0;
+  const fail = ({ userId }: { userId: string }, err: unknown) => {
+    failed += 1;
+    logger.warn(
+      { component: "reminders", user_id: userId, error: describeError(err) },
+      "Couldn't send a person's chore reminder",
+    );
+  };
+
+  const due: DuePerson[] = [];
   for (const setting of await remindersRepo.findDailySummarySettings()) {
     try {
-      const sent = await remind(setting, now, send);
-      if (sent === null) continue;
-      people += 1;
-      notifications += sent;
+      const today = dueToday(setting, now);
+      if (today) due.push({ userId: setting.userId, today });
     } catch (err) {
-      // One person's trouble mustn't keep everyone after them waiting
-      failed += 1;
-      logger.warn(
-        { component: "reminders", user_id: setting.userId, error: describeError(err) },
-        "Couldn't send a person's chore reminder",
-      );
+      fail(setting, err);
     }
   }
+  await inBatches(due, {
+    read: readReminders,
+    handle: async (person, reminders) => {
+      const sent = await remind(person, reminders, send);
+      if (sent === null) return;
+      people += 1;
+      notifications += sent;
+    },
+    // One person's trouble mustn't keep everyone after them waiting
+    failed: fail,
+  });
   return { people, notifications, failed };
 }
 
-/** Sends one person today's summary if it's time. Returns how many devices got it; null when nothing was due to send. */
-async function remind(
+/** Someone whose reminder time has come, and the date where they are */
+type DuePerson = { userId: string; today: Temporal.PlainDate };
+
+/** The person's own date when their reminder time has come and they haven't had today's, else null */
+function dueToday(
   setting: remindersRepo.SettingRecord,
   now: Temporal.Instant,
-  send: SendPush,
-): Promise<number | null> {
+): Temporal.PlainDate | null {
   const local = now.toZonedDateTimeISO(setting.timeZone);
   const today = local.toPlainDate();
   if (Temporal.PlainTime.compare(local.toPlainTime(), setting.remindAt) < 0) return null;
   if (setting.lastSentOn && Temporal.PlainDate.compare(setting.lastSentOn, today) >= 0) return null;
-  // Claimed before sending, so two instances (or a slow run overlapping the next) don't both send
-  if (!(await remindersRepo.claimDay(setting.userId, today))) return null;
+  return today;
+}
+
+/** What these people's reminders need, read together so more people don't mean more queries */
+async function readReminders(people: readonly DuePerson[]) {
+  const userIds = people.map(({ userId }) => userId);
+  return {
+    away: await awayService.findAway(people.map(({ userId, today }) => ({ userId, day: today }))),
+    chores: await choresService.findChoresToRemind(userIds),
+    todos: await todosService.findDueTodos(people),
+    devices: await remindersRepo.findSubscriptionsOfAll(userIds),
+  };
+}
+
+/** Sends one person today's summary. Returns how many devices got it; null when nothing was due to send. */
+async function remind(
+  { userId, today }: DuePerson,
+  { away, chores, todos, devices }: Awaited<ReturnType<typeof readReminders>>,
+  send: SendPush,
+): Promise<number | null> {
+  // Claimed one by one, right before sending: two instances (or a slow run overlapping the next)
+  // don't both send, and a crash midway costs nobody still waiting their reminder
+  if (!(await remindersRepo.claimDay(userId, today))) return null;
   // Away means leave me alone: nothing until their first day home (GLOSSARY.md: Away)
-  if (await awayService.isAway(setting.userId, today)) {
+  if (away.has(userId)) {
     annotate("reminders", { skipped_away: true });
     return null;
   }
 
-  const chores = await choresService.findChoresToRemind(setting.userId);
-  const todos = await todosService.findDueTodos(setting.userId, today);
-  const reminder = dailyReminder(today, chores, todos);
+  const reminder = dailyReminder(today, chores.get(userId) ?? [], todos.get(userId) ?? []);
   if (!reminder) return null;
-  const devices = await remindersRepo.findSubscriptions(setting.userId);
-  return deliver(devices, { ...reminder, tag: "chore-reminder" }, send);
+  return deliver(devices.get(userId) ?? [], { ...reminder, tag: "chore-reminder" }, send);
 }
 
 /** Tells everyone else in the household who wants to hear about shopping trips. Returns how many devices got it. */
@@ -174,43 +208,44 @@ export async function tellHousemates(
 ): Promise<number> {
   if (!pushConfigured) return 0;
   const memberIds = await householdsService.memberIdsOf(householdId);
-  return tellTripListeners(
+  const devices = await remindersRepo.findTripListenerDevices(
     memberIds.filter((id) => id !== exceptUserId),
-    message,
-    send,
   );
+  return deliver(devices, message, send);
 }
 
+/** A device that gets notifications */
+export type Device = remindersRepo.SubscriptionRecord;
+
 /**
- * Tells these people, on the devices where they want to hear about shopping trips (the shopper
- * hears what's added while they're out the same way). Returns how many devices got it.
+ * The devices where these people want to hear about shopping trips, by user id (the shopper hears
+ * what's added while they're out the same way). Someone without any is left out.
  */
-export async function tellTripListeners(
-  userIds: string[],
-  message: PushMessage,
-  send: SendPush = sendPush,
-): Promise<number> {
-  if (!pushConfigured || userIds.length === 0) return 0;
+export async function findTripListeners(
+  userIds: readonly string[],
+): Promise<Map<string, Device[]>> {
+  if (!pushConfigured) return new Map();
   const devices = await remindersRepo.findTripListenerDevices(userIds);
-  return deliver(devices, message, send);
+  return Map.groupBy(devices, ({ userId }) => userId);
 }
 
 /**
  * Sends to the person's devices at the same time, so one slow push service doesn't hold up the
  * rest, and forgets the devices that no longer exist. Returns how many got it.
  */
-async function deliver(
-  devices: remindersRepo.SubscriptionRecord[],
+export async function deliver(
+  devices: readonly Device[],
   message: PushMessage,
   send: SendPush,
 ): Promise<number> {
   const results = await Promise.all(
-    devices.map(async (device) => {
+    devices.map(async (device) => ({
+      endpoint: device.endpoint,
       // Saved before the endpoint check was strict enough: never send to it, and forget it
-      const result = isPushService(device.endpoint) ? await send(device, message) : "gone";
-      if (result === "gone") await remindersRepo.deleteSubscriptionByEndpoint(device.endpoint);
-      return result;
-    }),
+      result: isPushService(device.endpoint) ? await send(device, message) : "gone",
+    })),
   );
-  return results.filter((result) => result === "sent").length;
+  const gone = results.filter(({ result }) => result === "gone");
+  await remindersRepo.deleteSubscriptionsByEndpoint(gone.map(({ endpoint }) => endpoint));
+  return results.filter(({ result }) => result === "sent").length;
 }

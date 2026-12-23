@@ -34,13 +34,25 @@ export type FeedEvent =
  * commits, so nobody refetches before the change is visible or hears about one rolled back.
  * Failing to announce doesn't fail the change: apps still refetch on focus and reconnect.
  */
-export async function announce(change: LiveChange, executor: Executor = db): Promise<void> {
+export function announce(change: LiveChange, executor?: Executor): Promise<void> {
+  return announceAll([change], executor);
+}
+
+/** Announces several changes, as announce() does, in one query */
+export async function announceAll(
+  changes: readonly LiveChange[],
+  executor: Executor = db,
+): Promise<void> {
+  if (changes.length === 0) return;
+  const payloads = sql.param(changes.map((change) => JSON.stringify(change)));
   try {
-    await executor.execute(sql`select pg_notify(${CHANNEL}, ${JSON.stringify(change)})`);
+    await executor.execute(
+      sql`select pg_notify(${CHANNEL}, payload) from unnest(${payloads}::text[]) as payload`,
+    );
   } catch (err) {
     // Inside a transaction the error aborts it, so let the caller roll back
     if (executor !== db) throw err;
-    logger.warn({ error: describeError(err), change }, "Couldn't announce a change");
+    logger.warn({ error: describeError(err), changes }, "Couldn't announce a change");
   }
 }
 
