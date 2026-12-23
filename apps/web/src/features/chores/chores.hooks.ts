@@ -1,18 +1,16 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
 
 import { today } from "@/lib/dates.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
+import { useOnScreen } from "@/lib/undo-hold.ts";
 
 import { overdueCount } from "./chore-board.ts";
 import type { Chore } from "./chores.api.ts";
 import {
   choreActionCommands,
-  choresOnScreen,
-  heldVersion,
+  deletedChores,
   manageChoreCommands,
-  watchHeld,
   type ChoreActionCommands,
   type ManageChoreCommands,
 } from "./chore-commands.ts";
@@ -22,17 +20,7 @@ import { choresQuery } from "./chores.queries.ts";
 /** The household's chores, waiting for them to load */
 export function useChores(): Chore[] {
   const { data: all } = useSuspenseQuery(choresQuery());
-  return useWithoutHeld(all);
-}
-
-/** `chores` without the ones deleted and waiting out their Undo (chore-commands.ts) */
-function useWithoutHeld(chores: Chore[]): Chore[] {
-  const queryClient = useQueryClient();
-  useSyncExternalStore(
-    (onChange) => watchHeld(queryClient, onChange),
-    () => heldVersion(queryClient),
-  );
-  return choresOnScreen(queryClient, chores);
+  return useOnScreen(deletedChores, all);
 }
 
 /**
@@ -51,7 +39,7 @@ export function usePendingCompletionIds(): Set<string> {
 /** The household's chores once they've loaded, for pages that don't wait for them (empty until then) */
 export function useChoreList(): Chore[] {
   const { data: all = [] } = useQuery(choresQuery());
-  return useWithoutHeld(all);
+  return useOnScreen(deletedChores, all);
 }
 
 /**

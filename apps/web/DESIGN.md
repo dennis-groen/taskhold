@@ -86,7 +86,7 @@ The scenes on the slabs are drawn only with `--art-paper`, `--art-butter`, `--ar
 A dark slip just above the dock, as wide as the dock on a phone (26rem on a desktop). Every toast goes through `lib/feedback.ts`; lint blocks importing `sonner` anywhere else.
 
 - **When**: only for one of these. Never to confirm what the screen already shows (a tick, a new row, a saved form, an item added from the dock), and not for what housemates do, which arrives on screen by itself.
-  1. **Undo** (`offerUndo`): a change that can be taken back: removing, clearing, deleting, adding several items at once from Buy again, marking a chore done, skipping it or putting it off.
+  1. **Undo** (`offerUndo`): a change that can be taken back: removing, clearing, deleting, adding several items at once from Buy again, marking a chore done, skipping it or putting it off, moving a to-do to Chores.
   2. **Failure** (`changeFailed`): a change made in the background didn't save. Errors in forms and dialogs stay next to the form.
   3. **Out of sight** (`notify`, `notifyAction`, `inform`): the result isn't on screen: the person was taken somewhere else ("Groceries deleted" from inside the list), it happened on other devices, or a housemate is involved ("Sam is already out shopping").
   4. **What's new** (`notifyAction`, from `components/WhatsNewToast.tsx`): the app moved to a new version with something people can see. Once per device, never for new versions with nothing to tell.
@@ -94,7 +94,7 @@ A dark slip just above the dock, as wide as the dock on a phone (26rem on a desk
 - **How long**: notices 4s (6s with a second line), Undo and View 6s (8s), failures 8s. `feedback.ts` keeps the time, not Sonner, and pauses it while a finger presses the toast, a mouse is over it, keyboard focus is in it, or the app is in the background. A tap on the toast's text doesn't pause it.
 - **Closing**: swipe left, right or down, or wait. No ✕: it would crowd the text and sit beside Undo. Swiping away an Undo is the same as letting it time out.
 - **Motion**: it rises 12px out of the dock and fades in (240ms, `--ease-out`), and sinks back when it goes. Swiped, it follows the finger. With reduced motion it only fades.
-- Deleting chores waits for the Undo window instead of being sent at once, so Undo keeps their history ([ADR 0001](../../docs/adr/0001-chore-deletes-wait-for-the-undo-window.md)).
+- Deleting chores and moving a to-do to Chores wait for the Undo window instead of being sent at once (`lib/undo-hold.ts`), so Undo keeps a chore's history and a to-do's notes, and housemates never see a chore that then vanishes ([ADR 0001](../../docs/adr/0001-chore-deletes-wait-for-the-undo-window.md)).
 
 ## Icons
 

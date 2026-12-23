@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { dailyReminder, remindsAbout, type DueThing } from "@taskhold/api/reminder-summary";
 
@@ -8,7 +7,7 @@ import {
   ChoreReminders,
   type ReminderPreview,
 } from "@/features/reminders/components/ChoreReminders.tsx";
-import { todosQuery } from "@/features/todos/todos.queries.ts";
+import { useTodoList } from "@/features/todos/todos.hooks.ts";
 import { today } from "@/lib/dates.ts";
 
 const householdRoute = getRouteApi("/_household");
@@ -33,7 +32,7 @@ function NotificationsRoute() {
 function useReminderPreview(): ReminderPreview | null {
   const { user } = householdRoute.useRouteContext();
   const chores = useChoreList();
-  const { data: todos = [] } = useQuery(todosQuery());
+  const todos = useTodoList();
   return dailyReminder(
     Temporal.PlainDate.from(today()),
     chores.filter((chore) => remindsAbout(chore, user.id)).map(due),

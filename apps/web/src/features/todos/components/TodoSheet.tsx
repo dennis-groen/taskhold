@@ -174,7 +174,7 @@ function SheetBody({
             size="xl"
             className="mt-2 w-full rounded-2xl"
             onClick={() => {
-              // Gone from the to-dos straight away, and sent once there is a connection
+              // Gone from the to-dos straight away, and sent once its Undo has passed
               onMove(todo);
               onClose();
             }}
@@ -184,7 +184,7 @@ function SheetBody({
           </Button>
           <p className="mt-2 px-1 text-[0.8125rem] text-pretty text-muted-foreground">
             It becomes a one-off chore for anyone in the household.
-            {todo.notes && " Notes aren't shared: they're deleted with the to-do."}
+            {todo.notes && " Notes aren't shared: they're deleted, after a moment to undo."}
           </p>
         </div>
       )}

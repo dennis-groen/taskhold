@@ -236,7 +236,7 @@ export function inform(message: string, detail?: string): void {
   show("notice", message, detail, { type: "info" });
 }
 
-/** A brief notice with a single follow-up action, e.g. "Moved to Chores" · "View" */
+/** A brief notice with a single follow-up action, e.g. "Taskhold has been updated" · "See what's new" */
 export function notifyAction(message: string, action: ToastAction, detail?: string): void {
   show("action", message, detail, { action });
 }
