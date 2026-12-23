@@ -1,5 +1,8 @@
 // What the web build leaves out to stay small (apps/web/icon-weights.ts, color-mix-fallbacks.ts):
 // only what can't be missed
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { withoutColorMixSupports } from "../apps/web/color-mix-fallbacks.ts";
@@ -53,5 +56,22 @@ describe("color-mix() fallbacks", () => {
   it("leaves a declaration alone that the block doesn't set", () => {
     const css = `.a { color: red; ${mix} { top: 0; } }`;
     expect(withoutColorMixSupports(css)).toContain("color: red;");
+  });
+});
+
+describe("components whose styles are left out", () => {
+  const web = path.join(import.meta.dirname, "../apps/web/src");
+  const styles = readFileSync(path.join(web, "styles/globals.css"), "utf8");
+  const leftOut = [...styles.matchAll(/@source not "\.\.\/components\/ui\/([\w-]+)\.tsx"/g)].map(
+    ([, name = ""]) => name,
+  );
+  const sources = readdirSync(web, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file))
+    .map((file) => readFileSync(path.join(web, file), "utf8"));
+
+  it("finds them in globals.css", () => expect(leftOut).toContain("field"));
+
+  it.each(leftOut)("%s isn't used: take its @source not line off globals.css first", (name) => {
+    expect(sources.some((source) => source.includes(`components/ui/${name}"`))).toBe(false);
   });
 });

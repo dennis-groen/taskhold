@@ -2,6 +2,9 @@
 @source not "../../**/*.md";
 @source not "../../**/*.test.ts";
 @source not "../../**/*.test.tsx";
+/* From the shadcn CLI, but no page uses them yet: take one off when a page does */
+@source not "../components/ui/collapsible.tsx";
+@source not "../components/ui/field.tsx";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 /* Archivo carries everything; its wide cut (font-stretch 125%) sets titles and counts */

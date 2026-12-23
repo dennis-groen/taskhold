@@ -276,7 +276,7 @@ export function CompactHeader({
     // past the top, or rounding lets a sliver of the rows show there.
     <header
       ref={ref}
-      className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:top-[calc(1rem+env(safe-area-inset-top))] sm:mx-0 sm:rounded-[22px] sm:pt-0 sm:before:pointer-events-none sm:before:absolute sm:before:inset-x-0 sm:before:top-0 sm:before:h-[22px] sm:before:rounded-t-[22px] sm:before:shadow-[0_0_0_60px_var(--canvas)] sm:before:[clip-path:inset(calc(-1rem-env(safe-area-inset-top))_-16px_0)]"
+      className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:top-[calc(1rem+env(safe-area-inset-top))] sm:mx-0 sm:rounded-[22px] sm:pt-0 sm:before:pointer-events-none sm:before:absolute sm:before:inset-x-0 sm:before:top-0 sm:before:h-[22px] sm:before:rounded-t-[22px] sm:before:shadow-[0_0_0_60px_var(--canvas)] sm:before:[clip-path:inset(calc(-1rem-env(safe-area-inset-top))_-16px_1px)]"
     >
       <Cheer count={cheer} />
       <div className="flex h-[3.25rem] items-center gap-0.5 pr-4 pl-2">

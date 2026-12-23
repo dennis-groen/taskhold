@@ -65,7 +65,7 @@ export const weekShop: Scene = async (page, { shot }) => {
   await sheet.getByText("Everything's on Groceries").waitFor();
   await page.waitForTimeout(400);
   await shot("already-on");
-  await sheet.getByRole("button", { name: "Another list" }).click();
+  await sheet.getByRole("button", { name: /^(Another list|Send again)$/ }).click();
   await sheet.getByRole("button", { name: "Drugstore" }).waitFor();
   await sheet.getByRole("button", { name: "Close" }).click();
   await sheet.waitFor({ state: "hidden" });

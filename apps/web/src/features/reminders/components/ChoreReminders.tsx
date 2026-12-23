@@ -214,7 +214,7 @@ function SampleBeforeOn({
 
 /** The line under the phone's switch */
 function deviceSub(state: DeviceState, time: string): string | undefined {
-  if (state === "blocked") return "Blocked in your phone's Settings";
+  if (state === "blocked") return "Blocked in this device's settings";
   if (state === "on") return undefined;
   return `${time}, when chores or to-dos are due`;
 }
@@ -224,7 +224,7 @@ function BlockedNote() {
     <div className="mx-4 my-2 rounded-2xl bg-destructive/8 px-4 py-3 text-sm">
       <b className="block font-[700]">Notifications are blocked for taskhold</b>
       <p className="mt-1 text-pretty text-muted-foreground">
-        Your phone said no when we asked, so taskhold can't ask again. Allow notifications for
+        This device said no when we asked, so taskhold can't ask again. Allow notifications for
         taskhold in your phone's or browser's settings, then come back here.
       </p>
     </div>

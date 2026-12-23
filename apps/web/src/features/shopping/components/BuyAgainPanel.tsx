@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
@@ -33,16 +33,27 @@ export function BuyAgainPanel({
     if (catalog.total === 0 && openCount === 0) opening.showOtherLists(true);
     return opening;
   });
+  const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    const panel = panelRef.current;
+    // Once the browser has moved :hover and focus on
+    const left = () => afterPaint(sheet.leave);
+    panel?.addEventListener("pointerleave", left);
+    panel?.addEventListener("focusout", left);
+    return () => {
+      panel?.removeEventListener("pointerleave", left);
+      panel?.removeEventListener("focusout", left);
+    };
+  }, [sheet]);
+
   return (
     <section
+      ref={panelRef}
       data-buy-again-panel
       aria-labelledby="buy-again-panel"
-      // Once the browser has moved :hover and focus on
-      onPointerLeave={() => afterPaint(sheet.leave)}
-      onBlur={() => afterPaint(sheet.leave)}
       // From under the header to into the fade over the add bar
       className="sticky top-[calc(var(--compact-header-bottom,0px)+0.5rem)] -mx-4 mt-2 flex h-[calc(100dvh-var(--compact-header-bottom,0px)-7rem)] flex-col"
     >
