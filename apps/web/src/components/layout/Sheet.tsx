@@ -3,11 +3,39 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "cn";
 
 import { CaretLeftIcon, XIcon, type Icon } from "@/components/icons.ts";
-import { DrawerClose, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerContent, DrawerHeader } from "@/components/ui/drawer";
+import { useMediaQuery } from "@/lib/use-media-query.ts";
 
-/** A bottom sheet as wide as a page at most, centred on wide screens */
+/**
+ * A sheet: from the bottom on phones and tablets, and a panel down the right side on wide screens,
+ * so the page it's about stays in view beside it. Takes what `Drawer` takes, with a `SheetContent`
+ * inside. A sheet on a sheet is a `Sheet` in the first one's content, and stacks the same way.
+ */
+export function Sheet(props: Omit<ComponentProps<typeof Drawer>, "swipeDirection">) {
+  const panel = useMediaQuery("(width >= 64rem)");
+  // The bar to drag is for a thumb; a panel has its ✕ and Escape
+  return (
+    <Drawer
+      {...props}
+      swipeDirection={panel ? "right" : "down"}
+      showSwipeHandle={!panel && props.showSwipeHandle}
+    />
+  );
+}
+
+/** What's in a `Sheet`: at the bottom as wide as a page at most, or a 440px panel, full height */
 export function SheetContent({ className, ...props }: ComponentProps<typeof DrawerContent>) {
-  return <DrawerContent className={cn("mx-auto max-w-[640px]", className)} {...props} />;
+  return (
+    <DrawerContent
+      className={cn(
+        "data-[swipe-direction=down]:mx-auto data-[swipe-direction=down]:max-w-[640px]",
+        // max-h-none: a sheet's own height limit is for the bottom one
+        "data-[swipe-direction=right]:max-h-none data-[swipe-direction=right]:w-[27.5rem] data-[swipe-direction=right]:rounded-l-[1.75rem] data-[swipe-direction=right]:border-l-0 data-[swipe-direction=right]:shadow-raised data-[swipe-direction=right]:duration-300 data-[swipe-direction=right]:data-ending-style:duration-300",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 /** A sheet's visible title area, lined up with its body */

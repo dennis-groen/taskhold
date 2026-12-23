@@ -9,9 +9,9 @@ import {
   ClockIcon,
   CloudSlashIcon,
 } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { SHEET_BODY, Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { changesLabel, type RowPhase } from "@/lib/connection-row.ts";
 import type { WaitingChange } from "@/lib/offline-changes.ts";
 import type { ConnectionStatus as Status } from "@/lib/use-connection-status.ts";
@@ -176,7 +176,7 @@ export function ConnectionStatus({
   return (
     <>
       <output className="sr-only">{status.said}</output>
-      <Drawer open={open} onOpenChange={onOpenChange}>
+      <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent>
           <SheetEyebrow icon={CloudSlashIcon}>
             {status.online ? "Back online" : `Offline${since ? ` since ${clock(since)}` : ""}`}
@@ -187,7 +187,7 @@ export function ConnectionStatus({
             <TryNow onTry={status.retry} />
           </div>
         </SheetContent>
-      </Drawer>
+      </Sheet>
     </>
   );
 }
@@ -228,7 +228,7 @@ function WaitingSummary({ count, stuck }: { count: number; stuck: boolean }) {
 
 function WaitingList({ waiting }: { waiting: WaitingChange[] }) {
   return (
-    <ul className="mt-4 max-h-[40dvh] divide-y divide-border overflow-y-auto">
+    <ul className="mt-4 max-h-[40dvh] divide-y divide-border overflow-y-auto lg:max-h-[60dvh]">
       {waiting.map((change) => (
         <li key={change.id} className="flex min-h-14 items-center gap-3 py-2">
           <span

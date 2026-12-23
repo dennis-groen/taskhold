@@ -97,8 +97,7 @@ function HouseholdLayout() {
     <HouseholdShell
       area={area}
       addButton={dockAdd(area, user, startAdding)}
-      // An open list is scrolled through in the aisle; there the tick matters more than the field
-      foldAddOnScroll={Boolean(matchRoute({ to: "/lists/$listId" }))}
+      addLabel={matchRoute({ to: "/lists/$listId" }) ? "Add an item" : ADD_LABEL[area]}
       badges={{ chores: overdue }}
       rail={rail}
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
@@ -131,6 +130,15 @@ function useShellArea(): ShellArea {
   }
   return "shop";
 }
+
+/** What the add field adds in each area, for the + it folds into */
+const ADD_LABEL: Record<ShellArea, string | undefined> = {
+  shop: "New list",
+  chores: "Add a chore",
+  meals: "Plan a lunch",
+  todos: "Jot a to-do",
+  home: undefined,
+};
 
 /**
  * The dock's add control for the area: a button that opens the add sheet, or the shopping field.
