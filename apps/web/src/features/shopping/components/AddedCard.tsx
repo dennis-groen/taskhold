@@ -22,7 +22,7 @@ export function AddedCard({
   return (
     <DockCard className="flex items-center gap-2 py-1">
       <CheckCircleIcon aria-hidden weight="fill" className="size-4 shrink-0 text-area-fg" />
-      <output className="min-w-0 flex-1 truncate">
+      <output className="min-w-0 flex-1 wrap-anywhere">
         Added <b className="font-[650]">{name}</b>
         {to && ` to ${to}`}
       </output>

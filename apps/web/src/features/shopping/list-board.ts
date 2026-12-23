@@ -83,10 +83,18 @@ export function listCanvas(
     finished,
     historyCount,
     launchpadOpen,
-  }: { finished: boolean; historyCount: number; launchpadOpen: boolean },
+    borrowedUnused = false,
+  }: {
+    finished: boolean;
+    historyCount: number;
+    launchpadOpen: boolean;
+    /** The launchpad offers other lists' regulars, and none of them has been added */
+    borrowedUnused?: boolean;
+  },
 ): { launchpad: boolean; empty: "finished" | "first-item" | null } {
   return {
-    launchpad: !finished && historyCount > 0 && launchpadOpen,
+    // Other lists' regulars step aside once the list has things of its own instead
+    launchpad: !finished && historyCount > 0 && launchpadOpen && !(borrowedUnused && itemCount > 0),
     // "Clear ticked" congratulates instead of asking for a first item. With Buy again history,
     // the launchpad is the empty list's whole canvas.
     empty: itemCount > 0 ? null : finished ? "finished" : historyCount === 0 ? "first-item" : null,

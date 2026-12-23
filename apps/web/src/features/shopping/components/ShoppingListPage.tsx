@@ -111,7 +111,12 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   const { board, settling, tapped, listRef, announcement } = useShoppingCard(list, aisles, user.id);
   const canvas = listCanvas(
     { itemCount: list.items.length },
-    { finished, historyCount, launchpadOpen: launchpad.open },
+    {
+      finished,
+      historyCount,
+      launchpadOpen: launchpad.open,
+      borrowedUnused: chipRow.fromOtherLists && !chipRow.chips.some((chip) => chip.added),
+    },
   );
 
   if (gone) return <ListNotFound />;

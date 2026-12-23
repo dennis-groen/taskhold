@@ -265,6 +265,18 @@ describe("the canvas besides the cards", () => {
   });
 });
 
+describe("other lists' regulars on the launchpad", () => {
+  const offered = { finished: false, historyCount: 4, launchpadOpen: true };
+
+  it("step aside once the list has things of its own, but stay while some are picked", () => {
+    const launchpad = (itemCount: number, borrowedUnused: boolean) =>
+      listCanvas({ itemCount }, { ...offered, borrowedUnused }).launchpad;
+    expect(launchpad(0, true)).toBe(true);
+    expect(launchpad(1, true)).toBe(false);
+    expect(launchpad(1, false)).toBe(true);
+  });
+});
+
 /** What the launchpad sees on a render */
 function on(itemCount: number, finished = false, listId = "list") {
   return { listId, itemCount, finished };
