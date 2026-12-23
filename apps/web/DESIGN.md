@@ -64,7 +64,7 @@ The scenes on the slabs are drawn only with `--art-paper`, `--art-butter`, `--ar
   - **Typing**: while the add field has focus and the keyboard takes room from the page (Android), the tabs fold away. Not on an iPhone, whose keyboard lies over the page (`lib/keyboard-room.ts`).
   - **Room at the edges**: `--scroll-pad-top` and `--scroll-pad-bottom` (`globals.css`) keep a focused control or a row scrolled to clear of the header and the dock. A page with more stuck to its top sets `--scroll-pad-top` on `:root:has([data-…])`; don't write `scroll-padding` again.
   - **Titles**: every page has a name in `lib/page-title.ts` ("Groceries · Shopping · taskhold"). After moving to another page, focus dropped by the old one goes to the new page's `h1`.
-- `TwoColumns` (`components/layout/TwoColumns.tsx`): opt-in use of a desktop's width. Straight under a page's header it widens the page from 680px to 1040px (`--page-max`) at `xl:`, header included, and puts `side` beside `main`. Narrower, or with no `side`, it's one column with `main` first. Pick a column by what a thing is, never by height, so nothing jumps across as rows are ticked. Pages without it keep the 680px column.
+- `TwoColumns` (`components/layout/TwoColumns.tsx`): opt-in use of a desktop's width. Straight under a page's header it widens the page from 680px to 1040px (`--page-max`) at `xl:`, header included, and puts `side` beside `main`. Narrower, or with no `side`, it's one column with `main` first. Pick a column by what a thing is, never by height, so nothing jumps across as rows are ticked. Meals keeps its `side` filled in every week, so the page doesn't change width between weeks. Pages without it keep the 680px column.
 
   ```tsx
   <AreaHeader title="Chores" />

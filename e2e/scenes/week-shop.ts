@@ -54,6 +54,21 @@ export const weekShop: Scene = async (page, { shot }) => {
   await sheet.getByRole("button", { name: /^Add \d+ to Groceries$/ }).click();
   await sheet.waitFor({ state: "hidden" });
   await shot("week-sent");
+  // With the last thing added too, the row says it's all there, and so does each lunch's sheet, with
+  // the other lists a tap away
+  await page.getByRole("button", { name: "Shop for next week" }).click();
+  await sheet.getByRole("button", { name: "Add 1 to Groceries" }).click();
+  await sheet.waitFor({ state: "hidden" });
+  await page.getByText("Everything's on Groceries").waitFor();
+  await shot("row-all-on");
+  await lunches.nth(2).click();
+  await sheet.getByText("Everything's on Groceries").waitFor();
+  await page.waitForTimeout(400);
+  await shot("already-on");
+  await sheet.getByRole("button", { name: "Another list" }).click();
+  await sheet.getByRole("button", { name: "Drugstore" }).waitFor();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await sheet.waitFor({ state: "hidden" });
 
   await page.getByRole("button", { name: "Week before" }).click();
   await shot("this-week");

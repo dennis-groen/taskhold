@@ -30,3 +30,12 @@ export function mealsAskingFor(lines: readonly string[], meals: readonly ShopMea
     .map((meal) => meal.name);
   return [...new Set(names)].join(", ");
 }
+
+/** What stands where the week's shop would, beside the week on a wide screen */
+export function noShopText(days: readonly string[], today: string, lunchesToShop: number): string {
+  if (days.every((day) => day < today))
+    return "This week has gone by. Its lunches come back under Cook again.";
+  return lunchesToShop > 0
+    ? "Make a shopping list, and the week's ingredients can go on it in one go."
+    : "Plan lunches with ingredients, and you can shop for them all from here.";
+}

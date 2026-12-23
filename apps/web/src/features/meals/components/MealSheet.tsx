@@ -31,12 +31,14 @@ import type { MealField } from "../meal-input.ts";
 import type { Cook, Meal, PlannedMeal } from "../meals.api.ts";
 import { MealForm } from "./MealForm.tsx";
 import { MoveSheet } from "./MoveSheet.tsx";
-import { SendFooter, type ShoppingList } from "./SendFooter.tsx";
+import { SendFooter, type AlreadyOn, type ShoppingList } from "./SendFooter.tsx";
 
 /** The household's shopping lists, and putting lines on one of them (shopping's quick add rules) */
 export type SendToList = {
   lists: ShoppingList[];
   send: (list: ShoppingList, lines: readonly string[]) => void;
+  /** The list that has all of `lines` waiting already, if one does */
+  alreadyOn: (lines: readonly string[]) => AlreadyOn | null;
 };
 
 /**
@@ -287,7 +289,12 @@ function SheetBody({
       </div>
 
       {!editing && meal.ingredients.length > 0 && sendToList.lists.length > 0 && (
-        <SendFooter lists={sendToList.lists} past={planned.day < today} onSend={send} />
+        <SendFooter
+          lists={sendToList.lists}
+          past={planned.day < today}
+          already={sendToList.alreadyOn(meal.ingredients)}
+          onSend={send}
+        />
       )}
       <MoveSheet
         open={moving}

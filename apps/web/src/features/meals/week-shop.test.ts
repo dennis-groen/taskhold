@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { weekDays } from "./meal-week.ts";
 import type { Meal } from "./meals.api.ts";
-import { lunchesToShopFor, mealsAskingFor } from "./week-shop.ts";
+import { lunchesToShopFor, mealsAskingFor, noShopText } from "./week-shop.ts";
 
 const meal = (id: string, ingredients: string[]): Meal => ({
   id,
@@ -34,5 +34,13 @@ describe("shopping for a week's lunches", () => {
     const lunches = lunchesToShopFor(days, "2026-12-02", { meals, plannedMeals });
     expect(lunches).toHaveLength(2);
     expect(mealsAskingFor(["2 onions"], lunches)).toBe("Lasagne");
+  });
+});
+
+describe("a week with no shop to offer", () => {
+  it("says it has gone by, needs a list, or needs ingredients", () => {
+    expect(noShopText(days, "2026-12-07", 0)).toMatch(/gone by/);
+    expect(noShopText(days, "2026-12-06", 2)).toMatch(/^Make a shopping list/);
+    expect(noShopText(days, "2026-12-06", 0)).toMatch(/^Plan lunches/);
   });
 });
