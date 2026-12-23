@@ -20,6 +20,11 @@
     "reason": "Better Auth's generated schema expects JS Date values for session expiry columns."
   },
   {
+    "file": "apps/web/src/features/house-info/components/EntryCard.browser.test.tsx",
+    "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a kind this app doesn't know",
+    "reason": "Constructs an entry of a future unknown kind, which the types rule out, to test its plain card."
+  },
+  {
     "file": "apps/web/src/features/house-info/entry-groups.test.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only kind and title matter here",
     "reason": "Constructs minimal entry fixtures including a future unknown kind to test the Other fallback group."

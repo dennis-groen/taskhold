@@ -10,11 +10,6 @@
     "reason": "Pre-existing form field states (title, cadence, due date, repeat kind/unit/days); shrink as form state consolidates."
   },
   {
-    "file": "apps/web/src/features/house-info/components/CopyLine.tsx",
-    "maxStatefulEffects": 2,
-    "reason": "Pre-existing visibility-hide and copied-label reset timers; shrink if moved to a shared hook or plain helper."
-  },
-  {
     "file": "apps/web/src/features/meals/components/MealSheet.tsx",
     "maxUseState": 6,
     "reason": "Pre-existing sheet view and meal form field states; shrink as form state consolidates."
