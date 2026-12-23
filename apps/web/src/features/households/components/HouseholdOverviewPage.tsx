@@ -55,7 +55,6 @@ export function HouseholdOverviewPage({
       <TwoColumns
         main={
           <>
-            {" "}
             <GroupHeading>People</GroupHeading>
             <People household={household} currentUserId={user.id} canInvite={!endDemo} />
             {houseInfo && <Group className="mt-3">{houseInfo}</Group>}
@@ -63,7 +62,6 @@ export function HouseholdOverviewPage({
         }
         side={
           <>
-            {" "}
             {settings && (
               <>
                 <GroupHeading>Settings</GroupHeading>

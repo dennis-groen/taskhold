@@ -41,7 +41,9 @@ export function InviteCodeSlots({
       aria-invalid={invalid || undefined}
       className={cn(
         // Eight separate cells, in the wide cut, so a code reads across a room
-        "h-14 w-auto min-w-0 flex-1 rounded-[10px] border-2 border-transparent bg-muted text-[1.75rem] font-[800] tabular-nums [font-stretch:125%] first:rounded-l-[10px] first:border-l-2 last:rounded-r-[10px] dark:bg-muted sm:h-16",
+        "h-14 w-auto min-w-0 flex-1 rounded-[10px] border-2 border-transparent bg-muted text-xl font-[800] tabular-nums [font-stretch:125%] first:rounded-l-[10px] first:border-l-2 last:rounded-r-[10px] dark:bg-muted min-[24rem]:text-2xl sm:h-16 sm:text-[1.75rem]",
+        // Cells to type in have the outline every field has
+        !readOnly && "border border-input first:border-l",
         reveal &&
           "animate-in duration-500 ease-out fade-in fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none",
       )}

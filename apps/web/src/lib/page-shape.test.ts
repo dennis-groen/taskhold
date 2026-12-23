@@ -9,9 +9,10 @@ it("knows the title of a tab's first page before the page has loaded", () => {
 
 it("gives pages inside an area the compact bar, with counts on a list", () => {
   expect(pageShape("/lists/0b9f")).toEqual({ slab: "compact", counts: true });
-  expect(pageShape("/household/away")).toEqual({ slab: "compact", counts: false });
+  for (const path of ["/household/away", "/invite"])
+    expect(pageShape(path)).toEqual({ slab: "compact", counts: false });
 });
 
 it("draws no slab where the page has none", () => {
-  for (const path of ["/", "/invite", "/nowhere"]) expect(pageShape(path).slab).toBe("none");
+  for (const path of ["/", "/onboarding", "/nowhere"]) expect(pageShape(path).slab).toBe("none");
 });

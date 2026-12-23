@@ -148,7 +148,7 @@ The words are in [GLOSSARY.md](../GLOSSARY.md#meals).
   pnpm --filter @taskhold/api exec web-push generate-vapid-keys
   ```
 
-  Without them, Household has no Notifications row, and the Notifications page says they aren't set up and shows what's due today, with the way to Chores. Changing the keys later makes every device resubscribe the next time it opens the Household page. `VAPID_SUBJECT` (optional) is the contact push services see; it defaults to `BETTER_AUTH_URL`.
+  Without them, Household has no Notifications row, and the Notifications page says reminders aren't available here yet and shows what's due today, with the way to Chores. Changing the keys later makes every device resubscribe the next time it opens the Household page. `VAPID_SUBJECT` (optional) is the contact push services see; it defaults to `BETTER_AUTH_URL`.
 
 - Push needs the service worker, which only exists in production builds (see [Installing the app](#installing-the-app-pwa)).
 - Tables: `push_subscription` and `reminder_setting` in `apps/api/src/features/reminders/reminders.table.ts`. Both go when the account is deleted.

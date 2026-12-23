@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { BasketIcon, CheckIcon, LockIcon, RepeatIcon, type Icon } from "@/components/icons.ts";
 import { Wordmark } from "@/components/Wordmark.tsx";
+import { toneFor } from "@/lib/member-tone.ts";
 import { cn } from "cn";
 
 import { GoogleSignInButton } from "./GoogleSignInButton.tsx";
@@ -50,7 +51,7 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
                 )}
                 {ticked && (
                   <i
-                    data-tone="2"
+                    data-tone={toneFor("Noor")}
                     className="absolute -right-1 -bottom-1 size-3 rounded-full bg-(--tone-bg) ring-2 ring-(--shop-slab)"
                   />
                 )}
@@ -84,7 +85,7 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
           <p className="mt-2.5 text-[1.0625rem] leading-[1.35] text-pretty text-muted-foreground">
             {joining
               ? "After signing in you'll see the household and who's in it, and can join with one tap."
-              : "Shared shopping lists and chores for everyone you live with, plus to-dos only you can see."}
+              : "Shared shopping, chores and meals for everyone you live with, plus to-dos only you can see."}
           </p>
 
           {/* Back to the page that asked for sign-in, e.g. an invite link */}

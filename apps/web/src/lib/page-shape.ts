@@ -20,6 +20,7 @@ export function pageShape(path: string): PageShape {
   const title = OVERVIEWS[path.replace(/(?<=.)\/$/, "")];
   if (title !== undefined) return { slab: "overview", title };
   if (path.startsWith("/lists/")) return { slab: "compact", counts: true };
-  if (path.startsWith("/household/")) return { slab: "compact", counts: false };
+  if (path === "/invite" || path.startsWith("/household/"))
+    return { slab: "compact", counts: false };
   return { slab: "none" };
 }

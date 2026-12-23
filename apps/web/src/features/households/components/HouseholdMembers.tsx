@@ -27,7 +27,7 @@ export function HouseholdMembers<T extends Member>({
           <UserAvatar name={member.name} image={member.image} size="lg" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 text-[1.0625rem] font-[650]">
-              <span className="truncate">{member.name}</span>
+              <span className="min-w-0 leading-tight break-words">{member.name}</span>
               {member.id === currentUserId && (
                 <span className="shrink-0 rounded-md bg-muted px-[7px] py-0.5 text-xs font-bold text-muted-foreground">
                   You

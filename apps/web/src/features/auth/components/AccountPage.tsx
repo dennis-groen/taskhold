@@ -37,7 +37,7 @@ export function AccountPage({
           className="data-[size=lg]:size-13"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xl font-[780] tracking-[-0.015em] [font-stretch:112%]">
+          <p className="text-xl leading-tight font-[780] break-words tracking-[-0.015em] [font-stretch:112%]">
             {user.name}
           </p>
           <p className="text-[0.9375rem] [overflow-wrap:anywhere] text-muted-foreground">
