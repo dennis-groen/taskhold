@@ -16,6 +16,7 @@ import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
+import { tripsQuery } from "@/features/away/away.queries.ts";
 import { choresQuery } from "@/features/chores/chores.queries.ts";
 import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
 import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
@@ -64,8 +65,8 @@ export const Route = createFileRoute("/_household")({
 
 /**
  * Loads the areas not visited yet in the background, and the first lists' items, so the first tap
- * on Chores, Meals, To-dos or a list opens straight away instead of waiting for the API. What's
- * already loaded is left to refresh when its page opens.
+ * on Chores, Meals, To-dos, Away or a list opens straight away instead of waiting for the API, and
+ * opens without a connection too. What's already loaded is left to refresh when its page opens.
  */
 function fetchOtherAreas(queryClient: QueryClient) {
   const missing = (queryKey: QueryKey) => !queryClient.getQueryState(queryKey);
@@ -74,6 +75,7 @@ function fetchOtherAreas(queryClient: QueryClient) {
   if (missing(mealsQuery().queryKey)) void queryClient.prefetchQuery(mealsQuery());
   if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
   if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
+  if (missing(tripsQuery().queryKey)) void queryClient.prefetchQuery(tripsQuery());
   fetchListsAhead(queryClient);
   followListPhotos(queryClient);
 }

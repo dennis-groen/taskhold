@@ -47,6 +47,16 @@ async function useOnlineAsSam() {
   return app;
 }
 
+/** Refreshes the lists, failing with `error` */
+async function failRefresh(queryClient: QueryClient, error: Error) {
+  await queryClient.prefetchQuery({
+    queryKey: ["shopping", "lists"],
+    queryFn: () => Promise.reject(error),
+    retry: false,
+  });
+  await vi.advanceTimersByTimeAsync(1_000);
+}
+
 /** What the app does on `window` events, recorded so tests can fire them */
 const windowListeners = new Map<string, EventListener>();
 const reload = vi.fn();
@@ -180,6 +190,31 @@ describe("what's kept on the device", () => {
 
     const { queries } = dehydrate(queryClient, dehydrateOptions);
     expect(queries.map((query) => query.queryKey)).toEqual([["shopping", "list", "groceries"]]);
+  });
+
+  it("keeps a page whose refresh got no answer, and opens it as if it had loaded", async () => {
+    const { queryClient } = await useOnlineAsSam();
+    await failRefresh(queryClient, new TypeError("Failed to fetch"));
+    expect(queryClient.getQueryState(["shopping", "lists"])?.status).toBe("error");
+
+    const app = await openApp();
+    await app.openSavedCopy(app.queryClient);
+
+    expect(app.queryClient.getQueryState(["shopping", "lists"])).toMatchObject({
+      data: lists,
+      status: "success",
+      error: null,
+    });
+  });
+
+  it("drops a page the API turned down", async () => {
+    const { queryClient } = await useOnlineAsSam();
+    await failRefresh(queryClient, new Error("LIST_NOT_FOUND"));
+
+    const app = await openApp();
+    await app.openSavedCopy(app.queryClient);
+
+    expect(app.queryClient.getQueryData(["shopping", "lists"])).toBeUndefined();
   });
 });
 
