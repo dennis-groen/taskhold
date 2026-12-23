@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { BackLink } from "@/components/BackLink.tsx";
+import { SlabTitle } from "@/components/layout/SlabTitle.tsx";
 
 import { StreetScene } from "./StreetScene.tsx";
 
@@ -34,7 +35,9 @@ export function SetupSlab({
         )}
         {account}
       </div>
-      <h1 className="text-title px-5 pt-1 break-words">{title}</h1>
+      <div className="px-5 pt-1">
+        <SlabTitle title={title} />
+      </div>
       <p className="px-5 pt-2 pb-3 text-[0.9375rem] font-medium text-pretty">{children}</p>
       <StreetScene people={people} />
     </header>

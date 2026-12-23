@@ -134,6 +134,7 @@ export function Dock({
             {/* Reaches into the dock's padding on every side, so the field's focus ring isn't clipped */}
             <div
               ref={addRef}
+              data-add-field
               className="-m-1.5 min-h-0 overflow-hidden p-1.5"
               inert={folded}
               onFocus={(event: FocusEvent<HTMLDivElement>) => {
