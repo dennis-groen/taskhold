@@ -459,6 +459,23 @@
 :root[data-area] {
   --status-bar: var(--area-slab);
 }
+/* On a tablet the slab is a card on the canvas, clear of the status bar */
+@media (40rem <= width < 64rem) {
+  :root[data-area] {
+    --status-bar: var(--canvas);
+  }
+}
+
+/* How wide a page gets, padding included: one column, or two on a page that has them
+   (components/layout/TwoColumns.tsx) */
+:root {
+  --page-max: 42.5rem;
+}
+@media (width >= 80rem) {
+  :root:has([data-wide-page]) {
+    --page-max: 65rem;
+  }
+}
 
 /* shadcn's names, pointed at the area, so primitives need no changes */
 :root {
@@ -542,6 +559,11 @@
 /* Lift toasts above a sheet's Done footer when a drawer is open */
 :root:has([data-slot="drawer-popup"][data-open]) {
   --toast-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+}
+/* A sheet at the side (components/layout/Sheet.tsx) leaves the page beside it readable: dimmed, not
+   blurred */
+:root:has([data-slot="drawer-popup"][data-swipe-direction="right"]) [data-slot="drawer-overlay"] {
+  backdrop-filter: none;
 }
 /* As wide as the dock (inset 0.5rem, at most 560px) on a phone or tablet; narrower on a desktop,
    where there's no dock */

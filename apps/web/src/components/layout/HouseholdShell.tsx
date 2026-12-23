@@ -138,7 +138,7 @@ export function HouseholdShell({
       </nav>
 
       <div className="lg:pl-64">
-        <div className="mx-auto max-w-[680px] px-4 sm:px-6 lg:px-8 lg:pt-8">
+        <div className="mx-auto max-w-(--page-max) px-4 sm:px-6 sm:pt-[calc(1rem+env(safe-area-inset-top))] lg:px-8 lg:pt-8">
           {/* Outside main, so a screen reader starts a page at its title */}
           {banner}
           <main
