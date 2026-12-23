@@ -16,6 +16,7 @@ export function LeaveHouseholdButton({
   household: Household;
   currentUserId: string;
 }) {
+  "use no memo";
   const navigate = useNavigate();
   const me = household.members.find((member) => member.id === currentUserId);
   // Members come oldest first, the same order the API uses to pick the next owner

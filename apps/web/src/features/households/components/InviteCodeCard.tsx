@@ -1,17 +1,16 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { CheckIcon, CopyIcon, LinkIcon, ShareNetworkIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { firstName } from "@/lib/shared-with.ts";
 
 import type { Household } from "../households.api.ts";
-import { formatInviteCode, inviteLink } from "../invite-code.ts";
+import { canShare, useInvite, type Copyable } from "../invite.hooks.ts";
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
 import { NewInviteCodeButton } from "./NewInviteCodeButton.tsx";
 
-// Phones get the system share sheet; desktops copy, which is what people do there
-const canShare =
-  typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches;
+/** Sharing, and the way on after making a household: the page's strongest buttons */
+export const STRONG = "bg-foreground text-background hover:bg-foreground/90";
 
 /**
  * The household's invite code in its eight cells, with Share link and Copy code under it. The
@@ -32,21 +31,7 @@ export function InviteCodeCard({
 
   const owner = household.members.find((member) => member.role === "owner");
   const isOwner = owner?.id === viewerId;
-  const code = formatInviteCode(household.inviteCode);
-  const link = inviteLink(household.inviteCode);
-  const { copied, copyBlocked, linkRef, copy, forget } = useCopyInvite(link, code);
-
-  async function share() {
-    try {
-      await navigator.share({
-        title: `Join ${household.name} on taskhold`,
-        text: `Join ${household.name} on taskhold. Invite code: ${code}`,
-        url: link,
-      });
-    } catch {
-      // Closing the share sheet rejects too; nothing to do
-    }
-  }
+  const { link, copied, copyBlocked, linkRef, share, copy, forget } = useInvite(household);
 
   return (
     <div className="rounded-[1.375rem] bg-card p-4 shadow-card">
@@ -73,11 +58,7 @@ export function InviteCodeCard({
       />
       <div className="mt-4 grid grid-cols-2 gap-2">
         {canShare ? (
-          <Button
-            size="xl"
-            className="bg-foreground text-background hover:bg-foreground/90"
-            onClick={() => void share()}
-          >
+          <Button size="xl" className={STRONG} onClick={() => void share()}>
             <ShareNetworkIcon />
             Share link
           </Button>
@@ -85,7 +66,7 @@ export function InviteCodeCard({
           <CopyButton
             what="link"
             copied={copied === "link"}
-            className="bg-foreground text-background hover:bg-foreground/90"
+            className={STRONG}
             onCopy={() => void copy("link")}
           />
         )}
@@ -114,42 +95,6 @@ export function InviteCodeCard({
       </p>
     </div>
   );
-}
-
-type Copyable = "link" | "code";
-
-/**
- * Copies the link or the code, and says so for two seconds. When the browser blocks the
- * clipboard, shows the link selected (in the element `linkRef` points at), so copying it by hand
- * is one shortcut away.
- */
-function useCopyInvite(link: string, code: string) {
-  const [copied, setCopied] = useState<Copyable | null>(null);
-  const [copyBlocked, setCopyBlocked] = useState(false);
-  const linkRef = useRef<HTMLSpanElement>(null);
-
-  async function copy(what: Copyable) {
-    try {
-      await navigator.clipboard.writeText(what === "link" ? link : code);
-    } catch {
-      setCopyBlocked(true);
-      requestAnimationFrame(() => {
-        if (linkRef.current) window.getSelection()?.selectAllChildren(linkRef.current);
-      });
-      return;
-    }
-    setCopyBlocked(false);
-    setCopied(what);
-    setTimeout(() => setCopied((current) => (current === what ? null : current)), 2000);
-  }
-
-  /** For a new code: what was copied was the old one */
-  function forget() {
-    setCopied(null);
-    setCopyBlocked(false);
-  }
-
-  return { copied, copyBlocked, linkRef, copy, forget };
 }
 
 function CopyButton({

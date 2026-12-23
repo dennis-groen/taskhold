@@ -1,7 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { UserPlusIcon } from "@/components/icons.ts";
+import { PasswordIcon, UserPlusIcon } from "@/components/icons.ts";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
@@ -10,6 +10,7 @@ import { SettingLink } from "@/components/layout/SettingRow.tsx";
 import { HouseholdMembers } from "./HouseholdMembers.tsx";
 import { LeaveHouseholdButton } from "./LeaveHouseholdButton.tsx";
 import { RemoveMemberButton } from "./RemoveMemberButton.tsx";
+import { ShareInviteRow } from "./ShareInviteRow.tsx";
 import { StreetScene } from "./StreetScene.tsx";
 import type { OpenHousehold } from "../household-check.ts";
 
@@ -100,25 +101,40 @@ function People({
             ) : null
           }
         />
-        {canInvite && !household.offline && (
-          <SettingLink
-            to="/invite"
-            icon={UserPlusIcon}
-            tone="accent"
-            title="Invite someone"
-            sub={
-              household.members.length === 1
-                ? "It's just you so far. Share a code to get started."
-                : "Share a code with people you live with"
-            }
-          />
-        )}
+        {canInvite && !household.offline && <InviteRows household={household} />}
       </Group>
       {household.offline && (
         <OfflineNote className="mt-3">
           You're offline. Inviting and removing people wait until you're connected.
         </OfflineNote>
       )}
+    </>
+  );
+}
+
+/** The way to invite more. Someone on their own can send the link from here. */
+function InviteRows({ household }: { household: OpenHousehold }) {
+  "use no memo";
+  if (household.members.length > 1) {
+    return (
+      <SettingLink
+        to="/invite"
+        icon={UserPlusIcon}
+        tone="accent"
+        title="Invite someone"
+        sub="Share a link or code with people you live with"
+      />
+    );
+  }
+  return (
+    <>
+      {household.whole && <ShareInviteRow household={household.whole} />}
+      <SettingLink
+        to="/invite"
+        icon={PasswordIcon}
+        title="Show the invite code"
+        sub="To read out or type in"
+      />
     </>
   );
 }

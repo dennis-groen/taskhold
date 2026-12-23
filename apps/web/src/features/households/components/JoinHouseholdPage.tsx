@@ -52,7 +52,7 @@ export function JoinHouseholdPage({ account }: { account: ReactNode }) {
       >
         {heading
           ? whoIsHere(heading.members)
-          : "Ask someone in it for their link or code: Household, then Invite someone."}
+          : "Ask someone in it for their link or code. It's on their Household page."}
       </SetupSlab>
 
       {entering && <CodeField code={code} lookup={lookup} onChange={changeCode} />}

@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 import { HouseholdMembers } from "./HouseholdMembers.tsx";
-import { InviteCodeCard } from "./InviteCodeCard.tsx";
+import { InviteCodeCard, STRONG } from "./InviteCodeCard.tsx";
 import { NeedsConnection } from "./NeedsConnection.tsx";
 import type { Household } from "../households.api.ts";
 
@@ -29,12 +29,12 @@ function Invite({ household }: { household: Household }) {
   const { user } = householdRoute.useRouteContext();
   const { created } = routeApi.useSearch();
   return (
-    <>
+    // Without the way back above it, the title keeps clear of the screen's edge
+    <div className={cn(created && "pt-5 lg:pt-0")}>
       {!created && <BackLink to="/household" label="Household" />}
-      <PageHeading
-        title={created ? `${household.name} is ready` : `Invite people to ${household.name}`}
-      >
-        Share this code with the people you live with. They enter it after signing in to taskhold.
+      <PageHeading title={created ? "Your household is ready" : "Invite people"}>
+        Send the people you live with a link to {household.name}, or have them type the code after
+        signing in.
       </PageHeading>
 
       <div className="mt-8">
@@ -43,10 +43,7 @@ function Invite({ household }: { household: Household }) {
 
       {/* Right after creating: the obvious next step, before the members list */}
       {created && (
-        <Link
-          to="/lists"
-          className={cn(buttonVariants({ variant: "soft", size: "xl" }), "mt-8 w-full sm:w-auto")}
-        >
+        <Link to="/lists" className={cn(buttonVariants({ size: "xl" }), STRONG, "mt-4 w-full")}>
           Start your first list
           <ArrowRightIcon />
         </Link>
@@ -58,6 +55,6 @@ function Invite({ household }: { household: Household }) {
           <HouseholdMembers members={household.members} currentUserId={user.id} />
         </Group>
       </section>
-    </>
+    </div>
   );
 }
