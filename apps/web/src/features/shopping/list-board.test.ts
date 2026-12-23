@@ -266,14 +266,14 @@ describe("the canvas besides the cards", () => {
 });
 
 describe("other lists' regulars on the launchpad", () => {
-  const offered = { finished: false, historyCount: 4, launchpadOpen: true };
-
   it("step aside once the list has things of its own, but stay while some are picked", () => {
-    const launchpad = (itemCount: number, borrowedUnused: boolean) =>
-      listCanvas({ itemCount }, { ...offered, borrowedUnused }).launchpad;
-    expect(launchpad(0, true)).toBe(true);
-    expect(launchpad(1, true)).toBe(false);
-    expect(launchpad(1, false)).toBe(true);
+    const offered = { finished: false, historyCount: 4, launchpadOpen: true };
+    const unused = { ...offered, borrowedUnused: true };
+    expect(listCanvas({ itemCount: 0 }, unused).launchpad).toBe(true);
+    expect(listCanvas({ itemCount: 1 }, unused).launchpad).toBe(false);
+    expect(listCanvas({ itemCount: 1 }, { ...offered, borrowedUnused: false }).launchpad).toBe(
+      true,
+    );
   });
 });
 
