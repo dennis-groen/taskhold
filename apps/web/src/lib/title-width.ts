@@ -11,6 +11,6 @@ export function longestWordEms(title: string): number {
   const words = title.match(/[^\s-]+-?/g) ?? [];
   return Math.max(
     1,
-    ...words.map((word) => [...word].reduce((sum, letter) => sum + letterWidth(letter), 0)),
+    ...words.map((word) => Array.from(word).reduce((sum, letter) => sum + letterWidth(letter), 0)),
   );
 }
