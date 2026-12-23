@@ -46,6 +46,10 @@ _Avoid_: open, unchecked, pending
 An item someone has put in the basket. The list remembers who ticked it.
 _Avoid_: checked, bought, done
 
+**In cart**:
+Where a list's ticked items go once they've settled: a card below what's still to get, with Clear or Done shopping in it.
+_Avoid_: done section, completed
+
 **Aisle**:
 A section of the supermarket that a list sorts its items into, from Produce to Personal care, with Other for what the app doesn't recognise. An item's name decides its aisle unless the household moved it there.
 _Avoid_: category, section

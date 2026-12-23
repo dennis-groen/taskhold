@@ -4,10 +4,13 @@ import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
+import { useObjectUrl } from "@/lib/use-object-url.ts";
 
+import { addTarget, targetList } from "./add-target.ts";
 import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
-import type { BoughtItem, ShoppingList } from "./shopping.api.ts";
+import { listPreview, type ListPreview } from "./list-preview.ts";
+import type { BoughtItem, ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
 import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
@@ -52,15 +55,7 @@ export function useItemPhoto(photoId: string | null): {
     ...photoQuery(photoId ?? ""),
     enabled: photoId !== null,
   });
-  // A URL per blob, let go of when the blob or the component goes: the browser holds the blob
-  // for as long as its URL lives
-  const url = useMemo(() => (data ? URL.createObjectURL(data) : null), [data]);
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
+  const url = useObjectUrl(data);
   return {
     url,
     missing: isError,
@@ -145,6 +140,35 @@ export function useListAisles(list: ShoppingList | undefined): Aisles {
     () => listAisles({ choices, status, fetchStatus }, list),
     [choices, status, fetchStatus, list],
   );
+}
+
+/**
+ * What a list has on it, for its row on the overview; undefined while it isn't on the device. The
+ * first lists are loaded already (lists-ahead.ts) and follow housemates' changes while the overview
+ * is open (`follow`); the ones below only show what an earlier visit left.
+ */
+export function useListPreview(
+  listId: string,
+  { follow, viewerId }: { follow: boolean; viewerId: string },
+): ListPreview | undefined {
+  const { data: list } = useQuery({
+    ...listQuery(listId),
+    enabled: follow,
+    // Live updates and changes made here refetch it; polling every list would be too much
+    refetchInterval: false,
+  });
+  const aisles = useListAisles(list);
+  return list && listPreview(list, aisles, viewerId);
+}
+
+/** The list the overview adds to, and picking another (add-target.ts) */
+export function useAddTarget(lists: readonly ShoppingListSummary[]): {
+  target: ShoppingListSummary | undefined;
+  pick: (listId: string) => void;
+} {
+  const store = addTarget(useQueryClient());
+  const picked = useSyncExternalStore(store.subscribe, store.picked);
+  return { target: targetList(lists, picked), pick: store.pick };
 }
 
 /** Making, renaming and deleting lists (shopping-commands.ts) */

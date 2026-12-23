@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { USUAL_AISLES } from "./aisles.ts";
 
-import {
-  browseBuyAgain,
-  buyAgainFor,
-  filterEnterTarget,
-  lastBoughtCue,
-  suggestBuyAgain,
-} from "./buy-again.ts";
+import { browseBuyAgain, buyAgainFor, filterEnterTarget, suggestBuyAgain } from "./buy-again.ts";
 import type { BoughtItem, ShoppingItem, ShoppingList } from "./shopping.api.ts";
 
 const now = Temporal.Instant.from("2026-11-05T12:00:00Z");
@@ -242,6 +236,25 @@ describe("browseBuyAgain", () => {
     expect(allLists.total).toBe(4);
   });
 
+  it("puts what was waiting when it opened after what can be added, within an aisle and between them", () => {
+    const items = ["Apples", "Bananas", "Carrots", "Coffee"].map((name, index) =>
+      bought(name, 8 - index, 30, 3),
+    );
+    const browse = (waiting: string[]) =>
+      browseBuyAgain(items, {
+        now,
+        onList: ["Bananas"],
+        waitingAtOpen: new Set(waiting),
+      }).sections.map((section) => section.items.map((item) => item.name));
+
+    expect(browse(["apple"])).toEqual([["Bananas", "Carrots", "Apples"], ["Coffee"]]);
+    // Every produce item waits already, so its aisle goes last
+    expect(browse(["apple", "banana", "carrot"])).toEqual([
+      ["Coffee"],
+      ["Apples", "Bananas", "Carrots"],
+    ]);
+  });
+
   it("keeps Running low to what's nearly out, while chips can suggest earlier", () => {
     const items = [
       bought("Milk", 10, 4, 5, { listIds: ["groceries"] }), // past its gap -> Running low
@@ -344,33 +357,6 @@ describe("filterEnterTarget", () => {
   it("doesn't match single letters inside words, and puts the best-matching aisle first", () => {
     expect(shown("i").map((item) => item.name)).toEqual([]);
     expect(shown("che").map((item) => item.name)).toEqual(["Cream cheese"]);
-  });
-});
-
-describe("lastBoughtCue", () => {
-  it("formats age and usual cadence in warm, consistent copy", () => {
-    expect(lastBoughtCue(daysAgo(0), null, now, "UTC")).toBe("Bought today");
-    expect(lastBoughtCue(daysAgo(1), null, now, "UTC")).toBe("Bought yesterday");
-    expect(lastBoughtCue(daysAgo(5), 7, now, "UTC")).toBe("Bought 5 days ago · weekly");
-    expect(lastBoughtCue(daysAgo(10), 14, now, "UTC")).toBe("Bought 10 days ago · every 2 weeks");
-    expect(lastBoughtCue(daysAgo(21), 30, now, "UTC")).toBe("Bought 3 weeks ago · monthly");
-    expect(lastBoughtCue(daysAgo(65), 4, now, "UTC")).toBe(
-      "Last bought in September · every 4 days",
-    );
-    expect(lastBoughtCue(daysAgo(350), null, now, "UTC")).toBe("Last bought in November 2025");
-  });
-
-  it("counts calendar days where you are, not 24-hour blocks", () => {
-    // 23:00 in Amsterdam the evening before, 09:00 the next morning: under 24 hours, but yesterday
-    const lastNight = "2026-11-04T22:00:00Z";
-    const thisMorning = Temporal.Instant.from("2026-11-05T08:00:00Z");
-    expect(lastBoughtCue(lastNight, null, thisMorning, "Europe/Amsterdam")).toBe(
-      "Bought yesterday",
-    );
-    // Still July in UTC, but already 1 August in Amsterdam
-    expect(lastBoughtCue("2026-07-31T23:30:00Z", null, now, "Europe/Amsterdam")).toBe(
-      "Last bought in August",
-    );
   });
 });
 

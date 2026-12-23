@@ -6,33 +6,8 @@
   },
   {
     "page": "/lists/:id",
-    "control": "Add to Hardware store",
-    "reason": "Pre-existing: the dock's + (named after the list) is 40px, like Buy again beside it; only a scene that types reaches it enabled."
-  },
-  {
-    "page": "/lists/:id",
-    "control": "Browse all",
-    "reason": "Pre-existing: the empty-list launchpad's button takes taps 42px tall."
-  },
-  {
-    "page": "/lists/:id",
-    "control": "Buy again",
-    "reason": "Pre-existing: the dock's Buy again button is 40px tall."
-  },
-  {
-    "page": "/lists/:id",
     "control": "Clear filter",
     "reason": "Pre-existing: Buy again's clear button is 36px, inside the filter field."
-  },
-  {
-    "page": "/lists/:id",
-    "control": "Done",
-    "reason": "Pre-existing: the empty-list launchpad's button takes taps 42px tall."
-  },
-  {
-    "page": "/lists/:id",
-    "control": "Sort aisles to match your shop",
-    "reason": "Pre-existing: the button is 40px tall."
   },
   {
     "page": "/personal",

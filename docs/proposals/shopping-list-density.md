@@ -1,6 +1,6 @@
 # Proposal: a denser shopping list for the aisle
 
-Status: proposal, revised after review (see the [appendix](#appendix-review-rounds)), with a throwaway prototype ([Prototype](#prototype)). Area: Shopping (`apps/web/src/features/shopping/`). Web only: no API, stored data or `defineChange` change.
+Status: built on this branch, except its manual VoiceOver and TalkBack pass ([Tests](#tests)), which still has to be done on real phones before release. As built, the aisles and the cart come from `listBoard` (`list-board.ts`), the cart's holds and words from `list-cart.ts`, and the timing from `lib/settling.ts`; a housemate's trip also moved into the list's bar. The [prototype](#prototype) patch is kept for the record and no longer applies. Area: Shopping (`apps/web/src/features/shopping/`). Web only: no API, stored data or `defineChange` change.
 
 ## The problem
 

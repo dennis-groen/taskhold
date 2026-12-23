@@ -62,6 +62,8 @@ const TRAILING_COUNT = /^(.+?)\s+(?:[x×]\s*(\d+)|(\d+)\s*[x×])$/iu;
 const TRAILING_AMOUNT = new RegExp(String.raw`^(.+?)\s+(${NUMBER}\s*(?:${UNITS})\.?)$`, "iu");
 const MEASURE_ONLY = new RegExp(String.raw`^(?:${MEASURES})\.?$`, "iu");
 
+const AMOUNT_ONLY = new RegExp(String.raw`^${NUMBER}(?:\s*(?:${UNITS})\.?)?$`, "iu");
+
 export type Entry = { name: string; quantity: string | null };
 
 /** Ways a quantity can sit in a name, tried in order: each gives the name and the quantity */
@@ -96,6 +98,11 @@ export function parseEntry(typedName: string, typedQuantity: string | null = nul
     if (found) return found;
   }
   return { name, quantity: null };
+}
+
+/** Nothing but an amount: "6", "500 g", "2 packs" */
+export function isAmount(text: string): boolean {
+  return AMOUNT_ONLY.test(text);
 }
 
 /** The split, unless it leaves no real name or too long a quantity */

@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { ClockCounterClockwiseIcon } from "@/components/icons.ts";
-import { SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 import { useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
 import { cn } from "cn";
@@ -69,7 +69,7 @@ export function BuyAgainSheet({
     : undefined;
 
   return (
-    <Drawer
+    <Sheet
       open={open}
       onOpenChange={(nextOpen, eventDetails) => {
         if (
@@ -107,7 +107,7 @@ export function BuyAgainSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 

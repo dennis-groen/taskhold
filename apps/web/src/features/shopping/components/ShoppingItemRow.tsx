@@ -22,6 +22,7 @@ export function ShoppingItemRow({
   settling = false,
   unsynced = false,
   isNew = false,
+  showAddedBy,
   onToggle,
   onEdit,
   onShowPhoto,
@@ -34,6 +35,8 @@ export function ShoppingItemRow({
   unsynced?: boolean;
   /** A housemate added it after you left for the shop (newSinceTrip) */
   isNew?: boolean;
+  /** The avatar of who added it (showsAddedBy); screen readers hear it either way */
+  showAddedBy: boolean;
   onToggle: (checked: boolean) => void;
   /** Opens the sheet to change the amount, fix the name, or remove the item */
   onEdit: () => void;
@@ -42,16 +45,21 @@ export function ShoppingItemRow({
 }) {
   const nameId = useId();
   const byId = useId();
-  const { tickedBy, addedBy, byline } = whoDidIt(item, viewerId, { unsynced, isNew });
+  const { tickedBy, addedBy, byline } = whoDidIt(item, viewerId, {
+    unsynced,
+    isNew,
+    showAddedBy,
+  });
 
   return (
     <li
       data-settling={settling ? (item.checked ? "checked" : "open") : undefined}
+      data-item-id={item.id}
       data-new={isNew || undefined}
-      // Inside a category card: pl-4 lines item text up with the header's icon chip; pr-[7px]
-      // puts the 26px tick circle (9px inside its 44px target) 16px from the card's edge, flush
-      // with the header count. In left-handed mode, text starts at 7 + 44 + 4 = 55px from left.
-      className="relative flex min-h-12 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
+      // pl-4 lines item text up with the aisle's label; pr-[7px] puts the 26px tick circle (9px
+      // inside its 44px target) 16px from the card's edge. In left-handed mode, text starts at
+      // 7 + 44 + 4 = 55px from left. The hairline lets taps through, or it takes 1px of the 44.
+      className="relative flex min-h-11 items-center gap-1 pr-[7px] pl-4 ticks-left:flex-row-reverse ticks-left:pr-4 ticks-left:pl-[7px] before:pointer-events-none before:absolute before:top-0 before:right-0 before:left-4 before:h-px before:bg-border first:before:hidden ticks-left:before:left-[55px]"
     >
       {/* The name's button reaches across the row up to the tick (its ::after), so the amount and
           the space between open the sheet too; the camera sits above it, right after the name */}
@@ -192,7 +200,7 @@ function NewMark() {
 function whoDidIt(
   item: ShoppingItem,
   viewerId: string,
-  { unsynced, isNew }: { unsynced: boolean; isNew: boolean },
+  { unsynced, isNew, showAddedBy }: { unsynced: boolean; isNew: boolean; showAddedBy: boolean },
 ): {
   tickedBy: string | null;
   addedBy: ShoppingItem["addedBy"];
@@ -208,7 +216,7 @@ function whoDidIt(
   }
   const added = addedByOther(item, viewerId);
   const byline = sentences(isNew ? "New since you left" : null, added, photo);
-  return { tickedBy: null, addedBy: added ? item.addedBy : null, byline };
+  return { tickedBy: null, addedBy: added && showAddedBy ? item.addedBy : null, byline };
 }
 
 /** "New since you left. Added by Sam. Has a photo", leaving out what doesn't apply */

@@ -3,11 +3,11 @@ import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { cn } from "cn";
 
 import { FieldError } from "@/components/FieldError.tsx";
-import { SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
+import { SHEET_BODY, Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { BasketIcon, MinusIcon, PlusIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
@@ -59,7 +59,7 @@ export function EditItemSheet({
   if (item !== null && item !== shown) setShown(item);
 
   return (
-    <Drawer open={item !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         // On a phone the keyboard would cover the − and +, which are what you came for most of
         // the time, so nothing pops up until you tap a field
@@ -88,7 +88,7 @@ export function EditItemSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
