@@ -39,7 +39,8 @@ export const chores: Scene = async (page, { shot }) => {
   await shot("done-sheet");
   await close();
 
-  await page.getByRole("button", { name: "Add a chore" }).tap();
+  // The field, not the + it folds into, which has the same name
+  await page.getByRole("button", { name: "Add a chore" }).first().tap();
   await tile("Repeat").tap();
   await sheet.getByRole("button", { name: "On set days" }).tap();
   await sheet.getByRole("button", { name: "More" }).tap();

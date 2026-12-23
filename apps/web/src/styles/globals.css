@@ -496,23 +496,22 @@
 }
 @media (width < 64rem) {
   :root:has([data-bottom-nav]) {
-    --toast-bottom: calc(5rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+    --toast-bottom: calc(4.625rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
   }
   /* The offline row (ConnectionStatus.tsx) adds its 2.5rem and its 0.375rem gap to the dock */
   :root:has([data-connection]) {
-    --toast-bottom: calc(7.875rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+    --toast-bottom: calc(7.5rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
   }
-  /* With an add field, a toast lies over that for its few seconds, never over the next row to tick */
+  /* An add field that stays open, as it's in use: otherwise it folds while a toast shows (Dock.tsx) */
   :root:has([data-add-bar]) {
-    --toast-bottom: calc(4rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
-  }
-  /* ...but above the dock while the field is in use (the offline row is away then) */
-  :root:has([data-add-field] :focus-visible) {
     --toast-bottom: calc(8.5rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
   }
-  /* The add field folded away while scrolling a list: only the tabs are left */
+  :root:has([data-add-bar]):has([data-connection]) {
+    --toast-bottom: calc(11.375rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+  }
+  /* The add field folded away: only the tabs are left */
   :root:has([data-bottom-nav][data-folded]) {
-    --toast-bottom: calc(5rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+    --toast-bottom: calc(4.625rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
   }
   /* The tabs made room for the keyboard: only the add field is left */
   :root:has([data-bottom-nav][data-typing]) {
@@ -520,7 +519,7 @@
   }
   /* Kept to the specificity of the rules around it, so an open sheet's offset still wins */
   :root:has([data-connection][data-folded]) {
-    --toast-bottom: calc(7.875rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
+    --toast-bottom: calc(7.5rem + max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem)));
   }
 }
 /* On wide screens it clears the add bar at the foot of the column, and is centred on the column

@@ -12,6 +12,7 @@ import { flushSync } from "react-dom";
 import { ConnectionDockRow } from "@/components/ConnectionStatus.tsx";
 import { LockIcon, PlusIcon } from "@/components/icons.ts";
 import { focusAcrossFold, focusAfterRowFolds } from "@/lib/dock-focus.ts";
+import { useToastShown } from "@/lib/feedback.ts";
 import type { ShellArea } from "@/lib/theme.ts";
 import type { useConnectionStatus } from "@/lib/use-connection-status.ts";
 import { useKeyboardTakesRoom } from "@/lib/use-keyboard-room.ts";
@@ -62,7 +63,13 @@ export function Dock({
   // A short window has no room for the field until it's asked for
   const short = useMediaQuery(SHORT_WINDOW);
   const [unfolded, setUnfolded] = useState(false);
-  const folded = canFold && (short ? !unfolded : scrolledAway);
+  // A toast takes the add field's place, or it would lie over the next row to tick. Once the field
+  // is asked for it stays until that toast goes, so focus can come back to it from its sheet.
+  const toastShown = useToastShown();
+  const [askedFor, setAskedFor] = useState(false);
+  if (askedFor && !toastShown) setAskedFor(false);
+  const makesRoom = toastShown && !askedFor;
+  const folded = canFold && (short ? !unfolded : scrolledAway || makesRoom);
   const typing = useKeyboardTakesRoom() && addFocused;
   const plusRef = useRef<HTMLButtonElement>(null);
   // Before paint: once a part is inert the browser would drop focus to the page
@@ -83,6 +90,7 @@ export function Dock({
     flushSync(() => {
       expand();
       setUnfolded(Boolean(input));
+      setAskedFor(toastShown);
     });
     if (input) {
       input.focus({ preventScroll: true });
@@ -134,7 +142,6 @@ export function Dock({
             {/* Reaches into the dock's padding on every side, so the field's focus ring isn't clipped */}
             <div
               ref={addRef}
-              data-add-field
               className="-m-1.5 min-h-0 overflow-hidden p-1.5"
               inert={folded}
               onFocus={(event: FocusEvent<HTMLDivElement>) => {

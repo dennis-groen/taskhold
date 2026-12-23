@@ -104,7 +104,6 @@ function HouseholdLayout() {
   const household = Route.useLoaderData();
   const overdue = useOverdueCount();
   const rail = useRailInfo(household.name, user, overdue);
-  const matchRoute = useMatchRoute();
   const area = useShellArea();
   const notAPage = useNotAPage();
   const [adding, setAdding] = useState<AddKind | null>(null);
@@ -119,7 +118,8 @@ function HouseholdLayout() {
     <HouseholdShell
       area={area}
       addButton={notAPage ? null : dockAdd(area, user, startAdding)}
-      addLabel={matchRoute({ to: "/lists/$listId" }) ? "Add an item" : ADD_LABEL[area]}
+      // With no lists yet, Shopping's field makes the first one
+      addLabel={area === "shop" && rail.lists.length > 0 ? "Add an item" : ADD_LABEL[area]}
       badges={{ chores: overdue }}
       rail={rail}
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
