@@ -624,7 +624,7 @@ function HiddenSwitch({
         <span className="block text-sm text-pretty text-muted-foreground">
           {disabled
             ? `Write ${what} above to hide it as dots.`
-            : `Hides ${what} until someone taps the eye, so it isn't read over their shoulder.`}
+            : `Hides ${what} until someone taps Show, so it isn't read over their shoulder.`}
         </span>
       </label>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />

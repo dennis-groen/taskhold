@@ -95,7 +95,7 @@ export function HouseInfoPage() {
         changed={changed}
       />
       <WifiQrSheet
-        wifi={qrEntry?.kind === "wifi" ? { ...qrEntry.fields, sensitive: qrEntry.sensitive } : null}
+        wifi={qrEntry?.kind === "wifi" ? qrEntry.fields : null}
         onClose={() => setQrFor(null)}
       />
     </SettingsPage>
