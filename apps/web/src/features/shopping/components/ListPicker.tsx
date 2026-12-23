@@ -6,37 +6,24 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "cn";
 
-/** "Adds to Groceries ▾": which list a tap on a chip adds to */
+/** In the overview's dock field: "Groceries ▾", the list it adds to; nothing with only one */
 export function ListPicker({
   lists,
   value,
   onChange,
-  className,
 }: {
-  lists: { id: string; name: string }[];
+  lists: readonly { id: string; name: string }[];
   value: string;
   onChange: (listId: string) => void;
-  className?: string;
 }) {
   const current = lists.find((list) => list.id === value);
-  if (lists.length < 2)
-    return (
-      <span className={cn("text-[0.8125rem] text-muted-foreground", className)}>
-        Adds to <b className="font-[750] text-foreground">{current?.name}</b>
-      </span>
-    );
-
+  if (lists.length < 2) return null;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(
-          "-my-2 flex min-h-11 min-w-0 items-center gap-1 rounded-xl px-2 text-[0.8125rem] text-muted-foreground outline-none transition-[background-color,scale] duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.97] data-popup-open:bg-muted motion-reduce:active:scale-100",
-          className,
-        )}
-      >
-        Adds to <b className="truncate font-[750] text-foreground">{current?.name}</b>
+      <DropdownMenuTrigger className="relative flex h-10 max-w-[45%] min-w-0 shrink-0 items-center gap-1 rounded-[14px] bg-area-tint px-3 text-sm font-[700] text-area-fg outline-none transition-[scale] duration-150 ease-(--ease-out) after:absolute after:-inset-y-0.5 after:inset-x-0 focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.97] motion-reduce:active:scale-100">
+        <span className="truncate">{current?.name}</span>
+        <span className="sr-only">, change the list to add to</span>
         <CaretDownIcon aria-hidden weight="bold" className="size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -49,6 +36,7 @@ export function ListPicker({
             <DropdownMenuRadioItem
               key={list.id}
               value={list.id}
+              closeOnClick
               className="min-h-11 rounded-xl px-3 text-[0.9375rem] font-[550]"
             >
               {list.name}

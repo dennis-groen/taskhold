@@ -11,14 +11,14 @@ const rows = (ids: string[]) =>
     </li>
   ));
 
-// A list in two zones, as the shopping page
-// has them (the aisles card and In cart), whose rows can be moved or removed from outside
+// A list in two zones, as the shopping page has them (the aisles card and In cart), whose rows can
+// be moved or removed from outside
 function Lists({
   initial,
   cartOpen = false,
 }: {
   initial: { list: string[]; cart: string[] };
-  /** In cart is folded by default, and its rows aren't on the page */
+  /** In cart is folded by default, with its rows out of reach */
   cartOpen?: boolean;
 }) {
   const [state, setState] = useState(initial);
@@ -36,7 +36,9 @@ function Lists({
         <button type="button" data-in-cart-trigger>
           In cart
         </button>
-        {cartOpen && state.cart.length > 0 && <ul data-focus-zone>{rows(state.cart)}</ul>}
+        <div inert={!cartOpen}>
+          {state.cart.length > 0 && <ul data-focus-zone>{rows(state.cart)}</ul>}
+        </div>
       </div>
       {/* Outside the list, as a housemate's change or the settle timer would be */}
       <button type="button" onClick={() => move("milk", "cart")}>

@@ -147,7 +147,7 @@ function rowFold(
 }
 
 /** Where what you can see starts: under the stuck header and a pinned aisle label */
-function visibleTop(): number {
+export function visibleTop(): number {
   const style = getComputedStyle(document.documentElement);
   const px = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
   return px("--compact-header-bottom") + px("--aisle-label-h");

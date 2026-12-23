@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { findWaiting, parseEntry } from "./item-entry.ts";
+import {
+  findWaiting,
+  parseEntry,
+  matchingWaiting,
+  pastedItems,
+  splitEntries,
+} from "./item-entry.ts";
 
 describe("reading a quantity out of what was typed", () => {
   it("takes a count from the start", () => {
@@ -84,5 +90,71 @@ describe("finding an item already on the list", () => {
   it("doesn't match a different item", () => {
     expect(findWaiting([item("Oat milk")], "milk")).toBeUndefined();
     expect(findWaiting([item("Glass")], "glasses")).toBeUndefined();
+  });
+});
+
+describe("several items typed at once", () => {
+  it("are one each for every comma, semicolon or line, whatever the spacing", () => {
+    expect(splitEntries("milk, bread,2 eggs;tea\n\n coffee ,")).toEqual([
+      "milk",
+      "bread",
+      "2 eggs",
+      "tea",
+      "coffee",
+    ]);
+  });
+
+  it("keep a decimal comma in its number", () => {
+    expect(splitEntries("1,5 kg potatoes")).toEqual(["1,5 kg potatoes"]);
+    expect(splitEntries("0,5 l cream, leeks")).toEqual(["0,5 l cream", "leeks"]);
+  });
+
+  it("give an amount on its own to the item before it, unless it has one", () => {
+    expect(splitEntries("milk, eggs, 6").map((line) => parseEntry(line))).toEqual([
+      { name: "milk", quantity: null },
+      { name: "eggs", quantity: "6" },
+    ]);
+    expect(splitEntries("eggs,6").map((line) => parseEntry(line))).toEqual([
+      { name: "eggs", quantity: "6" },
+    ]);
+    expect(splitEntries("2 eggs, 6")).toEqual(["2 eggs"]);
+  });
+
+  it("go on once each, and never longer than the API takes", () => {
+    expect(splitEntries("Milk, milk, eggs")).toEqual(["Milk", "eggs"]);
+    expect(splitEntries(`${"a".repeat(120)}, tea`)[0]).toHaveLength(100);
+  });
+});
+
+describe("pasting a note", () => {
+  it("turns its lines into items, without bullets, numbers or tick boxes", () => {
+    expect(pastedItems("- milk\n• 2 bread\r\n\n1. eggs\n- [x] tea\n[ ] jam\n")).toBe(
+      "milk, 2 bread, eggs, tea, jam",
+    );
+  });
+
+  it("leaves a single line as it is, and an amount at its start alone", () => {
+    expect(pastedItems("oat milk\n")).toBeNull();
+    expect(pastedItems("2 milk\n1.5 kg flour")).toBe("2 milk, 1.5 kg flour");
+  });
+});
+
+describe("what's on the list already while typing", () => {
+  const items = [
+    { name: "Oat milk", checked: false },
+    { name: "Milk chocolate", checked: false },
+    { name: "Milk", checked: false },
+    { name: "Milkshake", checked: true },
+    { name: "Buttermilk", checked: false },
+  ];
+  const names = (typed: string) => matchingWaiting(items, typed).map((match) => match.name);
+
+  it("finds waiting items by the start of a word, the same thing first", () => {
+    expect(names("milk")).toEqual(["Milk", "Milk chocolate", "Oat milk"]);
+    expect(names("MIL")).toEqual(["Milk chocolate", "Milk", "Oat milk"]);
+  });
+
+  it("finds nothing for a single letter", () => {
+    expect(names("m")).toEqual([]);
   });
 });

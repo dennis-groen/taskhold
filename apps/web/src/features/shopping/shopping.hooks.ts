@@ -1,20 +1,14 @@
-import {
-  onlineManager,
-  useQueries,
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { onlineManager, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { errorCode } from "@/lib/api.ts";
 import { changeFailed } from "@/lib/feedback.ts";
 import { useWaitingVars } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
+import { addTarget, targetList } from "./add-target.ts";
 import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import { listPreview, type ListPreview } from "./list-preview.ts";
-import { LOAD_AHEAD } from "./lists-ahead.ts";
 import type { BoughtItem, ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
 import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
@@ -156,35 +150,32 @@ export function useListAisles(list: ShoppingList | undefined): Aisles {
 }
 
 /**
- * What each list has on it, for the overview's rows, by list id; a list that isn't on the device
- * yet has none. The first lists are loaded already (lists-ahead.ts) and follow housemates' changes
- * while the overview is open; the ones below only show what an earlier visit left.
+ * What a list has on it, for its row on the overview; undefined while it isn't on the device. The
+ * first lists are loaded already (lists-ahead.ts) and follow housemates' changes while the overview
+ * is open (`follow`); the ones below only show what an earlier visit left.
  */
-export function useListPreviews(
-  lists: readonly ShoppingListSummary[],
-  viewerId: string,
-): ReadonlyMap<string, ListPreview> {
-  const { data: choices, status, fetchStatus } = useQuery(aislesQuery());
-  const loaded = useQueries({
-    queries: lists.map(({ id }, index) => ({
-      ...listQuery(id),
-      enabled: index < LOAD_AHEAD,
-      // Live updates and changes made here refetch them; polling every list would be too much
-      refetchInterval: false as const,
-    })),
+export function useListPreview(
+  listId: string,
+  { follow, viewerId }: { follow: boolean; viewerId: string },
+): ListPreview | undefined {
+  const { data: list } = useQuery({
+    ...listQuery(listId),
+    enabled: follow,
+    // Live updates and changes made here refetch it; polling every list would be too much
+    refetchInterval: false,
   });
-  return new Map(
-    loaded.flatMap(({ data: list }) =>
-      list
-        ? [
-            [
-              list.id,
-              listPreview(list, listAisles({ choices, status, fetchStatus }, list), viewerId),
-            ] as const,
-          ]
-        : [],
-    ),
-  );
+  const aisles = useListAisles(list);
+  return list && listPreview(list, aisles, viewerId);
+}
+
+/** The list the overview adds to, and picking another (add-target.ts) */
+export function useAddTarget(lists: readonly ShoppingListSummary[]): {
+  target: ShoppingListSummary | undefined;
+  pick: (listId: string) => void;
+} {
+  const store = addTarget(useQueryClient());
+  const picked = useSyncExternalStore(store.subscribe, store.picked);
+  return { target: targetList(lists, picked), pick: store.pick };
 }
 
 /** Making, renaming and deleting lists (shopping-commands.ts) */

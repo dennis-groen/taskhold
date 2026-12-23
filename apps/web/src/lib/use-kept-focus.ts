@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 /**
- * keeps keyboard and screen-reader focus on
- * the list when the row holding it goes away (it folded into the cart, came back out of it, or a
+ * Keeps keyboard and screen-reader focus on the list when the row holding it goes away (it folded into the cart, came back out of it, or a
  * housemate removed it), instead of letting it drop to <body>.
  *
  * Rows are `li[data-item-id]` inside a `[data-focus-zone]` (the aisles card, the cart). When the
@@ -54,7 +53,7 @@ export function useKeptFocus(
     last.current = null;
     const tickOf = (id: string) =>
       root.querySelector<HTMLElement>(
-        `li[data-item-id="${CSS.escape(id)}"] :is([role="checkbox"], input[type="checkbox"])`,
+        `li[data-item-id="${CSS.escape(id)}"] :is([role="checkbox"], input[type="checkbox"]):not([inert] *)`,
       );
     const target = [...was.others, was.id].map(tickOf).find(Boolean) ?? fallback(root);
     target?.focus();

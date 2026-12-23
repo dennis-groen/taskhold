@@ -5,6 +5,7 @@ import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { useWakeLock } from "@/lib/use-wake-lock.ts";
 
 import { useShoppingTrip } from "../shopping.hooks.ts";
+import { showRow } from "../show-row.ts";
 import type { ShoppingTrip } from "../shopping.api.ts";
 import { timeOut } from "../shopping-trip.ts";
 
@@ -145,8 +146,6 @@ function MyTrip({
 
 /** The New row the link brought into view last, so the next tap moves on from it */
 let lastShown: HTMLElement | null = null;
-/** Each row's pending end of its glow, so a quick second tap's glow isn't cut short */
-const glowEnds = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 /**
  * Brings the next item marked New into view, in list order, back to the first after the last. It
@@ -158,12 +157,5 @@ function showNextNew() {
   const row = rows[after + 1] ?? rows[0];
   if (!row) return;
   lastShown = row;
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  row.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
-  clearTimeout(glowEnds.get(row));
-  row.dataset.flash = "";
-  glowEnds.set(
-    row,
-    setTimeout(() => delete row.dataset.flash, 1_200),
-  );
+  showRow(row);
 }

@@ -1,12 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { CaretDownIcon } from "@/components/icons.ts";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Fold } from "@/components/layout/Fold.tsx";
 import { cn } from "cn";
 
 /**
- * Everything ticked, in one place under the
- * aisles instead of crossed out inside each of them. Folded to its 48px header by default, so it
+ * Everything ticked, in one place under the aisles instead of crossed out inside each of them. Folded to its 48px header by default, so it
  * costs one row however much is in the trolley, and the header says what went in last and who
  * ticked it. A tap opens it to untick something. The clear button shows only while it's open, or
  * once everything is ticked, so a stray thumb mid-shop can't clear the list.
@@ -29,15 +28,15 @@ export function InCart({
   action: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const rowsId = useId();
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      render={<section aria-label="In cart" />}
-      className="mt-3 overflow-clip rounded-[20px] bg-card shadow-card"
-    >
+    <section aria-label="In cart" className="mt-3 overflow-clip rounded-[20px] bg-card shadow-card">
       <h2>
-        <CollapsibleTrigger
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={rowsId}
+          onClick={() => setOpen(!open)}
           data-in-cart-trigger
           className="flex min-h-12 w-full items-center gap-2.5 px-4 py-1.5 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted/60"
         >
@@ -62,14 +61,14 @@ export function InCart({
               open && "rotate-180",
             )}
           />
-        </CollapsibleTrigger>
+        </button>
       </h2>
-      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-240 ease-(--ease-in-out) data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
-        <ul data-focus-zone className="border-t border-border">
+      <Fold open={open} speed="slow">
+        <ul id={rowsId} data-focus-zone className="border-t border-border">
           {children}
         </ul>
-      </CollapsibleContent>
+      </Fold>
       {(open || allTicked) && <div className="border-t border-border px-3 pt-3 pb-3">{action}</div>}
-    </Collapsible>
+    </section>
   );
 }

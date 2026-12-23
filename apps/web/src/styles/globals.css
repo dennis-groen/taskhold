@@ -961,19 +961,18 @@
 }
 
 /*
- * A shopping item a housemate added since you left for the shop (ShoppingItemRow's data-new):
- * "2 new since you left" scrolls to it clear of the sticky header and the dock, and it glows for
- * a moment (data-flash) so the eye finds it.
+ * A shopping item a link scrolls to ("2 new since you left", the dock's Show; show-row.ts) lands
+ * clear of the sticky header and the dock, and glows for a moment (data-flash) so the eye finds it.
  */
-li[data-new] {
+li[data-item-id] {
   scroll-margin-block: 0.5rem;
   transition: background-color 600ms var(--ease-out);
 }
-li[data-new][data-flash] {
+li[data-item-id][data-flash] {
   background-color: var(--color-area-tint);
 }
 @media (prefers-reduced-motion: reduce) {
-  li[data-new] {
+  li[data-item-id] {
     transition: none;
   }
 }
