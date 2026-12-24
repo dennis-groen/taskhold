@@ -1,6 +1,7 @@
 // After someone leaves or is removed, the app can't make them forget a code. What it can do is
 // say which hidden entries they knew, so the rest can change any that matter. An entry stops
 // counting once it's changed after they left; "Leave as is" ends the notice.
+import { kindOf } from "./entry-kinds.ts";
 import type { Entry, HouseInfo } from "./house-info.api.ts";
 
 /** `count`: how many hidden entries it names */
@@ -27,19 +28,8 @@ const byTitle = new Intl.Collator(undefined, { sensitivity: "base" });
 // What's hidden, not whether the entry says to hide it: a network without a password hides nothing
 const hasHiddenLine = (entry: Entry) => entry.lines.some((line) => line.sensitive);
 
-/** "the Fernhill-5G Wi-Fi password", so a network's name doesn't read as a code */
-function secretOf(entry: Entry): string {
-  switch (entry.kind) {
-    case "wifi":
-      return `the ${entry.title} Wi-Fi password`;
-    case "code":
-      return `the ${entry.title} code`;
-    case "note":
-      return `the note “${entry.title}”`;
-    case "contact":
-      return entry.title;
-  }
-}
+// A kind from a newer version of the app is named by its title, as a contact is
+const secretOf = (entry: Entry) => kindOf(entry.kind)?.secret(entry.title) ?? entry.title;
 
 function changedBefore(entry: Entry, instant: Temporal.Instant): boolean {
   return Temporal.Instant.compare(Temporal.Instant.from(entry.updatedAt), instant) < 0;

@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 import { entryCardContent } from "../entry-card.ts";
-import { isKnownKind } from "../entry-groups.ts";
+import { kindOf } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { CopyLine } from "./CopyLine.tsx";
 
@@ -25,7 +25,7 @@ export function EntryCard({
   onShowQr: () => void;
 }) {
   const titleId = useId();
-  if (!isKnownKind(entry.kind)) return <PlainCard entry={entry} titleId={titleId} />;
+  if (kindOf(entry.kind) === null) return <PlainCard entry={entry} titleId={titleId} />;
 
   const { aside, titleLine, answer, answerName, phone, without } = entryCardContent(entry);
   const title = <Title id={titleId}>{entry.title}</Title>;

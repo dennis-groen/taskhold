@@ -23,11 +23,13 @@ import { useFieldErrors, type FieldErrors } from "@/lib/use-field-errors.ts";
 import {
   contentFrom,
   draftFrom,
+  hideSwitch,
+  withSecurity,
   type DraftError,
   type EntryDraft,
   type WifiSecurity,
 } from "../entry-draft.ts";
-import { ENTRY_KINDS } from "../entry-kinds.ts";
+import { ENTRY_KINDS, kindInfo } from "../entry-kinds.ts";
 import type { Entry, EntryContent, EntryKind } from "../house-info.api.ts";
 
 /**
@@ -190,13 +192,6 @@ function ChooseKind({ onKind }: { onKind: (kind: EntryKind) => void }) {
   );
 }
 
-/** What hiding hides, by kind (a contact has nothing to hide) */
-const HIDES: Partial<Record<EntryKind, string>> = {
-  wifi: "the password",
-  code: "the code",
-  note: "the note",
-};
-
 function EntryForm({
   kind,
   entry,
@@ -216,11 +211,8 @@ function EntryForm({
 }) {
   const [draft, setDraft] = useState<EntryDraft>(() => draftFrom(kind, entry));
   const errors = useFieldErrors<EntryField>();
-  const meta = kindMeta(kind);
-  // An open network has no password to hide. An empty note has no text yet: its switch stays put,
-  // off and disabled, so the Add button doesn't jump as the first letter is typed.
-  const hides = kind === "wifi" && draft.security === "nopass" ? undefined : HIDES[kind];
-  const emptyNote = kind === "note" && !draft.text.trim();
+  const meta = kindInfo(kind);
+  const hide = hideSwitch(kind, draft);
   // Typing again clears the last complaint; Save checks afresh
   const set = (changes: Partial<EntryDraft>) => {
     setDraft({ ...draft, ...changes });
@@ -262,12 +254,12 @@ function EntryForm({
 
         <KindFields kind={kind} draft={draft} set={set} errors={errors} adding={!entry} />
 
-        {hides && (
+        {hide && (
           <HiddenSwitch
-            checked={draft.sensitive && !emptyNote}
-            disabled={emptyNote}
+            checked={hide.checked}
+            disabled={hide.disabled}
             onChange={(sensitive) => set({ sensitive })}
-            what={hides}
+            what={hide.what}
           />
         )}
 
@@ -282,12 +274,6 @@ function EntryForm({
       </form>
     </>
   );
-}
-
-function kindMeta(kind: EntryKind): (typeof ENTRY_KINDS)[number] {
-  const meta = ENTRY_KINDS.find((candidate) => candidate.kind === kind);
-  if (!meta) throw new Error(`No such kind: ${kind}`);
-  return meta;
 }
 
 /** The fields a problem can be in; each input carries its name, so focus can find it */
@@ -325,10 +311,7 @@ function KindFields({
           {/* Before the password, so what it shows or hides sits below it and nothing jumps */}
           <SecurityPicker
             value={draft.security}
-            // A network getting a password starts with it shown as dots, like a new one
-            onChange={(security) =>
-              set(draft.security === "nopass" ? { security, sensitive: true } : { security })
-            }
+            onChange={(security) => set(withSecurity(draft, security))}
           />
           {draft.security !== "nopass" && (
             <TextField

@@ -11,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
 
 import { departureNotice, type DepartureNotice } from "../departure-notice.ts";
-import { groupEntries, isKnownKind, type EntryGroup } from "../entry-groups.ts";
-import { ENTRY_KINDS, KIND_ICONS, OTHER_KIND_ICON } from "../entry-kinds.ts";
+import { groupEntries, type EntryGroup } from "../entry-groups.ts";
+import { ENTRY_KINDS, kindOf, OTHER_KIND } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { useHouseInfo } from "../house-info.hooks.ts";
 import { EntryCard } from "./EntryCard.tsx";
@@ -105,7 +105,7 @@ export function HouseInfoPage() {
 /** A kind's name with its icon, once over all its entries */
 function Heading({ group }: { group: EntryGroup }) {
   const kind = group.entries[0]?.kind ?? "";
-  const KindIcon = isKnownKind(kind) ? KIND_ICONS[kind] : OTHER_KIND_ICON;
+  const KindIcon = kindOf(kind)?.icon ?? OTHER_KIND.icon;
   return (
     <GroupHeading>
       <KindIcon aria-hidden weight="duotone" className="size-5 text-area-fg" />
