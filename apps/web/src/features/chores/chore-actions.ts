@@ -3,7 +3,7 @@
 // the one place the web app asks them, so the sheet, the page, the hooks and the changes agree.
 import { canPutOff, heldAgain, markDone, skip } from "@taskhold/api/chore-schedule";
 
-import { pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { rowDueLabel, shortDate } from "@/lib/dates.ts";
 
 import type { Chore } from "./chores.api.ts";
 import { scheduleOf } from "./chore-dates.ts";
@@ -78,49 +78,4 @@ function nextDue(dueOn: string, today: string): string {
   return when && when !== shortDate(dueOn)
     ? `Next due ${when.toLowerCase()}, ${shortDate(dueOn)}`
     : `Next due ${shortDate(dueOn)}`;
-}
-
-/**
- * What the sheet says in place of Mark done when marking it again changes nothing: a one-off chore
- * is done for good, on the day it was done; a repeating one was done today
- */
-export function doneNote(chore: Chore, today: string): { title: string; detail?: string } {
-  if (chore.done && chore.lastCompletion) {
-    return { title: `Done ${pastDateLabel(chore.lastCompletion.completedOn, today)}` };
-  }
-  return { title: "Done today", detail: "Marking it again changes nothing" };
-}
-
-/**
- * When the chore was last done, for its sheet. The newest entry can be a skip, which isn't doing
- * it, so then the history (newest first) has it; undefined while that hasn't loaded.
- */
-export function lastDoneLabel(
-  chore: Pick<Chore, "lastCompletion">,
-  history: readonly { completedOn: string; skipped: boolean }[] | undefined,
-  today: string,
-): string {
-  const newest = chore.lastCompletion;
-  if (!newest) return "Not yet";
-  const done = newest.skipped ? history?.find((entry) => !entry.skipped) : newest;
-  if (done) return capitalised(pastDateLabel(done.completedOn, today));
-  return history ? "Not yet" : "Skipped last time";
-}
-
-function capitalised(label: string): string {
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-/** How long the newest entry in a chore's history can be taken back; after that it stands */
-const UNDO_WITHIN = Temporal.Duration.from({ hours: 24 });
-
-/** Whether the newest entry of `history` (newest first) can still be taken back at `now` */
-export function canUndoNewest(
-  history: readonly { createdAt: string }[],
-  now: Temporal.Instant,
-): boolean {
-  const newest = history[0];
-  if (!newest) return false;
-  const age = now.since(Temporal.Instant.from(newest.createdAt));
-  return Temporal.Duration.compare(age, UNDO_WITHIN) < 0;
 }

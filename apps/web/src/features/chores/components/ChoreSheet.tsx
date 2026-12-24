@@ -14,13 +14,11 @@ import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
-import { daysBetween, rowDueLabel, shortDate } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
-import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { canUndoNewest, choreActions, doneNote, lastDoneLabel } from "../chore-actions.ts";
-import { heldUntil, repeatLabel, whoIsBack } from "../chore-dates.ts";
+import { choreSheet, type ChoreSheetView } from "../chore-sheet.ts";
 import type { Chore } from "../chores.api.ts";
 import { useChoreActions, useManageChores } from "../chores.hooks.ts";
 import { choreQuery } from "../chores.queries.ts";
@@ -179,59 +177,52 @@ function ReadView({
   onUndo: () => void;
   onClose: () => void;
 }) {
+  const { data: detail, isPending } = useQuery(choreQuery(chore.id));
+  const view = choreSheet(chore, {
+    history: detail?.history,
+    viewerId: viewer.id,
+    today,
+    now: Temporal.Now.instant(),
+    timeZone: Temporal.Now.timeZoneId(),
+  });
   return (
     <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
       <DrawerTitle className="text-[2rem] leading-[1.05] break-words">{chore.name}</DrawerTitle>
       <DrawerDescription className="sr-only">
         When it's due, who it's for, and who did it lately.
       </DrawerDescription>
-      <ChoreFacts chore={chore} viewerId={viewer.id} today={today} />
-      {chore.held && !chore.done && chore.dueOn && (
+      <ChoreFacts chore={chore} facts={view.facts} />
+      {view.held && (
         <p className="mt-2 flex items-start gap-2.5 rounded-xl bg-area-tint px-3.5 py-3 text-[0.9375rem] text-pretty">
           <SuitcaseRollingIcon
             aria-hidden
             weight="duotone"
             className="mt-0.5 size-5 shrink-0 text-area-fg"
           />
-          <span>{heldUntil(chore, viewer.id)}. Anyone at home can still do it.</span>
+          <span>{view.held}</span>
         </p>
       )}
       <ChoreActionButtons
         chore={chore}
+        view={view}
         viewer={viewer}
         today={today}
         onComplete={onComplete}
         onClose={onClose}
       />
-      <ChoreHistory choreId={chore.id} viewerId={viewer.id} today={today} onUndo={onUndo} />
+      <ChoreHistory history={view.history} isPending={isPending} onUndo={onUndo} />
     </div>
   );
 }
 
-/** "You", a first name, or "Someone who left" */
-function who(person: PersonSummary | null | undefined, viewerId: string): string {
-  return person ? youOrFirstName(person, viewerId) : "Someone who left";
-}
-
 /** Due, repeat, who it's for and when it was last done, in four tiles */
-function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string; today: string }) {
-  const due = !chore.done && chore.dueOn ? chore.dueOn : null;
-  const late = due !== null && daysBetween(today, due) < 0;
-  const { data: detail } = useQuery(choreQuery(chore.id));
+function ChoreFacts({ chore, facts }: { chore: Chore; facts: ChoreSheetView["facts"] }) {
   return (
     <dl className="mt-5 grid grid-cols-2 gap-2">
       <Fact label="Due">
-        {chore.done ? (
-          "Done"
-        ) : due ? (
-          <span className={cn(late && "text-destructive")}>
-            {rowDueLabel(due, today) ?? "Today"}
-          </span>
-        ) : (
-          "No date"
-        )}
+        <span className={cn(facts.due.late && "text-destructive")}>{facts.due.text}</span>
       </Fact>
-      <Fact label="Repeat">{chore.repeat ? repeatLabel(chore.repeat) : "Once"}</Fact>
+      <Fact label="Repeat">{facts.repeat}</Fact>
       <Fact label="Assigned to">
         {chore.assignee ? (
           <span className="flex items-center gap-2">
@@ -241,13 +232,13 @@ function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string
               size="sm"
               className="data-[size=sm]:size-6"
             />
-            <span className="truncate">{who(chore.assignee, viewerId)}</span>
+            <span className="truncate">{facts.assignee}</span>
           </span>
         ) : (
-          "Anyone"
+          facts.assignee
         )}
       </Fact>
-      <Fact label="Last done">{lastDoneLabel(chore, detail?.history, today)}</Fact>
+      <Fact label="Last done">{facts.lastDone}</Fact>
     </dl>
   );
 }
@@ -255,23 +246,24 @@ function ChoreFacts({ chore, viewerId, today }: { chore: Chore; viewerId: string
 /** Mark done (or that it's done today), then Skip this time and Put off when they apply */
 function ChoreActionButtons({
   chore,
+  view,
   viewer,
   today,
   onComplete,
   onClose,
 }: {
   chore: Chore;
+  view: ChoreSheetView;
   viewer: PersonSummary;
   today: string;
   onComplete: () => void;
   onClose: () => void;
 }) {
   const actions = useChoreActions(viewer);
-  const { markDone: marking, skip: skipping, putOff: puttingOff } = choreActions(chore, today);
-  const done = doneNote(chore, today);
+  const { primary, others } = view;
   return (
     <div className="mt-5">
-      {marking ? (
+      {primary.kind === "markDone" ? (
         <Button
           size="xl"
           className="h-auto min-h-16 w-full flex-col gap-0 rounded-2xl py-2.5"
@@ -284,56 +276,38 @@ function ChoreActionButtons({
             <CheckIcon weight="bold" aria-hidden className="size-5" />
             Mark done
           </span>
-          {marking.dueOn && (
-            <span className="text-[0.8125rem] font-medium opacity-80">
-              Next due {shortDate(marking.dueOn)}
-              {/* Done now, it still waits for the same return */}
-              {chore.held &&
-                marking.dueOn === chore.dueOn &&
-                `, when ${whoIsBack(chore, viewer.id)}`}
-            </span>
+          {primary.sub && (
+            <span className="text-[0.8125rem] font-medium opacity-80">{primary.sub}</span>
           )}
         </Button>
       ) : (
         <div className="flex min-h-16 flex-col items-center justify-center rounded-2xl bg-area-tint px-4 py-2.5 text-center">
           <span className="flex items-center gap-2 font-[750] text-area-fg">
             <CheckIcon weight="bold" aria-hidden className="size-5" />
-            {done.title}
+            {primary.title}
           </span>
-          {done.detail && (
-            <span className="text-[0.8125rem] text-muted-foreground">{done.detail}</span>
+          {primary.detail && (
+            <span className="text-[0.8125rem] text-muted-foreground">{primary.detail}</span>
           )}
         </div>
       )}
 
-      {(skipping || puttingOff) && (
+      {others.length > 0 && (
         <>
-          <div className={cn("mt-2 grid gap-2", skipping && puttingOff && "grid-cols-2")}>
-            {skipping && (
+          <div className={cn("mt-2 grid gap-2", others.length > 1 && "grid-cols-2")}>
+            {others.map((other) => (
               <TwoLineButton
-                title="Skip this time"
-                sub={`Next due ${shortDate(skipping.dueOn)}`}
+                key={other.action}
+                title={other.title}
+                sub={other.sub}
                 onClick={() => {
-                  actions.skip(chore, today);
+                  actions[other.action](chore, today);
                   onClose();
                 }}
               />
-            )}
-            {puttingOff && (
-              <TwoLineButton
-                title="Put off"
-                sub="Due tomorrow"
-                onClick={() => {
-                  actions.putOff(chore, today);
-                  onClose();
-                }}
-              />
-            )}
+            ))}
           </div>
-          <p className="mt-2 px-1 text-[0.8125rem] text-muted-foreground">
-            {skipping && "Skip moves it on to its next time and says so in the history. "}
-            {puttingOff && "Put off only changes the date."}
-          </p>
+          <p className="mt-2 px-1 text-[0.8125rem] text-muted-foreground">{view.explainer}</p>
         </>
       )}
     </div>
@@ -342,26 +316,22 @@ function ChoreActionButtons({
 
 /** Who did it or skipped it lately, newest first; the newest can be undone for a short while */
 function ChoreHistory({
-  choreId,
-  viewerId,
-  today,
+  history,
+  isPending,
   onUndo,
 }: {
-  choreId: string;
-  viewerId: string;
-  today: string;
+  history: ChoreSheetView["history"];
+  isPending: boolean;
   onUndo: () => void;
 }) {
-  const { data: detail, isPending } = useQuery(choreQuery(choreId));
-  const history = detail?.history ?? [];
-  const newestUndoable = canUndoNewest(history, Temporal.Now.instant());
+  const lines = history ?? [];
   return (
     <section className="mt-7" aria-labelledby="chore-history">
       <div className="flex items-baseline justify-between">
         <h3 id="chore-history" className="text-sm font-[750]">
           History
         </h3>
-        {history.length > 1 && (
+        {lines.length > 1 && (
           <span className="text-[0.8125rem] text-muted-foreground">Newest first</span>
         )}
       </div>
@@ -369,47 +339,34 @@ function ChoreHistory({
         <div className="flex justify-center py-6">
           <Spinner />
         </div>
-      ) : history.length === 0 ? (
+      ) : lines.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">Not done yet.</p>
       ) : (
         <ul className="mt-1">
-          {history.map((completion, index) => {
-            const at = Temporal.Instant.from(completion.createdAt);
-            const undoable = index === 0 && newestUndoable;
-            return (
-              <li
-                key={completion.id}
-                className="flex min-h-14 items-center gap-3 border-b border-border py-2 last:border-b-0"
-              >
-                <AssigneeMark
-                  person={
-                    completion.completedBy && { name: completion.completedBy.name, image: null }
-                  }
-                />
-                <span className="min-w-0 flex-1 text-sm">
-                  <span className="block font-[650]">
-                    {who(completion.completedBy, viewerId)}{" "}
-                    {completion.skipped ? "skipped it." : "marked it done."}
-                  </span>
-                  <span className="block text-[0.8125rem] text-muted-foreground">
-                    {whenDone(at, completion.completedOn, today)}
-                  </span>
-                </span>
-                {undoable && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    // A little more than sm's 44px: the row can sit on a fraction of a pixel, which
-                    // costs the hit area its edge (pnpm screenshots --tap-targets)
-                    className="after:-inset-y-2"
-                    onClick={onUndo}
-                  >
-                    Undo
-                  </Button>
-                )}
-              </li>
-            );
-          })}
+          {lines.map((line) => (
+            <li
+              key={line.id}
+              className="flex min-h-14 items-center gap-3 border-b border-border py-2 last:border-b-0"
+            >
+              <AssigneeMark person={line.person && { name: line.person.name, image: null }} />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block font-[650]">{line.line}</span>
+                <span className="block text-[0.8125rem] text-muted-foreground">{line.when}</span>
+              </span>
+              {line.undoable && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  // A little more than sm's 44px: the row can sit on a fraction of a pixel, which
+                  // costs the hit area its edge (pnpm screenshots --tap-targets)
+                  className="after:-inset-y-2"
+                  onClick={onUndo}
+                >
+                  Undo
+                </Button>
+              )}
+            </li>
+          ))}
         </ul>
       )}
     </section>
@@ -444,14 +401,4 @@ function TwoLineButton({
       <span className="text-xs font-medium text-muted-foreground">{sub}</span>
     </Button>
   );
-}
-
-/** "Today, 08:14", "Yesterday, 19:02", "Sat 14 Nov, 10:30" */
-function whenDone(at: Temporal.Instant, completedOn: string, today: string): string {
-  const time = at
-    .toZonedDateTimeISO(Temporal.Now.timeZoneId())
-    .toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const days = daysBetween(completedOn, today);
-  const date = days <= 0 ? "Today" : days === 1 ? "Yesterday" : shortDate(completedOn);
-  return `${date}, ${time}`;
 }
