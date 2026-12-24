@@ -282,8 +282,56 @@ export async function findCompletions(
   return rows.map(toCompletionRecord);
 }
 
+/** The entry with this id in the chore's history, if it has one */
+export async function findCompletion(
+  ref: { choreId: string; completionId: string },
+  executor: Executor = db,
+): Promise<CompletionRecord | null> {
+  const [row] = await selectCompletions(executor).where(
+    and(eq(choreCompletion.id, ref.completionId), eq(choreCompletion.choreId, ref.choreId)),
+  );
+  return row ? toCompletionRecord(row) : null;
+}
+
+/** The id of the entry that came right after this one in the chore's history, if any did */
+export async function findNextCompletionId(
+  ref: { choreId: string; completionId: string },
+  executor: Executor = db,
+): Promise<string | null> {
+  // Compared in SQL, in the order newestFirst has
+  const [row] = await executor
+    .select({ id: choreCompletion.id })
+    .from(choreCompletion)
+    .where(
+      and(
+        eq(choreCompletion.choreId, ref.choreId),
+        sql`(${choreCompletion.createdAt}, ${choreCompletion.id}) > (
+          select entry.created_at, entry.id from ${choreCompletion} as entry
+          where entry.id = ${ref.completionId}
+        )`,
+      ),
+    )
+    .orderBy(asc(choreCompletion.createdAt), asc(choreCompletion.id))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/** Changes the due date that undoing this entry puts back */
+export async function setPreviousDueOn(
+  completionId: string,
+  previousDueOn: Temporal.PlainDate | null,
+  tx: Transaction,
+): Promise<void> {
+  await tx
+    .update(choreCompletion)
+    .set({ previousDueOn })
+    .where(eq(choreCompletion.id, completionId));
+}
+
+/** False when `id`, which the app may choose, is already another entry's */
 export async function insertCompletion(
   values: {
+    id?: string;
     choreId: string;
     completedById: string;
     completedOn: Temporal.PlainDate;
@@ -291,8 +339,13 @@ export async function insertCompletion(
     skipped?: boolean;
   },
   executor: Executor = db,
-): Promise<void> {
-  await executor.insert(choreCompletion).values(values);
+): Promise<boolean> {
+  const rows = await executor
+    .insert(choreCompletion)
+    .values(values)
+    .onConflictDoNothing({ target: choreCompletion.id })
+    .returning({ id: choreCompletion.id });
+  return rows.length > 0;
 }
 
 export async function deleteCompletion(

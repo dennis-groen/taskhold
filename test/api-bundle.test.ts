@@ -137,7 +137,8 @@ describe("the API's deploy", () => {
         method: "POST",
         headers: { Origin: origin },
       });
-      expect(response.status).toBe(500);
+      // An outage: phones keep their changes and try again, but Sentry must still hear of it
+      expect(response.status).toBe(503);
 
       const event = await until("Sentry to receive the error", () =>
         envelopes.map(errorEvent).find((found) => found?.transaction === "POST /api/demo"),

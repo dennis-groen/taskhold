@@ -13,7 +13,7 @@ import {
 
 import type { Topic } from "@taskhold/api/live-topics";
 
-import { isUnreachable } from "./api.ts";
+import { shouldSendAgain } from "./api.ts";
 import { changeFailed, offerUndo } from "./feedback.ts";
 
 /**
@@ -195,11 +195,11 @@ export function defineChange<Vars, Data, Response = unknown, UndoVars = never>(
       meta: { idempotent: spec.idempotent },
       ...(ordered && { scope: { id: orderedScope(area) } }),
       // No answer from the API (one bar of signal, the server restarting) is the same as no
-      // connection: the change waits and is sent again, and only the API turning it down rolls
-      // it back. Only for changes that are safe to send twice, since nobody can tell whether a
+      // connection: the change waits and is sent again, as it is for a while when the server
+      // fails (shouldSendAgain), and only the API turning it down rolls it back. Only for changes that are safe to send twice, since nobody can tell whether a
       // request without an answer arrived.
       ...(spec.idempotent && {
-        retry: (_failureCount: number, error: Error) => isUnreachable(error),
+        retry: (failureCount: number, error: Error) => shouldSendAgain(error, failureCount),
         retryDelay: SEND_AGAIN_AFTER_MS,
       }),
       mutationFn: spec.send,

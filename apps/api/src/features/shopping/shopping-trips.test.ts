@@ -231,12 +231,15 @@ describe("shopping trips", () => {
     const param = { listId: list.id };
 
     await json(
-      await housemate.api.shopping.lists[":listId"]["clear-checked"].$post({ param }),
+      await housemate.api.shopping.lists[":listId"]["clear-checked"].$post({ param, json: {} }),
       200,
     );
     expect(await currentTrip(shopper, list.id)).not.toBeNull();
 
-    await json(await shopper.api.shopping.lists[":listId"]["clear-checked"].$post({ param }), 200);
+    await json(
+      await shopper.api.shopping.lists[":listId"]["clear-checked"].$post({ param, json: {} }),
+      200,
+    );
     expect(await currentTrip(housemate, list.id)).toBeNull();
   });
 
@@ -372,7 +375,7 @@ describe("done shopping, for the housemates", () => {
     await add(housemate, list.id, "oat milk");
     await tick(shopper, list.id, bread.id);
 
-    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(shopper.id, list.id, { send: push.send });
 
     expect(push.to(shopperPhone)).toEqual([]);
     expect(push.to(housematePhone).map((s) => s.message)).toEqual([
@@ -393,7 +396,7 @@ describe("done shopping, for the housemates", () => {
     await tick(housemate, list.id, salt.id);
     await tick(shopper, list.id, bread.id);
 
-    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(shopper.id, list.id, { send: push.send });
 
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
       "Got the 1 thing on Groceries.",
@@ -440,7 +443,9 @@ describe("done shopping, for the housemates", () => {
     await tick(shopper, list.id, bread.id);
     await tick(shopper, list.id, eggs.id);
 
-    const removed = await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    const removed = await shoppingService.clearCheckedItems(shopper.id, list.id, {
+      send: push.send,
+    });
 
     expect(removed).toBe(2);
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
@@ -469,7 +474,7 @@ describe("a push service that's down", () => {
     const bread = await add(housemate, list.id, "Bread");
     await tick(shopper, list.id, bread.id);
 
-    expect(await shoppingService.clearCheckedItems(shopper.id, list.id, down)).toBe(1);
+    expect(await shoppingService.clearCheckedItems(shopper.id, list.id, { send: down })).toBe(1);
 
     expect(await currentTrip(housemate, list.id)).toBeNull();
   });

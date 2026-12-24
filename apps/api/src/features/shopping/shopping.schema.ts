@@ -75,6 +75,14 @@ export const forgetHistoryBody = z.object({
   names: z.array(itemName(z.string())).min(1).max(20),
 });
 
+export const clearCheckedBody = z.object({
+  /**
+   * The ticked items the person saw, so a clear sent late leaves what a housemate has ticked since.
+   * Older apps send none, which means every ticked item.
+   */
+  itemIds: z.array(z.string().min(1).max(64)).max(500).optional(),
+});
+
 export const startTripBody = z.object({ id: z.uuid() });
 
 const aisleSchema = z.enum(AISLES);

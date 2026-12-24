@@ -51,6 +51,12 @@ export type SortAisles = { listId: string; order: Category[] | null };
 /** Whether the list sorts into aisles; null leaves it to its items */
 export type SortByAisle = { listId: string; sortByAisle: boolean | null };
 
+export type ClearChecked = { listId: string; shopperId?: string; itemIds?: string[] };
+
+/** Whether clearing takes this item: a ticked one, among `itemIds` when the change names them */
+const isCleared = (item: ShoppingItem, itemIds: string[] | undefined) =>
+  item.checked && (itemIds?.includes(item.id) ?? true);
+
 /** The household's lists, where making and deleting one shows */
 const theLists = () => listsQuery().queryKey;
 
@@ -296,9 +302,9 @@ export const shoppingChanges = {
     also: (update) => [update(theLists, withListCounts({ itemCount: 1, openCount: 1 }))],
   }),
 
-  // A second delete fails, as the item is gone
+  // A second delete does the same as the first, so on a weak signal it's sent again
   remove: defineChange("shopping", "remove", {
-    idempotent: false,
+    idempotent: true,
     ordered: true,
     send: ({ listId, itemId }: ItemRef) => deleteItem(listId, itemId),
     target: onList,
@@ -319,19 +325,21 @@ export const shoppingChanges = {
     ordered: true,
     // `shopperId` is who cleared: the API ends their trip on the list too, so it ends here at once.
     // Changes saved by older apps don't carry it, and leave the trip to the next refetch.
-    send: ({ listId }: { listId: string; shopperId?: string }) => clearCheckedItems(listId),
+    // `itemIds` are the ticked items the person saw, so sent late it leaves what a housemate ticked
+    // since. Without them (saved by an older app) every ticked item goes, as it did then.
+    send: ({ listId, itemIds }: ClearChecked) => clearCheckedItems(listId, itemIds),
     target: onList,
     describe: () => "Cleared ticked items",
-    apply: (list, { shopperId }) => ({
+    apply: (list, { shopperId, itemIds }) => ({
       ...list,
-      items: list.items.filter((item) => !item.checked),
+      items: list.items.filter((item) => !isCleared(item, itemIds)),
       ...(shopperId !== undefined && list.trip?.shopper?.id === shopperId && { trip: null }),
     }),
     also: (update) => [update(theLists, withListCounts())],
     undo: {
       by: restore,
-      vars: ({ listId }, before) => {
-        const checked = before?.items.filter((item) => item.checked) ?? [];
+      vars: ({ listId, itemIds }, before) => {
+        const checked = before?.items.filter((item) => isCleared(item, itemIds)) ?? [];
         return checked.length > 0 ? { listId, items: checked } : null;
       },
     },

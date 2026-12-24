@@ -114,7 +114,7 @@ export function listCommands(
       startChange(
         queryClient,
         shoppingChanges.clearChecked,
-        { listId, shopperId: viewer.id },
+        { listId, shopperId: viewer.id, itemIds: ticked.map((item) => item.id) },
         {
           message: clearedMessage(ticked.length, { endsTrip, finished }),
           detail: namesOf(ticked.map((item) => item.name)),

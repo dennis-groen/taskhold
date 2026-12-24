@@ -174,10 +174,21 @@ export const updateChoreBody = z
 export const completeChoreBody = z.object({
   /** What day it is where the person is */
   today: plainDateInputSchema,
+  /**
+   * The app's own id for the history entry this makes, so a retry makes one and Undo can name it.
+   * Older apps send none.
+   */
+  completionId: z.uuid().optional(),
 });
 
 /** Skipping says what day it is too: an overdue chore's next date counts on from today */
 export const skipChoreBody = completeChoreBody;
 
+export const undoCompletionBody = z.object({
+  /** The history entry to take back. Older apps send none, which means the newest. */
+  completionId: z.string().min(1).max(64).optional(),
+});
+
 export type CreateChoreInput = z.output<typeof createChoreBody>;
 export type UpdateChoreInput = z.output<typeof updateChoreBody>;
+export type CompleteChoreInput = z.output<typeof completeChoreBody>;

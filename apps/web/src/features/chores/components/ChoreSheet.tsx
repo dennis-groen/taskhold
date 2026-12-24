@@ -48,7 +48,7 @@ export function ChoreSheet({
   viewer: PersonSummary;
   today: string;
   onComplete: (chore: Chore) => void;
-  onUndo: (choreId: string) => void;
+  onUndo: (choreId: string, completionId: string) => void;
   onClose: () => void;
 }) {
   return (
@@ -86,7 +86,7 @@ function SheetBody({
   viewer: PersonSummary;
   today: string;
   onComplete: (chore: Chore) => void;
-  onUndo: (choreId: string) => void;
+  onUndo: (choreId: string, completionId: string) => void;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -156,7 +156,7 @@ function SheetBody({
           viewer={viewer}
           today={today}
           onComplete={() => onComplete(chore)}
-          onUndo={() => onUndo(chore.id)}
+          onUndo={(completionId) => onUndo(chore.id, completionId)}
           onClose={onClose}
         />
       )}
@@ -176,7 +176,7 @@ function ReadView({
   viewer: PersonSummary;
   today: string;
   onComplete: () => void;
-  onUndo: () => void;
+  onUndo: (completionId: string) => void;
   onClose: () => void;
 }) {
   return (
@@ -350,7 +350,7 @@ function ChoreHistory({
   choreId: string;
   viewerId: string;
   today: string;
-  onUndo: () => void;
+  onUndo: (completionId: string) => void;
 }) {
   const { data: detail, isPending } = useQuery(choreQuery(choreId));
   const history = detail?.history ?? [];
@@ -402,7 +402,7 @@ function ChoreHistory({
                     // A little more than sm's 44px: the row can sit on a fraction of a pixel, which
                     // costs the hit area its edge (pnpm screenshots --tap-targets)
                     className="after:-inset-y-2"
-                    onClick={onUndo}
+                    onClick={() => onUndo(completion.id)}
                   >
                     Undo
                   </Button>

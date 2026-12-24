@@ -11,6 +11,7 @@ import {
   errorCode,
   householdWith,
   json,
+  postWithoutBody,
   signUp,
   utcToday,
   type TestUser,
@@ -118,10 +119,137 @@ describe("completing chores", () => {
     await json(await complete(owner, chore.id), 200);
 
     // Anyone in the household can undo
-    const undo = () => member.api.chores[":choreId"].undo.$post({ param: { choreId: chore.id } });
+    const undo = () =>
+      member.api.chores[":choreId"].undo.$post({ param: { choreId: chore.id }, json: {} });
     const { chore: undone } = await json(await undo(), 200);
     expect(undone).toMatchObject({ dueOn: due, lastCompletion: null, history: [] });
     expect(await errorCode(await undo(), 409)).toBe("NOTHING_TO_UNDO");
+  });
+});
+
+const yesterday = () => utcToday().subtract({ days: 1 });
+
+describe("history entries the app gives an id", () => {
+  const daily = { every: 1, unit: "day" } as const;
+  /** Ann and Bob's daily chore, due yesterday */
+  async function annAndBob() {
+    const ann = await signUp("Ann");
+    const bob = await signUp("Bob");
+    await householdWith(ann, bob);
+    const chore = await choreOf(ann, { repeat: daily, dueOn: yesterday().toString() });
+    const param = { choreId: chore.id };
+    const done = async (person: TestUser, day: Temporal.PlainDate, completionId: string) => {
+      const response = await person.api.chores[":choreId"].complete.$post({
+        param,
+        json: { today: day.toString(), completionId },
+      });
+      return (await json(response, 200)).chore;
+    };
+    const undo = async (person: TestUser, completionId: string) => {
+      const response = await person.api.chores[":choreId"].undo.$post({
+        param,
+        json: { completionId },
+      });
+      return (await json(response, 200)).chore;
+    };
+    return { ann, bob, chore, done, undo };
+  }
+
+  it("are the only ones an Undo takes back, whatever a housemate did since", async () => {
+    const { ann, bob, chore, done, undo } = await annAndBob();
+    const [anns, bobs] = [randomUUID(), randomUUID()];
+    await done(ann, yesterday(), anns);
+    const { dueOn } = await done(bob, utcToday(), bobs);
+
+    const undone = await undo(ann, anns);
+    expect(undone.history.map((entry) => entry.id)).toEqual([bobs]);
+    expect(undone.dueOn).toBe(dueOn);
+
+    // Bob's own Undo then goes back to before both
+    expect(await undo(bob, bobs)).toMatchObject({ dueOn: chore.dueOn, history: [] });
+  });
+
+  it("are taken back once, however often the Undo is sent", async () => {
+    const { ann, bob, done, undo } = await annAndBob();
+    const [anns, bobs] = [randomUUID(), randomUUID()];
+    await done(ann, yesterday(), anns);
+    await done(bob, utcToday(), bobs);
+
+    const once = await undo(bob, bobs);
+    expect(await undo(bob, bobs)).toEqual(once);
+    expect(once.history.map((entry) => entry.id)).toEqual([anns]);
+  });
+
+  it("leave a housemate's alone when the tap changed nothing", async () => {
+    const { ann, bob, done, undo } = await annAndBob();
+    const bobs = randomUUID();
+    const anns = randomUUID();
+    await done(bob, utcToday(), bobs);
+    await done(ann, utcToday(), anns);
+
+    expect((await undo(ann, anns)).history.map((entry) => entry.id)).toEqual([bobs]);
+  });
+
+  it("are made once, even when the retry comes after a housemate did it again", async () => {
+    const { ann, bob, done } = await annAndBob();
+    const [anns, bobs] = [randomUUID(), randomUUID()];
+    await done(ann, yesterday(), anns);
+    const after = await done(bob, utcToday(), bobs);
+
+    expect(await done(ann, yesterday(), anns)).toEqual(after);
+  });
+
+  it("make one skip however often it's sent", async () => {
+    const { ann, chore } = await annAndBob();
+    const send = () =>
+      ann.api.chores[":choreId"].skip.$post({
+        param: { choreId: chore.id },
+        json: { today: utcToday().toString(), completionId: SKIP },
+      });
+    const SKIP = randomUUID();
+    const first = (await json(await send(), 200)).chore;
+    expect(first.history.map((entry) => entry.id)).toEqual([SKIP]);
+    expect((await json(await send(), 200)).chore).toEqual(first);
+  });
+
+  it("can't take over or take back another household's by reusing its id", async () => {
+    const { ann, chore, done } = await annAndBob();
+    const id = randomUUID();
+    await done(ann, utcToday(), id);
+    const other = await signUp();
+    await householdWith(other);
+    const theirs = await choreOf(other);
+    const param = { choreId: theirs.id };
+
+    const reuse = await other.api.chores[":choreId"].complete.$post({
+      param,
+      json: { today: utcToday().toString(), completionId: id },
+    });
+    expect(await errorCode(reuse, 409)).toBe("COMPLETION_ID_TAKEN");
+    await json(
+      await other.api.chores[":choreId"].undo.$post({ param, json: { completionId: id } }),
+      200,
+    );
+    const { chore: untouched } = await json(
+      await ann.api.chores[":choreId"].$get({ param: { choreId: chore.id } }),
+      200,
+    );
+    expect(untouched.history.map((entry) => entry.id)).toEqual([id]);
+  });
+
+  it("aren't needed: an app from before them undoes the newest, sending no body", async () => {
+    const { ann, bob, chore, done } = await annAndBob();
+    const anns = randomUUID();
+    await done(ann, yesterday(), anns);
+    await done(bob, utcToday(), randomUUID());
+
+    const response = await postWithoutBody(ann, `/api/chores/${chore.id}/undo`);
+    expect(response.status).toBe(200);
+    const { chore: undone } = await json(
+      await ann.api.chores[":choreId"].$get({ param: { choreId: chore.id } }),
+      200,
+    );
+    expect(undone.history.map((entry) => entry.id)).toEqual([anns]);
   });
 });
 
@@ -291,7 +419,7 @@ describe("chore rules", () => {
       chores.$patch({ param, json: { name: "Mine now" } }),
       complete(outsider, chore.id),
       skip(outsider, chore.id),
-      chores.undo.$post({ param }),
+      chores.undo.$post({ param, json: {} }),
     ];
     for (const attempt of await Promise.all(attempts)) {
       expect(await errorCode(attempt, 404)).toBe("CHORE_NOT_FOUND");

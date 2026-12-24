@@ -120,7 +120,7 @@ A chore that doesn't come due while the people it waits for are away: one assign
 _Avoid_: paused, frozen, suspended
 
 **History**:
-The times a chore was marked done or skipped, newest first. Undo takes back the newest. A chore that stops repeating starts over with an empty history.
+The times a chore was marked done or skipped, newest first. Undo takes back the entry it was offered for, and only the newest can be undone from the chore's sheet. A chore that stops repeating starts over with an empty history.
 _Avoid_: completions
 
 ### House info

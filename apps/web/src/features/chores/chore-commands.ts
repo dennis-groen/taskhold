@@ -28,8 +28,8 @@ export type ChoreActionCommands = {
   skip: (chore: Chore, on: string) => void;
   /** Moves the chore to tomorrow when it's due; nothing goes in its history */
   putOff: (chore: Chore, on: string) => void;
-  /** Takes back the newest entry in the chore's history */
-  undo: (choreId: string) => void;
+  /** Takes back this entry in the chore's history */
+  undo: (choreId: string, completionId: string) => void;
 };
 
 /**
@@ -44,19 +44,20 @@ export function choreActionCommands(
 
   return {
     markDone: (chore, on, onUndo) => {
+      const completionId = crypto.randomUUID();
       startChange(
         queryClient,
         choreChanges.complete,
-        { choreId: chore.id, on, by },
+        { choreId: chore.id, on, by, completionId },
         offer(chore, "markDone", on, onUndo),
       );
-      return markedDone(chore, by, on);
+      return markedDone(chore, by, on, completionId);
     },
     skip: (chore, on) =>
       startChange(
         queryClient,
         choreChanges.skip,
-        { choreId: chore.id, today: on, by },
+        { choreId: chore.id, today: on, by, completionId: crypto.randomUUID() },
         offer(chore, "skip", on),
       ),
     putOff: (chore, on) => {
@@ -69,7 +70,8 @@ export function choreActionCommands(
         offer(chore, "putOff", on),
       );
     },
-    undo: (choreId) => startChange(queryClient, choreChanges.undo, choreId),
+    undo: (choreId, completionId) =>
+      startChange(queryClient, choreChanges.takeBack, { choreId, completionId }),
   };
 }
 

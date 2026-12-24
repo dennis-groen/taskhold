@@ -15,6 +15,7 @@
     "chores/put-off",
     "chores/remove",
     "chores/skip",
+    "chores/take-back",
     "chores/undo",
     "house-info/add",
     "house-info/edit",

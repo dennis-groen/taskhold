@@ -3,5 +3,30 @@
     "break": "offline change shopping/restore: its variables were {\"items\":[{\"addedBy\":{\"id\":\"string\",\"name\":\"string\"},\"checked\":\"boolean\",\"checkedAt\":\"string\",\"checkedBy\":{\"id\":\"string\",\"name\":\"string\"},\"createdAt\":\"string\",\"id\":\"string\",\"name\":\"string\",\"quantity\":\"null\"}],\"listId\":\"string\"}, are {\"items\":[{\"addedBy\":{\"id\":\"string\",\"name\":\"string\"},\"checked\":\"boolean\",\"checkedAt\":\"string\",\"checkedBy\":{\"id\":\"string\",\"name\":\"string\"},\"createdAt\":\"string\",\"id\":\"string\",\"name\":\"string\",\"photoId\":\"null\",\"quantity\":\"null\"}],\"listId\":\"string\"}",
     "reason": "Restore's items gain an optional photoId, read as no photo when it's missing: an Undo saved by an app from before photos puts the item back without one, as it would have.",
     "test": "puts a removed item back with its photo, and one saved before photos without"
+  },
+  {
+    "break": "request POST /api/chores/:choreId/undo json: older apps send \"anything\", the API now takes \"object\"",
+    "reason": "The body and its completionId are optional. Without them the newest entry is taken back, as before.",
+    "test": "aren't needed: an app from before them undoes the newest, sending no body"
+  },
+  {
+    "break": "request POST /api/shopping/lists/:listId/clear-checked json: older apps send \"anything\", the API now takes \"object\"",
+    "reason": "The body and its itemIds are optional. Without them every ticked item goes, as before.",
+    "test": "clear every checked item for an app from before it named them, which sends no body"
+  },
+  {
+    "break": "offline change chores/complete: its variables were {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"on\":\"string\"}, are {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"completionId\":\"string\",\"on\":\"string\"}",
+    "reason": "completionId is optional. Without it the API makes the entry's id, as before.",
+    "test": "sends changes waiting from an older app, without an entry's id, as that app did"
+  },
+  {
+    "break": "offline change chores/skip: its variables were {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"today\":\"string\"}, are {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"completionId\":\"string\",\"today\":\"string\"}",
+    "reason": "completionId is optional. Without it the API makes the entry's id, as before.",
+    "test": "sends changes waiting from an older app, without an entry's id, as that app did"
+  },
+  {
+    "break": "offline change shopping/clear-checked: its variables were {\"listId\":\"string\"}, are {\"itemIds\":[\"string\"],\"listId\":\"string\"}",
+    "reason": "itemIds is optional. Without it every ticked item goes, as before.",
+    "test": "clears only the ticked items it names, and all of them for a clear waiting from an older app"
   }
 ]

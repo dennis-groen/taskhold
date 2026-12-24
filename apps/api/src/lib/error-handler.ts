@@ -2,6 +2,7 @@ import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
+import { isDatabaseDown } from "../db/pg-errors.ts";
 import { AppError, type ApiErrorBody, type ErrorKind } from "./errors.ts";
 import { recordError } from "./wide-event.ts";
 
@@ -31,6 +32,15 @@ export const errorHandler: ErrorHandler = (err, c) => {
     return c.json<ApiErrorBody>(
       { error: { code: "HTTP_ERROR", message: err.message } },
       err.status,
+    );
+  }
+
+  // Nothing is wrong with the request. A 503 has the app keep a change and send it again; on a 500
+  // apps already on phones roll it back and forget it.
+  if (isDatabaseDown(err)) {
+    return c.json<ApiErrorBody>(
+      { error: { code: "UNAVAILABLE", message: "taskhold is having trouble. Try again soon." } },
+      503,
     );
   }
 

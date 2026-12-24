@@ -63,3 +63,20 @@ export function isUnreachable(error: unknown): boolean {
   }
   return error instanceof TypeError;
 }
+
+// Attempts at a change the server fails on: about eight minutes with offline-changes.ts's pauses.
+// A bug that fails every time then gives way to the changes queued behind it.
+const TRIES_WHEN_FAILING = 20;
+
+/**
+ * Whether a change that failed should be sent again rather than rolled back: always when the API
+ * never answered, and for a while when the server failed or a proxy says it's too busy. The API's
+ * own "too many" (a demo's budget is spent) is an answer, and won't change by asking again.
+ */
+export function shouldSendAgain(error: unknown, failures: number): boolean {
+  if (isUnreachable(error)) return true;
+  if (!(error instanceof DetailedError) || typeof error.statusCode !== "number") return false;
+  const failing =
+    error.statusCode >= 500 || (error.statusCode === 429 && errorCode(error) === null);
+  return failing && failures < TRIES_WHEN_FAILING;
+}

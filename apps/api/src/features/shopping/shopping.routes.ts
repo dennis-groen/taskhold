@@ -9,6 +9,7 @@ import { photoTooLarge } from "./shopping.errors.ts";
 import * as shoppingService from "./shopping.service.ts";
 import {
   addItemBody,
+  clearCheckedBody,
   aisleOrderBody,
   createListBody,
   forgetHistoryBody,
@@ -153,11 +154,19 @@ export const shoppingRoutes = protectedRouter()
     await shoppingService.deleteItem(c.get("user").id, c.req.valid("param"));
     return c.body(null, 204);
   })
-  .post("/lists/:listId/clear-checked", validate("param", listParam), async (c) => {
-    const { listId } = c.req.valid("param");
-    const removed = await shoppingService.clearCheckedItems(c.get("user").id, listId);
-    return c.json({ removed }, 200);
-  })
+  .post(
+    "/lists/:listId/clear-checked",
+    validate("param", listParam),
+    validate("json", clearCheckedBody),
+    async (c) => {
+      const { listId } = c.req.valid("param");
+      const { itemIds } = c.req.valid("json");
+      const removed = await shoppingService.clearCheckedItems(c.get("user").id, listId, {
+        itemIds,
+      });
+      return c.json({ removed }, 200);
+    },
+  )
   .post(
     "/lists/:listId/trip",
     validate("param", listParam),

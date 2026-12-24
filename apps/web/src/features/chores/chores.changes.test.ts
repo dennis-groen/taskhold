@@ -61,14 +61,39 @@ describe("marking a chore done", () => {
     const queryClient = appClient();
     api.completeChore.mockResolvedValue({});
     api.undoCompletion.mockResolvedValue({ ...bins, history: [] });
-    const done = { choreId: "bins", on: "2026-11-09", by: me };
+    const done = { choreId: "bins", on: "2026-11-09", by: me, completionId: "mine" };
 
     await runChange(queryClient, choreChanges.complete, done, { message: "Bins out done." });
     expect(shown(queryClient)?.dueOn).toBe("2026-11-16");
-    expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09");
+    expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09", "mine");
+    // The entry on screen has the id it's saved under, so undoing it from there works too
+    expect(shown(queryClient)?.lastCompletion?.id).toBe("mine");
 
     tapUndo();
     await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-09"), { interval: 1 });
+    expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins", "mine");
+  });
+
+  it("sends changes waiting from an older app, without an entry's id, as that app did", async () => {
+    const queryClient = appClient();
+    api.completeChore.mockResolvedValue({});
+    api.skipChore.mockResolvedValue({ ...bins, history: [] });
+    api.undoCompletion.mockResolvedValue({ ...bins, history: [] });
+
+    await runChange(queryClient, choreChanges.skip, {
+      choreId: "bins",
+      today: "2026-11-09",
+      by: me,
+    });
+    await runChange(queryClient, choreChanges.complete, {
+      choreId: "bins",
+      on: "2026-11-09",
+      by: me,
+    });
+    await runChange(queryClient, choreChanges.undo, "bins");
+
+    expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09", undefined);
+    expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09", undefined);
     expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins");
   });
 
@@ -132,7 +157,7 @@ describe("putting a chore off", () => {
     await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-16"), { interval: 1 });
     expect(shown(queryClient)?.lastCompletion).toMatchObject({ skipped: true, completedBy: me });
     expect(shown(queryClient)?.done).toBe(false);
-    expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09");
+    expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09", undefined);
 
     const saved = { ...bins, dueOn: "2026-11-16", history: [] };
     answer.resolve(saved);

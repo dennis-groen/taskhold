@@ -295,6 +295,7 @@ describe("item photos", () => {
 
     const cleared = owner.api.shopping.lists[":listId"]["clear-checked"].$post({
       param: { listId: ref.listId },
+      json: {},
     });
     expect((await json(await cleared, 200)).removed).toBe(1);
     expect((await photoRow(photoId))?.unlinkedAt).not.toBeNull();

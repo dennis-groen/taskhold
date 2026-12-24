@@ -51,13 +51,20 @@ export async function deleteChore(choreId: string): Promise<void> {
   await parseResponse(chores[":choreId"].$delete({ param: { choreId: pathParam(choreId) } }));
 }
 
-/** Marks the chore done today, `today` being the date on this device */
-export async function completeChore(choreId: string, today: string): Promise<ChoreDetail> {
+/**
+ * Marks the chore done today, `today` being the date on this device. `completionId` is the app's own
+ * id for the history entry, so sending it twice makes one.
+ */
+export async function completeChore(
+  choreId: string,
+  today: string,
+  completionId?: string,
+): Promise<ChoreDetail> {
   return (
     await parseResponse(
       chores[":choreId"].complete.$post({
         param: { choreId: pathParam(choreId) },
-        json: { today },
+        json: { today, completionId },
       }),
     )
   ).chore;
@@ -65,20 +72,32 @@ export async function completeChore(choreId: string, today: string): Promise<Cho
 
 /**
  * Skips a repeating chore this time: its due date moves one interval on, and the skip goes in its
- * history. `today` is the date on this device.
+ * history as `completionId`. `today` is the date on this device.
  */
-export async function skipChore(choreId: string, today: string): Promise<ChoreDetail> {
+export async function skipChore(
+  choreId: string,
+  today: string,
+  completionId?: string,
+): Promise<ChoreDetail> {
   return (
     await parseResponse(
-      chores[":choreId"].skip.$post({ param: { choreId: pathParam(choreId) }, json: { today } }),
+      chores[":choreId"].skip.$post({
+        param: { choreId: pathParam(choreId) },
+        json: { today, completionId },
+      }),
     )
   ).chore;
 }
 
-/** Takes back the chore's most recent completion or skip */
-export async function undoCompletion(choreId: string): Promise<ChoreDetail> {
+/** Takes back this completion or skip, or without `completionId` the chore's most recent one */
+export async function undoCompletion(choreId: string, completionId?: string): Promise<ChoreDetail> {
   return (
-    await parseResponse(chores[":choreId"].undo.$post({ param: { choreId: pathParam(choreId) } }))
+    await parseResponse(
+      chores[":choreId"].undo.$post({
+        param: { choreId: pathParam(choreId) },
+        json: { completionId },
+      }),
+    )
   ).chore;
 }
 

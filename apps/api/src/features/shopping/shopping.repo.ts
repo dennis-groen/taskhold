@@ -254,14 +254,20 @@ export async function deleteItem(
   return { photoIds: rows.map((row) => row.photoId) };
 }
 
-/** Returns how many items were removed, and the photos they had */
+/** Only those of `itemIds` when given. Returns how many items were removed, and the photos they had */
 export async function deleteCheckedItems(
-  listId: string,
+  { listId, itemIds }: { listId: string; itemIds?: readonly string[] },
   executor: Executor = db,
 ): Promise<{ removed: number; photoIds: (string | null)[] }> {
   const rows = await executor
     .delete(shoppingItem)
-    .where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
+    .where(
+      and(
+        eq(shoppingItem.listId, listId),
+        isNotNull(shoppingItem.checkedAt),
+        itemIds && inArray(shoppingItem.id, [...itemIds]),
+      ),
+    )
     .returning({ photoId: shoppingItem.photoId });
   return { removed: rows.length, photoIds: rows.map((row) => row.photoId) };
 }

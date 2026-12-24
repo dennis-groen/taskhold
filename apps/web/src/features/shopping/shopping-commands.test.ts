@@ -145,6 +145,15 @@ describe("an item on the list", () => {
 });
 
 describe("clearing ticked items", () => {
+  it("sends the ticked items on screen, so one ticked since stays", async () => {
+    listCommands(appClient(), "list", me).clearChecked();
+
+    await vi.waitFor(
+      () => expect(api.clearCheckedItems).toHaveBeenCalledExactlyOnceWith("list", ["milk", "eggs"]),
+      { interval: 1 },
+    );
+  });
+
   it("counts what it cleared and names them", () => {
     listCommands(appClient(), "list", me).clearChecked();
 

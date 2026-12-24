@@ -19,10 +19,10 @@ const api = vi.hoisted(() => ({
   deleteItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   forgetHistory: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   uploadItemPhoto: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  clearCheckedItems: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./shopping.api.ts", () => ({
   ...api,
-  clearCheckedItems: vi.fn(),
   fetchHistory: vi.fn(),
   fetchList: vi.fn(),
   fetchLists: vi.fn(),
@@ -170,6 +170,45 @@ describe("shopping changes", () => {
       { message: "Cleared" },
     );
     expect(offerUndo).not.toHaveBeenCalled();
+  });
+
+  it("clears only the ticked items it names, and all of them for a clear waiting from an older app", async () => {
+    const eggs = { ...milk, id: "eggs", name: "Eggs" };
+    const queryClient = appClient();
+    const showTicked = () =>
+      queryClient.setQueryData(listQuery("list").queryKey, { ...list, items: [milk, eggs, bread] });
+
+    showTicked();
+    await runChange(queryClient, shoppingChanges.clearChecked, {
+      listId: "list",
+      itemIds: ["milk"],
+    });
+    expect(shown(queryClient)).toEqual([eggs, bread]);
+    expect(api.clearCheckedItems).toHaveBeenLastCalledWith("list", ["milk"]);
+
+    showTicked();
+    await runChange(queryClient, shoppingChanges.clearChecked, { listId: "list" });
+    expect(shown(queryClient)).toEqual([bread]);
+    expect(api.clearCheckedItems).toHaveBeenLastCalledWith("list", undefined);
+  });
+
+  it("sends a removal again when its answer got lost", async () => {
+    vi.useFakeTimers();
+    try {
+      const queryClient = appClient();
+      api.deleteItem.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const removed = runChange(queryClient, shoppingChanges.remove, {
+        listId: "list",
+        itemId: "milk",
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await removed;
+      expect(api.deleteItem).toHaveBeenCalledTimes(2);
+      expect(shown(queryClient)).toEqual([bread]);
+      expect(changeFailed).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows a new list straight away, made with the app's id, before the items added to it", async () => {

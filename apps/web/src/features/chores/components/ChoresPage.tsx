@@ -106,7 +106,7 @@ export function ChoresPage({
     unsynced: unsynced.has(chore.id),
     onUndo: () => {
       letGo(chore.id);
-      actions.undo(chore.id);
+      if (chore.lastCompletion) actions.undo(chore.id, chore.lastCompletion.id);
     },
     onOpen: () => setOpenId(chore.id),
   });

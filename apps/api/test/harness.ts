@@ -147,3 +147,13 @@ export function clientFor(headers: Record<string, string>) {
     headers: { origin: new URL(env.BETTER_AUTH_URL).origin, ...headers },
   }).api;
 }
+
+/** A POST the way an app from before a route took a body sends it: no body, no content type */
+export function postWithoutBody(person: TestUser, path: string): Promise<Response> {
+  return Promise.resolve(
+    app.request(path, {
+      method: "POST",
+      headers: { cookie: person.cookie, origin: new URL(env.BETTER_AUTH_URL).origin },
+    }),
+  );
+}

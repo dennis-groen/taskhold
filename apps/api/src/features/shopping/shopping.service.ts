@@ -276,13 +276,13 @@ export async function deleteItem(
 }
 
 /**
- * Removes everything that's been checked off, and ends the caller's own trip, telling the
+ * Removes what's been checked off (of `itemIds`, or all of it when an older app sends none), and ends the caller's own trip, telling the
  * household how it went (shopping-trips.ts). Returns how many items went.
  */
 export async function clearCheckedItems(
   userId: string,
   listId: string,
-  send: SendPush = sendPush,
+  { itemIds, send = sendPush }: { itemIds?: readonly string[]; send?: SendPush } = {},
 ): Promise<number> {
   const cleared = await writeShopping(userId, async (scope) => {
     const { tx } = scope;
@@ -290,7 +290,10 @@ export async function clearCheckedItems(
     // Ended first: the trip reads the list as it ends, before its ticked items go
     const { ended, news } = await shoppingTrips.end(scope, list, userId, { ownOnly: true });
     // What's cleared stays bought (bought-items.ts, rule 4), and its photos are kept for Undo a while
-    const { removed, photoIds } = await shoppingRepo.deleteCheckedItems(list.id, tx);
+    const { removed, photoIds } = await shoppingRepo.deleteCheckedItems(
+      { listId: list.id, itemIds },
+      tx,
+    );
     await photosRepo.unlinkPhotos(photoIds, tx);
     annotate("shopping", { removed_count: removed });
     if (removed > 0 || ended > 0) scope.changed();

@@ -31,6 +31,7 @@ const PLANNED = id(7);
 const MEAL = id(8);
 const TODO = id(9);
 const PHOTO = id(10);
+const COMPLETION = id(11);
 const ME = { id: "user-1", name: "Ana" };
 const DAY = "2026-12-16";
 
@@ -68,9 +69,10 @@ const EXAMPLES: Examples = {
     cancel: { tripId: TRIP },
   },
   chores: {
-    complete: { choreId: CHORE, on: DAY, by: ME },
+    complete: { choreId: CHORE, on: DAY, by: ME, completionId: COMPLETION },
+    takeBack: { choreId: CHORE, completionId: COMPLETION },
     undo: CHORE,
-    skip: { choreId: CHORE, today: DAY, by: ME },
+    skip: { choreId: CHORE, today: DAY, by: ME, completionId: COMPLETION },
     putOff: { choreId: CHORE, dueOn: "2026-12-17" },
     moveDueDate: { choreId: CHORE, dueOn: DAY },
     add: {
@@ -121,7 +123,7 @@ const EXAMPLES: Examples = {
     edit: { listId: LIST, itemId: ITEM, changes: { name: "Oat milk", quantity: "2" } },
     add: { listId: LIST, id: ITEM, name: "Milk", quantity: null, by: ME },
     remove: { listId: LIST, itemId: ITEM },
-    clearChecked: { listId: LIST },
+    clearChecked: { listId: LIST, itemIds: [ITEM] },
     forgetHistory: { names: ["milk"] },
     moveToAisle: { name: "milk", label: "Milk", aisle: "Dairy & Eggs" },
     sortAisles: { listId: LIST, order: ["Produce", "Dairy & Eggs"] },

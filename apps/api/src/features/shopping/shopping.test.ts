@@ -4,11 +4,46 @@ import { describe, expect, it } from "vitest";
 
 import { db } from "../../db/db.ts";
 import { shoppingItem, shoppingList } from "./shopping.table.ts";
-import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
+import {
+  errorCode,
+  householdWith,
+  json,
+  postWithoutBody,
+  signUp,
+  type TestUser,
+} from "../../../test/harness.ts";
 
 async function listOf(person: TestUser, name = "Groceries") {
   const { list } = await json(await person.api.shopping.lists.$post({ json: { name } }), 201);
   return list;
+}
+
+/** A list with Milk, ticked by Ann, and Bread, ticked by Bob after she tapped Clear offline */
+async function clearedLate() {
+  const ann = await signUp("Ann");
+  const bob = await signUp("Bob");
+  await householdWith(ann, bob);
+  const list = await listOf(ann);
+  const param = { listId: list.id };
+  const ticked = async (person: TestUser, name: string) => {
+    const items = person.api.shopping.lists[":listId"].items;
+    const { item } = await json(await items.$post({ param, json: { name } }), 201);
+    await json(
+      await items[":itemId"].$patch({
+        param: { ...param, itemId: item.id },
+        json: { checked: true },
+      }),
+      200,
+    );
+    return item.id;
+  };
+  const milk = await ticked(ann, "Milk");
+  const bread = await ticked(bob, "Bread");
+  const left = async () => {
+    const { list: now } = await json(await ann.api.shopping.lists[":listId"].$get({ param }), 200);
+    return now.items.map((item) => item.name);
+  };
+  return { ann, bob, param, milk, bread, left };
 }
 
 describe("shopping lists", () => {
@@ -85,7 +120,7 @@ describe("shopping lists", () => {
       lists.items.$post({ param, json: { name: "Sneaky" } }),
       lists.items[":itemId"].$patch({ param: itemParam, json: { checked: true } }),
       lists.items[":itemId"].$delete({ param: itemParam }),
-      lists["clear-checked"].$post({ param }),
+      lists["clear-checked"].$post({ param, json: {} }),
     ];
     for (const attempt of await Promise.all(attempts)) {
       expect(await errorCode(attempt, 404)).toBe("LIST_NOT_FOUND");
@@ -175,13 +210,66 @@ describe("shopping lists", () => {
       200,
     );
 
-    const cleared = await owner.api.shopping.lists[":listId"]["clear-checked"].$post({ param });
+    const cleared = await owner.api.shopping.lists[":listId"]["clear-checked"].$post({
+      param,
+      json: {},
+    });
     expect(await json(cleared, 200)).toEqual({ removed: 1 });
     const { list: after } = await json(
       await owner.api.shopping.lists[":listId"].$get({ param }),
       200,
     );
     expect(after.items.map((item) => item.name)).toEqual(["Pears"]);
+  });
+
+  it("keep what a housemate ticked after a clear that arrives late", async () => {
+    const { ann, param, milk, left } = await clearedLate();
+    const clear = () =>
+      ann.api.shopping.lists[":listId"]["clear-checked"].$post({
+        param,
+        json: { itemIds: [milk] },
+      });
+
+    expect(await json(await clear(), 200)).toEqual({ removed: 1 });
+    expect(await left()).toEqual(["Bread"]);
+    expect(await json(await clear(), 200)).toEqual({ removed: 0 });
+  });
+
+  it("keep an item unticked again before a late clear arrives", async () => {
+    const { ann, bob, param, milk, bread, left } = await clearedLate();
+    await json(
+      await bob.api.shopping.lists[":listId"].items[":itemId"].$patch({
+        param: { ...param, itemId: milk },
+        json: { checked: false },
+      }),
+      200,
+    );
+    const cleared = await ann.api.shopping.lists[":listId"]["clear-checked"].$post({
+      param,
+      json: { itemIds: [milk, bread] },
+    });
+    expect(await json(cleared, 200)).toEqual({ removed: 1 });
+    expect(await left()).toEqual(["Milk"]);
+  });
+
+  it("clear every checked item for an app from before it named them, which sends no body", async () => {
+    const { ann, param, left } = await clearedLate();
+    const response = await postWithoutBody(
+      ann,
+      `/api/shopping/lists/${param.listId}/clear-checked`,
+    );
+    expect(response.status).toBe(200);
+    expect(await left()).toEqual([]);
+  });
+
+  it("can be removed twice, so a removal whose answer got lost can be sent again", async () => {
+    const { ann, param, milk } = await clearedLate();
+    const remove = () =>
+      ann.api.shopping.lists[":listId"].items[":itemId"].$delete({
+        param: { ...param, itemId: milk },
+      });
+    expect((await remove()).status).toBe(204);
+    expect((await remove()).status).toBe(204);
   });
 });
 

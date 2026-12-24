@@ -78,9 +78,9 @@ export const todoChanges = {
     failure: "Couldn't save the to-do. Check your connection and try again.",
   }),
 
-  // A second delete fails, as the to-do is gone
+  // A second delete does the same as the first, so on a weak signal it's sent again
   remove: defineChange("todos", "remove", {
-    idempotent: false,
+    idempotent: true,
     ordered: true,
     send: (id: string) => deleteTodo(id),
     target: theTodos,

@@ -7,6 +7,7 @@ import {
   completeChoreBody,
   createChoreBody,
   skipChoreBody,
+  undoCompletionBody,
   updateChoreBody,
 } from "./chores.schema.ts";
 
@@ -53,7 +54,7 @@ export const choreRoutes = protectedRouter()
       const chore = await choresService.completeChore(
         c.get("user").id,
         choreId,
-        c.req.valid("json").today,
+        c.req.valid("json"),
       );
       return c.json({ chore }, 200);
     },
@@ -64,16 +65,21 @@ export const choreRoutes = protectedRouter()
     validate("json", skipChoreBody),
     async (c) => {
       const { choreId } = c.req.valid("param");
-      const chore = await choresService.skipChore(
-        c.get("user").id,
-        choreId,
-        c.req.valid("json").today,
-      );
+      const chore = await choresService.skipChore(c.get("user").id, choreId, c.req.valid("json"));
       return c.json({ chore }, 200);
     },
   )
-  .post("/:choreId/undo", validate("param", choreParam), async (c) => {
-    const { choreId } = c.req.valid("param");
-    const chore = await choresService.undoLastCompletion(c.get("user").id, choreId);
-    return c.json({ chore }, 200);
-  });
+  .post(
+    "/:choreId/undo",
+    validate("param", choreParam),
+    validate("json", undoCompletionBody),
+    async (c) => {
+      const { choreId } = c.req.valid("param");
+      const chore = await choresService.undoCompletion(
+        c.get("user").id,
+        choreId,
+        c.req.valid("json").completionId,
+      );
+      return c.json({ chore }, 200);
+    },
+  );

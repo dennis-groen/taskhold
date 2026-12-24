@@ -126,11 +126,14 @@ export async function endTrip(listId: string): Promise<void> {
   await parseResponse(lists[":listId"].trip.$delete({ param: { listId: pathParam(listId) } }));
 }
 
-/** Removes every checked item from the list */
-export async function clearCheckedItems(listId: string): Promise<number> {
+/** Removes the checked items among `itemIds` from the list, or every checked item without them */
+export async function clearCheckedItems(listId: string, itemIds?: string[]): Promise<number> {
   return (
     await parseResponse(
-      lists[":listId"]["clear-checked"].$post({ param: { listId: pathParam(listId) } }),
+      lists[":listId"]["clear-checked"].$post({
+        param: { listId: pathParam(listId) },
+        json: { itemIds },
+      }),
     )
   ).removed;
 }

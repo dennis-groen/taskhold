@@ -30,7 +30,10 @@ async function shop(person: TestUser, name = "Groceries") {
       change: { name?: string; quantity?: string | null; checked?: boolean },
     ) => items[":itemId"].$patch({ param: { listId: list.id, itemId }, json: change }),
     clear: () =>
-      person.api.shopping.lists[":listId"]["clear-checked"].$post({ param: { listId: list.id } }),
+      person.api.shopping.lists[":listId"]["clear-checked"].$post({
+        param: { listId: list.id },
+        json: {},
+      }),
     removeList: () => person.api.shopping.lists[":listId"].$delete({ param: { listId: list.id } }),
   };
 }
