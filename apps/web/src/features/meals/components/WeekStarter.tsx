@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { shortDate } from "@/lib/dates.ts";
 import { cn } from "cn";
 
-import type { StarterOffer } from "../week-starter.ts";
+import type { StarterOffer } from "../week-board.ts";
 
 /**
  * Cook again chips that each put a meal on the week's next open day, from today on, without
- * opening its sheet, so the week fills in a few taps. `week-starter.ts` says what it offers and
+ * opening its sheet, so the week fills in a few taps. `week-board.ts` says what it offers and
  * when it shows. With nothing cooked before there's nothing to offer: each open day's + and the
  * dock's field say how to plan.
  */
