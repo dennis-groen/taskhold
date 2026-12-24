@@ -46,17 +46,6 @@ export function planLabel(day: string, today: string, planned: boolean): string 
   return `${verb} ${weekday}'s lunch`;
 }
 
-/** How far either side of today lunches are kept and can be planned (the API's limit too) */
-const DAYS_KEPT = 365;
-
-/** Whether the week `week` (its Monday) has a day within a year of today */
-export function canShowWeek(week: string, today: string): boolean {
-  const date = Temporal.PlainDate.from(today);
-  const first = date.subtract({ days: DAYS_KEPT }).toString();
-  const last = date.add({ days: DAYS_KEPT }).toString();
-  return weekDays(week).some((day) => day >= first && day <= last);
-}
-
 /**
  * The day the dock plans when another week comes on screen: the first one with nothing planned,
  * from today on in the current week. With every day planned, today in the current week and the
@@ -66,18 +55,4 @@ export function dayToPlan(week: string, today: string, plannedDays: readonly str
   const days = weekDays(week);
   const from = days.includes(today) ? today : week;
   return days.find((day) => day >= from && !plannedDays.includes(day)) ?? from;
-}
-
-/**
- * The days of a week as the page lists them: in the current week, days gone by fold under one row,
- * so today stays near the top as the week goes on. One day alone isn't worth folding, and another
- * week shows all its days.
- */
-export function foldEarlier(
-  days: readonly string[],
-  today: string,
-): { earlier: string[]; days: string[] } {
-  const earlier = days.includes(today) ? days.filter((day) => day < today) : [];
-  if (earlier.length < 2) return { earlier: [], days: [...days] };
-  return { earlier, days: days.filter((day) => day >= today) };
 }
