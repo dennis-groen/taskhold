@@ -6,6 +6,7 @@ import * as Sentry from "@sentry/node";
 
 import { env } from "./env.ts";
 import { shouldReportError } from "./lib/errors.ts";
+import { redactPath } from "./lib/redact-path.ts";
 
 if (env.SENTRY_DSN) {
   const environment = env.SENTRY_ENVIRONMENT ?? env.NODE_ENV;
@@ -36,6 +37,27 @@ if (env.SENTRY_DSN) {
       Sentry.pinoIntegration({ log: { levels: ["info", "warn", "error", "fatal"] } }),
       Sentry.postgresIntegration(),
     ],
+    // Sentry's defaults send whole requests. Ours carry House info's passwords and door codes, private
+    // to-dos and sign-in codes, which are sealed in our own database and don't belong in anyone else's.
+    dataCollection: {
+      httpBodies: [],
+      cookies: false,
+      urlQueryParams: false,
+      databaseQueryData: false,
+      // The page a request came from can be an invite link
+      httpHeaders: { request: { deny: ["referer"] }, response: true },
+    },
+    beforeSend(event) {
+      if (event.request?.url) event.request.url = redactPath(event.request.url);
+      return event;
+    },
+    beforeSendSpan(span) {
+      span.name = redactPath(span.name);
+      for (const [key, value] of Object.entries(span.attributes ?? {})) {
+        if (typeof value === "string") span.attributes[key] = redactPath(value);
+      }
+      return span;
+    },
     // Sample every trace locally so verification traces always arrive; sample 10% in production.
     tracesSampleRate: environment === "production" ? 0.1 : 1.0,
   });

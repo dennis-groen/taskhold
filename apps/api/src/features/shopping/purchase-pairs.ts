@@ -35,7 +35,6 @@ export function buildPurchasePairs(
   const { byDay, tripsByItem } = groupByDay(tripDays, displayNames);
   const totalTrips = byDay.size;
   if (totalTrips < MIN_TOTAL_TRIPS) return new Map();
-  const bothCounts = countSharedDays(byDay.values());
 
   // For each target item, collect triggers that strongly predict it
   const triggersByTarget = new Map<string, { name: string; strength: number }[]>();
@@ -50,11 +49,8 @@ export function buildPurchasePairs(
     list.push({ name: triggerName, strength });
   };
 
-  for (const [pairKey, both] of bothCounts) {
+  for (const { a, b, both } of countSharedDays([...byDay.values()], [...tripsByItem.keys()])) {
     if (both < MIN_SHARED_TRIPS) continue;
-    const sep = pairKey.indexOf("\0");
-    const a = pairKey.slice(0, sep);
-    const b = pairKey.slice(sep + 1);
     const tripsA = tripsByItem.get(a) ?? 0;
     const tripsB = tripsByItem.get(b) ?? 0;
     if (tripsA === 0 || tripsB === 0) continue;
@@ -85,38 +81,50 @@ function groupByDay(
   tripDays: readonly PurchaseTripDay[],
   displayNames: ReadonlyMap<string, string>,
 ) {
-  const byDay = new Map<string, string[]>();
+  const byDay = new Map<string, Set<string>>();
   const tripsByItem = new Map<string, number>();
   for (const { item, day } of tripDays) {
     if (!displayNames.has(item)) continue;
     let items = byDay.get(day);
     if (!items) {
-      items = [];
+      items = new Set();
       byDay.set(day, items);
     }
-    if (!items.includes(item)) {
-      items.push(item);
+    if (!items.has(item)) {
+      items.add(item);
       tripsByItem.set(item, (tripsByItem.get(item) ?? 0) + 1);
     }
   }
   return { byDay, tripsByItem };
 }
 
-/** For each pair of items ("a\0b", sorted), how many days both were bought. Sorts each day's items */
-function countSharedDays(days: Iterable<string[]>): Map<string, number> {
-  const bothCounts = new Map<string, number>();
+/**
+ * Each pair of `names` bought on the same day, and on how many days. Counted in one table of numbers
+ * rather than under a text key per pair: a household that buys 300 things every day of the year
+ * makes 16 million pairs, and the API answers nobody else while it counts.
+ */
+function* countSharedDays(
+  days: readonly ReadonlySet<string>[],
+  names: readonly string[],
+): Generator<{ a: string; b: string; both: number }> {
+  const indexes = new Map(names.map((name, index) => [name, index]));
+  const size = names.length;
+  // Row a, column b, with a before b. A year has too few days to overflow 16 bits
+  const counts = new Uint16Array(size * size);
   for (const items of days) {
-    items.sort();
-    for (let i = 0; i < items.length; i++) {
-      const a = items[i];
-      if (!a) continue;
-      for (let j = i + 1; j < items.length; j++) {
-        const b = items[j];
-        if (!b) continue;
-        const pairKey = `${a}\0${b}`;
-        bothCounts.set(pairKey, (bothCounts.get(pairKey) ?? 0) + 1);
+    const bought = Uint16Array.from(items, (item) => indexes.get(item) ?? 0).toSorted();
+    for (let i = 0; i < bought.length; i++) {
+      const row = (bought[i] ?? 0) * size;
+      for (let j = i + 1; j < bought.length; j++) {
+        const cell = row + (bought[j] ?? 0);
+        counts[cell] = (counts[cell] ?? 0) + 1;
       }
     }
   }
-  return bothCounts;
+  for (const [i, a] of names.entries()) {
+    for (const [j, b] of names.entries()) {
+      const both = counts[i * size + j] ?? 0;
+      if (both > 0) yield { a, b, both };
+    }
+  }
 }

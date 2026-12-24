@@ -47,8 +47,13 @@ export async function deleteAccount(): Promise<void> {
   await parseResponse(api.viewer.$delete());
 }
 
-/** Signs the person out of every other device. Resolves to how many sessions ended. */
-export async function signOutElsewhere(): Promise<number> {
-  const { ended } = await parseResponse(api.viewer["other-sessions"].$delete());
+/**
+ * Signs the person out of every other device, and stops notifications there. `endpoint` is this
+ * device's push endpoint, whose notifications stay on. Resolves to how many sessions ended.
+ */
+export async function signOutElsewhere(endpoint: string | undefined): Promise<number> {
+  const { ended } = await parseResponse(
+    api.viewer["other-sessions"].$delete({ json: { endpoint } }),
+  );
   return ended;
 }

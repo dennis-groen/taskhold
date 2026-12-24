@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 
 import { requireSameOrigin } from "../../lib/same-origin.ts";
+import { validate } from "../../lib/validation.ts";
 import { requireAuth } from "../auth/auth.middleware.ts";
 import { auth } from "../auth/auth.ts";
+import { signOutElsewhereBody } from "./viewer.schema.ts";
 import * as viewerService from "./viewer.service.ts";
 
 export const viewerRoutes = new Hono()
@@ -19,7 +21,16 @@ export const viewerRoutes = new Hono()
     }
     return c.body(null, 204);
   })
-  .delete("/other-sessions", requireSameOrigin, requireAuth, async (c) => {
-    const ended = await viewerService.signOutElsewhere(c.get("user").id, c.get("session").id);
-    return c.json({ ended }, 200);
-  });
+  .delete(
+    "/other-sessions",
+    requireSameOrigin,
+    requireAuth,
+    validate("json", signOutElsewhereBody),
+    async (c) => {
+      const ended = await viewerService.signOutElsewhere(c.get("user").id, {
+        sessionId: c.get("session").id,
+        endpoint: c.req.valid("json").endpoint,
+      });
+      return c.json({ ended }, 200);
+    },
+  );

@@ -65,6 +65,10 @@ export async function signInIdentityOf(userId: string, executor?: Executor): Pro
 }
 
 /** Signs the person out everywhere except the session that asked. Returns how many sessions ended. */
-export function endOtherSessions(userId: string, keepSessionId: string): Promise<number> {
-  return authRepo.deleteOtherSessions(userId, keepSessionId);
+export function endOtherSessions(
+  userId: string,
+  keepSessionId: string,
+  tx: Transaction,
+): Promise<number> {
+  return authRepo.deleteOtherSessions(userId, keepSessionId, tx);
 }

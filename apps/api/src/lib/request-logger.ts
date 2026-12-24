@@ -5,14 +5,11 @@ import { matchedRoutes } from "hono/route";
 import { env } from "../env.ts";
 import { forwardedChain, socketAddress } from "./connection.ts";
 import { logger } from "./logger.ts";
+import { redactPath } from "./redact-path.ts";
 import { recordError, startEvent, type WideEvent } from "./wide-event.ts";
 
 // Requests this slow are always kept, whatever the sample rate
 const SLOW_REQUEST_MS = 1000;
-
-// Invite codes are join credentials. Query strings aren't logged at all: on /api/auth they carry
-// OAuth codes and state.
-const SECRETS_IN_PATHS: [RegExp, string][] = [[/(\/invites\/)[^/]+/g, "$1[redacted]"]];
 
 /**
  * Writes one wide event per request when its response is ready: what was asked, by whom, what
@@ -38,6 +35,7 @@ export const requestLogger = () =>
 
 function complete(event: WideEvent, c: Context, status: number, durationMs: number) {
   const duration_ms = Math.round(durationMs * 10) / 10;
+  // Without the query string: on /api/auth it carries OAuth codes and state
   const path = redactPath(c.req.path);
 
   const { request_id, error, db, keep, ...context } = event;
@@ -94,11 +92,4 @@ export function handlerRoute<E extends Env, P extends string, I extends Input>(
     .find((route) => route.method !== "ALL" && route.path.startsWith("/api"));
   const route = responded?.method === "ALL" && headedFor ? headedFor : responded;
   return route?.path ?? c.req.path;
-}
-
-function redactPath(path: string): string {
-  return SECRETS_IN_PATHS.reduce(
-    (text, [pattern, replacement]) => text.replace(pattern, replacement),
-    path,
-  );
 }

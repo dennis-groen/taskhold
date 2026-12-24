@@ -46,6 +46,14 @@ export function byMonth(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "lost-phone-notifications",
+    date: "2026-12-24",
+    area: "home",
+    link: "/household/account",
+    title: "A lost phone goes quiet",
+    body: "Sign out of other devices now stops their notifications too, so a lost or old phone no longer shows your chores and to-dos.",
+  },
+  {
     id: "shorter-list",
     date: "2026-12-23",
     area: "shop",

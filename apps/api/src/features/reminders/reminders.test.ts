@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
+import { app } from "../../app.ts";
 import * as awayService from "../away/away.service.ts";
 import * as choresService from "../chores/chores.service.ts";
 import * as todosService from "../todos/todos.service.ts";
@@ -382,6 +383,37 @@ describe("devices", () => {
     const secondPush = recorder();
     await remindersService.sendTest(second.id, secondPush.send);
     expect(secondPush.sent.map((s) => s.endpoint)).toEqual([browser]);
+  });
+
+  it("stop on the other devices when the person signs out of those, and only theirs", async () => {
+    const person = await signUp();
+    const housemate = await signUp();
+    const here = await turnOn(person);
+    await turnOn(person);
+    const theirs = await turnOn(housemate);
+
+    const ended = await person.api.viewer["other-sessions"].$delete({ json: { endpoint: here } });
+    expect(ended.status).toBe(200);
+
+    const push = recorder();
+    await remindersService.sendTest(person.id, push.send);
+    expect(push.sent.map((s) => s.endpoint)).toEqual([here]);
+    expect(await remindersRepo.findSubscriptions(housemate.id)).toEqual([
+      expect.objectContaining({ endpoint: theirs }),
+    ]);
+  });
+
+  it("stop everywhere when an app from before devices were named signs out of the others", async () => {
+    const person = await signUp();
+    await turnOn(person);
+
+    const response = await app.request("/api/viewer/other-sessions", {
+      method: "DELETE",
+      headers: { cookie: person.cookie, origin: "http://localhost:5173" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await remindersRepo.findSubscriptions(person.id)).toEqual([]);
   });
 
   it("stay with their owner when someone else submits the endpoint without its secret", async () => {

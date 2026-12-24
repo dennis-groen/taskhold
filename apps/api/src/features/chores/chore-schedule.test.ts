@@ -8,6 +8,7 @@ import {
   heldDueOn,
   isDone,
   markDone,
+  nextFixedDay,
   skip,
   type ChoreSchedule,
   type HeldChore,
@@ -195,9 +196,15 @@ describe("fixed repeats", () => {
     });
   });
 
-  it("fails rather than searching forever for a rule with no possible day", () => {
-    const never = { ...mondays, days: [8] };
-    expect(() => markDone(chore({ repeat: never }), today)).toThrow();
+  it("fails for a rule with no possible day", () => {
+    const never = { ...mondays, days: [0, 8] };
+    expect(() => markDone(chore({ repeat: never }), today)).toThrow("falls on no day");
+  });
+
+  it("goes to the nearest of its days whatever order they're in", () => {
+    const thuMon = { ...mondays, days: [4, 1] };
+    expect(nextFixedDay(thuMon, date("2026-11-09"))).toEqual(date("2026-11-12"));
+    expect(nextFixedDay(thuMon, date("2026-11-12"))).toEqual(date("2026-11-16"));
   });
 });
 
@@ -304,6 +311,71 @@ describe("heldDueOn", () => {
       held({ repeat: tuesdays }, [{ ...christmas, lastDay: date("2027-01-04") }]).dueOn,
     ).toEqual(date("2027-01-05"));
   });
+
+  it("counts trips that follow on from each other as one time away, in any order", () => {
+    const trip = (firstDay: string, lastDay: string): Trip => ({
+      firstDay: date(firstDay),
+      lastDay: date(lastDay),
+      memberIds: [me],
+    });
+    const trips = [
+      trip("2026-12-26", "2027-01-03"),
+      trip("2026-11-20", "2026-11-22"),
+      trip("2026-12-20", "2026-12-25"),
+      trip("2026-12-01", "2026-12-02"),
+    ];
+    expect(held({ repeat: null }, trips)).toEqual({
+      dueOn: date("2027-01-04"),
+      held: true,
+      heldFrom: date("2026-12-20"),
+    });
+  });
+
+  it("holds nothing in a household without members", () => {
+    const empty = { trips: [christmas], memberIds: [], today };
+    const { dueOn, held: isHeld } = heldDueOn(
+      { repeat: null, dueOn: date("2026-12-22"), assigneeId: null },
+      empty,
+    );
+    expect({ dueOn, isHeld }).toEqual({ dueOn: date("2026-12-22"), isHeld: false });
+  });
+
+  it.each([
+    [
+      "50 trips of a year each",
+      { repeat: null, dueOn: today, assigneeId: null },
+      Array.from({ length: 50 }, (_, i) => today.add({ days: i * 368 })).map((firstDay) => ({
+        firstDay,
+        lastDay: firstDay.add({ days: 365 }),
+        memberIds: members,
+      })),
+      today.add({ days: 366 }),
+    ],
+    [
+      "a fixed day once a year, away on each of the next 50",
+      {
+        repeat: { kind: "fixed", unit: "week", every: 52, days: [today.dayOfWeek], anchor: today },
+        dueOn: today,
+        assigneeId: null,
+      } satisfies HeldChore,
+      Array.from({ length: 50 }, (_, i) => today.add({ weeks: i * 52 })).map((day) => ({
+        firstDay: day,
+        lastDay: day,
+        memberIds: members,
+      })),
+      today.add({ weeks: 50 * 52 }),
+    ],
+  ])(
+    "doesn't hold up the API for a household full of chores with %s",
+    (_name, full, trips, home) => {
+      const started = performance.now();
+      for (let chores = 0; chores < 200; chores++) {
+        expect(heldDueOn(full, { trips, memberIds: members, today }).dueOn).toEqual(home);
+      }
+      // About a tenth of a second; going through the days one by one took 10 to 30 seconds
+      expect(performance.now() - started).toBeLessThan(3_000);
+    },
+  );
 
   it("brings a one-off chore with a date back on the first day home, and leaves one without", () => {
     expect(held({ repeat: null }, [christmas]).dueOn).toEqual(date("2027-01-04"));

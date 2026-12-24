@@ -168,7 +168,17 @@
       }
     },
     "DELETE /api/viewer": {},
-    "DELETE /api/viewer/other-sessions": {},
+    "DELETE /api/viewer/other-sessions": {
+      "json": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1024
+          }
+        }
+      }
+    },
     "GET /api/away": {},
     "GET /api/chores": {},
     "GET /api/chores/:choreId": {

@@ -87,6 +87,48 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** A browser whose notifications are on; `unsubscribe` is how it stops them */
+function notificationsOn() {
+  const unsubscribe = vi.fn(() => Promise.resolve(true));
+  const subscription = { endpoint: "https://push.example/this-device", unsubscribe };
+  const pushManager = { getSubscription: () => Promise.resolve(subscription) };
+  vi.stubGlobal("navigator", {
+    serviceWorker: { getRegistration: () => Promise.resolve({ pushManager }) },
+  });
+  vi.stubGlobal("PushManager", vi.fn());
+  vi.stubGlobal("Notification", vi.fn());
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 204 })));
+  return unsubscribe;
+}
+
+describe("notifications on a device whose session ended", () => {
+  it.each([
+    ["nobody is signed in", null],
+    ["someone else is signed in", "bo"],
+  ])("stop once the server says %s", async (_, userId) => {
+    await useOnlineAsSam();
+    const unsubscribe = notificationsOn();
+
+    const app = await openApp();
+    await app.openOfflineCache(app.queryClient, userId);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("stay on for the same person, also while the server can't be reached", async () => {
+    await useOnlineAsSam();
+    const unsubscribe = notificationsOn();
+
+    const app = await openApp();
+    await app.openSavedCopy(app.queryClient);
+    await app.openOfflineCache(app.queryClient, "sam");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
+});
+
 describe("opening the app without a connection", () => {
   it("brings back the lists and who they belong to, without asking the server", async () => {
     await useOnlineAsSam();
