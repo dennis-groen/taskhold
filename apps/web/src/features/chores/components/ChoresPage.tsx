@@ -1,15 +1,25 @@
 import { useState, type ReactNode } from "react";
 
 import { CheckCircleIcon, PlusIcon, UserCircleDashedIcon } from "@/components/icons.ts";
+import { DoneHeading } from "@/components/DoneHeading.tsx";
+import { GroupHeading } from "@/components/layout/Group.tsx";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
+import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { dueBy } from "@/lib/cheer.ts";
-import { today as todayOnDevice } from "@/lib/dates.ts";
+import { groupCount, today as todayOnDevice } from "@/lib/dates.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
-import { choreCounts, choreGroups, washingLine } from "../chore-board.ts";
+import {
+  choreCounts,
+  choreGroups,
+  filterChores,
+  isDueNow,
+  washingLine,
+  type ChoreFilter,
+} from "../chore-board.ts";
 import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import {
@@ -18,12 +28,10 @@ import {
   useManageChores,
   usePendingCompletionIds,
 } from "../chores.hooks.ts";
-import type { Member } from "./ChoreForm.tsx";
+import type { Member } from "./ChoreFields.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
 import { WashingScene } from "./WashingScene.tsx";
-
-type Filter = "all" | "mine";
 
 /** What most households share, offered while there are no chores yet */
 const STARTERS = [
@@ -54,7 +62,7 @@ export function ChoresPage({
   const actions = useChoreActions(viewer);
   const unsynced = usePendingCompletionIds();
   const { add, clearDone } = useManageChores(members);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<ChoreFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
   // A just-ticked chore shows done in its old place for a moment (its look is held). A repeating
@@ -62,13 +70,13 @@ export function ChoresPage({
   // look it would jump straight to another group and the tick would never be seen.
   const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Chore>();
 
-  const onScreen = shown(chores).filter(
-    (chore) => filter === "all" || chore.assignee?.id === viewer.id,
-  );
+  const onScreen = filterChores(shown(chores), filter, viewer.id);
   const open = onScreen.filter((chore) => !chore.done || settling.has(chore.id));
   const done = onScreen.filter((chore) => chore.done && !settling.has(chore.id));
 
-  const counts = choreCounts(chores, today, viewer.id);
+  // The slab counts what the filter shows, as the list under it does
+  const inFilter = filterChores(chores, filter, viewer.id);
+  const counts = choreCounts(inFilter, today, viewer.id);
   // The slab cheers when this person ticks off the household's last chore due (away ones wait)
   const dueNow = dueBy(today);
   const { cheer, ticked: cheerOn } = useCheer(
@@ -102,6 +110,35 @@ export function ChoresPage({
     },
     onOpen: () => setOpenId(chore.id),
   });
+
+  const groups = choreGroups(open, today);
+  const section = (group: (typeof groups)[number]) => {
+    const { count, late } = groupCount(group.kind, group.chores);
+    return (
+      <section
+        key={group.kind}
+        aria-label={group.ariaLabel}
+        data-settle-group
+        className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
+      >
+        <GroupHeading count={count} tone={late ? "alert" : "plain"}>
+          {group.heading}
+        </GroupHeading>
+        <ul className="card-group">
+          {group.chores.map((chore) => (
+            <ChoreRow
+              key={chore.id}
+              soon={!isDueNow(group.kind)}
+              backShown={group.backOn !== null}
+              {...rowProps(chore)}
+            />
+          ))}
+        </ul>
+      </section>
+    );
+  };
+  const dueGroups = groups.filter((group) => isDueNow(group.kind));
+  const laterGroups = groups.filter((group) => !isDueNow(group.kind));
 
   return (
     <>
@@ -140,7 +177,7 @@ export function ChoresPage({
         }
         scene={
           <WashingScene
-            chores={washingLine(chores, today)}
+            chores={washingLine(inFilter, today)}
             dueNow={counts.overdue + counts.today}
           />
         }
@@ -148,81 +185,60 @@ export function ChoresPage({
 
       {notice}
 
-      {chores.length === 0 ? (
-        <Starters onPick={(starter) => add({ ...starter, dueOn: today, assigneeId: null })} />
-      ) : (
-        open.length === 0 && (
-          <EmptyState className="mt-6" icon={CheckCircleIcon}>
-            {filter === "mine" ? "Nothing assigned to you right now." : "Nothing to do right now."}
-          </EmptyState>
-        )
-      )}
-
+      {/* One list for the folding after a tick, whichever column a chore is in */}
       <div ref={listRef} className="pt-1">
-        {choreGroups(open, today).map((group) => {
-          const left = group.chores.filter((chore) => !settling.has(chore.id)).length;
-          return (
-            <section
-              key={group.kind}
-              aria-label={group.ariaLabel}
-              data-settle-group
-              className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
-            >
-              <h2 className="flex items-baseline justify-between px-1 pt-5 pb-2">
-                <span
-                  className={cn(
-                    "text-sm font-[750]",
-                    group.kind === "overdue" && "text-destructive",
-                  )}
-                >
-                  {group.heading}
-                </span>
-                <span className="text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
-                  {group.kind === "today"
-                    ? left === 0
-                      ? "All done"
-                      : `${left} left`
-                    : group.chores.length}
-                </span>
-              </h2>
-              <ul className="card-group">
-                {group.chores.map((chore) => (
-                  <ChoreRow
-                    key={chore.id}
-                    soon={group.kind !== "overdue" && group.kind !== "today"}
-                    backShown={group.backOn !== null}
-                    {...rowProps(chore)}
-                  />
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        <TwoColumns
+          main={
+            <>
+              {chores.length === 0 ? (
+                <Starters
+                  onPick={(starter) => add({ ...starter, dueOn: today, assigneeId: null })}
+                />
+              ) : (
+                dueGroups.length === 0 && (
+                  // With chores further down, a phone goes straight to them; beside them on a wide
+                  // screen this column would otherwise be bare
+                  <EmptyState
+                    className={cn("mt-6", laterGroups.length > 0 && "max-xl:hidden")}
+                    icon={CheckCircleIcon}
+                  >
+                    {laterGroups.length > 0
+                      ? "Nothing due today."
+                      : filter === "mine"
+                        ? "Nothing assigned to you right now."
+                        : "Nothing to do right now."}
+                  </EmptyState>
+                )
+              )}
+              {dueGroups.map(section)}
+            </>
+          }
+          side={
+            (laterGroups.length > 0 || done.length > 0) && (
+              <>
+                {laterGroups.map(section)}
+                {done.length > 0 && (
+                  <section aria-labelledby="chores-done" className="mt-2">
+                    {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
+                    <DoneHeading
+                      id="chores-done"
+                      onClear={() => clearDone(chores.filter((chore) => chore.done))}
+                    />
+                    <ul className="card-group">
+                      {done.map((chore) => (
+                        <ChoreRow key={chore.id} {...rowProps(chore)} />
+                      ))}
+                    </ul>
+                    <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
+                      Clearing deletes them for everyone, after a moment to undo.
+                    </p>
+                  </section>
+                )}
+              </>
+            )
+          }
+        />
       </div>
-
-      {done.length > 0 && (
-        <section aria-labelledby="chores-done" className="mt-2">
-          <h2 id="chores-done" className="flex items-center justify-between px-1 pt-5 pb-2">
-            <span className="text-sm font-[750]">Done</span>
-            {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
-            <button
-              type="button"
-              onClick={() => clearDone(chores.filter((chore) => chore.done))}
-              className="-my-3 -mr-2 min-h-11 rounded-lg px-2 text-sm font-[750] text-area-fg outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
-            >
-              Clear done
-            </button>
-          </h2>
-          <ul className="card-group">
-            {done.map((chore) => (
-              <ChoreRow key={chore.id} {...rowProps(chore)} />
-            ))}
-          </ul>
-          <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
-            Clearing deletes them for everyone, after a moment to undo.
-          </p>
-        </section>
-      )}
 
       <ChoreSheet
         chore={chores.find((chore) => chore.id === openId) ?? null}

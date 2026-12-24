@@ -8,7 +8,7 @@ import { listQuery, listsQuery } from "./shopping.queries.ts";
  * How many lists are loaded ahead, from the top of the overview. A household can have 50; the
  * ones below are opened rarely enough to load when they are.
  */
-const LOAD_AHEAD = 10;
+export const LOAD_AHEAD = 10;
 
 /** When this run of the app started: lists the offline copy brought back are from before it */
 const STARTED = Temporal.Now.instant().epochMilliseconds;

@@ -19,6 +19,7 @@ export function BuyAgainFooter({
   openCount,
   listName,
   ready,
+  panel,
 }: {
   undoBar: UndoBar | null;
   lastUndoBar: UndoBar | null;
@@ -27,6 +28,8 @@ export function BuyAgainFooter({
   openCount: number;
   listName: string;
   ready: boolean;
+  /** Beside the list there's nothing to close, so only the Undo bar */
+  panel: boolean;
 }) {
   return (
     <>
@@ -53,45 +56,47 @@ export function BuyAgainFooter({
         </div>
       </div>
 
-      <div
-        className={cn(
-          "grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-(--ease-out) motion-reduce:transition-none",
-          showFooter
-            ? "grid-rows-[1fr] opacity-100"
-            : "pointer-events-none grid-rows-[0fr] opacity-0",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden" inert={!showFooter}>
-          <div className="border-t border-border bg-canvas px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <DrawerClose
-              render={
-                // A word space between "3" and "on Groceries", not the button's icon gap
-                <Button size="xl" className="w-full min-w-0 max-w-full gap-[0.28em] tabular-nums">
-                  {openCount > 0 ? (
-                    <>
-                      <span className="shrink-0">
-                        Done ·{" "}
-                        <span
-                          key={openCount}
-                          className={cn(
-                            ready &&
-                              "transition-opacity duration-150 ease-(--ease-out) starting:opacity-60 motion-reduce:transition-none",
-                          )}
-                        >
-                          {openCount}
+      {!panel && (
+        <div
+          className={cn(
+            "grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-(--ease-out) motion-reduce:transition-none",
+            showFooter
+              ? "grid-rows-[1fr] opacity-100"
+              : "pointer-events-none grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="min-h-0 overflow-hidden" inert={!showFooter}>
+            <div className="border-t border-border bg-canvas px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <DrawerClose
+                render={
+                  // A word space between "3" and "on Groceries", not the button's icon gap
+                  <Button size="xl" className="w-full min-w-0 max-w-full gap-[0.28em] tabular-nums">
+                    {openCount > 0 ? (
+                      <>
+                        <span className="shrink-0">
+                          Done ·{" "}
+                          <span
+                            key={openCount}
+                            className={cn(
+                              ready &&
+                                "transition-opacity duration-150 ease-(--ease-out) starting:opacity-60 motion-reduce:transition-none",
+                            )}
+                          >
+                            {openCount}
+                          </span>
                         </span>
-                      </span>
-                      <span className="min-w-0 truncate">on {listName}</span>
-                    </>
-                  ) : (
-                    "Done"
-                  )}
-                </Button>
-              }
-            />
+                        <span className="min-w-0 truncate">on {listName}</span>
+                      </>
+                    ) : (
+                      "Done"
+                    )}
+                  </Button>
+                }
+              />
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

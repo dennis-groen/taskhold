@@ -28,6 +28,14 @@ export function tripOf(
   return { trip, mine: trip?.shopper?.id === viewerId };
 }
 
+/**
+ * Whether a row shows who added it. On your own trip it's on nearly every row of a two-person
+ * household and says the least, so only items New since you left keep it.
+ */
+export function showsAddedBy({ onMyTrip, isNew }: { onMyTrip: boolean; isNew: boolean }): boolean {
+  return !onMyTrip || isNew;
+}
+
 export interface TripCommands {
   /** Tells the household the viewer is going shopping. Never rejects: a failure ends in a notice. */
   start: () => Promise<void>;
@@ -165,12 +173,17 @@ export function asksToTell({
   );
 }
 
-/** "left just now", "left 5 min ago" */
-export function leftAgo(trip: Pick<ShoppingTrip, "startedAt">, now: Temporal.Instant): string {
+/** How long the shopper has been gone: for screen readers "left 5 min ago", on the bar "5 min" */
+export function timeOut(
+  trip: Pick<ShoppingTrip, "startedAt">,
+  now: Temporal.Instant,
+): { spoken: string; short: string } {
   const minutes = Math.floor(
     now.since(Temporal.Instant.from(trip.startedAt), { largestUnit: "minute" }).minutes,
   );
-  return minutes < 1 ? "left just now" : `left ${minutes} min ago`;
+  return minutes < 1
+    ? { spoken: "left just now", short: "just left" }
+    : { spoken: `left ${minutes} min ago`, short: `${minutes} min` };
 }
 
 /**

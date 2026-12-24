@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HouseholdRouteImport } from './routes/_household'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as HouseholdSplatRouteImport } from './routes/_household/$'
 import { Route as HouseholdDashboardRouteImport } from './routes/_household/dashboard'
 import { Route as HouseholdInviteRouteImport } from './routes/_household/invite'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
@@ -44,6 +45,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
+} as any)
+const HouseholdSplatRoute = HouseholdSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => HouseholdRoute,
 } as any)
 const HouseholdDashboardRoute = HouseholdDashboardRouteImport.update({
   id: '/dashboard',
@@ -143,6 +149,7 @@ const HouseholdPersonalIndexRoute = HouseholdPersonalIndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRouteWithChildren
+  '/$': typeof HouseholdSplatRoute
   '/dashboard': typeof HouseholdDashboardRoute
   '/invite': typeof HouseholdInviteRoute
   '/join/$code': typeof JoinCodeRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$': typeof HouseholdSplatRoute
   '/dashboard': typeof HouseholdDashboardRoute
   '/invite': typeof HouseholdInviteRoute
   '/join/$code': typeof JoinCodeRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_household': typeof HouseholdRouteWithChildren
   '/onboarding': typeof OnboardingRouteWithChildren
+  '/_household/$': typeof HouseholdSplatRoute
   '/_household/dashboard': typeof HouseholdDashboardRoute
   '/_household/invite': typeof HouseholdInviteRoute
   '/join/$code': typeof JoinCodeRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/onboarding'
+    | '/$'
     | '/dashboard'
     | '/invite'
     | '/join/$code'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$'
     | '/dashboard'
     | '/invite'
     | '/join/$code'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_household'
     | '/onboarding'
+    | '/_household/$'
     | '/_household/dashboard'
     | '/_household/invite'
     | '/join/$code'
@@ -305,6 +317,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_household/$': {
+      id: '/_household/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof HouseholdSplatRouteImport
+      parentRoute: typeof HouseholdRoute
     }
     '/_household/dashboard': {
       id: '/_household/dashboard'
@@ -436,6 +455,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface HouseholdRouteChildren {
+  HouseholdSplatRoute: typeof HouseholdSplatRoute
   HouseholdDashboardRoute: typeof HouseholdDashboardRoute
   HouseholdInviteRoute: typeof HouseholdInviteRoute
   HouseholdHouseholdAccountRoute: typeof HouseholdHouseholdAccountRoute
@@ -453,6 +473,7 @@ interface HouseholdRouteChildren {
 }
 
 const HouseholdRouteChildren: HouseholdRouteChildren = {
+  HouseholdSplatRoute: HouseholdSplatRoute,
   HouseholdDashboardRoute: HouseholdDashboardRoute,
   HouseholdInviteRoute: HouseholdInviteRoute,
   HouseholdHouseholdAccountRoute: HouseholdHouseholdAccountRoute,

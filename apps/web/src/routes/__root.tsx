@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect } from "react";
 
 import { RootError } from "@/components/RootError.tsx";
 import { NewVersionSwitch } from "@/components/NewVersionSwitch.tsx";
+import { Wordmark } from "@/components/Wordmark.tsx";
 import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
 import { isHouseholdPath, whereToSend } from "@/features/auth/page-access.ts";
 import { onSignedInChange, whoIsSignedIn } from "@/features/auth/viewer-check.ts";
@@ -28,8 +29,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     return { viewer, offline, unconfirmed };
   },
   component: RootLayout,
-  // Before anything is known about the person there's no page shape to show yet
-  pendingComponent: () => <div className="min-h-dvh bg-canvas" />,
+  pendingComponent: Connecting,
   errorComponent: ({ error }) => (
     <RootError
       problem={
@@ -42,6 +42,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     />
   ),
 });
+
+/**
+ * Before anything is known about the person there's no page shape to show. A quick answer shows
+ * plain canvas; after a moment the wait says what it's for.
+ */
+function Connecting() {
+  return (
+    <output className="flex min-h-dvh animate-in flex-col items-center justify-center gap-3 bg-canvas text-muted-foreground delay-600 duration-300 fade-in fill-mode-both">
+      <Wordmark className="text-foreground" />
+      Connecting…
+    </output>
+  );
+}
 
 // Toasts come after the first paint: Sonner isn't in the chunks the first paint waits for
 const Toaster = lazy(async () => {

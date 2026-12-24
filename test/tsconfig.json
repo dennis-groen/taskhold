@@ -2,6 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",
+    "allowImportingTsExtensions": true,
     "lib": ["ES2024"],
     "types": ["node"],
     "noEmit": true

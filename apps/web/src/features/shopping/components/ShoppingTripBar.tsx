@@ -5,11 +5,13 @@ import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { useWakeLock } from "@/lib/use-wake-lock.ts";
 
 import { useShoppingTrip } from "../shopping.hooks.ts";
-import { leftAgo } from "../shopping-trip.ts";
+import { showRow } from "../show-row.ts";
+import type { ShoppingTrip } from "../shopping.api.ts";
+import { timeOut } from "../shopping-trip.ts";
 
 /**
  * Under the list's header: the button that lets the household know you're off to the shop (it
- * asks "Out shopping?" once you start ticking), and while someone is out, a quiet line saying so. Starting needs a connection (see useShoppingTrip).
+ * asks "Out shopping?" once you start ticking). Starting needs a connection (see useShoppingTrip).
  * While it's your trip the screen stays on, and what housemates added since you left is a tap away.
  */
 export function ShoppingTripBar({
@@ -18,11 +20,14 @@ export function ShoppingTripBar({
   newCount,
   allTicked,
   hasHousemates,
+  hasItems,
 }: {
   listId: string;
   viewer: PersonSummary;
   /** Someone else is in the household, so there's somebody to tell */
   hasHousemates: boolean;
+  /** Something is on the list, so there's something to go shopping for */
+  hasItems: boolean;
   /** Items still to get that others added after you left (newSinceTrip), marked New on the list */
   newCount: number;
   /** Everything on the list is ticked, so "Done shopping" below finishes the trip */
@@ -35,6 +40,7 @@ export function ShoppingTripBar({
   );
 
   if (!trip) {
+    if (!hasItems) return null;
     return (
       <div className="px-1 pt-3">
         {/* Ticking with nobody out usually means you're in the shop and forgot to say: the
@@ -62,13 +68,29 @@ export function ShoppingTripBar({
     );
   }
 
-  if (mine) return <MyTrip newCount={newCount} allTicked={allTicked} onEnd={() => void end()} />;
+  // A housemate's trip is in the list's bar (HousemateOut)
+  return mine ? (
+    <MyTrip newCount={newCount} allTicked={allTicked} onEnd={() => void end()} />
+  ) : null;
+}
 
+/** In the list's bar while a housemate is out for it, leaving room for the meter: "Noor's out · 12 min" */
+export function HousemateOut({ trip }: { trip: ShoppingTrip }) {
+  const name = firstName(trip.shopper?.name ?? "Someone");
+  const gone = timeOut(trip, Temporal.Now.instant());
   return (
-    <output className="block px-1 pt-3 text-[0.9375rem] text-muted-foreground">
-      {firstName(trip.shopper?.name ?? "Someone")} is out shopping ·{" "}
-      {leftAgo(trip, Temporal.Now.instant())}
-    </output>
+    <span className="flex max-w-1/2 min-w-0 items-center gap-1.5">
+      <BasketIcon aria-hidden weight="bold" className="size-4 shrink-0" />
+      <span className="sr-only">
+        {name} is out shopping, {gone.spoken}
+      </span>
+      <span aria-hidden className="truncate">
+        {name}'s out
+      </span>
+      <span aria-hidden className="shrink-0">
+        · {gone.short}
+      </span>
+    </span>
   );
 }
 
@@ -88,12 +110,7 @@ function MyTrip({
   const screenOn = useWakeLock(!allTicked);
   // What screen readers hear as it changes. Not the screen lock: the browser lets it go each time
   // the phone locks and it's taken again on return, which would be read out on every unlock.
-  const news =
-    newCount > 0
-      ? `${newCount} new since you left`
-      : allTicked
-        ? "All ticked. Done shopping is below"
-        : "";
+  const news = newCount > 0 ? `${newCount} new since you left` : allTicked ? "All ticked" : "";
 
   return (
     <div className="flex items-center gap-3 px-1 pt-3">
@@ -133,8 +150,6 @@ function MyTrip({
 
 /** The New row the link brought into view last, so the next tap moves on from it */
 let lastShown: HTMLElement | null = null;
-/** Each row's pending end of its glow, so a quick second tap's glow isn't cut short */
-const glowEnds = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 /**
  * Brings the next item marked New into view, in list order, back to the first after the last. It
@@ -146,12 +161,5 @@ function showNextNew() {
   const row = rows[after + 1] ?? rows[0];
   if (!row) return;
   lastShown = row;
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  row.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
-  clearTimeout(glowEnds.get(row));
-  row.dataset.flash = "";
-  glowEnds.set(
-    row,
-    setTimeout(() => delete row.dataset.flash, 1_200),
-  );
+  showRow(row);
 }

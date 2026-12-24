@@ -36,7 +36,7 @@ export function Scene({ floor = true, children }: { floor?: boolean; children: R
       className="pointer-events-none relative ml-auto block w-full max-w-[440px] overflow-visible select-none"
     >
       {/* The shelf, desk or street the pieces stand on, as wide as the slab, which clips it */}
-      {floor && <path d="M-400 76h1160v8H-400z" opacity="0.15" />}
+      {floor && <path d="M-600 76h1360v8H-600z" opacity="0.15" />}
       {children}
     </svg>
   );

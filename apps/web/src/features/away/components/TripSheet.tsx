@@ -1,12 +1,18 @@
 import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 
+import { DateField } from "@/components/DateField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { SuitcaseRollingIcon } from "@/components/icons.ts";
-import { SHEET_BODY, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
+import {
+  Sheet,
+  SHEET_BODY,
+  SheetContent,
+  SheetEyebrow,
+  SheetHeader,
+} from "@/components/layout/Sheet.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { Input } from "@/components/ui/input";
+import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Label } from "@/components/ui/label";
 import { daysBetween, shortDate } from "@/lib/dates.ts";
 import { formFocusTarget } from "@/lib/form-focus.ts";
@@ -44,7 +50,7 @@ export function TripSheet({
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <Drawer open={trip !== null} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={trip !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         // Picking days and people is tapping, not typing: on a phone the keyboard stays down
         initialFocus={(openedBy) =>
@@ -65,7 +71,7 @@ export function TripSheet({
           />
         )}
       </SheetContent>
-    </Drawer>
+    </Sheet>
   );
 }
 
@@ -211,6 +217,7 @@ function DaysFields({
 }) {
   const ids = { first: useId(), last: useId(), home: useId() };
   const days = firstDay && lastDay && lastDay >= firstDay ? daysBetween(firstDay, lastDay) + 1 : 0;
+  const problem = errors.messageFor("firstDay") ?? errors.messageFor("lastDay");
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-3">
@@ -225,14 +232,14 @@ function DaysFields({
         ) : (
           <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor={ids.first}>First day away</Label>
-            <Input
+            <DateField
               id={ids.first}
               name="firstDay"
-              type="date"
-              value={firstDay}
+              value={firstDay || null}
+              today={today}
               min={today}
-              onChange={(event) => {
-                const first = event.target.value;
+              onChange={(picked) => {
+                const first = picked ?? "";
                 // The last day follows when it would be before the first
                 onChange({
                   firstDay: first,
@@ -240,34 +247,35 @@ function DaysFields({
                 });
               }}
               {...errors.describe("firstDay")}
-              className="h-12 rounded-xl px-3 text-base tabular-nums md:text-base"
             />
           </div>
         )}
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor={ids.last}>Last day away</Label>
-          <Input
+          <DateField
             id={ids.last}
             name="lastDay"
-            type="date"
-            value={lastDay}
+            value={lastDay || null}
+            today={today}
             min={firstDay || today}
-            onChange={(event) => onChange({ firstDay, lastDay: event.target.value })}
+            onChange={(picked) => onChange({ firstDay, lastDay: picked ?? "" })}
             {...errors.describe("lastDay")}
             // The day home is read with the last day, after any message about it
             aria-describedby={[errors.describe("lastDay")["aria-describedby"], ids.home]
               .filter(Boolean)
               .join(" ")}
-            className="h-12 rounded-xl px-3 text-base tabular-nums md:text-base"
           />
         </div>
       </div>
-      <FieldError error={errors.messageFor("firstDay") ?? errors.messageFor("lastDay")} />
-      <p id={ids.home} className="text-sm text-muted-foreground">
-        {days > 0
-          ? `Home again ${shortDate(homeDay({ lastDay }))} · ${days === 1 ? "1 day" : `${days} days`} away`
-          : "Pick the first and last day you're away."}
-      </p>
+      <FieldError error={problem} />
+      {/* What's wrong says what to pick, so the hint isn't there to say it twice */}
+      {(days > 0 || !problem) && (
+        <p id={ids.home} className="text-sm text-muted-foreground">
+          {days > 0
+            ? `Home again ${shortDate(homeDay({ lastDay }))} · ${days === 1 ? "1 day" : `${days} days`} away`
+            : "Pick the first and last day you're away."}
+        </p>
+      )}
     </div>
   );
 }

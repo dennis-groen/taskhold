@@ -62,8 +62,8 @@ export function tripWhen(trip: Days, today: string): string {
 
 /**
  * What the banner over Chores says, or null when no trip is under way or coming soon: the
- * viewer's own time away first, since it's the one they can change. `line` has a dot between its
- * parts, `spoken` a comma, which screen readers don't read out.
+ * viewer's own time away first, since it's the one they can change. `spoken` adds how many
+ * chores wait, which the page's header shows.
  */
 export function choresBanner(
   trips: Trip[],
@@ -77,7 +77,7 @@ export function choresBanner(
   const chores = waiting === 1 ? "1 chore waits" : `${waiting} chores wait`;
   return {
     headline: tripHeadline(trip, members, viewerId, today),
-    line: waiting > 0 ? `${when} · ${chores}` : when,
+    line: when,
     spoken: waiting > 0 ? `${when}, ${chores}` : when,
     action: trip.memberIds.includes(viewerId) ? "Change" : "See",
   };

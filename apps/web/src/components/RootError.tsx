@@ -2,7 +2,6 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { ArrowClockwiseIcon, CloudSlashIcon, WarningCircleIcon } from "@/components/icons.ts";
-import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark.tsx";
 import { switchForMissingPage } from "@/lib/new-version-worker.ts";
 
@@ -20,6 +19,8 @@ type Problem = "unreachable" | "missing-page" | "unknown";
  * switches to the new version when that's the one that has the page.
  */
 export function RootError({ problem }: { problem: Problem }) {
+  // In every first load, and drawn once: compiled memoising would only make it heavier
+  "use no memo";
   const router = useRouter();
   const unreachable = problem === "unreachable";
   const [gettingNewVersion, setGettingNewVersion] = useState(problem === "missing-page");
@@ -79,14 +80,16 @@ export function RootError({ problem }: { problem: Problem }) {
               : "You're offline. Your lists will load again as soon as you're connected."
             : "This page couldn't load. Reloading usually fixes it."}
         </p>
-        <Button
-          size="lg"
-          className="mt-6 self-start"
+        {/* Not the Button component: this page comes with every first load, and would bring all of
+            Base UI's button along */}
+        <button
+          type="button"
+          className="mt-6 inline-flex h-12 items-center gap-2 self-start rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground outline-none transition-[scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.97] motion-reduce:active:scale-100 [&_svg]:size-5"
           onClick={() => (unreachable ? void router.invalidate() : window.location.reload())}
         >
           <ArrowClockwiseIcon />
           {unreachable ? "Try again" : "Reload"}
-        </Button>
+        </button>
       </main>
     </div>
   );

@@ -80,7 +80,7 @@ function item(fields: Partial<ShoppingItem> & Pick<ShoppingItem, "id" | "name">)
 
 const bread = item({ id: "bread", name: "Bread", quantity: "2" });
 
-function setup(items: ShoppingItem[] = [bread]) {
+function setup(items: ShoppingItem[] = [bread], inUse?: () => boolean) {
   const queryClient = new QueryClient();
   registerChanges(queryClient, shoppingChanges);
   const list: ShoppingList = {
@@ -101,6 +101,7 @@ function setup(items: ShoppingItem[] = [bread]) {
     listName: "Groceries",
     viewer: me,
     now,
+    inUse,
   });
   const effects: SheetEffect[] = [];
   sheet.effects((effect) => effects.push(effect));
@@ -168,6 +169,52 @@ describe("tapping a past buy", () => {
       { kind: "flash", key: "bread" },
       { kind: "announce", message: "Bread is already on Groceries" },
     ]);
+  });
+
+  it("shows what waited already after the rest, and moves no row when more is added", async () => {
+    const { queryClient, sheet } = setup([
+      item({ id: "cookies", name: "Cookies" }),
+      // Enough food that the list has aisles from the start
+      item({ id: "apples", name: "Apples" }),
+    ]);
+    const names = () =>
+      sheet.view().catalog.sections.flatMap((section) => section.items.map(({ name }) => name));
+    const opened = names();
+    expect(opened.at(-1)).toBe("Cookies");
+
+    sheet.tap(row(sheet, opened[0] ?? ""));
+    await settled(queryClient);
+    expect(names()).toEqual(opened);
+  });
+
+  it("beside a list, leaves out what waits there, and holds its rows still only while in use", async () => {
+    vi.useFakeTimers({ now: now.epochMilliseconds, toFake: ["Date"] });
+    let inUse = true;
+    const { queryClient, sheet } = setup([bread], () => inUse);
+    const runningLow = () => sheet.view().catalog.runningLow.map(({ name }) => name);
+    // Bread is waiting on the list right beside it
+    expect(runningLow()).not.toContain("Bread");
+    const [first = ""] = runningLow();
+
+    sheet.tap(row(sheet, first));
+    await settled(queryClient);
+    expect(runningLow()[0]).toBe(first);
+
+    const redrawn = vi.fn<() => void>();
+    sheet.subscribe(redrawn);
+    sheet.leave();
+    expect(redrawn).not.toHaveBeenCalled();
+
+    inUse = false;
+    sheet.leave();
+    expect(redrawn).toHaveBeenCalledOnce();
+    expect(runningLow()).not.toContain(first);
+    const key = listQuery("list").queryKey;
+    queryClient.setQueryData(
+      key,
+      (list) => list && { ...list, items: list.items.map((on) => ({ ...on, checked: true })) },
+    );
+    expect(runningLow()).not.toContain("Bread");
   });
 
   it("uses an amount typed in the filter", async () => {

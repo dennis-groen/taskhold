@@ -1,81 +1,112 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
-import { PencilSimpleIcon, QrCodeIcon } from "@/components/icons.ts";
+import { PencilSimpleIcon, PhoneIcon, QrCodeIcon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "cn";
 
-import { canRing } from "../entry-draft.ts";
-import { kindOf, OTHER_KIND } from "../entry-kinds.ts";
+import { entryCardContent } from "../entry-card.ts";
+import { kindOf } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { CopyLine } from "./CopyLine.tsx";
 
 /**
- * One entry on the House info page: its title, then its lines to copy. A kind from a newer version
- * of the app shows the same way, without the pencil.
+ * One entry on the House info page: its title and what someone came for (entry-card.ts), each one
+ * tap to copy. A kind from a newer version of the app shows as the API's plain lines instead,
+ * without the pencil.
  */
 export function EntryCard({
   entry,
-  changed,
   onEdit,
   onShowQr,
 }: {
   entry: Entry;
-  /** "Changed by Sam yesterday" */
-  changed: string;
   onEdit: () => void;
   onShowQr: () => void;
 }) {
   const titleId = useId();
-  const meta = kindOf(entry.kind);
-  const known = meta !== null;
-  const KindIcon = meta?.icon ?? OTHER_KIND.icon;
-  // Only a number with digits gets a call button (an older app may have saved one without)
-  const phone = entry.kind === "contact" && canRing(entry.fields.phone) ? entry.fields.phone : "";
+  if (kindOf(entry.kind) === null) return <PlainCard entry={entry} titleId={titleId} />;
+
+  const { aside, titleLine, answer, answerName, phone, without } = entryCardContent(entry);
+  const title = <Title id={titleId}>{entry.title}</Title>;
+  const pencil = (
+    <button
+      type="button"
+      aria-label={`Change ${entry.title}`}
+      onClick={onEdit}
+      className={SHEET_ICON_BUTTON}
+    >
+      <PencilSimpleIcon weight="bold" className="size-5" />
+    </button>
+  );
+  const answerLine = answer && (
+    <CopyLine line={answer} name={answerName} heading={titleLine ? undefined : title} aside={aside}>
+      {phone && (
+        <a
+          href={`tel:${phone.replaceAll(/[^0-9+*#]/g, "")}`}
+          className={cn(buttonVariants({ variant: "soft", size: "lg" }), "gap-1.5 px-3")}
+        >
+          <PhoneIcon weight="bold" aria-hidden />
+          Call<span className="sr-only"> {entry.title}</span>
+        </a>
+      )}
+      {!titleLine && pencil}
+    </CopyLine>
+  );
 
   return (
-    <article aria-labelledby={titleId} className="py-2.5 pr-2 pl-4">
-      <div className="flex items-center gap-3.5">
-        <span aria-hidden className="grid size-10 shrink-0 place-items-center">
-          <KindIcon className="size-[22px] text-area-fg" weight="duotone" />
-        </span>
-        <h3 id={titleId} className="min-w-0 flex-1 text-base font-[650] break-words">
-          {entry.title}
-        </h3>
-        <div className="flex shrink-0 items-center">
-          {entry.kind === "wifi" && (
-            <button
-              type="button"
-              aria-label={`Show a QR code for ${entry.title}`}
-              onClick={onShowQr}
-              className={SHEET_ICON_BUTTON}
-            >
-              <QrCodeIcon weight="bold" className="size-5" />
-            </button>
-          )}
-          {known && (
-            <button
-              type="button"
-              aria-label={`Change ${entry.title}`}
-              onClick={onEdit}
-              className={SHEET_ICON_BUTTON}
-            >
-              <PencilSimpleIcon weight="bold" className="size-5" />
-            </button>
-          )}
+    <article aria-labelledby={titleId} className="py-1.5 pr-1.5 pl-4">
+      {titleLine && (
+        <CopyLine line={titleLine} heading={title} headingIsValue>
+          <Button
+            variant="soft"
+            size="lg"
+            aria-label={`Show a QR code for ${entry.title}`}
+            className="gap-1.5 px-3"
+            onClick={onShowQr}
+          >
+            <QrCodeIcon aria-hidden weight="bold" />
+            QR code
+          </Button>
+          {pencil}
+        </CopyLine>
+      )}
+      {/* Under a title of its own, the answer's Show ends where the QR code's button does */}
+      {answerLine && <div className={cn(titleLine && "pr-12")}>{answerLine}</div>}
+      {!answerLine && !titleLine && (
+        <div className="flex min-h-11 items-center gap-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+            {title}
+            {aside && <span className="text-sm text-muted-foreground">{aside}</span>}
+          </div>
+          {pencil}
         </div>
-      </div>
-      <div className="pl-[3.375rem]">
-        {entry.lines.map((line, index) => (
-          <CopyLine
-            // Lines don't change order within an entry, and a newer kind may repeat a label
-            key={index}
-            line={line}
-            call={phone && line.value === phone ? phone : undefined}
-          />
-        ))}
-        <p className="pt-0.5 pr-2 pb-1 text-[0.8125rem] text-muted-foreground">
-          {known ? changed : "Update taskhold to edit this."}
-        </p>
-      </div>
+      )}
+      {without && <p className="pb-1.5 text-sm text-muted-foreground">{without}</p>}
     </article>
+  );
+}
+
+/** A kind this app doesn't know: every line the API sends, as it names them */
+function PlainCard({ entry, titleId }: { entry: Entry; titleId: string }) {
+  return (
+    <article aria-labelledby={titleId} className="py-2.5 pr-1.5 pl-4">
+      <Title id={titleId}>{entry.title}</Title>
+      {entry.lines.map((line, index) => (
+        // Lines don't change order within an entry, and a newer kind may repeat a label
+        <CopyLine key={index} line={line} name={`${entry.title} ${line.label}`} />
+      ))}
+      <p className="pt-0.5 pb-1 text-[0.8125rem] text-muted-foreground">
+        Update taskhold to edit this.
+      </p>
+    </article>
+  );
+}
+
+function Title({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h3 id={id} className="min-w-0 text-base leading-6 font-[650] break-words">
+      {children}
+    </h3>
   );
 }

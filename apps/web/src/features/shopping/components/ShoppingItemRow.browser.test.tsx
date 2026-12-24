@@ -23,7 +23,7 @@ async function row(item: ShoppingItem = bulbs) {
   const handlers = { onToggle: vi.fn(), onEdit: vi.fn(), onShowPhoto: vi.fn() };
   const screen = await render(
     <ul className="w-[390px]">
-      <ShoppingItemRow item={item} viewerId="me" {...handlers} />
+      <ShoppingItemRow item={item} viewerId="me" showAddedBy {...handlers} />
     </ul>,
   );
   return { screen, ...handlers };

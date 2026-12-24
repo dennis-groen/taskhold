@@ -29,11 +29,15 @@ describe("who may open which page", () => {
     expect(whereToSend(withoutHousehold, "/onboardingx")).toBe("/onboarding");
   });
 
-  it("sends people with a household away from setup and invite links", () => {
+  it("sends people with a household away from setup", () => {
     for (const path of ["/", "/lists", "/chores", "/personal", "/household"]) {
       expect(whereToSend(withHousehold, path)).toBeNull();
     }
     expect(whereToSend(withHousehold, "/onboarding")).toBe("/lists");
-    expect(whereToSend(withHousehold, "/join/FQVH-79ZK")).toBe("/lists");
+    expect(whereToSend(withHousehold, "/onboarding/join")).toBe("/lists");
+  });
+
+  it("lets people with a household open an invite link, which says why they can't join", () => {
+    expect(whereToSend(withHousehold, "/join/FQVH-79ZK")).toBeNull();
   });
 });

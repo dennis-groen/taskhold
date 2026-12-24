@@ -1,4 +1,5 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { PaletteIcon, SparkleIcon, UserCircleIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
@@ -8,7 +9,7 @@ import { HouseInfoLink } from "@/features/house-info/components/HouseInfoLink.ts
 import { HouseholdOverviewPage } from "@/features/households/components/HouseholdOverviewPage.tsx";
 import { NotificationsLink } from "@/features/reminders/components/NotificationsLink.tsx";
 import { useTheme, type ThemeChoice } from "@/lib/theme.ts";
-import { WHATS_NEW } from "@/lib/whats-new.ts";
+import { unreadWhatsNew } from "@/lib/whats-new-seen.ts";
 
 const householdRoute = getRouteApi("/_household");
 
@@ -23,9 +24,11 @@ const THEME_NAMES: Record<ThemeChoice, string> = { light: "Light", dark: "Dark",
  * route beside this file.
  */
 function HouseholdRoute() {
+  "use no memo";
   const { user, demoEndsAt } = householdRoute.useRouteContext();
   const household = householdRoute.useLoaderData();
   const { choice } = useTheme();
+  const [unread] = useState(() => unreadWhatsNew().length);
 
   return (
     <HouseholdOverviewPage
@@ -46,7 +49,8 @@ function HouseholdRoute() {
             to="/household/whats-new"
             icon={SparkleIcon}
             title="What's new"
-            sub={WHATS_NEW[0]?.title ?? "Check for a new version"}
+            sub="Changes to the app, and its version"
+            value={unread > 0 ? `${unread} new` : undefined}
           />
           <SettingLink
             to="/household/account"

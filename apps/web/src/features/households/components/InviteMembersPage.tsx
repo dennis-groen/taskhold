@@ -1,15 +1,14 @@
 import { Link, getRouteApi } from "@tanstack/react-router";
 
-import { BackLink } from "@/components/BackLink.tsx";
 import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { ArrowRightIcon } from "@/components/icons.ts";
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
-import { PageHeading } from "@/components/layout/PageHeading.tsx";
+import { SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 import { HouseholdMembers } from "./HouseholdMembers.tsx";
-import { InviteCodeCard } from "./InviteCodeCard.tsx";
+import { InviteCodeCard, STRONG } from "./InviteCodeCard.tsx";
 import { NeedsConnection } from "./NeedsConnection.tsx";
 import type { Household } from "../households.api.ts";
 
@@ -29,24 +28,26 @@ function Invite({ household }: { household: Household }) {
   const { user } = householdRoute.useRouteContext();
   const { created } = routeApi.useSearch();
   return (
-    <>
-      {!created && <BackLink to="/household" label="Household" />}
-      <PageHeading
-        title={created ? `${household.name} is ready` : `Invite people to ${household.name}`}
-      >
-        Share this code with the people you live with. They enter it after signing in to taskhold.
-      </PageHeading>
+    <SettingsPage title="Invite people">
+      <div className="px-1 pt-3">
+        {created && (
+          <h2 className="mb-1.5 text-2xl font-[820] tracking-[-0.02em] text-balance [font-stretch:125%]">
+            Your household is ready
+          </h2>
+        )}
+        <p className="text-[0.9375rem] text-pretty break-words text-muted-foreground">
+          Send the people you live with a link to {household.name}, or have them type the code after
+          signing in.
+        </p>
+      </div>
 
-      <div className="mt-8">
+      <div className="mt-5">
         <InviteCodeCard household={household} viewerId={user.id} reveal={created} />
       </div>
 
       {/* Right after creating: the obvious next step, before the members list */}
       {created && (
-        <Link
-          to="/lists"
-          className={cn(buttonVariants({ variant: "soft", size: "xl" }), "mt-8 w-full sm:w-auto")}
-        >
+        <Link to="/lists" className={cn(buttonVariants({ size: "xl" }), STRONG, "mt-4 w-full")}>
           Start your first list
           <ArrowRightIcon />
         </Link>
@@ -58,6 +59,6 @@ function Invite({ household }: { household: Household }) {
           <HouseholdMembers members={household.members} currentUserId={user.id} />
         </Group>
       </section>
-    </>
+    </SettingsPage>
   );
 }

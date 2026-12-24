@@ -43,8 +43,12 @@ An item still to be bought.
 _Avoid_: open, unchecked, pending
 
 **Ticked**:
-An item someone has put in the basket. The list remembers who ticked it.
+An item someone has put in the cart. The list remembers who ticked it.
 _Avoid_: checked, bought, done
+
+**In cart**:
+Where a list's ticked items go once they've settled: a card below what's still to get, with Clear or Done shopping in it.
+_Avoid_: done section, completed
 
 **Aisle**:
 A section of the supermarket that a list sorts its items into, from Produce to Personal care, with Other for what the app doesn't recognise. An item's name decides its aisle unless the household moved it there.
@@ -148,7 +152,7 @@ The member who makes a planned meal, if anyone is named. When they leave or are 
 _Avoid_: chef, assignee
 
 **Send to list**:
-Putting one planned meal's ingredients on a shopping list, read the way quick add reads them. An ingredient already waiting on the list is skipped and its amount left as it is; one that's ticked is unticked.
+Putting the ingredients of a planned meal, or of a week's lunches still to come, on a shopping list, read the way quick add reads them. The same ingredient on several lines becomes one item with the amounts added up. An ingredient already waiting on the list is skipped and its amount left as it is; one that's ticked is unticked.
 _Avoid_: export, sync
 
 **Cook again**:

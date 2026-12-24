@@ -8,7 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 
 import type { Chore, ChoreInput, RepeatInput } from "./chores.api.ts";
 import { choreChanges } from "./chores.changes.ts";
-import { choresOnScreen, manageChoreCommands, watchHeld } from "./chore-commands.ts";
+import { deletedChores, manageChoreCommands } from "./chore-commands.ts";
 import { choresQuery } from "./chores.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -57,7 +57,7 @@ function shown(queryClient: QueryClient, id = "bins") {
 /** The ids of the chores on screen: those in the cache, without the ones held for Undo */
 function onScreen(queryClient: QueryClient) {
   const cached = queryClient.getQueryData(choresQuery().queryKey) ?? [];
-  return choresOnScreen(queryClient, cached).map((chore) => chore.id);
+  return deletedChores.onScreen(queryClient, cached).map((chore) => chore.id);
 }
 
 /** What the last Undo toast offered: its text, Undo, and what runs once it closes without Undo */
@@ -142,7 +142,7 @@ describe("deleting chores", () => {
     let saved!: () => void;
     api.deleteChore.mockReturnValue(new Promise((resolve) => (saved = () => resolve({}))));
     const watched = vi.fn();
-    watchHeld(queryClient, watched);
+    deletedChores.watch(queryClient, watched);
     manageChoreCommands(queryClient, members).remove(bins);
 
     lastOffer().close();
@@ -210,6 +210,6 @@ describe("deleting chores", () => {
     const queryClient = appClient();
     const chores = [bins];
 
-    expect(choresOnScreen(queryClient, chores)).toBe(chores);
+    expect(deletedChores.onScreen(queryClient, chores)).toBe(chores);
   });
 });

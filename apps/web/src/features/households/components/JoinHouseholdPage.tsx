@@ -1,174 +1,226 @@
 import { Link, getRouteApi, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { BackLink } from "@/components/BackLink.tsx";
-import { ClipboardTextIcon, PencilSimpleIcon } from "@/components/icons.ts";
+import { ArrowClockwiseIcon, ClipboardTextIcon, PencilSimpleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { errorMessage } from "@/lib/api.ts";
 import { notify } from "@/lib/feedback.ts";
+import { cn } from "cn";
 
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
+import { SetupSlab } from "./SetupSlab.tsx";
 import { acceptInvite, lookUpInvite, type InvitePreview } from "../households.api.ts";
-import { INVITE_CODE_LENGTH, extractInviteCode } from "../invite-code.ts";
+import { extractInviteCode } from "../invite-code.ts";
+import { anotherCode, answered, openEntry, typed, whoIsHere } from "../invite-entry.ts";
 
 const routeApi = getRouteApi("/onboarding/join");
 
-export function JoinHouseholdPage() {
-  const navigate = useNavigate();
-  const initialLookup = routeApi.useLoaderData();
-  const { code: initialCode } = routeApi.useSearch();
+const QUIET_LINK =
+  "flex min-h-11 w-full items-center justify-center rounded-xl text-[0.9375rem] font-[650] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60";
 
-  const [code, setCode] = useState(initialCode ?? "");
-  const [lookup, setLookup] = useState(initialLookup);
-  const [joining, setJoining] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
-  // Drops answers for a code that has been edited since the lookup started
-  const latestCode = useRef(code);
+/**
+ * Joining with an invite. A link that works opens on the household and one button; without one,
+ * the code's cells come first, and the household shows under them once a code matches.
+ */
+export function JoinHouseholdPage({ account }: { account: ReactNode }) {
+  const lookedUp = routeApi.useLoaderData();
+  const { code: linkCode = "" } = routeApi.useSearch();
+  const [entry, setEntry] = useState(() => openEntry(linkCode, lookedUp));
 
-  async function changeCode(next: string) {
-    setCode(next);
-    setJoinError(null);
-    latestCode.current = next;
+  const { code, lookup, entering } = entry;
+  const invite = lookup.status === "found" ? lookup.invite : null;
+  // A link's household heads the page; a typed code's shows under the cells, so they stay put
+  const heading = entering ? null : invite;
 
-    if (next.length < INVITE_CODE_LENGTH) {
-      setLookup({ status: "idle" });
-      return;
-    }
-    setLookup({ status: "loading" });
-    const result = await lookUpInvite(next);
-    if (latestCode.current === next) setLookup(result);
+  function changeCode(next: string) {
+    const changed = typed(entry, next);
+    setEntry(changed);
+    if (changed.lookup.status !== "loading") return;
+    void lookUpInvite(next).then((answer) => setEntry((now) => answered(now, next, answer)));
   }
+
+  return (
+    <>
+      <SetupSlab
+        title={heading ? `Join ${heading.householdName}` : "Join a household"}
+        // Each window is someone's who lives there; dark until the code says whose
+        people={(invite?.members ?? []).map(({ name }, index) => ({ id: `${index}`, name }))}
+        back="/onboarding"
+        account={account}
+      >
+        {heading
+          ? whoIsHere(heading.members)
+          : "Ask someone in it for their link or code. It's on their Household page."}
+      </SetupSlab>
+
+      {entering && <CodeField code={code} lookup={lookup} onChange={changeCode} />}
+
+      {invite && (
+        <div aria-live={entering ? "polite" : undefined}>
+          <Faces invite={invite} named={entering} />
+        </div>
+      )}
+
+      <JoinButton key={code} code={code} invite={invite} />
+      {entering ? (
+        <Link to="/onboarding/create" className={cn(QUIET_LINK, "mt-3")}>
+          Start a new household instead
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEntry(anotherCode(entry))}
+          className={cn(QUIET_LINK, "mt-3")}
+        >
+          Use another code
+        </button>
+      )}
+    </>
+  );
+}
+
+function JoinButton({ code, invite }: { code: string; invite: InvitePreview | null }) {
+  const navigate = useNavigate();
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function join() {
     setJoining(true);
-    setJoinError(null);
+    setError(null);
     try {
       await acceptInvite(code);
       await navigate({ to: "/lists" });
       if (invite) notify(`Welcome to ${invite.householdName}`);
     } catch (err) {
-      setJoinError(errorMessage(err, "Couldn't join the household. Try again."));
+      setError(errorMessage(err, "Couldn't join the household. Try again."));
       setJoining(false);
-    }
-  }
-
-  const invite = lookup.status === "found" ? lookup.invite : null;
-
-  async function paste() {
-    try {
-      const text = await navigator.clipboard.readText();
-      const pasted = extractInviteCode(text);
-      if (pasted) await changeCode(pasted.toUpperCase());
-    } catch {
-      // Reading the clipboard was refused; the field still takes a paste
     }
   }
 
   return (
     <>
-      <BackLink to="/onboarding" />
-      <header className="mt-2 rounded-[1.75rem] bg-(--home-slab) px-5 pt-5 pb-6 text-(--home-on)">
-        <h1 className="text-[2rem] leading-none font-[850] tracking-[-0.02em] [font-stretch:125%]">
-          Your household
-        </h1>
-        <p className="mt-2 text-[0.9375rem] text-pretty opacity-85">
-          Join with a code from someone you live with, or start a new one.
-        </p>
-      </header>
-
-      <Field className="mt-6" data-invalid={lookup.status === "error" ? true : undefined}>
-        <FieldLabel htmlFor="invite-code">Invite code</FieldLabel>
-        <InviteCodeSlots
-          id="invite-code"
-          value={code}
-          onChange={(next) => void changeCode(next)}
-          invalid={lookup.status === "error"}
-        />
-        {lookup.status === "error" && (
-          <>
-            <FieldError>{lookup.message}</FieldError>
-            <div className="flex gap-2">
-              <Button variant="secondary" size="lg" onClick={() => void changeCode("")}>
-                <PencilSimpleIcon />
-                Edit code
-              </Button>
-              <Button variant="secondary" size="lg" onClick={() => void paste()}>
-                <ClipboardTextIcon />
-                Paste
-              </Button>
-            </div>
-          </>
-        )}
-        {lookup.status === "idle" && (
-          <FieldDescription>It's on the Household tab of anyone already in it.</FieldDescription>
-        )}
-        {lookup.status === "loading" && (
-          <FieldDescription className="flex items-center gap-2">
-            <Spinner className="size-3.5" />
-            Looking up this code…
-          </FieldDescription>
-        )}
-      </Field>
-
-      {invite && (
-        <section
-          aria-live="polite"
-          className="mt-6 rounded-[1.375rem] bg-card p-4 shadow-card transition-[opacity,translate] duration-300 ease-(--ease-out) starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none sm:p-5"
-        >
-          <h2 className="font-heading text-xl font-bold tracking-[-0.02em]">
-            {invite.householdName}
-          </h2>
-          <div className="mt-3 flex items-center gap-3">
-            <div className="flex -space-x-2 *:rounded-full *:ring-2 *:ring-card">
-              {invite.members.slice(0, 4).map((member, index) => (
-                <UserAvatar key={index} name={member.name} image={member.image} size="sm" />
-              ))}
-            </div>
-            <p className="text-sm text-muted-foreground">{whoIsHere(invite.members)}</p>
-          </div>
-        </section>
-      )}
-
       <Button
         size="xl"
         disabled={!invite || joining}
         onClick={() => void join()}
-        className="mt-6 w-full bg-foreground text-background hover:bg-foreground/90"
+        className="mt-6 w-full"
       >
         {joining && <Spinner />}
-        <span className="truncate">
-          {invite ? `Join ${invite.householdName}` : "Join household"}
-        </span>
+        Join household
       </Button>
-      {joinError && (
+      {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
-          {joinError}
+          {error}
         </p>
       )}
-      <Link
-        to="/onboarding/create"
-        className="mt-3 flex min-h-11 items-center justify-center rounded-xl text-[0.9375rem] font-[650] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60"
-      >
-        Start a new household instead
-      </Link>
     </>
   );
 }
 
-function firstName(name: string) {
-  return name.trim().split(/\s+/)[0] ?? name;
+/** The eight cells, what's wrong with the code in them, and ways to fix it */
+function CodeField({
+  code,
+  lookup,
+  onChange,
+}: {
+  code: string;
+  lookup: ReturnType<typeof openEntry>["lookup"];
+  onChange: (code: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Nothing filled in yet: the page is for typing a code, so start there
+  const startEmpty = useRef(code === "");
+  useEffect(() => {
+    if (startEmpty.current) inputRef.current?.focus();
+  }, []);
+  const wrong = lookup.status === "wrong";
+  const problem = wrong || lookup.status === "failed" ? lookup.message : null;
+
+  async function paste() {
+    // Refused, or nothing like a code: the field still takes a paste
+    const pasted = extractInviteCode(await navigator.clipboard.readText().catch(() => ""));
+    if (pasted) onChange(pasted);
+  }
+
+  return (
+    <div className="mt-6">
+      <label htmlFor="invite-code" className="text-sm font-[750]">
+        Invite code
+      </label>
+      <div className="mt-2">
+        <InviteCodeSlots
+          id="invite-code"
+          inputRef={inputRef}
+          value={code}
+          onChange={onChange}
+          invalid={wrong}
+          describedBy="invite-code-note"
+        />
+      </div>
+      <p
+        id="invite-code-note"
+        aria-live="polite"
+        className={cn(
+          "mt-2 flex min-h-5 items-center gap-2 text-sm text-pretty",
+          wrong ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {lookup.status === "loading" && (
+          <>
+            <Spinner className="size-3.5" />
+            Looking up this code…
+          </>
+        )}
+        {problem}
+      </p>
+      {lookup.status !== "found" && lookup.status !== "loading" && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {lookup.status === "failed" && (
+            <Button variant="secondary" size="lg" onClick={() => onChange(code)}>
+              <ArrowClockwiseIcon />
+              Try again
+            </Button>
+          )}
+          {wrong && (
+            // The code stays: most are one letter off, and a tap on a cell picks it
+            <Button variant="secondary" size="lg" onClick={() => inputRef.current?.focus()}>
+              <PencilSimpleIcon />
+              Edit code
+            </Button>
+          )}
+          <Button variant="secondary" size="lg" onClick={() => void paste()}>
+            <ClipboardTextIcon />
+            Paste
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
-function whoIsHere(members: InvitePreview["members"]) {
-  const [first, second] = members;
-  if (!first) return "Nobody has joined yet.";
-  if (!second) return `${first.name} is already here.`;
-  if (members.length === 2) {
-    return `${firstName(first.name)} and ${firstName(second.name)} are already here.`;
-  }
-  const others = members.length - 2;
-  return `${firstName(first.name)}, ${firstName(second.name)} and ${others} ${others === 1 ? "other" : "others"} are already here.`;
+/** Who lives there; with the household's name when the slab doesn't have it */
+function Faces({ invite, named }: { invite: InvitePreview; named: boolean }) {
+  return (
+    <section className="mt-5 flex items-center gap-3.5 rounded-[20px] bg-card p-4 shadow-card">
+      <div className="flex -space-x-2 *:rounded-full *:ring-2 *:ring-card">
+        {invite.members.slice(0, 4).map((member, index) => (
+          <UserAvatar key={index} name={member.name} image={member.image} />
+        ))}
+      </div>
+      <div className="min-w-0 flex-1 text-sm text-muted-foreground">
+        {named && (
+          <h2 className="text-lg leading-tight font-[750] break-words text-foreground">
+            {invite.householdName}
+          </h2>
+        )}
+        <p>{named ? whoIsHere(invite.members) : names(invite.members)}</p>
+      </div>
+    </section>
+  );
+}
+
+function names(members: InvitePreview["members"]) {
+  return members.map((member) => member.name).join(", ");
 }

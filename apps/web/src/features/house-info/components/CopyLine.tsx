@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
-import { CopyIcon, EyeIcon, EyeSlashIcon, PhoneIcon } from "@/components/icons.ts";
+import { CopyIcon, EyeIcon, EyeSlashIcon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
+import { Button } from "@/components/ui/button";
 
 import type { Entry } from "../house-info.api.ts";
+import { useCopy } from "../use-copy.ts";
+import { useShown } from "../use-shown.ts";
 
 type Line = Entry["lines"][number];
-
-const COPIED_FOR_MS = 1500;
 
 // Longer than this, or on more than one line, a value is read rather than copied whole: it stays
 // selectable text with a copy button beside it, so tapping to read it doesn't copy it. Dots have
@@ -17,149 +18,129 @@ const COPIED_FOR_MS = 1500;
 const SHORT = 60;
 
 /**
- * One line of an entry. A short line copies when tapped and says "Copied" in its label's place,
- * without a toast; a long one (a note) is text to read and select, with a copy button. A sensitive
- * line shows as dots until its eye is tapped, and copies without being shown. `call` is a number
- * to ring from the phone button beside it.
+ * One line of an entry: a heading over its value, and buttons beside them. A short line copies when
+ * it's tapped anywhere left of its buttons, and says "Copied" beside its heading, without a toast;
+ * a long one (a note) is text to read and select, with a copy button. A sensitive line shows as
+ * dots until its Show button is tapped, and copies without being shown.
  */
-export function CopyLine({ line, call }: { line: Line; call?: string }) {
-  const [shown, setShown] = useState(false);
-  const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
+export function CopyLine({
+  line,
+  name = line.label,
+  heading,
+  headingIsValue = false,
+  aside,
+  children,
+}: {
+  line: Line;
+  /** What its buttons call it, clear without the card around it: "Front door code" */
+  name?: string;
+  /** Over the value in place of the line's label: the card's title */
+  heading?: ReactNode;
+  /** The heading says the value already, so it's shown once: a network's name */
+  headingIsValue?: boolean;
+  /** Quiet words after the heading */
+  aside?: string | null;
+  /** Buttons after the line's own: Call, the pencil */
+  children?: ReactNode;
+}) {
+  const [shown, setShown] = useShown();
+  const { copied, copy } = useCopy(line.value);
   const hidden = line.sensitive && !shown;
   const long = !hidden && (line.value.length > SHORT || line.value.includes("\n"));
-
-  // Shown means while you look: putting the phone away hides it again
-  useEffect(() => {
-    if (!shown) return undefined;
-    const hide = () => {
-      if (document.visibilityState === "hidden") setShown(false);
-    };
-    document.addEventListener("visibilitychange", hide);
-    return () => document.removeEventListener("visibilitychange", hide);
-  }, [shown]);
-
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(null), COPIED_FOR_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(line.value);
-      setCopied("copied");
-    } catch {
-      setCopied("failed");
-    }
-  }
-
-  const status = copied ? COPY_STATUS[copied] : null;
-  const label = (
-    <span
-      className={cn(
-        "block text-[0.8125rem] font-[650]",
-        status ? status.tone : "text-muted-foreground",
-      )}
-    >
-      {status ? status.shown : line.label}
+  const status = copied && (
+    <span aria-hidden className={cn("text-[0.8125rem] font-[650]", COPY_STATUS[copied].tone)}>
+      {COPY_STATUS[copied].shown}
     </span>
   );
-  const value = hidden ? (
-    <>
-      <span aria-hidden className="block text-base tracking-[0.2em]">
-        ••••••••
-      </span>
-      <span className="sr-only">hidden</span>
-    </>
-  ) : (
-    <span className="block text-base break-words whitespace-pre-wrap">{line.value}</span>
-  );
-
-  // Said once after a copy; the label going back to its name isn't news
-  const announcement = (
-    <span className="sr-only" aria-live="polite">
-      {status ? status.said(line.label) : ""}
-    </span>
-  );
-  const buttons = (
-    <>
-      {line.sensitive && (
-        <button
-          type="button"
-          aria-label={`Show ${line.label}`}
-          aria-pressed={shown}
-          onClick={() => setShown(!shown)}
-          className={SHEET_ICON_BUTTON}
-        >
-          {shown ? (
-            <EyeSlashIcon weight="bold" className="size-5" />
-          ) : (
-            <EyeIcon weight="bold" className="size-5" />
-          )}
-        </button>
-      )}
-      {long && (
-        <button
-          type="button"
-          aria-label={`Copy ${line.label}`}
-          onClick={() => void copy()}
-          className={SHEET_ICON_BUTTON}
-        >
-          <CopyIcon weight="bold" className="size-5" />
-        </button>
-      )}
-      {call && (
-        <a href={`tel:${call.replaceAll(/[^0-9+*#]/g, "")}`} className={SHEET_ICON_BUTTON}>
-          <PhoneIcon weight="bold" aria-hidden className="size-5" />
-          <span className="sr-only">Call {call}</span>
-        </a>
-      )}
-    </>
-  );
-
-  // A long line reads across the whole column, its buttons on the label's row above it
-  if (long) {
-    return (
-      <div className="pb-1">
-        <div className="flex items-center gap-1">
-          {/* While it says "Copied", the announcement has said so already */}
-          <span aria-hidden={status ? true : undefined} className="min-w-0 flex-1">
-            {label}
-          </span>
-          {buttons}
-        </div>
-        <div className="pr-2">{value}</div>
-        {announcement}
-      </div>
-    );
-  }
+  const value = <Value hidden={hidden}>{line.value}</Value>;
 
   return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => void copy()}
-        className="-ml-2 min-h-11 min-w-0 flex-1 rounded-lg px-2 py-1 text-left outline-none transition-[background-color] duration-150 hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/80 active:bg-muted"
-      >
-        {/* A name that stays put while the label says "Copied" */}
-        <span className="sr-only">Copy {line.label}: </span>
-        <span aria-hidden className="block">
-          {label}
-        </span>
-        {value}
-      </button>
-      {buttons}
-      {announcement}
+    <div>
+      <div className="flex items-center gap-1">
+        <div className="relative flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1.5">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            {heading ?? (
+              <span aria-hidden className="text-[0.8125rem] font-[650] text-muted-foreground">
+                {line.label}
+              </span>
+            )}
+            {aside && <span className="text-sm text-muted-foreground">{aside}</span>}
+            {status}
+          </div>
+          {!long && (
+            // Reaches over the heading too, so the whole left of the row takes the tap
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="block w-full text-left text-[1.0625rem] leading-6 font-[550] tabular-nums outline-none after:absolute after:-inset-x-2 after:inset-y-0 after:rounded-lg after:transition-[background-color] after:duration-150 hover:after:bg-foreground/4 focus-visible:after:ring-3 focus-visible:after:ring-ring/80 active:after:bg-foreground/8"
+            >
+              <span className="sr-only">Copy {name}: </span>
+              {headingIsValue ? <span className="sr-only">{line.value}</span> : value}
+            </button>
+          )}
+        </div>
+        {line.sensitive && <RevealButton name={name} shown={shown} onShow={setShown} />}
+        {long && (
+          <button
+            type="button"
+            aria-label={`Copy ${name}`}
+            onClick={() => void copy()}
+            className={SHEET_ICON_BUTTON}
+          >
+            <CopyIcon weight="bold" className="size-5" />
+          </button>
+        )}
+        {children}
+      </div>
+      {/* A long line reads across the whole card, under its buttons */}
+      {long && <div className="pr-2 pb-1.5 text-base">{value}</div>}
+      {/* Said once after a copy; "Copied" going away again isn't news */}
+      <span className="sr-only" aria-live="polite">
+        {copied && COPY_STATUS[copied].said(name)}
+      </span>
     </div>
   );
 }
 
-/** What a line says in its label's place after a copy, and to a screen reader */
+/** The value, or dots in its place */
+function Value({ hidden, children }: { hidden: boolean; children: string }) {
+  if (!hidden) return <span className="block break-words whitespace-pre-wrap">{children}</span>;
+  return (
+    <>
+      <span aria-hidden className="block tracking-[0.2em]">
+        ••••••••
+      </span>
+      <span className="sr-only">hidden</span>
+    </>
+  );
+}
+
+/** Shows a hidden value and hides it again: an eye with its word, so it reads as the way in */
+export function RevealButton({
+  name,
+  shown,
+  onShow,
+}: {
+  name: string;
+  shown: boolean;
+  onShow: (shown: boolean) => void;
+}) {
+  const RevealIcon = shown ? EyeSlashIcon : EyeIcon;
+  return (
+    <Button variant="soft" size="lg" className="gap-1.5 px-3" onClick={() => onShow(!shown)}>
+      <RevealIcon aria-hidden weight="bold" />
+      {shown ? "Hide" : "Show"}
+      <span className="sr-only"> {name}</span>
+    </Button>
+  );
+}
+
+/** What a line says beside its heading after a copy, and to a screen reader */
 const COPY_STATUS = {
-  copied: { shown: "Copied", tone: "text-area-fg", said: (label: string) => `${label} copied` },
+  copied: { shown: "Copied", tone: "text-area-fg", said: (name: string) => `${name} copied` },
   failed: {
     shown: "Couldn't copy",
     tone: "text-destructive",
-    said: (label: string) => `Couldn't copy ${label}`,
+    said: (name: string) => `Couldn't copy ${name}`,
   },
 };

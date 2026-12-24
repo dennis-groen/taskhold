@@ -155,7 +155,7 @@ function changedBy(trip: Trip, members: PersonSummary[]): string {
 /** Nothing planned: what it's for, and the one thing to do */
 function Intro({ onPlan }: { onPlan: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center">
+    <div className="flex flex-col items-center gap-3 px-6 pt-8 pb-6 text-center xl:items-start xl:px-1 xl:text-left">
       <span className="flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground">
         <SuitcaseRollingIcon className="size-6" weight="duotone" aria-hidden />
       </span>

@@ -11,6 +11,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import type { ManifestTransform } from "workbox-build";
 
 import { appChunks } from "./app-chunks.ts";
+import { colorMixFallbacks } from "./color-mix-fallbacks.ts";
 import { contentSecurityPolicy, withoutSonnerInlineStyles } from "./content-security-policy.ts";
 import { iconWeights } from "./icon-weights.ts";
 import { LATER_FILES, RUNTIME_CACHING, offlineFiles } from "./offline-files.ts";
@@ -58,10 +59,11 @@ export default defineConfig({
       autoCodeSplitting: true,
     }),
     react(),
-    tailwindcss(),
+    tailwindcss({ optimize: false }),
+    colorMixFallbacks(),
     babel({ presets: [reactCompilerPreset()] }),
     ...chunks.plugins,
-    iconWeights(),
+    iconWeights(path.resolve(import.meta.dirname, "src")),
     contentSecurityPolicy(),
     withoutSonnerInlineStyles(),
     // A service worker that keeps the app itself (HTML, JS, CSS, fonts, icons) on the device, so

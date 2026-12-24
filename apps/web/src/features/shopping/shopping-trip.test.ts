@@ -7,7 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeFailed, inform } from "@/lib/feedback.ts";
 
 import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
-import { asksToTell, newSinceTrip, tripCommands, tripOf } from "./shopping-trip.ts";
+import {
+  asksToTell,
+  newSinceTrip,
+  showsAddedBy,
+  timeOut,
+  tripCommands,
+  tripOf,
+} from "./shopping-trip.ts";
 import { listQuery } from "./shopping.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -234,5 +241,23 @@ describe("ending a trip", () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: listQuery("list").queryKey });
     expect(changeFailed).toHaveBeenCalledWith(err, "Couldn't end your trip. Try again.");
+  });
+});
+
+describe("who added it, on a row", () => {
+  it("shows, except on your own trip, where only what's New keeps it", () => {
+    expect(showsAddedBy({ onMyTrip: false, isNew: false })).toBe(true);
+    expect(showsAddedBy({ onMyTrip: true, isNew: false })).toBe(false);
+    expect(showsAddedBy({ onMyTrip: true, isNew: true })).toBe(true);
+  });
+});
+
+const at = (time: string) => timeOut(trip, Temporal.Instant.from(time));
+
+describe("how long a housemate has been out", () => {
+  it("counts whole minutes, and says they just left before the first", () => {
+    expect(at("2026-11-01T12:00:59Z")).toEqual({ spoken: "left just now", short: "just left" });
+    expect(at("2026-11-01T12:12:30Z")).toEqual({ spoken: "left 12 min ago", short: "12 min" });
+    expect(at("2026-11-01T13:15:00Z").short).toBe("75 min");
   });
 });

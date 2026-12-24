@@ -15,8 +15,10 @@ export const weekStarter: Scene = async (page, { shot }) => {
     await starter.getByRole("button").first().click();
     await page.waitForTimeout(250);
   }
-  const focused = await page.evaluate(() =>
-    Boolean(document.activeElement?.closest('[aria-labelledby="week-starter"]')),
+  const focused = await page.evaluate(
+    () =>
+      document.activeElement?.closest("section")?.querySelector("h2")?.textContent ===
+      "Plan the week",
   );
   if (!focused) throw new Error("Focus left the week starter's chips");
   await shot("filling");

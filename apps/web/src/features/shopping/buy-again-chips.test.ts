@@ -202,4 +202,22 @@ describe("the Buy again chips", () => {
     expect(onList(queryClient, "Milk")).toBeDefined();
     expect(onList(queryClient, "Bread")).toBeUndefined();
   });
+
+  it("on a list nothing was bought from yet, offers other lists' regulars when asked to", () => {
+    const { queryClient } = setup();
+    const elsewhere = history.map((past) => ({ ...past, listIds: ["other"] }));
+    const names = () => {
+      const row = buyAgainChips(queryClient, "list", me, { now, fromOtherLists: true });
+      return { from: row.fromOtherLists, names: row.chips.map((chip) => chip.name).toSorted() };
+    };
+
+    queryClient.setQueryData(historyQuery().queryKey, elsewhere);
+    expect(buyAgainChips(queryClient, "list", me, { now }).chips).toEqual([]);
+    expect(names()).toEqual({ from: true, names: ["Bread", "Butter", "Milk"] });
+
+    // Once something was bought from it, it has regulars of its own to go by
+    const own = { ...bought("Screws", 3, 7, 7), listIds: ["list"] };
+    queryClient.setQueryData(historyQuery().queryKey, [...elsewhere, own]);
+    expect(names()).toEqual({ from: false, names: ["Screws"] });
+  });
 });
