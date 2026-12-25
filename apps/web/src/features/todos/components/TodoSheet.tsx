@@ -13,9 +13,9 @@ import {
 import { BroomIcon, CheckIcon, LockIcon, PencilSimpleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 
+import { todoDue } from "../todo-board.ts";
 import type { Todo, TodoInput } from "../todos.api.ts";
 import { TodoForm } from "./TodoForm.tsx";
 
@@ -83,7 +83,7 @@ function SheetBody({
 }) {
   const [editing, setEditing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const late = !todo.done && todo.dueOn !== null && daysBetween(today, todo.dueOn) < 0;
+  const due = todoDue(todo, today);
 
   return (
     <>
@@ -142,11 +142,14 @@ function SheetBody({
         <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
           <DrawerTitle className="text-[2rem] leading-[1.05] break-words">{todo.name}</DrawerTitle>
           <DrawerDescription className={cn("mt-2 text-sm", !todo.dueOn && "sr-only")}>
-            {todo.dueOn ? (
+            {due.line !== null ? (
               <span
-                className={cn("font-[650]", late ? "text-destructive" : "text-muted-foreground")}
+                className={cn(
+                  "font-[650]",
+                  due.late ? "text-destructive" : "text-muted-foreground",
+                )}
               >
-                {dueLine(todo.dueOn, today)}
+                {due.line}
               </span>
             ) : (
               "Only you can see this."
@@ -191,13 +194,4 @@ function SheetBody({
       )}
     </>
   );
-}
-
-/** "Due today", "Due tomorrow", "Due Sat 21 Nov", "Was due yesterday", "3 days late" */
-function dueLine(dueOn: string, today: string): string {
-  const label = rowDueLabel(dueOn, today);
-  if (label === null) return "Due today";
-  if (label === "Yesterday") return "Was due yesterday";
-  if (label === "Tomorrow") return "Due tomorrow";
-  return daysBetween(today, dueOn) < 0 ? label : `Due ${label}`;
 }

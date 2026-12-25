@@ -33,6 +33,7 @@ import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
 import { isListGone, listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { useTodoList } from "@/features/todos/todos.hooks.ts";
+import { openTodoCount } from "@/features/todos/todo-board.ts";
 import { todosQuery } from "@/features/todos/todos.queries.ts";
 import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
@@ -262,7 +263,7 @@ function useRailInfo(
   const { data: lists = [] } = useQuery(listsQuery());
   const todos = useTodoList();
   const toGet = lists.reduce((sum, list) => sum + list.openCount, 0);
-  const openTodos = todos.filter((todo) => !todo.done).length;
+  const openTodos = openTodoCount(todos);
   return {
     counts: {
       shop: { text: String(toGet) },
