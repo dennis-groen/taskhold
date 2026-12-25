@@ -2,9 +2,9 @@ import { useId } from "react";
 
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { daysBetween, rowDueLabel } from "@/lib/dates.ts";
 import { cn } from "cn";
 
+import { todoDue } from "../todo-board.ts";
 import type { Todo } from "../todos.api.ts";
 
 /**
@@ -30,7 +30,8 @@ export function TodoRow({
 }) {
   const nameId = useId();
   const detailId = useId();
-  const { note, due, overdue } = todoDetail(todo, today);
+  const { row: due, late: overdue } = todoDue(todo, today);
+  const note = firstNoteLine(todo.notes);
   const oneLine = !note && due === null;
 
   return (
@@ -73,19 +74,9 @@ export function TodoRow({
   );
 }
 
-/** The first line of its notes, and when it's due unless it's done */
-function todoDetail(
-  todo: Todo,
-  today: string,
-): { note: string | undefined; due: string | null; overdue: boolean } {
-  const note = todo.notes?.split("\n").find((line) => line.trim() !== "");
-  if (todo.done || todo.dueOn === null) return { note, due: null, overdue: false };
-  // Today's say nothing: their group says it
-  return {
-    note,
-    due: rowDueLabel(todo.dueOn, today),
-    overdue: daysBetween(today, todo.dueOn) < 0,
-  };
+/** The first line of its notes that says something */
+function firstNoteLine(notes: string | null): string | undefined {
+  return notes?.split("\n").find((line) => line.trim() !== "");
 }
 
 /** The line under the name, as a chore's reads: when it's due (red when it's late), then the note */

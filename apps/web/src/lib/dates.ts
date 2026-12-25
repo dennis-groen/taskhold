@@ -15,14 +15,6 @@ export function daysBetween(from: string, to: string): number {
 
 export type DueGroup = "overdue" | "today" | "week" | "later" | "anytime";
 
-export const DUE_GROUPS: { group: DueGroup; label: string }[] = [
-  { group: "overdue", label: "Overdue" },
-  { group: "today", label: "Today" },
-  { group: "week", label: "This week" },
-  { group: "later", label: "Later" },
-  { group: "anytime", label: "No date" },
-];
-
 export function dueGroup(dueOn: string | null, on: string): DueGroup {
   if (!dueOn) return "anytime";
   const days = daysBetween(on, dueOn);

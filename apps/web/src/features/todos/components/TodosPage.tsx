@@ -7,7 +7,7 @@ import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { dueBy } from "@/lib/cheer.ts";
-import { DUE_GROUPS, dueGroup, groupCount, today as todayOnDevice } from "@/lib/dates.ts";
+import { today as todayOnDevice } from "@/lib/dates.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
@@ -15,6 +15,7 @@ import { cn } from "cn";
 import { DeskScene } from "./DeskScene.tsx";
 import { TodoRow } from "./TodoRow.tsx";
 import { TodoSheet } from "./TodoSheet.tsx";
+import { type TodoSection, todoBoard } from "../todo-board.ts";
 import { usePendingTickIds, useTodos } from "../todos.hooks.ts";
 import type { Todo } from "../todos.api.ts";
 
@@ -29,12 +30,7 @@ export function TodosPage() {
   const unsynced = usePendingTickIds();
 
   const { settling, touched, listRef } = useSettlingItems();
-  // Just-ticked to-dos stay among the open ones for a moment, so a slip can be untapped in place
-  const open = todos.filter((todo) => !todo.done || settling.has(todo.id));
-  const done = todos.filter((todo) => todo.done && !settling.has(todo.id));
-  const overdue = todos.filter(
-    (todo) => !todo.done && dueGroup(todo.dueOn, today) === "overdue",
-  ).length;
+  const board = todoBoard(todos, today, settling);
   // The slab cheers when the last to-do due is ticked off
   const { cheer, ticked: cheerOn } = useCheer(todos, dueBy(today));
 
@@ -54,30 +50,19 @@ export function TodosPage() {
     />
   );
 
-  const sections = DUE_GROUPS.map(({ group, label }) => ({
-    group,
-    label,
-    inGroup: open.filter((todo) => dueGroup(todo.dueOn, today) === group),
-  })).filter(({ inGroup }) => inGroup.length > 0);
-  const isNow = ({ group }: (typeof sections)[number]) => group === "overdue" || group === "today";
-  const section = ({ group, label, inGroup }: (typeof sections)[number]) => {
-    const { count, late } = groupCount(group, inGroup);
-    return (
-      <section
-        key={group}
-        aria-label={label}
-        data-settle-group
-        className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
-      >
-        <GroupHeading count={count} tone={late ? "alert" : "plain"}>
-          {label}
-        </GroupHeading>
-        <ul className="card-group">{inGroup.map(row)}</ul>
-      </section>
-    );
-  };
-  const nowSections = sections.filter(isNow);
-  const laterSections = sections.filter((each) => !isNow(each));
+  const section = ({ group, label, todos: inGroup, count, late }: TodoSection) => (
+    <section
+      key={group}
+      aria-label={label}
+      data-settle-group
+      className="-mx-2 -mb-3 overflow-hidden px-2 pb-3"
+    >
+      <GroupHeading count={count} tone={late ? "alert" : "plain"}>
+        {label}
+      </GroupHeading>
+      <ul className="card-group">{inGroup.map(row)}</ul>
+    </section>
+  );
 
   return (
     <>
@@ -92,12 +77,12 @@ export function TodosPage() {
         }
         meta={
           <>
-            <Count value={todos.filter((todo) => !todo.done).length}>open</Count>
-            {overdue > 0 && <Count value={overdue}>overdue</Count>}
-            <Count value={todos.length - todos.filter((todo) => !todo.done).length}>done</Count>
+            <Count value={board.counts.open}>open</Count>
+            {board.counts.overdue > 0 && <Count value={board.counts.overdue}>overdue</Count>}
+            <Count value={board.counts.done}>done</Count>
           </>
         }
-        scene={<DeskScene open={todos.filter((todo) => !todo.done).length} overdue={overdue} />}
+        scene={<DeskScene open={board.counts.open} overdue={board.counts.overdue} />}
       />
 
       {/* One list for the folding after a tick, whichever column a to-do is in */}
@@ -105,31 +90,27 @@ export function TodosPage() {
         <TwoColumns
           main={
             <>
-              {nowSections.length === 0 && (
+              {board.empty && (
                 // With to-dos further down, a phone goes straight to them; beside them on a wide
                 // screen this column would otherwise be bare
                 <EmptyState
-                  className={cn("mt-6", laterSections.length > 0 && "max-xl:hidden")}
-                  icon={todos.length > 0 ? CheckCircleIcon : NotePencilIcon}
+                  className={cn("mt-6", board.later.length > 0 && "max-xl:hidden")}
+                  icon={board.empty.anyTodos ? CheckCircleIcon : NotePencilIcon}
                 >
-                  {laterSections.length > 0
-                    ? "Nothing due today."
-                    : done.length > 0
-                      ? "Nothing left to do."
-                      : "Nothing here yet. Jot down something you need to do, like Renew passport."}
+                  {board.empty.says}
                 </EmptyState>
               )}
-              {nowSections.map(section)}
+              {board.now.map(section)}
             </>
           }
           side={
-            (laterSections.length > 0 || done.length > 0) && (
+            (board.later.length > 0 || board.done.length > 0) && (
               <>
-                {laterSections.map(section)}
-                {done.length > 0 && (
+                {board.later.map(section)}
+                {board.done.length > 0 && (
                   <section aria-labelledby="todos-done" className="mt-2">
                     <DoneHeading id="todos-done" onClear={clearDone} />
-                    <ul className="card-group">{done.map(row)}</ul>
+                    <ul className="card-group">{board.done.map(row)}</ul>
                     <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
                       Clearing deletes them for good, after a moment to undo.
                     </p>
