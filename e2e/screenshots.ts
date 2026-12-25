@@ -2,6 +2,7 @@
 // that can't run a dev server of their own:
 //   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop] [--offline]
 //   pnpm screenshots --scene <name> [--out <folder>] [--base-url <url>] [--desktop]
+//   pnpm screenshots --readme   (retakes docs/screenshots: readme-screenshots.ts)
 //   pnpm screenshots --focus-rings [path ...] [--base-url <url>]
 //   pnpm screenshots --tap-targets [path ...] [--scene <name>] [--base-url <url>]
 //     (with neither paths nor a scene: every page, then every scene)
@@ -34,6 +35,8 @@ import { parseArgs } from "node:util";
 import { chromium, devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { checkFocusRings } from "./focus-rings.ts";
+import { DEFAULT_PATHS, pagesToOpen, slug } from "./pages.ts";
+import { readmeScreenshots } from "./readme-screenshots.ts";
 import { SCENES, type Scene, type SceneContext } from "./scenes.ts";
 import {
   checkTapTargets,
@@ -47,19 +50,6 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const API = path.join(ROOT, "apps/api");
 const WEB = path.join(ROOT, "apps/web");
 
-/** Every page in the demo household; the first list's page is added once the demo has one */
-const DEFAULT_PATHS = [
-  "/lists",
-  "/chores",
-  "/meals",
-  "/personal",
-  "/household",
-  "/household/info",
-  "/household/appearance",
-  "/household/notifications",
-  "/household/account",
-  "/invite",
-];
 const SCHEMES = ["light", "dark"] as const;
 
 type Options = {
@@ -70,6 +60,7 @@ type Options = {
   offline: boolean;
   focusRings: boolean;
   tapTargets: boolean;
+  readme: boolean;
   scene?: string;
 };
 
@@ -83,6 +74,7 @@ function options(): Options {
       offline: { type: "boolean", default: false },
       "focus-rings": { type: "boolean", default: false },
       "tap-targets": { type: "boolean", default: false },
+      readme: { type: "boolean", default: false },
       scene: { type: "string" },
     },
   });
@@ -96,14 +88,19 @@ function options(): Options {
     throw new Error("--focus-rings checks paths; it doesn't take a scene");
   if (values.scene && values.offline) throw new Error("--offline doesn't take a scene");
   if (values.scene) loadScene(values.scene);
+  const { out, "base-url": baseUrl, readme, ...others } = values;
+  if (readme && (positionals.length > 0 || Object.values(others).some(Boolean)))
+    throw new Error("--readme decides what it captures; it only goes with --out and --base-url");
+  const folder = readme ? "docs/screenshots" : path.join("test-results/screenshots", stamp);
   return {
     paths: positionals,
-    out: path.resolve(values.out ?? path.join(ROOT, "test-results/screenshots", stamp)),
-    baseUrl: values["base-url"],
+    out: path.resolve(out ?? path.join(ROOT, folder)),
+    baseUrl,
     desktop: values.desktop,
     offline: values.offline,
     focusRings: values["focus-rings"],
     tapTargets: values["tap-targets"],
+    readme,
     scene: values.scene,
   };
 }
@@ -266,23 +263,6 @@ async function captureHere(page: Page, file: string) {
   await page.setViewportSize(phone);
 }
 
-/** "/household/info" as "household-info", and ids as "id", so each file says which page it is */
-const slug = (pagePath: string) =>
-  pagePath
-    .replaceAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "id")
-    .replaceAll(/^\/+|\/+$/g, "")
-    .replaceAll(/[^a-zA-Z0-9]+/g, "-") || "home";
-
-/** The paths to open: every page when none are given, with `/lists/:first` as the first list */
-function pagesToOpen(paths: string[], firstList: string | null): string[] {
-  if (paths.length === 0) return [...DEFAULT_PATHS, ...(firstList ? [firstList] : [])];
-  return paths.map((pagePath) => {
-    if (!pagePath.includes(":first")) return pagePath;
-    if (!firstList) throw new Error("The demo has no list for /lists/:first");
-    return pagePath.replace("/lists/:first", firstList);
-  });
-}
-
 /** The scene of that name in e2e/scenes, listing the scenes there are when there's none */
 function loadScene(name: string): Scene {
   const scene = SCENES[name];
@@ -328,7 +308,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function screenshots(
   baseURL: string,
-  { paths, out, desktop, offline, scene }: Options,
+  { paths, out, desktop, offline, scene, readme }: Options,
 ): Promise<string[]> {
   // CHROMIUM_PATH: a Chromium installed outside Playwright, as in cloud sessions
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -341,6 +321,11 @@ async function screenshots(
     const errors = errorsOn(page);
     const firstList = await startDemo(page);
     await hideDemoBanner(context);
+    if (readme) {
+      const taken = await readmeScreenshots(page, firstList, out);
+      if (errors.length > 0) throw new Error(`The page logged errors:\n${errors.join("\n")}`);
+      return taken;
+    }
     const files: string[] = [];
     if (scene) {
       await playScene(page, scene, firstList, async (shotName, shotOptions) => {
