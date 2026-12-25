@@ -2,7 +2,7 @@
 // zone, listing their chores and to-dos that are due or overdue. Their chores are the ones
 // assigned to them or to nobody; their to-dos are their own, in a household or not. Someone away
 // gets none. Each device subscribes on its own; the time is per person.
-import { transaction } from "../../db/db.ts";
+import { transaction, type Transaction } from "../../db/db.ts";
 import { inBatches } from "../../lib/in-batches.ts";
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured, sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";
@@ -79,6 +79,19 @@ async function refuseDemo(userId: string): Promise<void> {
 export async function unsubscribe(userId: string, endpoint: string): Promise<void> {
   const removed = await remindersRepo.deleteSubscription({ userId, endpoint });
   annotate("reminders", { unsubscribed: removed });
+}
+
+/**
+ * Stops notifications on the person's devices, except the one with `keepEndpoint`: they're being
+ * signed out everywhere else, and a lost phone would go on showing what's sent to it.
+ */
+export async function forgetOtherDevices(
+  userId: string,
+  keepEndpoint: string | undefined,
+  tx: Transaction,
+): Promise<void> {
+  const removed = await remindersRepo.deleteOtherSubscriptions(userId, keepEndpoint, tx);
+  annotate("reminders", { devices_signed_out: removed });
 }
 
 export async function updateSettings(userId: string, input: SettingsInput): Promise<void> {

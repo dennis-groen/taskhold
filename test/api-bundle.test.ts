@@ -104,7 +104,7 @@ describe("the API's deploy", () => {
       sentry.close();
     });
 
-    it("hears about a route's unexpected error, with its stack in src/", async () => {
+    it("hears about a route's unexpected error, with its stack in src/, and nothing people sent", async () => {
       const sentryPort = portOf(sentry);
       const port = await freePort();
       const origin = `http://127.0.0.1:${port}`;
@@ -126,6 +126,8 @@ describe("the API's deploy", () => {
           GOOGLE_CLIENT_SECRET: "test",
           DEMO_MODE: "true",
           SENTRY_DSN: `http://public@127.0.0.1:${sentryPort}/1`,
+          // Not "production", which only samples some requests' traces
+          SENTRY_ENVIRONMENT: "test",
         },
       });
 
@@ -146,7 +148,31 @@ describe("the API's deploy", () => {
       expect(exception?.value).toMatch(/ECONNREFUSED/);
       const files = exception?.stacktrace.frames.map((frame) => frame.filename) ?? [];
       expect(files.some((file) => file.endsWith("/src/features/demo/demo.routes.ts"))).toBe(true);
-    }, 30_000);
+
+      // What people send stays out of Sentry: a body the API reads, a query string, the page a
+      // request came from, a cookie, and an invite code in the path
+      const headers = {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Referer: `${origin}/join/secret-referer`,
+        Cookie: "note=secret-cookie",
+      };
+      await fetch(`${origin}/api/auth/sign-in/social?code=secret-query`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ provider: "google", callbackURL: "/secret-body" }),
+      });
+      await fetch(`${origin}/api/households/invites/secret-invite/preview`, {
+        method: "POST",
+        headers,
+      });
+      // Their traces have arrived, so the check below had something to find
+      await until("Sentry to receive both requests' traces", () => {
+        const sent = envelopes.join("\n");
+        return sent.includes("/api/auth/sign-in/social") && /\/invites\/[^/]+\/preview/.test(sent);
+      });
+      expect(envelopes.join("\n").match(/secret-\w+/g)).toBeNull();
+    }, 45_000);
   });
 });
 

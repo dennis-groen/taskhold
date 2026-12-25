@@ -1,6 +1,6 @@
 // Data access for chore reminders: the only place that queries the push subscription and
 // reminder setting tables.
-import { and, desc, eq, exists, inArray, isNull, lt, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, lt, ne, notInArray, or } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
 import { pushSubscription, reminderSetting } from "./reminders.table.ts";
@@ -72,6 +72,24 @@ export async function deleteSubscription(
     )
     .returning({ id: pushSubscription.id });
   return rows.length > 0;
+}
+
+/** Deletes the person's devices except the one with `keepEndpoint`, or all without one */
+export async function deleteOtherSubscriptions(
+  userId: string,
+  keepEndpoint: string | undefined,
+  executor: Executor = db,
+): Promise<number> {
+  const rows = await executor
+    .delete(pushSubscription)
+    .where(
+      and(
+        eq(pushSubscription.userId, userId),
+        keepEndpoint === undefined ? undefined : ne(pushSubscription.endpoint, keepEndpoint),
+      ),
+    )
+    .returning({ id: pushSubscription.id });
+  return rows.length;
 }
 
 /** For subscriptions the push service says no longer exist */

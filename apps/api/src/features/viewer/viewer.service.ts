@@ -5,6 +5,7 @@ import { annotate } from "../../lib/wide-event.ts";
 import { deleteUser, endOtherSessions, getSession, isAnonymous } from "../auth/auth.service.ts";
 import { demoStatusOf, endDemo } from "../demo/demo.service.ts";
 import { findMembership, leaveAnyHousehold } from "../households/households.service.ts";
+import { forgetOtherDevices } from "../reminders/reminders.service.ts";
 
 export async function getViewer(headers: Headers) {
   const session = await getSession(headers);
@@ -38,10 +39,18 @@ export async function deleteAccount(userId: string): Promise<void> {
 
 /**
  * Signs the person out of every other device, for when one is lost. Those devices are refused at
- * their next request; a live stream they have open ends within its usual lifetime.
+ * their next request and get no more notifications, which show chores and private to-dos; a live
+ * stream they have open ends within its usual lifetime. `here` is the device that asks.
  */
-export async function signOutElsewhere(userId: string, sessionId: string): Promise<number> {
-  const ended = await endOtherSessions(userId, sessionId);
+export async function signOutElsewhere(
+  userId: string,
+  here: { sessionId: string; endpoint?: string | undefined },
+): Promise<number> {
+  const ended = await transaction(async (tx) => {
+    const sessions = await endOtherSessions(userId, here.sessionId, tx);
+    await forgetOtherDevices(userId, here.endpoint, tx);
+    return sessions;
+  });
   annotate("account", { sessions_ended: ended });
   return ended;
 }

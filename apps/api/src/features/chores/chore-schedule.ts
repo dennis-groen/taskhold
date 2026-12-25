@@ -111,19 +111,31 @@ const UNCHANGED = { kind: "unchanged" } as const;
 /** A monthly rule's day for the last day of the month, however long the month is */
 export const LAST_DAY = -1;
 
-/** The first fixed day of the rule after `after` */
+/**
+ * The first fixed day of the rule after `after`. Worked out, never searched for day by day: the API
+ * asks this for every held chore each time the chores are read, and the next day can be a year away.
+ */
 export function nextFixedDay(rule: FixedRule, after: Temporal.PlainDate): Temporal.PlainDate {
-  let day = after.add({ days: 1 });
-  // The furthest a rule's next day can be is a year away (every 52 weeks); a rule that finds none
-  // in that time has no days at all, and saying so beats searching forever
-  for (let tries = 0; tries < MAX_GAP_DAYS; tries++) {
-    if (isFixedDay(rule, day)) return day;
-    day = day.add({ days: 1 });
+  const from = after.add({ days: 1 });
+  if (rule.unit === "month") {
+    const [wanted] = rule.days;
+    if (wanted === LAST_DAY) return from.with({ day: from.daysInMonth });
+    const day = from.with({ day: wanted });
+    return before(day, from) ? day.add({ months: 1 }) : day;
   }
-  throw new RangeError("This repeat rule falls on no day.");
+  const days = rule.days.filter((day) => day >= 1 && day <= 7).toSorted((a, b) => a - b);
+  const [first] = days;
+  if (first === undefined) throw new RangeError("This repeat rule falls on no day.");
+  const monday = mondayOf(from);
+  // How many weeks past one of the rule's weeks `from` is; negative before the anchor
+  const past = weeksBetween(rule.anchor, from) % rule.every;
+  if (past === 0) {
+    const left = days.find((day) => day >= from.dayOfWeek);
+    if (left !== undefined) return monday.add({ days: left - 1 });
+  }
+  const weeks = past < 0 ? -past : rule.every - past;
+  return monday.add({ days: weeks * 7 + first - 1 });
 }
-
-const MAX_GAP_DAYS = 53 * 7;
 
 /** Whether the rule falls on `day` */
 export function isFixedDay(rule: FixedRule, day: Temporal.PlainDate): boolean {
@@ -132,8 +144,12 @@ export function isFixedDay(rule: FixedRule, day: Temporal.PlainDate): boolean {
     return day.day === (wanted === LAST_DAY ? day.daysInMonth : wanted);
   }
   if (!rule.days.includes(day.dayOfWeek)) return false;
-  const weeks = mondayOf(rule.anchor).until(mondayOf(day)).days / 7;
-  return weeks % rule.every === 0;
+  return weeksBetween(rule.anchor, day) % rule.every === 0;
+}
+
+/** How many calendar weeks (from Monday) `b` is after `a` */
+function weeksBetween(a: Temporal.PlainDate, b: Temporal.PlainDate): number {
+  return mondayOf(a).until(mondayOf(b)).days / 7;
 }
 
 function mondayOf(day: Temporal.PlainDate): Temporal.PlainDate {
@@ -218,34 +234,50 @@ export function heldAgain(
   return !before(next, heldFrom) || !before(today, heldFrom);
 }
 
-/** The runs of days, in order, when every one of `people` is away */
-function awayTogether(
-  people: readonly string[],
-  trips: readonly Trip[],
-): { firstDay: Temporal.PlainDate; lastDay: Temporal.PlainDate }[] {
-  const daysAway = people.map((person) => {
-    const days = new Set<string>();
-    for (const trip of trips) {
-      if (!trip.memberIds.includes(person)) continue;
-      for (let day = trip.firstDay; before(day, trip.lastDay, true); day = day.add({ days: 1 })) {
-        days.add(day.toString());
-      }
-    }
-    return days;
-  });
-  const [first = new Set<string>(), ...rest] = daysAway;
-  const together = [...first]
-    .filter((day) => rest.every((days) => days.has(day)))
-    .map((day) => Temporal.PlainDate.from(day))
-    .toSorted((a, b) => Temporal.PlainDate.compare(a, b));
+/** A stretch of days, first to last */
+type Days = { firstDay: Temporal.PlainDate; lastDay: Temporal.PlainDate };
 
-  const runs: { firstDay: Temporal.PlainDate; lastDay: Temporal.PlainDate }[] = [];
-  for (const day of together) {
+/**
+ * The runs of days, in order, when every one of `people` is away. Compares the trips' ends and never
+ * lists their days: trips can be a year long, and this runs for every chore on every read.
+ */
+function awayTogether(people: readonly string[], trips: readonly Trip[]): Days[] {
+  return people
+    .map((person) => joined(trips.filter(({ memberIds }) => memberIds.includes(person))))
+    .reduce((together, theirs) => overlaps(together, theirs));
+}
+
+/** The stretches in order, with ones that overlap or follow on from each other made one */
+function joined(stretches: readonly Days[]): Days[] {
+  const runs: Days[] = [];
+  const inOrder = stretches.toSorted((a, b) => Temporal.PlainDate.compare(a.firstDay, b.firstDay));
+  for (const { firstDay, lastDay } of inOrder) {
     const run = runs.at(-1);
-    if (run && run.lastDay.add({ days: 1 }).equals(day)) run.lastDay = day;
-    else runs.push({ firstDay: day, lastDay: day });
+    if (run && before(firstDay, run.lastDay.add({ days: 1 }), true)) {
+      run.lastDay = later(run.lastDay, lastDay);
+    } else {
+      runs.push({ firstDay, lastDay });
+    }
   }
   return runs;
+}
+
+/** The days in both `a` and `b`, each a list of separate runs in order */
+function overlaps(a: readonly Days[], b: readonly Days[]): Days[] {
+  const both: Days[] = [];
+  let i = 0;
+  let j = 0;
+  for (;;) {
+    const x = a[i];
+    const y = b[j];
+    if (!x || !y) return both;
+    const firstDay = later(x.firstDay, y.firstDay);
+    const xEndsFirst = before(x.lastDay, y.lastDay);
+    const lastDay = xEndsFirst ? x.lastDay : y.lastDay;
+    if (before(firstDay, lastDay, true)) both.push({ firstDay, lastDay });
+    if (xEndsFirst) i++;
+    else j++;
+  }
 }
 
 /** The day a held chore comes due once they're home: the day after `lastDay`, or a fixed day */

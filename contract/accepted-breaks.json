@@ -3,5 +3,10 @@
     "break": "offline change shopping/restore: its variables were {\"items\":[{\"addedBy\":{\"id\":\"string\",\"name\":\"string\"},\"checked\":\"boolean\",\"checkedAt\":\"string\",\"checkedBy\":{\"id\":\"string\",\"name\":\"string\"},\"createdAt\":\"string\",\"id\":\"string\",\"name\":\"string\",\"quantity\":\"null\"}],\"listId\":\"string\"}, are {\"items\":[{\"addedBy\":{\"id\":\"string\",\"name\":\"string\"},\"checked\":\"boolean\",\"checkedAt\":\"string\",\"checkedBy\":{\"id\":\"string\",\"name\":\"string\"},\"createdAt\":\"string\",\"id\":\"string\",\"name\":\"string\",\"photoId\":\"null\",\"quantity\":\"null\"}],\"listId\":\"string\"}",
     "reason": "Restore's items gain an optional photoId, read as no photo when it's missing: an Undo saved by an app from before photos puts the item back without one, as it would have.",
     "test": "puts a removed item back with its photo, and one saved before photos without"
+  },
+  {
+    "break": "request DELETE /api/viewer/other-sessions json: older apps send \"anything\", the API now takes \"object\"",
+    "reason": "The route read no body before, and older apps send none. A missing one is read as no device named, so notifications stop on every device until this one next opens Household or Notifications.",
+    "test": "stop everywhere when an app from before devices were named signs out of the others"
   }
 ]

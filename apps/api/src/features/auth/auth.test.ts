@@ -34,7 +34,7 @@ describe("sessions", () => {
     const laptop = await signInAgain(phone);
     const stranger = await signUp();
 
-    const ended = await phone.api.viewer["other-sessions"].$delete();
+    const ended = await phone.api.viewer["other-sessions"].$delete({ json: {} });
     expect(await json(ended, 200)).toEqual({ ended: 1 });
 
     expect((await json(await phone.api.viewer.$get(), 200)).user?.id).toBe(phone.id);

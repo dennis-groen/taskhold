@@ -49,6 +49,7 @@ docker build -t taskhold .
 ## Production settings
 
 - `pnpm --filter @taskhold/api start` runs with `NODE_ENV=production`, set in the script itself, so `.env` can't override it. The Docker image sets it too.
+- **Sentry** gets no request bodies, cookies, query strings, database values or invite codes from the API (`apps/api/src/instrument.ts`).
 - **Database timeouts** (`apps/api/src/db/db.ts`):
   - waiting for a connection gives up after 5 seconds;
   - Postgres cancels any statement after 10 seconds, including one waiting on a row lock;

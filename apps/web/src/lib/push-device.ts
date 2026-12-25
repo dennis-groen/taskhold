@@ -58,6 +58,15 @@ export function forgetPushDevice(): Promise<void> {
   return browserPushDevice.forget();
 }
 
+/** This device's push endpoint, for telling the server which device this is. None when it gets none. */
+export async function pushEndpointHere(): Promise<string | undefined> {
+  try {
+    return (await currentPushSubscription())?.endpoint;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Takes this device's notifications with `tag` off the screen, once what they say is dealt with or
  * on screen. Never throws: there may be no service worker, or nothing to close.

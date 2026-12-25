@@ -13,6 +13,7 @@ import { isUnreachable } from "./api.ts";
 import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
 import { AREAS } from "./offline-changes.ts";
 import { photoStore } from "./photo-store.ts";
+import { forgetPushDevice } from "./push-device.ts";
 
 const STORAGE_KEY = "taskhold:offline-cache";
 
@@ -166,6 +167,10 @@ export function openOfflineCache(
     if (reachable) void current.ready.then(() => queryClient.resumePausedMutations());
     return current.ready;
   }
+  // Signed out from another device, the session ended, or someone else signed in: the last person's
+  // reminders, private to-dos among them, mustn't go on showing here
+  const owner = current?.userId ?? savedFor();
+  if (userId === null || (owner !== null && owner !== userId)) void forgetPushDevice();
   if (current) forgetOfflineCache(queryClient);
   // The photos kept with the copy belong to whoever it was saved for: nobody signed in, someone
   // else, or no copy left to go with them (expired) all drop them
