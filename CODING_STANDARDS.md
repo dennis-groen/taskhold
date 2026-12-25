@@ -44,6 +44,11 @@ When a hook or component decides _when_ something happens (timers, guards, state
 
 A diff that changes what a feature does updates the rule where it's written down: [docs/features.md](docs/features.md) for the behaviour, [GLOSSARY.md](GLOSSARY.md) for a word that changed meaning, and an ADR in `docs/adr/` for a decision someone would otherwise reverse.
 
+The [README](README.md) is the first thing a visitor reads, so a diff updates it when it:
+
+- **Adds or removes a feature:** its line under "What it does".
+- **Visibly changes a page the README shows:** its screenshot, retaken with `pnpm screenshots --readme`.
+
 ## What's new
 
 A diff that changes something people can see or do (a new screen, a new way to do something, a change in how a thing behaves) adds a What's new entry at the top of `WHATS_NEW` in `apps/web/src/lib/whats-new.ts`: a title and a sentence or two in the words someone using the app would use. Refactors, dependency bumps, CI work and fixes nobody would notice don't get one: a new version without an entry switches silently. `area` (its icon and colour) and `link` (the page Show me opens) are optional. An entry's `id` never changes once shipped, since devices remember the newest one they've seen by it.
