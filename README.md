@@ -1,38 +1,48 @@
 # taskhold
 
-A phone-first, offline-capable PWA for people who share a household: shared shopping lists, repeating chores with push reminders, and private to-dos.
+A phone-first, offline-capable PWA for people who share a household: shared shopping lists, repeating chores with push reminders, the week's lunches, the Wi-Fi password and door codes, and private to-dos.
 
 Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, and a Vite + React 19 frontend, deployed as a single self-hostable Docker image.
 
-**[Try the demo →](https://taskhold.lunexa.dev)** No sign-up: you get a household of your own with two made-up housemates and a few weeks of history, deleted after a day. Open it on a phone, or in a narrow window.
+**[Try the demo →](https://taskhold.lunexa.dev)** No sign-up: you get a household of your own with two made-up housemates and two months of history, deleted after a day. Open it on a phone, or in a narrow window.
 
-| Shopping                                                                                                    | A list                                                                                                                    | Chores                                                                                                    | To-dos                                                                  | Dark mode                                                                          |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/lists.png" alt="Shopping lists overview with Buy again suggestions" width="160"> | <img src="docs/screenshots/list.png" alt="A grocery list grouped by aisle while a housemate is out shopping" width="160"> | <img src="docs/screenshots/chores.png" alt="Chores grouped into overdue, today and upcoming" width="160"> | <img src="docs/screenshots/todos.png" alt="Private to-dos" width="160"> | <img src="docs/screenshots/chores-dark.png" alt="Chores in dark mode" width="160"> |
+| Shopping                                                                                                                                  | A list                                                                                                                    | Chores                                                                                                     | Meals                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/lists.png" alt="Shopping lists overview, with a housemate out shopping and Buy again suggestions" width="200"> | <img src="docs/screenshots/list.png" alt="A grocery list grouped by aisle while a housemate is out shopping" width="200"> | <img src="docs/screenshots/chores.png" alt="Chores grouped into overdue, today and this week" width="200"> | <img src="docs/screenshots/meals.png" alt="The week's lunches with who cooks each one" width="200"> |
+
+| To-dos                                                                  | Household                                                                                                    | House info                                                                                                                             | Dark mode                                                                          |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/todos.png" alt="Private to-dos" width="200"> | <img src="docs/screenshots/household.png" alt="The household page with its people and settings" width="200"> | <img src="docs/screenshots/house-info.png" alt="House info with the Wi-Fi, a door code, the landlord's number and a note" width="200"> | <img src="docs/screenshots/chores-dark.png" alt="Chores in dark mode" width="200"> |
 
 ## What it does
 
-- **Shared shopping lists** — auto-grouped into supermarket aisles, optimistic check-off with undo, "Buy again" suggestions ranked from household purchase history, and live shopping-trip notifications.
-- **Repeating chores** — next due date counts from when a chore was done rather than when it was due, with skip/postpone, assignees, completion history, and daily Web Push summaries in each person's time zone.
-- **Private to-dos** — visible only to the person who created them, with one-tap promotion into household chores.
-- **Households** — 8-character invite codes and shareable join links, automatic ownership transfer on leave, and instant code rotation when a member leaves or is removed.
+- **Shared shopping lists:** quick add that reads "2 milk" and pasted lists, items grouped into supermarket aisles in your shop's order, a photo on an item, and "Buy again" suggestions from what the household has bought before. Tell the others you're going shopping, and what they add meanwhile reaches your phone.
+- **Repeating chores:** the next due date counts from when a chore was done, or falls on set days for things like bin day. Skip one or put it off to tomorrow, assign it to someone, and see who did it last.
+- **Meals:** plan the household's lunch for each day of the week, with a cook, ingredients and a note or link. Send the ingredients for one lunch or the whole week to a shopping list, and pick from meals you've cooked before.
+- **Time away:** plan the days you're gone, and chores that are yours wait until you're home.
+- **House info:** the Wi-Fi with a QR code for guests, door codes, contacts and notes. After someone leaves the household, it lists the hidden passwords and codes they knew.
+- **Private to-dos:** visible only to the person who wrote them, and one tap turns one into a household chore.
+- **Reminders:** one push notification a day with your chores and to-dos that are due, at a time you pick.
+- **Households:** join with an 8-character invite code or a link. If the owner leaves, the member who joined earliest takes over. The code is replaced whenever someone leaves or is removed.
+- **Works offline:** the installed app opens without a connection, and most changes made meanwhile are sent when it's back.
 
 ## Engineering highlights
 
 - **Multi-instance real-time sync:** PostgreSQL `LISTEN/NOTIFY` bridged to Server-Sent Events (`/api/live`). Notifications are sent inside DB transactions so clients never hear about rolled-back writes, and carry only topic names so all data still goes through normal auth checks.
-- **Offline-first mutations & idempotency:** Declarative write queue (`defineChange`) persisted to `localStorage` with optimistic UI updates, client-chosen UUIDs so retried creates never duplicate, and versioned schema guards.
+- **Offline-first mutations & idempotency:** Declarative write queue (`defineChange`) persisted to `localStorage` (item photos to IndexedDB) with optimistic UI updates, client-chosen UUIDs so retried creates never duplicate, and versioned schema guards. A contract test replays the requests older installed apps send and fails on a change that would break them.
 - **Concurrency & integrity:** Row-level `FOR UPDATE` locking for household membership transitions, per-identity invite brute-force throttling, and database-claimed daily reminder sends so overlapping runs or multiple instances never double-notify.
+- **Encryption at rest:** House info and item photos are sealed with AES-256-GCM, each value bound to its household and id.
 - **Defense-in-depth security:** `__Host-` session cookies over HTTPS, same-origin CSRF checks, unused Better Auth endpoints switched off, build-time SHA-256 Content Security Policy Vite plugin, SSRF-hardened Web Push endpoint allowlist with secret-verified device ownership, and trusted-proxy IP chain parsing.
-- **Observability & guardrails:** Wide-event canonical JSON logging with Pino (tail-sampled, secret-redacted), end-to-end typed Hono RPC, strict `oxlint` rules (about 170, including import boundaries between layers and features), `knip` dead-code checks, and cross-package architectural invariant tests (`test/repo-invariants.test.ts`).
+- **Observability & guardrails:** Wide-event canonical JSON logging with Pino (tail-sampled, secret-redacted), end-to-end typed Hono RPC, strict `oxlint` rules (over 180, including import boundaries between layers and features), `knip` dead-code checks, and cross-package architectural invariant tests (`test/repo-invariants.test.ts`).
 
 ## Tech stack
 
-| Layer            | Stack                                                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **API**          | Node.js 26 (`Temporal`), TypeScript, Hono, Drizzle ORM, PostgreSQL 18, Zod                                                   |
-| **Auth & Push**  | Better Auth (Google OAuth), Web Push (VAPID), Pino wide-event logging                                                        |
-| **Web**          | Vite 8, React 19 (React Compiler), TanStack Router & Query, Tailwind v4, shadcn/Base UI, `vite-plugin-pwa`                   |
-| **Quality & CI** | Vitest (real Postgres API integration tests + web unit tests), Playwright, `oxlint`, `oxfmt`, `knip`, GitHub Actions, Docker |
+| Layer            | Stack                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **API**          | Node.js 26 (`Temporal`), TypeScript, Hono, Drizzle ORM, PostgreSQL 18, Zod                                                                                   |
+| **Auth & Push**  | Better Auth (Google OAuth), Web Push (VAPID), Pino wide-event logging, optional Sentry                                                                       |
+| **Web**          | Vite 8, React 19 (React Compiler), TanStack Router & Query, Tailwind v4, shadcn/Base UI, `vite-plugin-pwa`                                                   |
+| **Quality & CI** | Vitest (real Postgres API integration tests, web unit and browser tests), fast-check, Stryker, Playwright, `oxlint`, `oxfmt`, `knip`, GitHub Actions, Docker |
 
 ## Structure
 
@@ -45,10 +55,11 @@ apps/
 
 Both apps are organized in feature slices, with routes, services and repos on the API side.
 
-- [docs/features.md](docs/features.md): how each part of the app works (shopping, chores, to-dos, households, reminders, live updates and offline changes)
+- [docs/features.md](docs/features.md): how each part of the app works (shopping, chores, time away, meals, to-dos, House info, households, reminders, live updates and offline changes)
 - [docs/operations.md](docs/operations.md): deploying, security headers, limits and logging
 - [docs/development.md](docs/development.md): the typed API client, migrations, tests, CI and scripts
 - [ARCHITECTURE.md](ARCHITECTURE.md): the layers, data flow and lint rules in full
+- [docs/adr](docs/adr): decisions and why they were made
 - [GLOSSARY.md](GLOSSARY.md): the domain terms
 - [AGENTS.md](AGENTS.md): the short contributor map
 
@@ -70,6 +81,8 @@ Fill in `apps/api/.env`:
   - Authorized JavaScript origin: `http://localhost:5173`
   - Authorized redirect URI: `http://localhost:5173/api/auth/callback/google`
 
+To look around without a Google client, put any text in the two Google settings and add `DEMO_MODE=true`: the sign-in page then offers the [demo](#demo). Reminders also need a VAPID key pair ([how to make one](docs/features.md#reminders)).
+
 Then apply the migrations and start both apps:
 
 ```bash
@@ -87,7 +100,7 @@ The other scripts (tests, migrations, Drizzle Studio) are listed in [docs/develo
 
 With `DEMO_MODE=true`, the sign-in page offers **Try the demo**. `POST /api/demo` signs the visitor in with a throwaway anonymous account (Better Auth's anonymous plugin, whose own `/sign-in/anonymous` route stays switched off) and seeds a household of their own (`features/demo`):
 
-- **"The Flat"**, with two made-up housemates, Noor and Sam, who have no way to sign in. Four lists with Noor out shopping, two months of shopping trips for _Buy again_, ten chores with history (overdue, due today, one-offs), and six private to-dos, all dated from today.
+- **"The Flat"**, with two made-up housemates, Noor and Sam, who have no way to sign in. Four lists with Noor out shopping, two months of shopping trips for _Buy again_, ten chores with history (overdue, due today, one-offs), this week's lunches partly planned after five weeks of earlier ones, four House info entries, and six private to-dos, all dated from today.
 - **Housemate's turn** in the demo banner has Noor tick the oldest item off (or add one), through the shopping service and live updates as a real person's change would arrive.
 - **Sealed:** a demo account can't start, join or leave a household or turn on notifications, and nobody can join a demo household with its code. _End the demo_ (Household or Account) deletes it at once; otherwise the API deletes demos after 24 hours (`demo.scheduler.ts`, every 10 minutes).
 - **Separate:** each demo is its own household with its own housemates, so the usual household scoping keeps demos apart; a test checks that one demo can't see or change another's.
