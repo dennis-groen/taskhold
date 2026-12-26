@@ -7,7 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
-import { SHEET_FOOT, type ShoppingList } from "./SendFooter.tsx";
+import type { ListChoice } from "../meal-send.ts";
+import { SHEET_FOOT } from "./SendFooter.tsx";
 
 /** One thing the lunches ask for, as the review shows it */
 export type ShopItem = {
@@ -59,9 +60,9 @@ export function ShopWeekSheet({
 }
 
 type ReviewProps = {
-  lists: readonly ShoppingList[];
-  list: ShoppingList;
-  onList: (list: ShoppingList) => void;
+  lists: readonly ListChoice[];
+  list: ListChoice;
+  onList: (list: ListChoice) => void;
   items: readonly ShopItem[];
   /** With the keys of what to add */
   onSend: (keys: ReadonlySet<string>) => void;

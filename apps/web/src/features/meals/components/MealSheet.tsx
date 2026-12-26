@@ -25,22 +25,13 @@ import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 import { firstName } from "@/lib/shared-with.ts";
 import { cn } from "cn";
 
-import type { AlreadyOn } from "../already-on.ts";
-import { rememberList } from "../last-list.ts";
 import type { MealCommands } from "../meal-commands.ts";
 import type { MealField } from "../meal-input.ts";
+import { lunchSend, type SendLists } from "../meal-send.ts";
 import type { Cook, Meal, PlannedMeal } from "../meals.api.ts";
 import { MealForm } from "./MealForm.tsx";
 import { MoveSheet } from "./MoveSheet.tsx";
-import { SendFooter, type ShoppingList } from "./SendFooter.tsx";
-
-/** The household's shopping lists, and putting lines on one of them (shopping's quick add rules) */
-export type SendToList = {
-  lists: ShoppingList[];
-  send: (list: ShoppingList, lines: readonly string[]) => void;
-  /** The list that has all of `lines` already, waiting or in the cart, if one does */
-  alreadyOn: (lines: readonly string[]) => AlreadyOn | null;
-};
+import { SendFooter } from "./SendFooter.tsx";
 
 /**
  * A planned lunch: its meal, who's cooking and the ingredients, with sending them to a list at the
@@ -90,7 +81,7 @@ type SheetProps = {
   plannedOn: (day: string) => string | undefined;
   today: string;
   members: Cook[];
-  sendToList: SendToList;
+  sendLists: SendLists;
   commands: Omit<MealCommands, "plan">;
   onClose: () => void;
 };
@@ -103,7 +94,7 @@ function SheetBody({
   plannedOn,
   today,
   members,
-  sendToList,
+  sendLists,
   commands,
   onClose,
 }: SheetProps) {
@@ -113,11 +104,7 @@ function SheetBody({
   const [moving, setMoving] = useState(false);
   const dayName = weekdayOf(planned.day);
 
-  function send(list: ShoppingList) {
-    rememberList(list.id);
-    sendToList.send(list, meal.ingredients);
-    onClose();
-  }
+  const lunch = lunchSend(sendLists, meal.ingredients);
 
   /** Opens the form, focused on `field` when given, else as form-focus.ts decides */
   function startEditing(openedBy: ReturnType<typeof openedByOf>, field?: MealField) {
@@ -272,7 +259,7 @@ function SheetBody({
                   </Button>
                 </>
               )}
-              {meal.ingredients.length > 0 && sendToList.lists.length === 0 && (
+              {meal.ingredients.length > 0 && sendLists.lists.length === 0 && (
                 <p className="mt-2 text-[0.8125rem] text-muted-foreground">
                   Make a shopping list first to send these to it.
                 </p>
@@ -289,12 +276,16 @@ function SheetBody({
         )}
       </div>
 
-      {!editing && meal.ingredients.length > 0 && sendToList.lists.length > 0 && (
+      {!editing && meal.ingredients.length > 0 && sendLists.lists.length > 0 && (
         <SendFooter
-          lists={sendToList.lists}
+          lunch={{
+            ...lunch,
+            send: (list) => {
+              lunch.send(list);
+              onClose();
+            },
+          }}
           past={planned.day < today}
-          already={sendToList.alreadyOn(meal.ingredients)}
-          onSend={send}
         />
       )}
       <MoveSheet
