@@ -61,6 +61,23 @@ export function findLists(householdId: string, executor: Executor = db): Promise
     .orderBy(asc(shoppingList.createdAt));
 }
 
+/** The household's lists among these ids, oldest first */
+export function findListsById(
+  ref: { householdId: string; listIds: readonly string[] },
+  executor: Executor = db,
+): Promise<ListRecord[]> {
+  return executor
+    .select(listFields)
+    .from(shoppingList)
+    .where(
+      and(
+        inArray(shoppingList.id, [...ref.listIds]),
+        eq(shoppingList.householdId, ref.householdId),
+      ),
+    )
+    .orderBy(asc(shoppingList.createdAt));
+}
+
 export async function findList(
   ref: { householdId: string; listId: string },
   executor: Executor = db,

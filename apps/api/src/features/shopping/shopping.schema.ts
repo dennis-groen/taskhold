@@ -8,6 +8,9 @@ import { user } from "../auth/auth.table.ts";
 import { AISLES } from "./shopping-aisles.ts";
 import { shoppingItem, shoppingList, shoppingPurchase } from "./shopping.table.ts";
 
+// Far above what a household uses; it keeps one account from filling the shared database
+export const MAX_LISTS = 50;
+
 const listName = (schema: z.ZodString) =>
   schema.trim().min(1, "Give the list a name.").max(60, "Keep the name under 60 characters.");
 
@@ -31,6 +34,14 @@ const itemFields = {
 
 export const listParam = z.object({
   listId: z.string().min(1).max(64),
+});
+
+/** Lists asked for together, their ids in one comma-separated value: no more than a household has */
+export const listsWithItemsQuery = z.object({
+  ids: z
+    .string()
+    .transform((ids) => ids.split(","))
+    .pipe(z.array(z.uuid()).max(MAX_LISTS)),
 });
 
 export const itemParam = listParam.extend({
@@ -141,6 +152,9 @@ export const shoppingListSchema = listColumns.pick({ id: true, name: true }).ext
   sortByAisle: z.boolean().nullable(),
 });
 
+/** Several lists, each as GET /lists/:listId sends it */
+export const listsWithItemsSchema = z.object({ lists: z.array(shoppingListSchema) });
+
 /** An item the household keeps in another aisle than its name suggests */
 export const aisleChoiceSchema = z.object({ name: z.string(), aisle: aisleSchema });
 
@@ -166,5 +180,6 @@ export type ShoppingItemRecord = z.infer<typeof shoppingItemRecordSchema>;
 export type ShoppingItem = z.infer<typeof shoppingItemSchema>;
 export type ShoppingTrip = z.infer<typeof shoppingTripSchema>;
 export type ShoppingList = z.infer<typeof shoppingListSchema>;
+export type ListsWithItems = z.infer<typeof listsWithItemsSchema>;
 export type BoughtItem = z.infer<typeof boughtItemSchema>;
 export type AisleChoice = z.infer<typeof aisleChoiceSchema>;
