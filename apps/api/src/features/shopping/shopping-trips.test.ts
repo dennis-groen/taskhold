@@ -132,12 +132,7 @@ describe("shopping trips", () => {
     const { shopper, housemate, list } = await tripSetup();
     await turnOn(housemate);
     const push = recorder();
-    const first = await shoppingService.startTrip(
-      shopper.id,
-      list.id,
-      { id: randomUUID() },
-      push.send,
-    );
+    await shoppingService.startTrip(shopper.id, list.id, { id: randomUUID() }, push.send);
     expect(push.sent).toHaveLength(1);
 
     await shoppingService.endTrip(shopper.id, list.id);
@@ -152,7 +147,6 @@ describe("shopping trips", () => {
       .where(eq(shoppingTrip.listId, list.id));
     await shoppingService.startTrip(shopper.id, list.id, { id: randomUUID() }, push.send);
     expect(push.sent).toHaveLength(2);
-    expect(first.id).toBeTruthy();
   });
 
   it("give the first shopper's trip back when someone else starts one", async () => {

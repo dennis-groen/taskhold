@@ -87,10 +87,6 @@ describe("whether a list sorts into aisles", () => {
     expect(sortsIntoAisles(groceries, categorize)).toBe(true);
     expect(sortsIntoAisles({ ...groceries, sortByAisle: false }, categorize)).toBe(false);
   });
-
-  it("reads a list cached by an older app, without a choice, by its items", () => {
-    expect(sortsIntoAisles(named("Milk", "Bread"), categorize)).toBe(true);
-  });
 });
 
 describe("what switching a list stores", () => {

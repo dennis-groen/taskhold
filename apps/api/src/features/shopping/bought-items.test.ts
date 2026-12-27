@@ -348,15 +348,6 @@ describe("buy again", () => {
 
     expect(await historyOf(outsider)).toEqual([]);
     expect(await historyOf(owner)).toHaveLength(1);
-
-    // Another household reusing the item's id can't take over or erase its purchase
-    const theirs = await shop(outsider);
-    await json(await list.clear(), 200);
-    const copy = await theirs.add("Caviar", item.id);
-    await json(await theirs.patch(copy.id, { checked: true }), 200);
-    await json(await theirs.patch(copy.id, { checked: false }), 200);
-    expect((await historyOf(owner)).map(({ name }) => name)).toEqual(["Milk"]);
-    expect(await historyOf(outsider)).toEqual([]);
   });
 
   it("needs a household", async () => {

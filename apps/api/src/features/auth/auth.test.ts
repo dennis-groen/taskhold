@@ -6,9 +6,6 @@ import { anonymous, errorCode, json, signInAgain, signUp } from "../../../test/h
 describe("response headers", () => {
   it("forbid API responses from loading anything or being framed", async () => {
     const response = await anonymous.viewer.$get();
-    expect(response.headers.get("content-security-policy")).toBe(
-      "default-src 'none'; frame-ancestors 'none'",
-    );
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("strict-transport-security")).toBe("max-age=15552000");

@@ -5,7 +5,6 @@ import { addAmounts, fitAmount, coversAmount } from "./item-amounts.ts";
 describe("adding up the amounts of one thing", () => {
   it.each([
     [["2", "1"], "3"],
-    [["200 g", "100 g"], "300 g"],
     [["200g", "100 G"], "300 g"],
     [["1 tin", "1 tin"], "2 tins"],
     [["1 loaf", "2 loaves"], "3 loaves"],

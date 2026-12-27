@@ -5,7 +5,7 @@
 //   pnpm screenshots --readme   (retakes docs/screenshots: readme-screenshots.ts)
 //   pnpm screenshots --focus-rings [path ...] [--base-url <url>]
 //   pnpm screenshots --tap-targets [path ...] [--scene <name>] [--base-url <url>]
-//     (with neither paths nor a scene: every page, then every scene)
+//     (with neither paths nor a scene: every page and every scene, several at once)
 //
 // A path can be `/lists/:first`, the demo's first list. --scene plays a scene from e2e/scenes instead
 // of opening paths: a scene sets up what a path alone can't reach (your own trip, a housemate's
@@ -34,10 +34,11 @@ import { parseArgs } from "node:util";
 
 import { chromium, devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
+import { atMost } from "./at-most.ts";
 import { checkFocusRings } from "./focus-rings.ts";
 import { DEFAULT_PATHS, pagesToOpen, slug } from "./pages.ts";
 import { readmeScreenshots } from "./readme-screenshots.ts";
-import { SCENES, type Scene, type SceneContext } from "./scenes.ts";
+import { LONG_SCENES, SCENES, type Scene, type SceneContext } from "./scenes.ts";
 import {
   checkTapTargets,
   describeMiss,
@@ -408,10 +409,9 @@ async function sceneTapTargets(page: Page, scene: string, firstList: string | nu
   return { misses, allowed };
 }
 
-/** Fails, listing each control, if a tap can't reach any control across 44px on a phone */
 /**
  * Measures in a demo household of its own, which it ends afterwards: the server allows only a few
- * demos from one address at a time
+ * demos from one address at a time (DEMOS_PER_IP in demo.service.ts)
  */
 async function inFreshDemo<T>(
   browser: Browser,
@@ -432,31 +432,41 @@ async function inFreshDemo<T>(
 }
 
 /**
- * Measures the given paths, or the given scene. With neither, every page and then every scene,
+ * Households measured at once: scenes mostly wait on animations. One below DEMOS_PER_IP, which
+ * counts a demo until it ends.
+ */
+const HOUSEHOLDS_AT_ONCE = 4;
+
+/**
+ * Fails, listing each control, if a tap can't reach any control across 44px on a phone. Measures
+ * the given paths, or the given scene. With neither, every page and every scene, several at once,
  * each scene in a household of its own, since a scene changes what's in it.
  */
 async function tapTargets(baseURL: string, { paths, scene }: Options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    const scenes = scene ? [scene] : paths.length > 0 ? [] : Object.keys(SCENES);
-    const onPaths = scene
-      ? { misses: [], fixed: [] }
-      : await inFreshDemo(browser, baseURL, (page, firstList) =>
-          checkTapTargets(page, pagesToOpen(paths, firstList)),
-        );
-    const misses = [...onPaths.misses];
-    const usedByScenes = new Set<string>();
-    for (const name of scenes) {
-      const played = await inFreshDemo(browser, baseURL, (page, firstList) =>
-        sceneTapTargets(page, name, firstList),
-      );
-      misses.push(...played.misses);
-      for (const entry of played.allowed) usedByScenes.add(entry);
-    }
+    const every = new Set([...LONG_SCENES, ...Object.keys(SCENES)]);
+    const scenes = scene ? [scene] : paths.length > 0 ? [] : [...every];
+    const onPages = async (page: Page, firstList: string | null) => ({
+      allowed: new Set<string>(),
+      ...(await checkTapTargets(page, pagesToOpen(paths, firstList))),
+    });
+    const inScene = (name: string) => async (page: Page, firstList: string | null) => ({
+      fixed: [],
+      ...(await sceneTapTargets(page, name, firstList)),
+    });
+    const measured = await atMost(
+      HOUSEHOLDS_AT_ONCE,
+      [...(scene ? [] : [onPages]), ...scenes.map(inScene)].map(
+        (measure) => () => inFreshDemo(browser, baseURL, measure),
+      ),
+    );
+    const misses = measured.flatMap((each) => each.misses);
+    const usedByScenes = measured.flatMap((each) => [...each.allowed]);
     // An entry names the start of a control's name: `/lists/:id: "Buy again` covers "Buy again, 2…"
     const usedOnScene = (entry: string) =>
-      [...usedByScenes].some((used) => used.startsWith(entry.slice(0, -1)));
-    const fixed = onPaths.fixed.filter((entry) => !usedOnScene(entry));
+      usedByScenes.some((used) => used.startsWith(entry.slice(0, -1)));
+    const fixed = measured.flatMap((each) => each.fixed).filter((entry) => !usedOnScene(entry));
     const problems = [
       misses.length > 0 &&
         `A tap can't reach these controls across 44px (apps/web/PRODUCT.md). Give each a bigger hit area, as Button's sm size does (apps/web/DESIGN.md):\n${misses.join("\n")}`,

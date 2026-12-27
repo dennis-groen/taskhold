@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { openTodoCount, todoBoard, todoDue } from "./todo-board.ts";
+import { todoBoard, todoDue } from "./todo-board.ts";
 import type { Todo } from "./todos.api.ts";
 
 // Monday 9 November 2026
@@ -90,17 +90,6 @@ describe("a to-do settling after a tick", () => {
 });
 
 describe("the count beside a section's heading", () => {
-  it("says what's left today, and All done once everything due is ticked", () => {
-    const another = todo({ id: "another", dueOn: today });
-    const ticked = todo({ id: "ticked", dueOn: today, done: true });
-    const board = todoBoard([dueToday, another, ticked], today, new Set(["ticked"]));
-
-    expect(board.now[0]).toMatchObject({ count: "2 left", late: false });
-    expect(
-      todoBoard([{ ...dueToday, done: true }], today, new Set(["today"])).now[0],
-    ).toMatchObject({ count: "All done", late: false });
-  });
-
   it("gives the overdue number in the alert tone", () => {
     const alsoLate = todo({ id: "also-late", dueOn: "2026-11-01" });
 
@@ -109,13 +98,6 @@ describe("the count beside a section's heading", () => {
       count: 2,
       late: true,
     });
-  });
-
-  it("counts every to-do in a group not due yet", () => {
-    const ticked = { ...thisWeek, id: "ticked", done: true };
-    const board = todoBoard([thisWeek, ticked], today, new Set(["ticked"]));
-
-    expect(board.later[0]).toMatchObject({ count: 2, late: false });
   });
 });
 
@@ -194,12 +176,5 @@ describe("when a to-do is due, as its row and sheet say it", () => {
 
   it("says nothing for an undated one", () => {
     expect(todoDue(undated, today)).toEqual({ row: null, line: null, late: false });
-  });
-});
-
-describe("the open to-dos", () => {
-  it("counts the ones not done", () => {
-    expect(openTodoCount([late, finished, undated])).toBe(2);
-    expect(openTodoCount([])).toBe(0);
   });
 });

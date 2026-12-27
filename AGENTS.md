@@ -15,7 +15,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds) and the API's bundle (`test/api-bundle.test.ts`: under 15 MB deployed, no `node_modules`, Sentry still reporting)
 - `pnpm test <feature>`: one feature's tests in both apps, e.g. `pnpm test chores`
 - `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:web` and `pnpm test:api`; use while iterating)
-- `pnpm test:ci`: all tests, failing if a package runs none (what CI runs)
+- `pnpm test:ci`: all tests, failing if a package runs none (CI runs the same tests over its jobs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
 - `pnpm contract:update`: after changing what a route accepts, a `*.schema.ts` response shape, or an offline change's variables or requests; rewrites `contract/api.json` and `contract/offline-changes.json`, which the API's contract test compares with main's (see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps))
 - `pnpm mutation`: Stryker mutation testing of the chore schedule rules (`chore-schedule.ts`, `shown-chores.ts`'s repeat mapping), about a minute; fails under 98%. Run it after changing those rules or their tests

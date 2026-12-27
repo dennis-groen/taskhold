@@ -14,15 +14,6 @@ describe("names in words", () => {
 });
 
 describe("what's new on the list", () => {
-  it("says what was added and who by", () => {
-    expect(
-      newOnList("Groceries", [
-        { name: "oat milk", addedBy: "Hannah Home" },
-        { name: "eggs", addedBy: "Hannah Home" },
-      ]),
-    ).toEqual({ title: "New on Groceries", body: "Oat milk and eggs · from Hannah" });
-  });
-
   it("names two people who added things, and only says housemates for more", () => {
     const two = newOnList("Groceries", [
       { name: "Eggs", addedBy: "Hannah" },

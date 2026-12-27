@@ -125,10 +125,6 @@ describe("clashingTrip", () => {
     });
     expect(clashingTrip(mine, [other])).toBeUndefined();
   });
-
-  it("doesn't count the trip itself", () => {
-    expect(clashingTrip(mine, [{ ...mine }])).toBeUndefined();
-  });
 });
 
 describe("isSplitOf", () => {

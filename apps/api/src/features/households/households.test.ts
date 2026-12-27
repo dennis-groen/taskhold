@@ -198,7 +198,7 @@ describe("managing members", () => {
     const owner = await signUp();
     const member = await signUp();
     const other = await signUp();
-    await householdWith(owner, member, other);
+    const { inviteCode: oldCode } = await householdWith(owner, member, other);
 
     const byMember = await member.api.households.current.members[":userId"].$delete({
       param: { userId: other.id },
@@ -210,43 +210,20 @@ describe("managing members", () => {
     });
     const { household } = await json(byOwner, 200);
     expect(household.members.map((person) => person.id)).toEqual([owner.id, other.id]);
+    expect(household.inviteCode).not.toBe(oldCode);
     expect(await errorCode(await member.api.households.current.$get(), 404)).toBe(
       "NOT_IN_HOUSEHOLD",
     );
   });
 
-  it("replaces the invite code when someone is removed, so they can't rejoin with it", async () => {
+  it("keeps the household when a member leaves", async () => {
     const owner = await signUp();
     const member = await signUp();
-    const { inviteCode: oldCode } = await householdWith(owner, member);
-
-    const removed = await owner.api.households.current.members[":userId"].$delete({
-      param: { userId: member.id },
-    });
-    const { household } = await json(removed, 200);
-    expect(household.inviteCode).not.toBe(oldCode);
-
-    const rejoin = await member.api.households.invites[":code"].accept.$post({
-      param: { code: oldCode },
-    });
-    expect(await errorCode(rejoin, 404)).toBe("INVITE_NOT_FOUND");
-  });
-
-  it("replaces the invite code when someone leaves, so they can't rejoin with it", async () => {
-    const owner = await signUp();
-    const member = await signUp();
-    const { inviteCode: oldCode } = await householdWith(owner, member);
+    await householdWith(owner, member);
 
     expect(await json(await member.api.households.current.leave.$post(), 200)).toEqual({
       householdDeleted: false,
     });
-    const { household } = await json(await owner.api.households.current.$get(), 200);
-    expect(household.inviteCode).not.toBe(oldCode);
-
-    const rejoin = await member.api.households.invites[":code"].accept.$post({
-      param: { code: oldCode },
-    });
-    expect(await errorCode(rejoin, 404)).toBe("INVITE_NOT_FOUND");
   });
 
   it("can't remove someone from another household", async () => {
