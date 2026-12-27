@@ -242,7 +242,7 @@ export function updateItem(
       changes.checked,
     );
     scope.changed();
-    return readItem(itemRef, tx);
+    return toItem(updated);
   });
 }
 
