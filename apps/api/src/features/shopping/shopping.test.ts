@@ -156,6 +156,60 @@ describe("shopping lists", () => {
     expect(await errorCode(await edit({}), 400)).toBe("INVALID_REQUEST");
   });
 
+  it("answer an edit with the item as the list shows it, also once its people are gone", async () => {
+    const owner = await signUp("Owner");
+    const adder = await signUp("Adder");
+    const ticker = await signUp("Ticker");
+    await householdWith(owner, adder, ticker);
+    const list = await listOf(owner);
+    const param = { listId: list.id };
+    const { item } = await json(
+      await adder.api.shopping.lists[":listId"].items.$post({
+        param,
+        json: { name: "Bred", quantity: "2" },
+      }),
+      201,
+    );
+    /** Edits the item, checks the answer against the list, and returns it */
+    const edit = async (person: TestUser, changes: { name?: string; checked?: boolean }) => {
+      const { item: answer } = await json(
+        await person.api.shopping.lists[":listId"].items[":itemId"].$patch({
+          param: { ...param, itemId: item.id },
+          json: changes,
+        }),
+        200,
+      );
+      const { list: shown } = await json(
+        await owner.api.shopping.lists[":listId"].$get({ param }),
+        200,
+      );
+      expect(shown.items).toEqual([answer]);
+      return answer;
+    };
+    const addedBy = { id: adder.id, name: "Adder" };
+    const checkedBy = { id: ticker.id, name: "Ticker" };
+
+    expect(await edit(ticker, { checked: true })).toMatchObject({ addedBy, checkedBy });
+    expect(await edit(owner, { name: "Bread" })).toMatchObject({ addedBy, checkedBy });
+    expect(await edit(owner, { checked: false })).toMatchObject({ addedBy, checkedBy: null });
+    await edit(ticker, { checked: true });
+
+    expect((await ticker.api.viewer.$delete()).status).toBe(204);
+    // Still ticked, by nobody the household knows
+    expect(await edit(owner, { name: "Rye bread" })).toMatchObject({
+      addedBy,
+      checkedBy: null,
+      checked: true,
+    });
+    expect((await adder.api.viewer.$delete()).status).toBe(204);
+    expect(await edit(owner, { name: "Bread" })).toMatchObject({ addedBy: null, checkedBy: null });
+    expect(await edit(owner, { checked: false })).toMatchObject({ addedBy: null, checked: false });
+    expect(await edit(owner, { checked: true })).toMatchObject({
+      addedBy: null,
+      checkedBy: { id: owner.id, name: "Owner" },
+    });
+  });
+
   it("clear only the checked items", async () => {
     const owner = await signUp();
     await householdWith(owner);

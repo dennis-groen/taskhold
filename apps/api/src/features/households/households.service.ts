@@ -147,26 +147,22 @@ async function runAnnounced<T>(
 
 /**
  * The user's membership, with their household held until the transaction ends: shared for writes
- * to its data (householdsRepo.shareHousehold, holders don't wait for each other), or for update
- * when changing who is in it or its invite code (householdsRepo.lockHousehold, one at a time).
- * Read again once held, because a leave or removal may have committed while we waited. The only
- * place a member's household is held; a household deleted meanwhile reads as notInHousehold.
+ * to its data (holders don't wait for each other), or for update when changing who is in it or its
+ * invite code (one at a time). The membership is read once the household is held, never from the
+ * locking statement (householdsRepo.holdHouseholdOf), because a leave, removal or new owner may
+ * have committed while we waited. The only place a member's household is held; a household that
+ * was deleted meanwhile, or that they are no longer in, reads as notInHousehold.
  */
 async function holdMembershipOf(
   userId: string,
   tx: Transaction,
   options: { mode: "share" | "update"; ownerOnly?: boolean },
 ): Promise<Membership> {
-  const before = await householdsRepo.findMembershipByUserId(userId, tx);
-  if (!before) throw notInHousehold();
-  const held =
-    options.mode === "share"
-      ? await householdsRepo.shareHousehold(before.householdId, tx)
-      : (await householdsRepo.lockHousehold(before.householdId, tx)) !== null;
-  if (!held) throw notInHousehold();
+  const heldId = await householdsRepo.holdHouseholdOf(userId, options.mode, tx);
+  if (!heldId) throw notInHousehold();
 
   const membership = await findMembership(userId, tx);
-  if (!membership || membership.id !== before.householdId) throw notInHousehold();
+  if (!membership || membership.id !== heldId) throw notInHousehold();
   if (options.ownerOnly && membership.role !== "owner") throw ownerOnly();
   return membership;
 }

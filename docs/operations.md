@@ -59,6 +59,8 @@ docker build -t taskhold .
 
   Every query the app runs takes milliseconds, so these only stop something stuck from holding one of the pool's 10 connections forever.
 
+- **Database connections** (also `db.ts`): idle connections stay open, so opening the app after a quiet spell doesn't wait for new ones. Each API process therefore keeps up to 10 Postgres connections (a few MB each) once it has needed them. TCP keepalive probes a connection that has been silent for a second, so one that was dropped without a word is replaced after about 11 seconds; a query sent on it before then can hang for over a minute. When Postgres restarts, expect up to 10 "Idle database connection failed" lines: the pool opens new connections by itself.
+
 ## Encryption at rest
 
 Values the app has to show back can't be hashed. A few of them would still do harm in a leaked database dump or backup, so they're stored encrypted:

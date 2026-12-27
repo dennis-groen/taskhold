@@ -1,4 +1,4 @@
-import { api, parseResponse, pathParam, type InferResponseType } from "@/lib/api.ts";
+import { api, isUnreachable, parseResponse, pathParam, type InferResponseType } from "@/lib/api.ts";
 
 const lists = api.shopping.lists;
 
@@ -37,7 +37,45 @@ export async function fetchLists(): Promise<ShoppingListSummary[]> {
   return (await parseResponse(lists.$get())).lists;
 }
 
+type ListBatch = { ids: Set<string>; answer: Promise<Map<string, ShoppingList>> };
+
+/** The lists asked for in this tick, until their request goes out */
+let gathering: ListBatch | null = null;
+
+/** A list with its items. Lists asked for in the same tick go to the API in one request. */
 export async function fetchList(listId: string): Promise<ShoppingList> {
+  gathering ??= gatherLists();
+  gathering.ids.add(listId);
+  // One the answer leaves out is asked for by itself, so it gets its own error (LIST_NOT_FOUND)
+  return (await gathering.answer).get(listId) ?? fetchOneList(listId);
+}
+
+function gatherLists(): ListBatch {
+  const ids = new Set<string>();
+  // A microtask runs once the code asking for the lists is done, before anything else. A timer
+  // would wait behind other work, and browsers hold timers back while the app is in the background.
+  const answer = Promise.resolve().then(() => {
+    gathering = null;
+    return fetchTogether([...ids]);
+  });
+  return { ids, answer };
+}
+
+/** These lists by id, leaving out the ones to ask for one at a time */
+async function fetchTogether(ids: string[]): Promise<Map<string, ShoppingList>> {
+  if (ids.length === 1) return new Map();
+  try {
+    const together = api.shopping["lists-with-items"].$get({ query: { ids: ids.join(",") } });
+    return new Map((await parseResponse(together)).lists.map((list) => [list.id, list]));
+  } catch (error) {
+    // Asking one at a time wouldn't get through either
+    if (isUnreachable(error)) throw error;
+    // An API from before this route (after a rollback), or an id it turns down
+    return new Map();
+  }
+}
+
+async function fetchOneList(listId: string): Promise<ShoppingList> {
   return (await parseResponse(lists[":listId"].$get({ param: { listId: pathParam(listId) } })))
     .list;
 }

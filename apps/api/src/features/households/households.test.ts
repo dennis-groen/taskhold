@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   anonymous,
@@ -10,8 +11,10 @@ import {
   signUp,
   type TestUser,
 } from "../../../test/harness.ts";
+import { db, transaction, type Transaction } from "../../db/db.ts";
 import { stopFeed, watch, type LiveChange } from "../live/live-changes.ts";
-import { householdUpkeep, householdWrites } from "./households.service.ts";
+import * as householdsRepo from "./households.repo.ts";
+import { householdUpkeep, householdWrites, regenerateInviteCode } from "./households.service.ts";
 
 afterAll(() => stopFeed());
 
@@ -26,6 +29,42 @@ async function listen() {
 
 /** Gives an announcement a moment to arrive */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+/** Makes `change` with the household locked, and commits it once `act` is waiting for that lock */
+async function whileWaiting<T>(
+  householdId: string,
+  change: (tx: Transaction) => Promise<unknown>,
+  act: () => Promise<T>,
+): Promise<PromiseSettledResult<T>> {
+  const acting = await transaction(async (tx) => {
+    await householdsRepo.lockHousehold(householdId, tx);
+    await change(tx);
+    const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    const outcome = Promise.allSettled([act()]);
+    await vi.waitFor(
+      async () => {
+        const waiting = await db.execute<{ pid: number }>(
+          sql`select pid from pg_stat_activity where ${rows[0]?.pid}::int = any(pg_blocking_pids(pid))`,
+        );
+        expect(waiting.rows).toHaveLength(1);
+      },
+      { timeout: 4_000, interval: 5 },
+    );
+    // In an object, so the transaction commits without waiting for it
+    return { outcome };
+  });
+  const [settled] = await acting.outcome;
+  return settled;
+}
+
+async function ownerAndMember() {
+  const owner = await signUp();
+  const member = await signUp();
+  const { id: householdId } = await householdWith(owner, member);
+  return { owner, member, householdId };
+}
+
+const refused = (code: string) => ({ status: "rejected", reason: { code } });
 
 describe("creating and joining", () => {
   it("makes the creator the owner, and anyone with the code a member", async () => {
@@ -309,6 +348,81 @@ describe("household writes", () => {
     await expect(write(member.id, async () => {})).rejects.toMatchObject({
       code: "NOT_IN_HOUSEHOLD",
     });
+  });
+});
+
+describe("a membership that changes while a write waits for the household", () => {
+  const write = householdWrites("chores");
+
+  it("refuses a member who was removed", async () => {
+    const { member, householdId } = await ownerAndMember();
+    const work = vi.fn(async () => {});
+
+    const outcome = await whileWaiting(
+      householdId,
+      (tx) => householdsRepo.deleteMember({ householdId, userId: member.id }, tx),
+      () => write(member.id, work),
+    );
+
+    expect(outcome).toMatchObject(refused("NOT_IN_HOUSEHOLD"));
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it("refuses a member who is in another household by then, which isn't held", async () => {
+    const { member, householdId } = await ownerAndMember();
+    const { householdId: otherId } = await ownerAndMember();
+    const work = vi.fn(async () => {});
+
+    const outcome = await whileWaiting(
+      householdId,
+      async (tx) => {
+        await householdsRepo.deleteMember({ householdId, userId: member.id }, tx);
+        const moved = { householdId: otherId, userId: member.id, role: "member" as const };
+        await householdsRepo.insertMember(moved, tx);
+      },
+      () => write(member.id, work),
+    );
+
+    expect(outcome).toMatchObject(refused("NOT_IN_HOUSEHOLD"));
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it("refuses a member whose household was deleted", async () => {
+    const { member, householdId } = await ownerAndMember();
+    const work = vi.fn(async () => {});
+
+    const outcome = await whileWaiting(
+      householdId,
+      (tx) => householdsRepo.deleteHousehold(householdId, tx),
+      () => write(member.id, work),
+    );
+
+    expect(outcome).toMatchObject(refused("NOT_IN_HOUSEHOLD"));
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it("gives a member who was made owner that role", async () => {
+    const { member, householdId } = await ownerAndMember();
+
+    const outcome = await whileWaiting(
+      householdId,
+      (tx) => householdsRepo.setMemberRole({ householdId, userId: member.id, role: "owner" }, tx),
+      () => write(member.id, async ({ role }) => role),
+    );
+
+    expect(outcome).toEqual({ status: "fulfilled", value: "owner" });
+  });
+
+  it("refuses an owner's change once they no longer own it", async () => {
+    const { owner, householdId } = await ownerAndMember();
+
+    const outcome = await whileWaiting(
+      householdId,
+      (tx) => householdsRepo.setMemberRole({ householdId, userId: owner.id, role: "member" }, tx),
+      () => regenerateInviteCode(owner.id),
+    );
+
+    expect(outcome).toMatchObject(refused("OWNER_ONLY"));
   });
 });
 

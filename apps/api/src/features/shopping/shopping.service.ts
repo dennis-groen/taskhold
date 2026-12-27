@@ -20,6 +20,7 @@ import {
   listLimitReached,
   listNotFound,
 } from "./shopping.errors.ts";
+import { MAX_LISTS } from "./shopping.schema.ts";
 import type {
   AddItemInput,
   AisleChoice,
@@ -33,7 +34,6 @@ import type {
 } from "./shopping.schema.ts";
 
 // Far above what a household uses; they keep one account from filling the shared database
-const MAX_LISTS = 50;
 const MAX_ITEMS_PER_LIST = 500;
 // Items moved to another aisle that a household keeps; the oldest go first past this
 const MAX_AISLE_CHOICES = 1000;
@@ -76,6 +76,22 @@ export async function getList(userId: string, listId: string): Promise<ShoppingL
   const list = await shoppingRepo.findList({ householdId: household.id, listId });
   if (!list) throw listNotFound();
   return loadList(list);
+}
+
+/**
+ * The household's lists among these ids, each as getList gives it. An id that isn't one of its lists
+ * is left out, so one deleted list doesn't keep the others from the app.
+ */
+export async function getListsWithItems(
+  userId: string,
+  listIds: readonly string[],
+): Promise<ShoppingList[]> {
+  const household = await householdsService.getMembershipOf(userId);
+  const lists = await loadLists(
+    await shoppingRepo.findListsById({ householdId: household.id, listIds }),
+  );
+  annotate("shopping", { list_count: lists.length });
+  return lists;
 }
 
 /** All the household's lists, oldest first, each as getList gives it */
@@ -242,7 +258,7 @@ export function updateItem(
       changes.checked,
     );
     scope.changed();
-    return readItem(itemRef, tx);
+    return toItem(updated);
   });
 }
 

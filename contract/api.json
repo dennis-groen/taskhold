@@ -205,6 +205,19 @@
     "GET /api/shopping/aisles": {},
     "GET /api/shopping/history": {},
     "GET /api/shopping/lists": {},
+    "GET /api/shopping/lists-with-items": {
+      "query": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      }
+    },
     "GET /api/shopping/lists/:listId": {
       "param": {
         "type": "object",
@@ -3260,6 +3273,220 @@
         "lastBoughtAt",
         "listIds",
         "pairedWith"
+      ],
+      "additionalProperties": false
+    },
+    "shopping.listsWithItemsSchema": {
+      "type": "object",
+      "properties": {
+        "lists": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "checkedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "photoId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "addedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checkedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "quantity",
+                    "checkedAt",
+                    "createdAt",
+                    "photoId",
+                    "addedBy",
+                    "checkedBy",
+                    "checked"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "trip": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "shopper": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "startedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "shopper",
+                      "startedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "aisleOrder": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Produce",
+                        "Bakery",
+                        "Meat & Fish",
+                        "Dairy & Eggs",
+                        "Pantry",
+                        "Frozen",
+                        "Snacks & Sweets",
+                        "Drinks",
+                        "Household",
+                        "Personal care",
+                        "Other"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sortByAisle": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "items",
+              "trip",
+              "aisleOrder",
+              "sortByAisle"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "lists"
       ],
       "additionalProperties": false
     },
