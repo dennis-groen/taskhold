@@ -182,10 +182,10 @@ export async function completeChore(
   return writeChores(userId, async (scope) => {
     const { householdId, tx } = scope;
     const ref = { householdId, choreId };
-    const chore = await readChore(householdId, choreId, { today, executor: tx, lock: true });
-    if (!chore) throw choreNotFound();
+    const read = await readChore(householdId, choreId, { today, executor: tx, lock: true });
+    if (!read) throw choreNotFound();
 
-    const { shown, record } = chore;
+    const { shown, record } = read.chore;
     const done = markDone(shown, today);
     annotate("chores", {
       repeats: shown.repeat !== null,
@@ -218,9 +218,10 @@ export async function skipChore(
   return writeChores(userId, async (scope) => {
     const { householdId, tx } = scope;
     const ref = { householdId, choreId };
-    const chore = await readChore(householdId, choreId, { today, executor: tx, lock: true });
-    if (!chore) throw choreNotFound();
-    const skipped = skip(chore.shown, today);
+    const read = await readChore(householdId, choreId, { today, executor: tx, lock: true });
+    if (!read) throw choreNotFound();
+    const { shown, record } = read.chore;
+    const skipped = skip(shown, today);
     if (skipped.kind === "not-repeating") throw notRepeating();
     annotate("chores", { already_skipped: skipped.kind === "unchanged" });
     if (skipped.kind === "unchanged") return loadDetail(householdId, choreId, tx);
@@ -230,7 +231,7 @@ export async function skipChore(
         choreId,
         completedById: userId,
         completedOn: today,
-        previousDueOn: chore.record.dueOn,
+        previousDueOn: record.dueOn,
         skipped: true,
       },
       tx,
@@ -396,12 +397,11 @@ async function loadDetail(
   choreId: string,
   executor?: Executor,
 ): Promise<ChoreDetail> {
-  const chore = await readChore(householdId, choreId, { executor });
-  if (!chore) throw choreNotFound();
-  const history = await choresRepo.findCompletions(choreId, HISTORY_LENGTH, executor);
+  const read = await readChore(householdId, choreId, { executor, historyLength: HISTORY_LENGTH });
+  if (!read) throw choreNotFound();
   return {
-    ...toChore(chore),
-    history: history.map(toCompletion),
+    ...toChore(read.chore),
+    history: read.history.map(toCompletion),
   };
 }
 
