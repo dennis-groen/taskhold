@@ -40,7 +40,9 @@ export function createServer(webRoot: string | undefined) {
         await next();
         c.res.headers.set("Cache-Control", cacheControl(c.req.path, c.res.status));
       })
-      .get("*", serveStatic({ root: webRoot }))
+      // With the Brotli copies the build makes of its assets (apps/web/compress-assets.ts). A reverse
+      // proxy leaves those as they are, and may compress the rest itself.
+      .get("*", serveStatic({ root: webRoot, precompressed: true }))
       // A missing asset (e.g. an old file name after a deploy) is a 404, not the app's HTML
       .get("/assets/*", (c) => c.text("Not found", 404))
       // Every app route (/lists, /chores, ...) is index.html; the router takes it from there
