@@ -71,7 +71,10 @@ describe("photos kept on the device", () => {
 
   it("keep what they have when the API can't be reached", async () => {
     api.fetchPhoto.mockRejectedValue(new TypeError("Failed to fetch"));
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({
+      // The query still tries again, without waiting seconds in between
+      defaultOptions: { queries: { retryDelay: 0 } },
+    });
     const store = memoryPhotoStore();
     await store.put("p1", photo("p1"));
     const groceries = listWith("groceries", item("cover", "p1"), item("lamp", "p2"));

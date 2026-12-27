@@ -1,15 +1,15 @@
 # Runs the same checks as `pnpm check` and `pnpm test` on every pull request and on main, checks the
 # app in a browser, builds the Docker image and drives it in one, then deploys main to production
-# through Coolify once all four pass.
+# through Coolify once all five pass.
 # Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
 # image it tested to GHCR, and Coolify pulls that image (Dockerfile.prebuilt) instead of building
 # the app again (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
 #
-# The four jobs run side by side and none waits on another, so a run takes as long as the slowest
-# (the image, about 75s). Each one does its waiting in the background: Postgres and the image
-# build start first and come up while Node, pnpm and Chromium are set up. A pull request that
-# changes only docs skips the tests, browser checks and image; format, lint and the repo invariants
-# still run. .github/ci/scope.sh decides.
+# The five jobs run side by side and none waits on another, so a run takes as long as the slowest.
+# Each one does its waiting in the background: Postgres and the image build start first and come up
+# while Node, pnpm and Chromium are set up. A pull request that changes only docs skips the tests,
+# browser checks and image; format, lint and the repo invariants still run. .github/ci/scope.sh
+# decides.
 name: CI
 
 on:
@@ -88,8 +88,10 @@ jobs:
         uses: ./.github/actions/setup
       - if: steps.scope.outputs.app == 'true'
         run: .github/ci/postgres.sh wait
+      # Not `pnpm test:ci`: the repo invariants it starts with already run in the check job, and they
+      # build the web app
       - if: steps.scope.outputs.app == 'true'
-        run: pnpm test:ci
+        run: pnpm --recursive run test:ci
 
   browser:
     name: Browser tests and focus rings
@@ -117,8 +119,29 @@ jobs:
       # web app and serves it from the API's source, as the image does, against its own database.
       - if: steps.scope.outputs.app == 'true'
         run: pnpm screenshots --focus-rings
+
+  tap-targets:
+    name: Tap targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: scope
+        run: .github/ci/scope.sh
+      - if: steps.scope.outputs.app == 'true'
+        run: .github/ci/postgres.sh start
+      - if: steps.scope.outputs.app == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.scope.outputs.app == 'true'
+        uses: ./.github/actions/playwright
+      - if: steps.scope.outputs.app == 'true'
+        run: .github/ci/postgres.sh wait
       # A control a finger can't reach across 44px, on every page and at each shot of every scene in
-      # e2e/scenes: a box can be big enough while something drawn over it takes its taps
+      # e2e/scenes: a box can be big enough while something drawn over it takes its taps. Its own
+      # job, since it's the longest check and grows with every scene.
       - if: steps.scope.outputs.app == 'true'
         run: pnpm screenshots --tap-targets
 
@@ -280,7 +303,7 @@ jobs:
 
   deploy:
     name: Deploy to production
-    needs: [check, test, browser, image, publish]
+    needs: [check, test, browser, tap-targets, image, publish]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&

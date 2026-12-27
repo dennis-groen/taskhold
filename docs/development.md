@@ -46,16 +46,17 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 
 ### CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`, in four jobs side by side. None waits on another, so a run takes as long as the slowest, the image job (about 75 seconds):
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`, in five jobs side by side. None waits on another, so a run takes as long as the slowest:
 
 - **Format, lint, typecheck, build:** `pnpm check`, then `pnpm db:generate` must produce no new files in `apps/api/drizzle`, so a `*.table.ts` change can't reach production without its migration. When a pull request changes a workflow, actionlint checks the workflows too. There's no `pnpm build` here: the image job builds the app exactly as production does.
-- **Tests:** `pnpm test:ci` (the repo invariants, then both apps' tests, failing if a package runs none) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test` and `CONTRACT_BASE=HEAD^1`, the commit before the merge, for the contract test.
+- **Tests:** both apps' `test:ci` (failing if a package runs none; the repo invariants run in the check job) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test` and `CONTRACT_BASE=HEAD^1`, the commit before the merge, for the contract test.
 - **Browser tests and focus rings:** the Vitest Browser Mode tests (`test:browser:ci`), then `pnpm screenshots --focus-rings`.
+- **Tap targets:** `pnpm screenshots --tap-targets`, every page and every scene in `e2e/scenes`, four demo households at once.
 - **Docker image and browser test:** `docker build`, so a mistake in the `Dockerfile`'s copy list or `pnpm deploy` shows up before the merge rather than in Coolify. Then it starts the image on an empty Postgres 18 as production runs it, and runs the Playwright E2E test against it. On `main` it hands the image to the publish job, which pushes it to GHCR, where Coolify pulls it (`Dockerfile.prebuilt`). A failed run uploads the Playwright trace and prints the server's logs.
 
-To save waiting, each job starts Postgres (`.github/ci/postgres.sh`) and the image job starts `docker build` in the background, before Node, pnpm and Chromium are set up (`.github/actions/`); Playwright's Chromium is cached by Playwright version. A pull request that changes only docs (`*.md`, `docs/`, `.claude/`, the agent workflows) skips the last three jobs' work, which GitHub counts as passing; `.github/ci/scope.sh` decides. Pushes to `main` always run everything.
+To save waiting, each job starts Postgres (`.github/ci/postgres.sh`) and the image job starts `docker build` in the background, before Node, pnpm and Chromium are set up (`.github/actions/`); Playwright's Chromium is cached by Playwright version. A pull request that changes only docs (`*.md`, `docs/`, `.claude/`, the agent workflows) skips the last four jobs' work, which GitHub counts as passing; `.github/ci/scope.sh` decides. Pushes to `main` always run everything.
 
-On a push to `main`, a fifth job deploys once all four pass (see [Deploying](operations.md#deploying)), so a red build never reaches production. Actions are pinned to commit SHAs, with the tag in a comment; update both together.
+On a push to `main`, a deploy job runs once all five pass (see [Deploying](operations.md#deploying)), so a red build never reaches production. Actions are pinned to commit SHAs, with the tag in a comment; update both together.
 
 ## Scripts
 

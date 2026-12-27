@@ -58,3 +58,12 @@ export const SCENES: Record<string, Scene> = {
   "whats-new": whatsNew,
   "wrong-address": wrongAddress,
 };
+
+/** The scenes that take longest, which --tap-targets starts first so it doesn't end waiting on one */
+export const LONG_SCENES = [
+  "plain-lists",
+  "chores",
+  "dock-typing",
+  "aisle-scroll",
+  "housemate-ticks",
+];
