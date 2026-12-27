@@ -136,24 +136,44 @@ export async function deleteList(
 const addedBy = alias(user, "added_by");
 const checkedBy = alias(user, "checked_by");
 
+const itemFields = {
+  id: shoppingItem.id,
+  listId: shoppingItem.listId,
+  name: shoppingItem.name,
+  quantity: shoppingItem.quantity,
+  addedById: shoppingItem.addedById,
+  checkedById: shoppingItem.checkedById,
+  checkedAt: shoppingItem.checkedAt,
+  createdAt: shoppingItem.createdAt,
+  photoId: shoppingItem.photoId,
+};
+
 function selectItems(executor: Executor) {
   return executor
-    .select({
-      id: shoppingItem.id,
-      listId: shoppingItem.listId,
-      name: shoppingItem.name,
-      quantity: shoppingItem.quantity,
-      addedById: addedBy.id,
-      addedByName: addedBy.name,
-      checkedById: checkedBy.id,
-      checkedByName: checkedBy.name,
-      checkedAt: shoppingItem.checkedAt,
-      createdAt: shoppingItem.createdAt,
-      photoId: shoppingItem.photoId,
-    })
+    .select({ ...itemFields, addedByName: addedBy.name, checkedByName: checkedBy.name })
     .from(shoppingItem)
     .leftJoin(addedBy, eq(addedBy.id, shoppingItem.addedById))
     .leftJoin(checkedBy, eq(checkedBy.id, shoppingItem.checkedById));
+}
+
+/**
+ * What selectItems reads, for a write to return. RETURNING can't join, so the names are subselects:
+ * fine for one item, slower than the joins for a whole list.
+ */
+function writtenItem(executor: Executor) {
+  const addedByName = executor
+    .select({ name: addedBy.name })
+    .from(addedBy)
+    .where(eq(addedBy.id, shoppingItem.addedById));
+  const checkedByName = executor
+    .select({ name: checkedBy.name })
+    .from(checkedBy)
+    .where(eq(checkedBy.id, shoppingItem.checkedById));
+  return {
+    ...itemFields,
+    addedByName: sql<string | null>`${addedByName}`,
+    checkedByName: sql<string | null>`${checkedByName}`,
+  };
 }
 
 type ItemRow = Awaited<ReturnType<ReturnType<typeof selectItems>["where"]>>[number];
@@ -228,18 +248,18 @@ export async function insertItem(
 
 export type PurchaseHistoryRow = Omit<BoughtItem, "pairedWith">;
 
-/** Returns the item's name and quantity after the change, or null when missing */
+/** Returns the item after the change, or null when missing */
 export async function updateItem(
   ref: { listId: string; itemId: string },
   changes: ItemChanges,
   executor: Executor = db,
-): Promise<{ name: string; quantity: string | null } | null> {
+): Promise<ItemRecord | null> {
   const rows = await executor
     .update(shoppingItem)
     .set(changes)
     .where(and(eq(shoppingItem.id, ref.itemId), eq(shoppingItem.listId, ref.listId)))
-    .returning({ name: shoppingItem.name, quantity: shoppingItem.quantity });
-  return rows[0] ?? null;
+    .returning(writtenItem(executor));
+  return rows[0] ? toItemRecord(rows[0]) : null;
 }
 
 /** Returns the photos the removed item had: none when the list has no item with that id */

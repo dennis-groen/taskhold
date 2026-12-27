@@ -240,6 +240,19 @@ describe("item photos", () => {
     expect(await errorCode(await edit(owner, ref, { photoId }), 404)).toBe("PHOTO_NOT_FOUND");
   });
 
+  it("are in the answer to an edit that puts one back and renames the item", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const ref = await itemOn(owner);
+    const photoId = randomUUID();
+    await json(await upload(owner, ref, photoId, jpeg()), 200);
+    await json(await edit(owner, ref, { photoId: null }), 200);
+
+    const { item } = await json(await edit(owner, ref, { photoId, name: "Wall plate" }), 200);
+    expect(item).toMatchObject({ photoId, name: "Wall plate" });
+    expect(await itemsOf(owner, ref.listId)).toEqual([item]);
+  });
+
   it("aren't swept once linked again, however long ago they were first taken off", async () => {
     const owner = await signUp();
     await householdWith(owner);
