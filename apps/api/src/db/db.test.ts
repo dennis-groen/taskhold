@@ -38,9 +38,9 @@ describe("database connections", () => {
     expect(await backendPid()).toBe(pid);
   });
 
-  it("are probed after 10 idle seconds, so one that was silently dropped is noticed", () => {
+  it("are probed after a second of silence, so one that was silently dropped is noticed", () => {
     // Only a cut network shows the probes themselves; without the delay the first comes after 2 hours
-    expect(pool.options).toMatchObject({ keepAlive: true, keepAliveInitialDelayMillis: 10_000 });
+    expect(pool.options).toMatchObject({ keepAlive: true, keepAliveInitialDelayMillis: 1_000 });
   });
 
   it("are replaced when Postgres closes them while idle", async () => {
