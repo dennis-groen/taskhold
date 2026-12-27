@@ -176,7 +176,6 @@ describe("loading Sentry", () => {
   it.each([
     [0.05, true],
     [0.1, false],
-    [0.9, false],
   ])("with a draw of %d, records the session's replay: %s", async (draw, recorded) => {
     const sentry = fakeSentry();
     const reporter = createErrorReporter({

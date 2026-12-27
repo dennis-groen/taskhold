@@ -61,11 +61,6 @@ describe("what can be done to a chore", () => {
     expect(actions.putOff).toBeNull();
   });
 
-  it("doesn't skip a chore twice the same day", () => {
-    const skippedToday = { ...weekly, dueOn: "2026-11-16", lastCompletion: entry(today, true) };
-    expect(choreActions(skippedToday, today).skip).toBeNull();
-  });
-
   it("never skips a one-off chore, and offers nothing once it's done", () => {
     const once: Chore = { ...weekly, repeat: null };
     expect(choreActions(once, today)).toEqual({

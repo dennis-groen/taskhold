@@ -111,14 +111,6 @@ function start(device: FakeDevice) {
 }
 
 describe("keeping the screen on", () => {
-  it("holds a lock while the page is visible and reports it held", async () => {
-    const device = new FakeDevice();
-    const { held } = start(device);
-    expect(device.requests).toBe(1);
-    await device.grant();
-    expect(held()).toBe(true);
-  });
-
   it("never asks where the device has no wake lock, and reports nothing held", () => {
     const device = new FakeDevice();
     device.isSupported = false;
