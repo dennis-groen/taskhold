@@ -21,6 +21,14 @@ export const pool = new Pool({
   // are written in the session's time zone. Pinning it here keeps both on one clock whatever the
   // server or database default is; otherwise e.g. the invite guess budget never fills up.
   options: "-c TimeZone=UTC",
+  // Keep idle connections open. By default the pool closes them after 10 seconds, so the first
+  // person to open the app after a quiet spell waits for up to 10 new ones.
+  idleTimeoutMillis: 0,
+  // An idle connection can be dropped without a word (a firewall, a lost host), and a query sent on
+  // it hangs. Probing one after a second of silence finds that out about 11 seconds after the drop:
+  // Node sends 10 probes a second apart. Without the delay Linux waits two hours to start.
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 1_000,
 });
 
 // An idle connection can fail (Postgres restarted, network dropped). Without a listener that's an
