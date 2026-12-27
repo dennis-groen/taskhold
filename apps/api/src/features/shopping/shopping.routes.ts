@@ -16,11 +16,13 @@ import {
   itemPhotoParam,
   listBody,
   listParam,
+  listsWithItemsQuery,
   photoParam,
   setAisleBody,
   sortByAisleBody,
   startTripBody,
   updateItemBody,
+  type ListsWithItems,
 } from "./shopping.schema.ts";
 
 const PHOTO_UPLOAD = /^\/api\/shopping\/lists\/[^/]+\/items\/[^/]+\/photo\/[^/]+$/;
@@ -67,6 +69,14 @@ export const shoppingRoutes = protectedRouter()
   .post("/lists", validate("json", createListBody), async (c) => {
     const list = await shoppingService.createList(c.get("user").id, c.req.valid("json"));
     return c.json({ list }, 201);
+  })
+  // Several lists with their items in one request, for the ones the app loads ahead
+  .get("/lists-with-items", validate("query", listsWithItemsQuery), async (c) => {
+    const lists = await shoppingService.getListsWithItems(
+      c.get("user").id,
+      c.req.valid("query").ids,
+    );
+    return c.json({ lists } satisfies ListsWithItems, 200);
   })
   .get("/lists/:listId", validate("param", listParam), async (c) => {
     const { listId } = c.req.valid("param");
