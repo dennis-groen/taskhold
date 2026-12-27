@@ -10,7 +10,7 @@
 import { cookAgain } from "./cook-again.ts";
 import { shiftWeek, weekDays, weekOf } from "./meal-week.ts";
 import type { Meal, PlannedMeal } from "./meals.api.ts";
-import type { ShopMeal } from "./week-shop.ts";
+import type { ShopMeal } from "./meal-send.ts";
 
 type MealsData = { meals: readonly Meal[]; plannedMeals: readonly PlannedMeal[] };
 

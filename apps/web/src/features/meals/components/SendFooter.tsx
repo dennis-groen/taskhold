@@ -4,10 +4,7 @@ import { flushSync } from "react-dom";
 import { BasketIcon, CheckCircleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
-import { alreadyText, type AlreadyOn } from "../already-on.ts";
-import { lastListFirst, sendTarget } from "../last-list.ts";
-
-export type ShoppingList = { id: string; name: string };
+import { alreadyText, type LunchSend } from "../meal-send.ts";
 
 /** Most short amounts spelled out, so the foot stays small under the meal */
 const MAX_SHORT = 2;
@@ -22,24 +19,15 @@ export const SHEET_FOOT =
  * already it says so instead, with the other lists a tap away.
  */
 export function SendFooter({
-  lists,
+  lunch: { already, target, choices, send },
   past,
-  already,
-  onSend,
 }: {
-  lists: readonly ShoppingList[];
+  lunch: LunchSend;
   /** A lunch gone by: sending is still there, but quieter */
   past: boolean;
-  already: AlreadyOn | null;
-  onSend: (list: ShoppingList) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
   const listsRef = useRef<HTMLDivElement>(null);
-  const target = sendTarget(lists);
-  const choices = lastListFirst(lists).filter(
-    // What's in the cart can go back on the same list, to buy it again
-    ({ id }) => id !== already?.list.id || already.inCart !== "none",
-  );
 
   function choose() {
     // The button goes away, so focus moves to the first list
@@ -56,12 +44,7 @@ export function SendFooter({
         </p>
         <div ref={listsRef} className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
           {choices.map((list) => (
-            <Button
-              key={list.id}
-              variant="chip"
-              className="max-w-full"
-              onClick={() => onSend(list)}
-            >
+            <Button key={list.id} variant="chip" className="max-w-full" onClick={() => send(list)}>
               <span className="truncate">{list.name}</span>
             </Button>
           ))}
@@ -107,12 +90,12 @@ export function SendFooter({
           variant={past ? "outline" : "default"}
           size="xl"
           className="min-w-0 flex-1"
-          onClick={() => (target ? onSend(target) : choose())}
+          onClick={() => (target ? send(target) : choose())}
         >
           <BasketIcon aria-hidden weight="bold" />
           <span className="truncate">Send to {target ? target.name : "list"}</span>
         </Button>
-        {target && lists.length > 1 && (
+        {target && choices.length > 1 && (
           <Button variant="ghost" size="xl" onClick={choose}>
             Change
             <span className="sr-only"> list</span>

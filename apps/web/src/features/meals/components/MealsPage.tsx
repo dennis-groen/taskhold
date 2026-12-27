@@ -11,10 +11,10 @@ import type { Cook } from "../meals.api.ts";
 import { useMeals } from "../meals.hooks.ts";
 import { shiftWeek, weekDays, weekOf } from "../meal-week.ts";
 import { mealOn, weekBoard, type BoardDay } from "../week-board.ts";
-import type { ShopMeal } from "../week-shop.ts";
+import type { SendLists, ShopMeal } from "../meal-send.ts";
 import { EarlierDays } from "./EarlierDays.tsx";
 import { DayRow } from "./DayRow.tsx";
-import { MealSheet, type SendToList } from "./MealSheet.tsx";
+import { MealSheet } from "./MealSheet.tsx";
 import { PlanSheet } from "./PlanSheet.tsx";
 import { PlatesScene } from "./PlatesScene.tsx";
 import { WeekStarter } from "./WeekStarter.tsx";
@@ -29,7 +29,7 @@ export function MealsPage({
   day,
   planning,
   members,
-  sendToList,
+  sendLists,
   renderShopForWeek,
   onSearch,
 }: {
@@ -40,7 +40,7 @@ export function MealsPage({
   /** Whether the planning sheet is open, for `day` */
   planning: boolean;
   members: Cook[];
-  sendToList: SendToList;
+  sendLists: SendLists;
   /** The row under the week that shops for its lunches still to come, given their ingredients */
   renderShopForWeek: (lunches: ShopMeal[], weekName: string) => ReactNode;
   /**
@@ -193,7 +193,7 @@ export function MealsPage({
         plannedOn={(date) => mealOn(date, { meals, plannedMeals })?.name}
         today={today}
         members={members}
-        sendToList={sendToList}
+        sendLists={sendLists}
         commands={commands}
         onClose={() => setOpenId(null)}
       />
