@@ -193,6 +193,31 @@ export async function shareHousehold(householdId: string, tx: Transaction): Prom
   return rows.length > 0;
 }
 
+/**
+ * Holds the household the user is in until the transaction ends, as shareHousehold ("share") or
+ * lockHousehold ("update") does, without knowing its id first. Returns the id of the household it
+ * holds, or null when they're in none. The subselect reads the membership from before any wait
+ * for the lock, so it can be stale by then: the caller must read the membership again and compare
+ * ids. Keep it a scalar `=`: a join (or `in`, which Postgres plans as one) has other rules for what
+ * is locked and checked again after a wait.
+ */
+export async function holdHouseholdOf(
+  userId: string,
+  mode: "share" | "update",
+  tx: Transaction,
+): Promise<string | null> {
+  const theirs = tx
+    .select({ householdId: householdMember.householdId })
+    .from(householdMember)
+    .where(eq(householdMember.userId, userId));
+  const rows = await tx
+    .select({ id: household.id })
+    .from(household)
+    .where(eq(household.id, theirs))
+    .for(mode === "share" ? "key share" : "update");
+  return rows[0]?.id ?? null;
+}
+
 /** The member who joined first, or null when nobody is left */
 export async function findEarliestMember(
   householdId: string,
