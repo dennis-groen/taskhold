@@ -67,23 +67,25 @@ export async function readChoresOfAll(
 
 /**
  * One of the household's chores, or null when it has none with that id. With `lock` the row is
- * locked until the transaction ends first, as marking done and skipping need.
+ * locked until the transaction ends first, as marking done and skipping need. `history` holds its
+ * newest `historyLength` entries, newest first.
  */
 export async function readChore(
   householdId: string,
   choreId: string,
-  options: { today?: Temporal.PlainDate } & (
+  options: { today?: Temporal.PlainDate; historyLength?: number } & (
     | { executor?: Executor; lock?: false }
     | { executor: Transaction; lock: true }
   ) = {},
-): Promise<ShownChore | null> {
-  const { executor } = options;
+): Promise<{ chore: ShownChore; history: CompletionRecord[] } | null> {
+  const { executor, historyLength = 1 } = options;
   const ref = { householdId, choreId };
   if (options.lock && !(await choresRepo.lockChore(ref, options.executor))) return null;
   const record = await choresRepo.findChore(ref, executor);
   if (!record) return null;
-  const [latest] = await choresRepo.findCompletions(choreId, 1, executor);
-  return shownChore(record, latest ?? null, (await awayOfAll([householdId], options))(householdId));
+  const history = await choresRepo.findCompletions(choreId, historyLength, executor);
+  const awayIn = await awayOfAll([householdId], options);
+  return { chore: shownChore(record, history[0] ?? null, awayIn(householdId)), history };
 }
 
 /** Who's away in a household, and when, as heldDueOn needs it */
