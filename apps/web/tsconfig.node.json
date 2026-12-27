@@ -14,6 +14,7 @@
     "content-security-policy.ts",
     "app-chunks.ts",
     "color-mix-fallbacks.ts",
+    "compress-assets.ts",
     "icon-weights.ts",
     "offline-files.ts"
   ]
