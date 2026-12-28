@@ -1,7 +1,8 @@
 # Adding the agent:implement label to an issue has Claude build it with the implement-issue
 # project skill (.claude/skills/implement-issue) and open a pull request that closes the issue.
-# The architecture review (architecture-review.yml) files issues meant for this; any issue written
-# by someone with write access works. Modelled on mattpocock/course-video-manager's agent workflows.
+# The architecture review (architecture-review.yml) calls this for each issue it files, without
+# waiting for the label; adding the label works for any issue written by someone with write access.
+# Modelled on mattpocock/course-video-manager's agent workflows.
 #
 # Claude never holds a token that can write: `implement` runs it read-only and hands the change
 # over as a patch; `pull-request` commits it and opens the PR. If Claude can't build the issue, or
@@ -15,12 +16,23 @@ name: Agent implement
 on:
   issues:
     types: [labeled]
+  workflow_call:
+    inputs:
+      issue:
+        description: Number of the issue to build. The caller vouches for who wrote it.
+        required: true
+        type: string
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      AGENT_PR_TOKEN:
+        required: false
 
 permissions:
   contents: read
 
 env:
-  ISSUE_NUMBER: ${{ github.event.issue.number }}
+  ISSUE_NUMBER: ${{ inputs.issue || github.event.issue.number }}
 
 jobs:
   # The repo is public: anyone can open an issue, but only one written by someone with write
@@ -47,14 +59,15 @@ jobs:
   implement:
     name: Build the issue
     if: >-
-      github.event.label.name == 'agent:implement' &&
       github.repository == 'dennis-groen/taskhold' &&
-      (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
-       github.event.issue.user.login == 'github-actions[bot]')
+      (inputs.issue ||
+       (github.event.label.name == 'agent:implement' &&
+        (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+         github.event.issue.user.login == 'github-actions[bot]')))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
-      group: agent-implement-issue-${{ github.event.issue.number }}
+      group: agent-implement-issue-${{ inputs.issue || github.event.issue.number }}
       cancel-in-progress: false
     permissions:
       contents: read
