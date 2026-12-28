@@ -101,7 +101,7 @@ A day a fixed chore or to-do falls on.
 _Avoid_: occurrence, slot
 
 **Due date**:
-The calendar day a chore should be done by. A repeating chore always has one; a one-off chore may not.
+The calendar day a chore or to-do should be done by. A repeating one always has one; a one-off one may not.
 
 **Mark done**:
 Recording that someone did a chore today. A rolling chore's due date moves one repeat on from today; a fixed chore's moves to its first fixed day after its due date, or after today when it's late, so doing it early counts for the day it was due; a one-off chore is done for good.

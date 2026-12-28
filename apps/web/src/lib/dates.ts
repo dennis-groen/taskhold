@@ -125,6 +125,13 @@ export function nextDue(dueOn: string, on: string): string {
     : `Next due ${shortDate(dueOn)}`;
 }
 
+/** "08:14" */
+export function timeLabel(at: Temporal.Instant, timeZone: string): string {
+  return at
+    .toZonedDateTimeISO(timeZone)
+    .toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
 /**
  * When something was done, on `day`, as it reads on the date in `at`: "Today, 08:14", "Yesterday,
  * 19:02", "Sat 14 Nov, 10:30"
@@ -134,10 +141,7 @@ export function momentLabel(
   day: string,
   at: { today: string; timeZone: string },
 ): string {
-  const time = made
-    .toZonedDateTimeISO(at.timeZone)
-    .toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const days = daysBetween(day, at.today);
   const date = days <= 0 ? "Today" : days === 1 ? "Yesterday" : shortDate(day);
-  return `${date}, ${time}`;
+  return `${date}, ${timeLabel(made, at.timeZone)}`;
 }

@@ -30,6 +30,15 @@ export const repeatingTodos: Scene = async (page, { shot }) => {
   await sheet.getByRole("button", { name: "More" }).tap();
   await settled();
   await shot("add-monthly-weekday");
+  // The longest a rule gets
+  await sheet.getByLabel("Which one in the month").selectOption({ label: "second" });
+  await sheet.getByLabel("Weekday").selectOption({ label: "Wednesday" });
+  await sheet.getByLabel("Every how many months").fill("12");
+  await settled();
+  await shot("add-longest-rule");
+  await sheet.getByLabel("Which one in the month").selectOption({ label: "first" });
+  await sheet.getByLabel("Weekday").selectOption({ label: "Monday" });
+  await sheet.getByLabel("Every how many months").fill("3");
   await sheet.getByRole("button", { name: /^Due/ }).tap();
   await settled();
   await shot("add-first-due");
@@ -41,6 +50,10 @@ export const repeatingTodos: Scene = async (page, { shot }) => {
   await sheet.getByRole("button", { name: "Change Send Noor the rent split" }).tap();
   await settled();
   await shot("change");
+  await sheet.getByRole("button", { name: /^Repeat/ }).tap();
+  await sheet.getByRole("button", { name: "Once", exact: true }).tap();
+  await settled();
+  await shot("change-once");
   await close();
 
   await page.getByRole("checkbox", { name: /Send Noor the rent split/ }).tap();
@@ -48,7 +61,7 @@ export const repeatingTodos: Scene = async (page, { shot }) => {
   await shot("ticked");
   await page.goto("/personal");
   await page.getByRole("button", { name: /Send Noor the rent split/ }).tap();
-  await sheet.getByText("You marked it done.").waitFor();
+  await sheet.getByText("Done today").waitFor();
   await settled();
   await shot("sheet-done");
   await close();

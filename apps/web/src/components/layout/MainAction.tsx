@@ -27,8 +27,33 @@ export function MainAction({
   );
 }
 
-/** In the main button's place once there's nothing left to mark: "Done today" */
-export function MainActionDone({ title, detail }: { title: string; detail: string | null }) {
+/**
+ * In the main button's place once there's nothing left to mark: "Done today". With `onUndo`, it's a
+ * row with Undo at its end.
+ */
+export function MainActionDone({
+  title,
+  detail,
+  onUndo,
+}: {
+  title: string;
+  detail: string | null;
+  onUndo?: () => void;
+}) {
+  if (onUndo) {
+    return (
+      <div className="flex min-h-16 items-center gap-3 rounded-2xl bg-area-tint py-2.5 pr-3 pl-4">
+        <CheckIcon weight="bold" aria-hidden className="size-5 shrink-0 text-area-fg" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-[750] text-area-fg">{title}</span>
+          <span className="block text-[0.8125rem] text-muted-foreground tabular-nums">
+            {detail}
+          </span>
+        </span>
+        <UndoButton onClick={onUndo} />
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-16 flex-col items-center justify-center rounded-2xl bg-area-tint px-4 py-2.5 text-center">
       <span className="flex items-center gap-2 font-[750] text-area-fg">
@@ -37,5 +62,21 @@ export function MainActionDone({ title, detail }: { title: string; detail: strin
       </span>
       {detail && <span className="text-[0.8125rem] text-muted-foreground">{detail}</span>}
     </div>
+  );
+}
+
+/** Takes back a tick or skip, at the end of the line that says when it was made */
+export function UndoButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      // A little more than sm's 44px: the row can sit on a fraction of a pixel, which costs the hit
+      // area its edge (pnpm screenshots --tap-targets)
+      className="after:-inset-y-2"
+      onClick={onClick}
+    >
+      Undo
+    </Button>
   );
 }

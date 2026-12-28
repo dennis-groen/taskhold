@@ -93,9 +93,10 @@ export function pickMonthlyOn(draft: RepeatDraft, on: MonthlyOn, today: string):
 /**
  * The rule the person picked (null for once), with the due date it takes:
  * - a rule picked before gets back the date it had, a late one included;
- * - switching to fixed starts on the rule's first fixed day from today, whatever date was there;
- * - changing a fixed rule keeps the due date while it's one of the new rule's days and not past,
- *   otherwise it moves to the first of them;
+ * - switching from rolling to fixed starts on the rule's first fixed day from today, whatever date
+ *   was there;
+ * - otherwise a fixed rule keeps the due date while it's one of its days and not past, so a date
+ *   picked before it repeats is where it starts, or moves to the first of its days from today;
  * - a rolling rule or once keeps the due date, or after set days, the one from before them. A
  *   rolling rule without one starts today.
  */
@@ -120,7 +121,10 @@ function dueWith(
   today: string,
 ): string | null {
   const wasFixed = current.repeat?.kind === "fixed";
-  if (next?.kind === "fixed") return fixedDueOn(next, wasFixed ? current.dueOn : null, today);
+  if (next?.kind === "fixed") {
+    const wasRolling = repeatKind(current.repeat) === "every";
+    return fixedDueOn(next, wasRolling ? null : current.dueOn, today);
+  }
   const beforeFixed = wasFixed && tried.find(({ repeat }) => repeat?.kind !== "fixed");
   const { dueOn } = beforeFixed || current;
   return next ? (dueOn ?? today) : dueOn;

@@ -11,7 +11,7 @@ import {
 } from "@taskhold/api/chore-schedule";
 
 import { localDate, nextDue } from "@/lib/dates.ts";
-import { ruleOf } from "@/lib/repeat-rules.ts";
+import { ruleOf, type RepeatInput } from "@/lib/repeat-rules.ts";
 
 import type { Todo } from "./todos.api.ts";
 
@@ -50,7 +50,7 @@ function scheduleOf(todo: Todo): ChoreSchedule {
 function lastOf({ lastMove, lastDoneOn }: Todo): ChoreSchedule["last"] {
   return lastOfTodo({
     lastMove: lastMove && { on: Temporal.PlainDate.from(lastMove.on), skipped: lastMove.skipped },
-    lastDoneOn: lastDoneOn === null ? null : Temporal.PlainDate.from(lastDoneOn),
+    lastDoneOn: lastDoneOn ? Temporal.PlainDate.from(lastDoneOn) : null,
   });
 }
 
@@ -59,6 +59,11 @@ function doneFor({ doneAt }: Todo): ChoreSchedule["last"] {
   return doneAt === null
     ? null
     : { on: Temporal.PlainDate.from(localDate(doneAt)), skipped: false };
+}
+
+/** Whether saving `repeat` would forget when it was last done, and the Undo of its latest tick */
+export function forgetsLastDone(todo: Todo, repeat: RepeatInput | null): boolean {
+  return Boolean(todo.repeat && !repeat && (todo.lastDoneOn || todo.lastMove));
 }
 
 /** The repeating to-do after a tick on `today`; the same one when that changes nothing */

@@ -24,18 +24,8 @@ import type { Todo } from "../todos.api.ts";
  * say nobody else sees them. Adding happens in the dock's field.
  */
 export function TodosPage() {
-  const {
-    todos,
-    save,
-    setDone,
-    complete,
-    skip,
-    putOff,
-    takeBack,
-    remove,
-    clearDone,
-    moveToChores,
-  } = useTodos();
+  const { todos, save, tick, untick, skip, putOff, takeBack, remove, clearDone, moveToChores } =
+    useTodos();
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
   const unsynced = usePendingTickIds();
@@ -47,25 +37,20 @@ export function TodosPage() {
   // The slab cheers when the last to-do due is ticked off
   const { cheer, ticked: cheerOn } = useCheer(todos, dueBy(today));
 
-  function tick(todo: Todo) {
-    cheerOn(todo);
-    if (todo.repeat) {
-      complete(todo, today, () => letGo(todo.id));
-      touched(todo.id, { ...todo, done: true });
-    } else {
-      touched(todo.id);
-      setDone(todo.id, true);
+  function tickOff(todo: Todo) {
+    // Ticked today already: its sheet says so, and has the Undo
+    if (!tick(todo, today, () => letGo(todo.id))) {
+      setOpenId(todo.id);
+      return;
     }
+    cheerOn(todo);
+    touched(todo.id, todo.repeat ? { ...todo, done: true } : undefined);
   }
 
-  function untick(todo: Todo) {
-    if (todo.repeat) {
-      letGo(todo.id);
-      takeBack(todo.id);
-    } else {
-      touched(todo.id);
-      setDone(todo.id, false);
-    }
+  function openAgain(todo: Todo) {
+    if (todo.repeat) letGo(todo.id);
+    else touched(todo.id);
+    untick(todo);
   }
 
   const row = (todo: Todo) => (
@@ -76,7 +61,7 @@ export function TodosPage() {
       settling={settling.has(todo.id)}
       unsynced={unsynced.has(todo.id)}
       nextDueOn={isHeld(todo.id) ? (todos.find((now) => now.id === todo.id)?.dueOn ?? null) : null}
-      onDone={(isDone) => (isDone ? tick(todo) : untick(todo))}
+      onDone={(isDone) => (isDone ? tickOff(todo) : openAgain(todo))}
       onOpen={() => setOpenId(todo.id)}
     />
   );
@@ -156,9 +141,9 @@ export function TodosPage() {
       <TodoSheet
         todo={todos.find((todo) => todo.id === openId) ?? null}
         today={today}
-        onSave={(changes) => save(openId ?? "", changes)}
+        onSave={save}
         onDelete={() => openId && remove(openId)}
-        onDone={(todo) => (todo.done ? untick(todo) : tick(todo))}
+        onDone={(todo) => (todo.done ? openAgain(todo) : tickOff(todo))}
         onSkip={(todo) => skip(todo, today)}
         onPutOff={(todo) => putOff(todo, today)}
         onTakeBack={(todo) => takeBack(todo.id)}

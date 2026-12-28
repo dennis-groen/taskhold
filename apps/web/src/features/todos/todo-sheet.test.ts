@@ -49,15 +49,16 @@ describe("a repeating to-do's sheet", () => {
         { action: "skip", sub: "Next due Mon 4 Jan" },
         { action: "putOff", sub: "Due tomorrow" },
       ],
+      explainer: "Skip moves it on without counting as done. Put off only changes the date.",
       latest: null,
     });
   });
 
   it("offers to take back a tick for a day, and has nothing to mark until tomorrow", () => {
     const view = todoSheet(ticked, at);
-    expect(view.primary.kind).toBe("done");
+    expect(view.primary).toEqual({ kind: "done", title: "Done today", detail: "08:14" });
     expect(view.facts?.lastDone).toBe("Today");
-    expect(view.latest).toEqual({ what: "You marked it done.", when: "Today, 08:14" });
+    expect(view.latest).toEqual({ ticked: true, what: "You marked it done.", when: "08:14" });
 
     const dayLater = { ...at, now: Temporal.Instant.from("2026-12-08T08:14:00Z") };
     expect(todoSheet(ticked, dayLater).latest).toBeNull();
@@ -68,6 +69,24 @@ describe("a repeating to-do's sheet", () => {
     const saved = structuredClone(plain);
     for (const field of ["repeat", "lastDoneOn", "lastMove"]) Reflect.deleteProperty(saved, field);
     expect(todoSheet(saved, at)).toEqual(todoSheet(plain, at));
+  });
+});
+
+const moving = (fields: Partial<Todo>) => todoSheet({ ...plain, ...fields }, at).moving;
+
+describe("what moving to chores says is lost", () => {
+  it("names the notes and when it was last done, when there are any", () => {
+    expect(moving({})).toBe("It becomes a one-off chore for anyone in the household.");
+    expect(moving({ notes: "Stamp" })).toContain("Notes aren't shared");
+    expect(moving(rent)).toBe(
+      "It becomes a repeating chore for anyone in the household. When it was last done isn't kept.",
+    );
+    expect(moving({ ...rent, notes: "IBAN" })).toContain("Its notes and when it was last done");
+  });
+
+  it("says a long name is cut", () => {
+    expect(moving({ name: "a".repeat(60) })).not.toContain("cut");
+    expect(moving({ name: "a".repeat(61) })).toContain("cut to 60 characters");
   });
 });
 

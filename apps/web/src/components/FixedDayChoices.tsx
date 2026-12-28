@@ -3,9 +3,9 @@ import { shortDate } from "@/lib/dates.ts";
 import { fixedDayChoices, type FixedRepeatInput } from "@/lib/repeat-rules.ts";
 
 /**
- * The next few days a rule on set days could be due, to pick its next due date from. Picking one also
- * picks which weeks "every other week" falls in, or which months "every 3 months" does. A due date that was put off off its days stays
- * on offer, so it isn't moved by accident.
+ * The next few days a rule on set days could be due, to pick its next due date from. Picking one
+ * also picks which weeks "every other week" falls in, or which months "every 3 months" does, and
+ * says so. A due date that was put off off its days stays on offer, so it isn't moved by accident.
  */
 export function FixedDayChoices({
   rule,
@@ -27,19 +27,26 @@ export function FixedDayChoices({
   const shown = value && !choices.includes(value) ? [value, ...choices] : choices;
 
   return (
-    <fieldset className="flex flex-wrap gap-2">
+    <fieldset>
       <legend className="sr-only">Next due</legend>
-      {shown.map((day) => (
-        <Button
-          key={day}
-          type="button"
-          variant="chip"
-          aria-pressed={day === value}
-          onClick={() => onChange(day)}
-        >
-          {day === today ? "Today" : shortDate(day)}
-        </Button>
-      ))}
+      <div className="flex flex-wrap gap-2">
+        {shown.map((day) => (
+          <Button
+            key={day}
+            type="button"
+            variant="chip"
+            aria-pressed={day === value}
+            onClick={() => onChange(day)}
+          >
+            {day === today ? "Today" : shortDate(day)}
+          </Button>
+        ))}
+      </div>
+      {rule.every > 1 && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Then every {rule.every} {rule.unit}s from there.
+        </p>
+      )}
     </fieldset>
   );
 }

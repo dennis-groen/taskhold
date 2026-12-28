@@ -25,10 +25,7 @@ describe("repeat rules", () => {
     [{ kind: "fixed", unit: "month", every: 1, days: [-1] }, "Monthly on the last day"],
     [{ kind: "fixed", unit: "month", every: 3, days: [1] }, "Every 3 months on the 1st"],
     [{ kind: "fixed", unit: "month", every: 1, week: 1, weekday: 1 }, "Monthly on the first Mon"],
-    [
-      { kind: "fixed", unit: "month", every: 6, week: -1, weekday: 5 },
-      "Every 6 months on the last Fri",
-    ],
+    [{ kind: "fixed", unit: "month", every: 6, week: -1, weekday: 5 }, "Every 6 months, last Fri"],
   ])("describes a fixed repeat: %o", (repeat, label) => {
     expect(repeatLabel(repeat)).toBe(label);
   });

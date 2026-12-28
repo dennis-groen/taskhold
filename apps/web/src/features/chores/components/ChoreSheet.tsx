@@ -10,8 +10,8 @@ import {
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
 import { Fact } from "@/components/layout/Fact.tsx";
-import { MainAction, MainActionDone } from "@/components/layout/MainAction.tsx";
-import { TwoLineButton } from "@/components/layout/TwoLineButton.tsx";
+import { MainAction, MainActionDone, UndoButton } from "@/components/layout/MainAction.tsx";
+import { OtherActions } from "@/components/layout/OtherActions.tsx";
 import { BroomIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
@@ -279,24 +279,14 @@ function ChoreActionButtons({
         <MainActionDone title={primary.title} detail={primary.detail ?? null} />
       )}
 
-      {others.length > 0 && (
-        <>
-          <div className={cn("mt-2 grid gap-2", others.length > 1 && "grid-cols-2")}>
-            {others.map((other) => (
-              <TwoLineButton
-                key={other.action}
-                title={other.title}
-                sub={other.sub}
-                onClick={() => {
-                  actions[other.action](chore, today);
-                  onClose();
-                }}
-              />
-            ))}
-          </div>
-          <p className="mt-2 px-1 text-[0.8125rem] text-muted-foreground">{view.explainer}</p>
-        </>
-      )}
+      <OtherActions
+        others={others}
+        explainer={view.explainer}
+        onPick={(action) => {
+          actions[action](chore, today);
+          onClose();
+        }}
+      />
     </div>
   );
 }
@@ -340,18 +330,7 @@ function ChoreHistory({
                 <span className="block font-[650]">{line.line}</span>
                 <span className="block text-[0.8125rem] text-muted-foreground">{line.when}</span>
               </span>
-              {line.undoable && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  // A little more than sm's 44px: the row can sit on a fraction of a pixel, which
-                  // costs the hit area its edge (pnpm screenshots --tap-targets)
-                  className="after:-inset-y-2"
-                  onClick={onUndo}
-                >
-                  Undo
-                </Button>
-              )}
+              {line.undoable && <UndoButton onClick={onUndo} />}
             </li>
           ))}
         </ul>

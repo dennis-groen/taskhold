@@ -4,10 +4,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { runChange, startChange } from "@/lib/offline-changes.ts";
-import { sameRepeat } from "@/lib/repeat-rules.ts";
+import { repeatChange } from "@/lib/repeat-rules.ts";
 import { createUndoHold } from "@/lib/undo-hold.ts";
 
-import { completed, todoActions, todoToast } from "./todo-actions.ts";
+import { todoActions, todoToast } from "./todo-actions.ts";
 import type { Todo, TodoInput } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
 import { todosQuery } from "./todos.queries.ts";
@@ -22,16 +22,17 @@ export const leavingTodos = createUndoHold();
 export type TodoCommands = {
   add: (input: TodoInput) => void;
   /**
-   * Sends only what's different from the to-do, and nothing when nothing is, so the sheet can close
-   * at once. A failure rolls back with a notice.
+   * Sends only what's different from the to-do the form was `opened` with, so a tick on another device
+   * meanwhile stays, and nothing when nothing is. A failure rolls back with a notice.
    */
-  save: (id: string, input: TodoInput) => void;
-  setDone: (id: string, done: boolean) => void;
+  save: (opened: Todo, input: TodoInput) => void;
   /**
-   * Ticks a repeating to-do off on `on` (today on this device), so it moves to its next time, and
-   * returns it as it is now. `onUndo` runs if it's taken back.
+   * Ticks it off on `on` (today on this device). One that repeats moves to its next time, and
+   * `onUndo` runs if that's taken back. False when it was ticked today already, which sends nothing.
    */
-  complete: (todo: Todo, on: string, onUndo?: () => void) => Todo;
+  tick: (todo: Todo, on: string, onUndo?: () => void) => boolean;
+  /** Opens a done to-do again, or takes back a repeating one's tick */
+  untick: (todo: Todo) => void;
   /** Moves a repeating to-do to its next time without counting it as done */
   skip: (todo: Todo, on: string) => void;
   /** Moves the to-do to tomorrow when it's due */
@@ -53,24 +54,31 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
   const todos = (): Todo[] =>
     leavingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
   const find = (id: string) => todos().find((todo) => todo.id === id);
+  const setDone = (id: string, done: boolean) =>
+    startChange(queryClient, todoChanges.update, { id, done });
+  const takeBack = (id: string) => {
+    if (find(id)?.lastMove) startChange(queryClient, todoChanges.takeBack, id);
+  };
 
   return {
     add: (input) =>
       startChange(queryClient, todoChanges.add, { ...input, id: crypto.randomUUID() }),
-    save: (id, input) => {
-      const todo = find(id);
-      if (!todo) return;
-      const changes = changedFields(todo, input);
-      if (Object.keys(changes).length === 0) return;
-      startChange(queryClient, todoChanges.edit, { id, ...changes });
+    save: (opened, input) => {
+      const changes = changedFields(opened, input);
+      if (!find(opened.id) || Object.keys(changes).length === 0) return;
+      startChange(queryClient, todoChanges.edit, { id: opened.id, ...changes });
     },
-    setDone: (id, done) => startChange(queryClient, todoChanges.update, { id, done }),
-    complete: (todo, on, onUndo) => {
+    tick: (todo, on, onUndo) => {
+      if (!todo.repeat) {
+        setDone(todo.id, true);
+        return true;
+      }
       const toast = todoToast(todo, "complete", on);
-      if (!toast) return todo;
+      if (!toast) return false;
       startChange(queryClient, todoChanges.complete, { id: todo.id, on }, { ...toast, onUndo });
-      return completed(todo, on);
+      return true;
     },
+    untick: (todo) => (todo.repeat ? takeBack(todo.id) : setDone(todo.id, false)),
     skip: (todo, on) => {
       const toast = todoToast(todo, "skip", on);
       if (toast) startChange(queryClient, todoChanges.skip, { id: todo.id, on }, toast);
@@ -81,9 +89,7 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
       if (!moved || !toast) return;
       startChange(queryClient, todoChanges.putOff, { id: todo.id, dueOn: moved.dueOn }, toast);
     },
-    takeBack: (id) => {
-      if (find(id)?.lastMove) startChange(queryClient, todoChanges.takeBack, id);
-    },
+    takeBack,
     remove: (id) => {
       const todo = find(id);
       if (!todo) return;
@@ -121,11 +127,8 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
 
 /** Only what's different from the to-do, so an edit from another device to the rest stays */
 function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
-  // A fixed rule moved to another of its days starts its rhythm there, so it's sent again to be
-  // anchored anew. Putting a to-do off moves only its date, and keeps the anchor.
-  const movedFixed = input.repeat?.kind === "fixed" && input.dueOn !== todo.dueOn;
   return {
-    ...((movedFixed || !sameRepeat(input.repeat, todo.repeat)) && { repeat: input.repeat }),
+    ...repeatChange(todo, input),
     ...(input.name !== todo.name && { name: input.name }),
     ...(input.notes !== todo.notes && { notes: input.notes }),
     ...(input.dueOn !== todo.dueOn && { dueOn: input.dueOn }),

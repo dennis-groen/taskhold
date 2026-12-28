@@ -11,11 +11,13 @@ import {
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
 import { Fact } from "@/components/layout/Fact.tsx";
-import { MainAction, MainActionDone } from "@/components/layout/MainAction.tsx";
-import { TwoLineButton } from "@/components/layout/TwoLineButton.tsx";
+import { MainAction, MainActionDone, UndoButton } from "@/components/layout/MainAction.tsx";
+import { OtherActions } from "@/components/layout/OtherActions.tsx";
 import { BroomIcon, LockIcon, PencilSimpleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { onDay } from "@/lib/dates.ts";
+import type { OtherAction } from "@/lib/sheet-words.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 
 import { todoDue } from "../todo-board.ts";
@@ -42,7 +44,7 @@ export function TodoSheet({
   /** The to-do to show; null keeps the sheet closed */
   todo: Todo | null;
   today: string;
-  onSave: (changes: TodoInput) => void;
+  onSave: (opened: Todo, input: TodoInput) => void;
   /** Ticks it, or unticks a done one */
   onDone: (todo: Todo) => void;
   /** Moves a repeating one to its next time */
@@ -94,7 +96,7 @@ function SheetBody({
 }: {
   todo: Todo;
   today: string;
-  onSave: (changes: TodoInput) => void;
+  onSave: (opened: Todo, input: TodoInput) => void;
   onDone: (todo: Todo) => void;
   onSkip: (todo: Todo) => void;
   onPutOff: (todo: Todo) => void;
@@ -103,7 +105,8 @@ function SheetBody({
   onMove: (todo: Todo) => void;
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  // The to-do as the form opened with it: a tick from another device may move it meanwhile
+  const [editing, setEditing] = useState<Todo | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   return (
@@ -118,7 +121,7 @@ function SheetBody({
               onClick={(event) => {
                 // The pencil goes away, so focus moves into the form that takes its place
                 const openedBy = openedByOf(event);
-                flushSync(() => setEditing(true));
+                flushSync(() => setEditing(todo));
                 formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
               }}
               className={SHEET_ICON_BUTTON}
@@ -136,17 +139,12 @@ function SheetBody({
           <DrawerTitle className="sr-only">Change {todo.name}</DrawerTitle>
           <DrawerDescription className="sr-only">Only you can see this.</DrawerDescription>
           <TodoForm
-            initial={{
-              name: todo.name,
-              notes: todo.notes,
-              dueOn: todo.dueOn,
-              repeat: todo.repeat,
-            }}
+            todo={editing}
             submitLabel="Save changes"
             formRef={formRef}
             onSubmit={(input) => {
-              onSave(input);
-              setEditing(false);
+              onSave(editing, input);
+              setEditing(null);
             }}
             footer={
               <Button
@@ -191,7 +189,7 @@ function ReadView({
   todo: Todo;
   today: string;
   onDone: () => void;
-  onOther: Record<TodoSheetView["others"][number]["action"], () => void>;
+  onOther: Record<OtherAction["action"], () => void>;
   onTakeBack: () => void;
   onMove: () => void;
   onClose: () => void;
@@ -201,7 +199,9 @@ function ReadView({
     now: Temporal.Now.instant(),
     timeZone: Temporal.Now.timeZoneId(),
   });
-  const { facts, primary, others, latest } = view;
+  const { facts } = view;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [takenBack, setTakenBack] = useState(false);
   const due = todoDue(todo, today);
   const line = facts ? null : due.line;
   const then = (act: () => void) => () => {
@@ -211,7 +211,13 @@ function ReadView({
 
   return (
     <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
-      <DrawerTitle className="text-[2rem] leading-[1.05] break-words">{todo.name}</DrawerTitle>
+      <DrawerTitle
+        ref={titleRef}
+        tabIndex={-1}
+        className="text-[2rem] leading-[1.05] break-words outline-none"
+      >
+        {todo.name}
+      </DrawerTitle>
       <DrawerDescription className={cn("mt-2 text-sm", line === null && "sr-only")}>
         {line !== null ? (
           <span
@@ -240,43 +246,26 @@ function ReadView({
         </p>
       )}
 
-      <div className="mt-5">
-        {primary.kind === "button" ? (
-          <MainAction title={primary.title} sub={primary.sub} onClick={then(onDone)} />
-        ) : (
-          <MainActionDone title={primary.title} detail={primary.detail} />
-        )}
-      </div>
-
-      {latest && (
-        <div className="mt-2 flex min-h-14 items-center gap-3 px-1 py-2">
-          <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-[650]">{latest.what}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground">{latest.when}</span>
-          </span>
-          <Button variant="secondary" size="sm" className="after:-inset-y-2" onClick={onTakeBack}>
-            Undo
-          </Button>
-        </div>
-      )}
-
-      {others.length > 0 && (
-        <div className={cn("mt-2 grid gap-2", others.length > 1 && "grid-cols-2")}>
-          {others.map((other) => (
-            <TwoLineButton
-              key={other.action}
-              title={other.title}
-              sub={other.sub}
-              onClick={then(onOther[other.action])}
-            />
-          ))}
-        </div>
-      )}
+      <TodoActionButtons
+        view={view}
+        onDone={then(onDone)}
+        onOther={(action) => then(onOther[action])()}
+        onTakeBack={() => {
+          // Its Undo goes away, so focus moves to the name before it does
+          titleRef.current?.focus();
+          onTakeBack();
+          setTakenBack(true);
+        }}
+      />
+      {/* Always there, so it's read out when it fills */}
+      <p aria-live="polite" className="sr-only">
+        {takenBack && facts && `Taken back. Due ${onDay(facts.due.text)}.`}
+      </p>
 
       <Button
         variant="secondary"
         size="xl"
-        className="mt-2 w-full rounded-2xl"
+        className="mt-5 w-full rounded-2xl"
         // Gone from the to-dos straight away, and sent once its Undo has passed
         onClick={then(onMove)}
       >
@@ -284,6 +273,45 @@ function ReadView({
         Move to chores
       </Button>
       <p className="mt-2 px-1 text-[0.8125rem] text-pretty text-muted-foreground">{view.moving}</p>
+    </div>
+  );
+}
+
+/** Mark done (or that it's done today, with its Undo), the latest skip or tick, then Skip and Put off */
+function TodoActionButtons({
+  view: { primary, latest, others, explainer },
+  onDone,
+  onOther,
+  onTakeBack,
+}: {
+  view: TodoSheetView;
+  onDone: () => void;
+  onOther: (action: OtherAction["action"]) => void;
+  onTakeBack: () => void;
+}) {
+  // The Undo of today's tick is in the "Done today" row
+  const doneNow = primary.kind === "done" && latest?.ticked;
+  return (
+    <div className="mt-5">
+      {primary.kind === "button" ? (
+        <MainAction title={primary.title} sub={primary.sub} onClick={onDone} />
+      ) : (
+        <MainActionDone
+          title={primary.title}
+          detail={primary.detail}
+          onUndo={doneNow ? onTakeBack : undefined}
+        />
+      )}
+      {latest && !doneNow && (
+        <div className="mt-2 flex min-h-14 items-center gap-3 px-1 py-2">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-[650]">{latest.what}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground">{latest.when}</span>
+          </span>
+          <UndoButton onClick={onTakeBack} />
+        </div>
+      )}
+      <OtherActions others={others} explainer={explainer} onPick={onOther} />
     </div>
   );
 }

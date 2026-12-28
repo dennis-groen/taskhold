@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { dates, lastEntries, rules } from "../../../test/schedule-arbitraries.ts";
 import { LAST_WEEK, type FixedRule } from "./chore-schedule.ts";
 import type { RepeatInput } from "./chores.schema.ts";
-import { olderRepeat, repeatOf, repeatValues } from "./repeat-columns.ts";
+import { anchorOf, olderRepeat, repeatOf, repeatValues } from "./repeat-columns.ts";
 import { scheduleOf } from "./shown-chores.ts";
 
 /** A fixed rule as an app sends it: without its anchor, which is the due date it's set with */
@@ -49,6 +49,16 @@ describe("storing a repeat rule", () => {
         // No day it could get wrong, and within half a week of the months it stands for
         expect(told).toMatchObject({ kind: "rolling", unit: "week" });
         expect(Math.abs((told?.every ?? 0) * 7 - rule.every * (364 / 12))).toBeLessThanOrEqual(3.5);
+      }),
+    );
+  });
+
+  it("keeps the anchor of a rule that has one", () => {
+    fc.assert(
+      fc.property(fc.option(rules, { nil: null }), (repeat) => {
+        const anchor = repeat?.kind === "fixed" ? repeat.anchor : null;
+        expect(anchorOf(repeat)).toEqual(anchor);
+        expect(repeatValues(repeat, anchorOf(repeat)).repeatAnchor).toEqual(anchor);
       }),
     );
   });

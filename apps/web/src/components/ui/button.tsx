@@ -30,7 +30,7 @@ const buttonVariants = cva(
         "destructive-ghost":
           "text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/12 focus-visible:border-destructive/40 focus-visible:ring-destructive/30",
         link: "text-primary underline-offset-4 hover:underline",
-        chip: "rounded-full border-border bg-card font-medium text-foreground shadow-[0_1px_1px_oklch(0.4_0.03_60/0.05)] hover:bg-muted aria-pressed:border-primary/30 aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary-soft-foreground aria-pressed:shadow-none dark:border-input dark:bg-transparent dark:shadow-none dark:hover:bg-input/30 dark:aria-pressed:bg-primary-soft",
+        chip: "rounded-full border-border bg-card font-medium text-foreground shadow-[0_1px_1px_oklch(0.4_0.03_60/0.05)] hover:bg-muted aria-pressed:border-primary/30 aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary-soft-foreground aria-pressed:shadow-none dark:border-input dark:bg-transparent dark:shadow-none dark:hover:bg-input/30 dark:aria-pressed:border-primary dark:aria-pressed:shadow-[inset_0_0_0_1px_var(--color-primary)] dark:aria-pressed:bg-primary-soft",
       },
       size: {
         default:

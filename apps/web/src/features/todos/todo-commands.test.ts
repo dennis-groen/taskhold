@@ -226,7 +226,7 @@ describe("moving a to-do to chores", () => {
 
 describe("saving a to-do", () => {
   it("sends only the fields that changed", async () => {
-    todoCommands(appClient()).save("call", {
+    todoCommands(appClient()).save(call, {
       name: "Call the dentist",
       notes: "Ask about Friday",
       dueOn: null,
@@ -244,7 +244,7 @@ describe("saving a to-do", () => {
 
   it("sends a set-days rule again when its date moves, so the rhythm starts there", async () => {
     const { name, notes, repeat } = rent;
-    todoCommands(appClient([rent])).save("rent", { name, notes, repeat, dueOn: "2027-01-04" });
+    todoCommands(appClient([rent])).save(rent, { name, notes, repeat, dueOn: "2027-01-04" });
 
     await vi.waitFor(
       () =>
@@ -257,14 +257,37 @@ describe("saving a to-do", () => {
   });
 });
 
+describe("saving a to-do that was ticked on another device meanwhile", () => {
+  it("sends the new name and leaves the date the tick moved it to", async () => {
+    const ticked = { ...rent, dueOn: "2027-01-04", lastDoneOn: DAY };
+    const { notes, repeat, dueOn } = rent;
+    todoCommands(appClient([ticked])).save(rent, { name: "Pay the rent", notes, repeat, dueOn });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { name: "Pay the rent" });
+  });
+});
+
+describe("ticking a one-off to-do", () => {
+  it("marks it done, and unticking opens it again", async () => {
+    const { tick, untick } = todoCommands(appClient());
+    expect(tick(call, DAY)).toBe(true);
+    untick(call);
+    await settled();
+    expect(api.updateTodo.mock.calls).toEqual([
+      ["call", { done: true }],
+      ["call", { done: false }],
+    ]);
+  });
+});
+
 describe("a repeating to-do", () => {
   it("is ticked off for today, says when it's next due, and can be taken back", async () => {
     const queryClient = appClient([rent]);
     const onUndo = vi.fn<() => void>();
-    const after = todoCommands(queryClient).complete(rent, DAY, onUndo);
+    expect(todoCommands(queryClient).tick(rent, DAY, onUndo)).toBe(true);
     await settled();
 
-    expect(after.dueOn).toBe("2027-01-04");
+    expect(onScreen(queryClient)).toMatchObject([{ dueOn: "2027-01-04" }]);
     expect(api.completeTodo).toHaveBeenCalledExactlyOnceWith("rent", DAY);
     expect(offer()).toMatchObject({
       message: "Send the rent is done",
@@ -277,8 +300,11 @@ describe("a repeating to-do", () => {
   });
 
   it("sends nothing for a second tick on the same day", async () => {
-    const commands = todoCommands(appClient([rent]));
-    commands.complete(commands.complete(rent, DAY), DAY);
+    const queryClient = appClient([rent]);
+    const { tick } = todoCommands(queryClient);
+    expect(tick(rent, DAY)).toBe(true);
+    const [ticked = rent] = onScreen(queryClient);
+    expect(tick(ticked, DAY)).toBe(false);
     await settled();
     expect(api.completeTodo).toHaveBeenCalledOnce();
   });

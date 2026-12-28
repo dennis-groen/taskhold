@@ -53,7 +53,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - chores: shared chores with repeat rules, marking done, skipping a time or putting it off to tomorrow, history
 - away: time away. A member plans days away for everyone going; chores that wait for them are held (the API sends the day home as the due date, `heldDueOn` in `chore-schedule.ts`), and they get no reminders. On `/household/away`, with a banner on Chores
 - meals: the household's lunch for each day of the week, with a cook, ingredients and a note or link; Send to list puts ingredients on a shopping list (composed in `routes/_household/meals/`), and "Cook again" offers meals cooked before
-- todos: private to-dos, can be moved to chores
+- todos: private to-dos, once or repeating by the chores' rules, can be moved to chores
 - house-info: House info, the household's practical facts (Wi-Fi with a QR code, codes, contacts, notes), on `/household/info`. Lines can be shown as dots until their eye is tapped, and after someone leaves it lists the hidden entries they knew
 - reminders: push reminders for chores (API scheduler and device settings)
 - demo: try the app without signing in (`DEMO_MODE`). Each visitor gets an anonymous account and a sealed, seeded household with two made-up housemates, deleted after a day; a button has a housemate tick something off

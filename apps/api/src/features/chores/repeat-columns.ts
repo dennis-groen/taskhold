@@ -50,10 +50,16 @@ export function repeatValues(
   };
 }
 
+/** Where a rule that's stored or made up already has its anchor; null for one without */
+export function anchorOf(repeat: Repeat | RepeatRule | null): Temporal.PlainDate | null {
+  return repeat?.kind === "fixed" ? repeat.anchor : null;
+}
+
 /**
  * The rule as an app from before monthly weekdays and every few months can show it. It can't say
  * either, and would show "first Monday" as a day of the month, so it gets a plain "Every 4 weeks"
- * or "Every 13 weeks": about as often, naming no day. The due date beside it is always the real one.
+ * or "Every 13 weeks": about as often, naming no day. The due date beside it is the real one; the next date that app works
+ * out itself, under Mark done, is only about right until the API answers.
  */
 export function olderRepeat(repeat: Repeat | null): OlderRepeat | null {
   if (repeat?.kind !== "fixed" || repeat.unit !== "month") return repeat;

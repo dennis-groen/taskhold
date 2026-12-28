@@ -41,8 +41,8 @@ export function anchored(repeat: RepeatInput | null, dueOn: string | null): Repe
 
 /**
  * "Every day", "Every 3 days", "Every week", "Every 2 weeks" for a rolling rule; "Every Mon and
- * Thu", "Every other Tue", "Every 3 weeks on Fri", "Monthly on the 1st", "Every 3 months on the
- * last Fri" for a fixed one
+ * Thu", "Every other Tue", "Every 3 weeks on Fri", "Monthly on the 1st", "Every 3 months, last
+ * Fri" for a fixed one
  */
 export function repeatLabel(repeat: RepeatInput): string {
   if (repeat.kind === "fixed") return fixedLabel(repeat);
@@ -61,11 +61,10 @@ export function weekdayName(day: number): string {
 function fixedLabel(repeat: FixedRepeatInput): string {
   if (repeat.unit === "month") {
     const often = repeat.every === 1 ? "Monthly" : `Every ${repeat.every} months`;
-    const day =
-      "days" in repeat
-        ? monthDayName(repeat.days[0])
-        : `${monthWeekName(repeat.week)} ${weekdayName(repeat.weekday)}`;
-    return `${often} on the ${day}`;
+    if ("days" in repeat) return `${often} on the ${monthDayName(repeat.days[0])}`;
+    const day = `${monthWeekName(repeat.week)} ${weekdayName(repeat.weekday)}`;
+    // Shorter past every month, or it wouldn't fit a phone's row
+    return repeat.every === 1 ? `${often} on the ${day}` : `${often}, ${day}`;
   }
   const { every, days } = repeat;
   if (every === 1 && days.length === 7) return "Every day";
@@ -152,4 +151,17 @@ function kindOf(rule: RepeatInput): "rolling" | "fixed" {
 function daysOf(rule: RepeatInput): string {
   if (rule.kind !== "fixed") return "";
   return "days" in rule ? rule.days.join() : `${rule.week}/${rule.weekday}`;
+}
+
+/**
+ * The rule to send for an edit, when it needs sending. A fixed rule moved to another of its days
+ * starts its rhythm there, so it's sent again to be anchored anew. Putting something off moves only
+ * its date, and keeps the anchor.
+ */
+export function repeatChange(
+  before: { repeat: RepeatInput | null; dueOn: string | null },
+  input: { repeat: RepeatInput | null; dueOn: string | null },
+): { repeat?: RepeatInput | null } {
+  const movedFixed = input.repeat?.kind === "fixed" && input.dueOn !== before.dueOn;
+  return movedFixed || !sameRepeat(input.repeat, before.repeat) ? { repeat: input.repeat } : {};
 }

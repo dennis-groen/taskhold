@@ -1,7 +1,14 @@
 // What a chore's sheet says and offers: its four facts, the held line, Mark done or what stands in
 // for it, Skip this time and Put off, and the history. Pure, with the moment passed in, so every
 // rule the sheet reads by lives here and is tested here. What can be done comes from choreActions.
-import { daysBetween, momentLabel, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { momentLabel, pastDateLabel, shortDate } from "@/lib/dates.ts";
+import {
+  capitalised,
+  dueFact,
+  explainOthers,
+  otherActions,
+  type OtherAction,
+} from "@/lib/sheet-words.ts";
 import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
 import { canStillUndo } from "@/lib/undo-window.ts";
 import { repeatLabel } from "@/lib/repeat-rules.ts";
@@ -29,7 +36,7 @@ export type ChoreSheetView = {
     | { kind: "markDone"; sub: string | null }
     | { kind: "done"; title: string; detail?: string };
   /** Skip this time and Put off, in that order, only those offered */
-  others: { action: "skip" | "putOff"; title: string; sub: string }[];
+  others: OtherAction[];
   /** The explainer under them, or null when neither is offered */
   explainer: string | null;
   /** Newest first; null while the history loads */
@@ -64,23 +71,11 @@ export function choreSheet(
 ): ChoreSheetView {
   const { history, viewerId, today } = at;
   const actions = choreActions(chore, today);
-  const others: ChoreSheetView["others"] = [];
-  if (actions.skip) {
-    others.push({
-      action: "skip",
-      title: "Skip this time",
-      sub: `Next due ${shortDate(actions.skip.dueOn)}`,
-    });
-  }
-  if (actions.putOff) others.push({ action: "putOff", title: "Put off", sub: "Due tomorrow" });
-  const explainer = [
-    actions.skip && "Skip moves it on to its next time and says so in the history.",
-    actions.putOff && "Put off only changes the date.",
-  ].filter(Boolean);
+  const others = otherActions(actions);
 
   return {
     facts: {
-      due: dueFact(chore, today),
+      due: chore.done ? { text: "Done", late: false } : dueFact(chore.dueOn, today),
       repeat: chore.repeat ? repeatLabel(chore.repeat) : "Once",
       assignee: chore.assignee ? who(chore.assignee, viewerId) : "Anyone",
       lastDone: lastDoneLabel(chore, history, today),
@@ -93,17 +88,11 @@ export function choreSheet(
       ? { kind: "markDone", sub: markDoneSub(chore, actions.markDone.dueOn, viewerId) }
       : { kind: "done", ...doneNote(chore, today) },
     others,
-    explainer: explainer.length > 0 ? explainer.join(" ") : null,
+    explainer: explainOthers(
+      others,
+      "Skip moves it on to its next time and says so in the history.",
+    ),
     history: history ? historyLines(history, at) : null,
-  };
-}
-
-function dueFact(chore: Chore, today: string): ChoreSheetView["facts"]["due"] {
-  if (chore.done) return { text: "Done", late: false };
-  if (!chore.dueOn) return { text: "No date", late: false };
-  return {
-    text: rowDueLabel(chore.dueOn, today) ?? "Today",
-    late: daysBetween(today, chore.dueOn) < 0,
   };
 }
 
@@ -140,10 +129,6 @@ function lastDoneLabel(
   const done = newest.skipped ? history?.find((entry) => !entry.skipped) : newest;
   if (done) return capitalised(pastDateLabel(done.completedOn, today));
   return history ? "Not yet" : "Skipped last time";
-}
-
-function capitalised(label: string): string {
-  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 function historyLines(

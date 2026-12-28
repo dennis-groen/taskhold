@@ -10,13 +10,13 @@ const STEP =
 export function EveryStepper({
   value,
   max,
-  label,
+  unit,
   onChange,
 }: {
   value: number;
   max: number;
-  /** For screen readers: "Every how many weeks" */
-  label: string;
+  /** For screen readers: "Every how many weeks", "Fewer weeks" */
+  unit: "day" | "week" | "month";
   onChange: (value: number) => void;
 }) {
   // What's being typed, which may be empty or too many on the way to a number that counts
@@ -25,7 +25,7 @@ export function EveryStepper({
     <span className="flex h-12 shrink-0 items-center rounded-[14px] bg-muted px-0.5 text-foreground">
       <button
         type="button"
-        aria-label="Fewer"
+        aria-label={`Fewer ${unit}s`}
         disabled={value <= 1}
         onClick={() => onChange(value - 1)}
         className={STEP}
@@ -33,7 +33,7 @@ export function EveryStepper({
         <MinusIcon weight="bold" className="size-5" />
       </button>
       <input
-        aria-label={label}
+        aria-label={`Every how many ${unit}s`}
         inputMode="numeric"
         autoComplete="off"
         value={typed ?? String(value)}
@@ -48,7 +48,7 @@ export function EveryStepper({
       />
       <button
         type="button"
-        aria-label="More"
+        aria-label={`More ${unit}s`}
         disabled={value >= max}
         onClick={() => onChange(value + 1)}
         className={STEP}

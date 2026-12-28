@@ -173,6 +173,28 @@ describe("repeating to-dos", () => {
     expect(await errorCode(again, 409)).toBe("NOTHING_TO_UNDO");
   });
 
+  it("leave a tick or skip that waited offline out once a later one got there first", async () => {
+    const { owner, todo, complete } = await plants();
+    const ticked = await complete();
+    const late = { json: { today: today.subtract({ days: 1 }).toString() } };
+    const { complete: tick, skip } = owner.api.todos[":todoId"];
+    const param = { todoId: todo.id };
+    expect((await json(await tick.$post({ param, ...late }), 200)).todo).toEqual(ticked);
+    expect((await json(await skip.$post({ param, ...late }), 200)).todo).toEqual(ticked);
+  });
+
+  it("can't be undone to a date from before their rule changed", async () => {
+    const { owner, todo, complete, edit } = await plants();
+    await complete();
+    expect(await edit({ repeat: { ...EVERY_3_DAYS, every: 5 } })).toMatchObject({
+      dueOn: in3Days,
+      lastDoneOn: today.toString(),
+      lastMove: null,
+    });
+    const undo = await owner.api.todos[":todoId"].undo.$post({ param: { todoId: todo.id } });
+    expect(await errorCode(undo, 409)).toBe("NOTHING_TO_UNDO");
+  });
+
   it("move on without counting as done when skipped", async () => {
     const { complete, skip } = await plants();
     await complete();

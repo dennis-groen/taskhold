@@ -6,7 +6,7 @@
   },
   {
     "measure": "precache",
-    "max": 1572,
-    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Icon weights nobody draws and color-mix() fallbacks are already left out (icon-weights.ts, color-mix-fallbacks.ts). Raised from 1560 to 1572 for repeating to-dos and monthly weekdays, which are picked, ticked and skipped offline. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
+    "max": 1576,
+    "reason": "Every page that works offline is precached: React, TanStack, the CSS, Archivo's latin cut, the Temporal polyfill for Safari, and each page and sheet. Icon weights nobody draws and color-mix() fallbacks are already left out (icon-weights.ts, color-mix-fallbacks.ts). Raised from 1560 to 1576 for repeating to-dos and monthly weekdays, which are picked, ticked and skipped offline. Shrink by trimming those or caching more pages on first use (apps/web/offline-files.ts)."
   }
 ]

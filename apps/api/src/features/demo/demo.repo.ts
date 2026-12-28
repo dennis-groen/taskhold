@@ -8,7 +8,7 @@ import { now } from "../../db/columns.ts";
 import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { chore, choreCompletion } from "../chores/chores.table.ts";
-import { repeatValues } from "../chores/repeat-columns.ts";
+import { anchorOf, repeatValues } from "../chores/repeat-columns.ts";
 import { sealFields } from "../house-info/sealed-fields.ts";
 import { houseInfoEntry } from "../house-info/house-info.table.ts";
 import { household, householdMember } from "../households/households.table.ts";
@@ -56,7 +56,7 @@ export async function insertSeed(
     seed.chores.map(({ history: _history, repeat, ...rest }) => ({
       ...rest,
       householdId,
-      ...repeatValues(repeat, repeat?.kind === "fixed" ? repeat.anchor : null),
+      ...repeatValues(repeat, anchorOf(repeat)),
     })),
   );
   const completions = seed.chores.flatMap(({ id, history }) =>
@@ -68,7 +68,7 @@ export async function insertSeed(
     seed.todos.map(({ repeat = null, ...entry }) => ({
       ...entry,
       userId: visitorId,
-      ...repeatValues(repeat, repeat?.kind === "fixed" ? repeat.anchor : null),
+      ...repeatValues(repeat, anchorOf(repeat)),
     })),
   );
   await tx.insert(houseInfoEntry).values(

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { DueChoices } from "@/components/DueChoices.tsx";
 import { CalendarBlankIcon, RepeatIcon } from "@/components/icons.ts";
@@ -43,6 +43,12 @@ export function ChoreFields({
   const assignee = members.find((member) => member.id === assigneeId) ?? null;
   const pick = (picked: RepeatDraft) => onChange({ assigneeId, when: picked });
   const close = () => setOpen(null);
+  const dueTile = useRef<HTMLButtonElement>(null);
+  const closeDue = () => {
+    // The panel goes away, so focus goes back to the tile that opened it
+    dueTile.current?.focus();
+    close();
+  };
   const tile = (name: keyof typeof ids) => ({
     open: open === name,
     controls: ids[name],
@@ -60,6 +66,7 @@ export function ChoreFields({
         />
         <Tile
           icon={<CalendarBlankIcon aria-hidden weight="bold" className="size-4" />}
+          ref={dueTile}
           label="Due"
           value={dueOn ? (rowDueLabel(dueOn, today) ?? "Today") : "No date"}
           {...tile("due")}
@@ -88,7 +95,7 @@ export function ChoreFields({
       )}
       {open === "due" && (
         <TilePanel id={ids.due}>
-          <DueChoices when={when} today={today} onChange={pick} onChosen={close} />
+          <DueChoices when={when} today={today} onChange={pick} onChosen={closeDue} />
         </TilePanel>
       )}
       {open === "repeat" && (

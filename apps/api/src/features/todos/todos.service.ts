@@ -16,7 +16,7 @@ import {
   type ChoreSchedule,
 } from "../chores/chore-schedule.ts";
 import type { ChoreDetail, RepeatInput } from "../chores/chores.schema.ts";
-import { repeatOf, repeatValues } from "../chores/repeat-columns.ts";
+import { anchorOf, repeatOf, repeatValues } from "../chores/repeat-columns.ts";
 import type { DueThing } from "../reminders/reminder-summary.ts";
 import * as todosRepo from "./todos.repo.ts";
 import {
@@ -93,11 +93,14 @@ export function updateTodo(
     // Setting a fixed rule anchors it on the due date. Moving only the date, as putting it off
     // does, keeps the anchor.
     if (changes.repeat !== undefined) checkRepeat(changes.repeat, dueOn);
+    // A tick's Undo would bring back a date from before this one, so it goes with the edit
+    const rescheduled = changes.repeat !== undefined || changes.dueOn !== undefined;
     const edited = {
       name,
       notes,
       dueOn,
       ...(changes.repeat !== undefined && repeatValues(changes.repeat, dueOn)),
+      ...(rescheduled && NO_MOVE),
     };
     if (!repeat) {
       const doneAt = done === undefined ? undefined : done ? Temporal.Now.instant() : null;
@@ -142,6 +145,7 @@ export function completeTodo(
 export function skipTodo(userId: string, todoId: string, today: Temporal.PlainDate): Promise<Todo> {
   if (!couldBeToday(today)) throw implausibleToday();
   return writeTodo(userId, todoId, (current) => {
+    if (movedSince(current, today)) return null;
     const skipped = skip(scheduleOf(current), today);
     if (skipped.kind === "not-repeating") throw todoNotRepeating();
     if (skipped.kind === "unchanged") return null;
@@ -157,11 +161,23 @@ export function undoLastMove(userId: string, todoId: string): Promise<Todo> {
   });
 }
 
-/** What a tick on `today` changes in a repeating to-do; null when it was ticked today already */
+/**
+ * Whether it was ticked or skipped on a day after `today`: this one waited offline while another
+ * device got there first, and moving it on again would miss a time
+ */
+function movedSince(
+  { lastDoneOn, movedOn }: todosRepo.TodoRecord,
+  today: Temporal.PlainDate,
+): boolean {
+  return [lastDoneOn, movedOn].some((day) => day && Temporal.PlainDate.compare(day, today) > 0);
+}
+
+/** What a tick on `today` changes in a repeating to-do; null when it was ticked by then already */
 function ticked(
   current: todosRepo.TodoRecord,
   today: Temporal.PlainDate,
 ): todosRepo.TodoChanges | null {
+  if (movedSince(current, today)) return null;
   const done = markDone(scheduleOf(current), today);
   if (done.kind === "unchanged") return null;
   return { ...moveFrom(current, today, false), dueOn: done.dueOn, lastDoneOn: today };
@@ -261,7 +277,7 @@ export async function moveToChores(userId: string, todoId: string): Promise<Chor
     return choresService.createChoreIn(
       scope,
       { name: removed.name.slice(0, 60), repeat, dueOn: removed.dueOn, assigneeId: null },
-      repeat?.kind === "fixed" ? repeat.anchor : null,
+      anchorOf(repeat),
     );
   });
 }

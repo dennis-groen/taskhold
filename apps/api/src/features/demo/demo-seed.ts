@@ -266,10 +266,6 @@ function buildRest(
     ],
   };
 
-  /**
-   * A fixed chore: the bins go out every other Sunday, the next one from today on, and were put
-   * out on the Sundays before it, once by someone else
-   */
   /** Private, and on the first Monday of every month: the next one, today included */
   function rentSplitOnFirstMondays(): DemoSeed["todos"][number] {
     const firstMonday = { kind: "fixed", unit: "month", every: 1, week: 1, weekday: 1 } as const;
@@ -289,6 +285,10 @@ function buildRest(
     };
   }
 
+  /**
+   * A fixed chore: the bins go out every other Sunday, the next one from today on, and were put
+   * out on the Sundays before it, once by someone else
+   */
   function binsEveryOtherSunday(): DemoSeed["chores"][number] {
     // Sunday is ISO weekday 7: the next Sunday, or today when it's Sunday
     const dueOn = today.add({ days: (7 - today.dayOfWeek) % 7 });

@@ -58,6 +58,34 @@ describe("ChoreFields", () => {
     }
   });
 
+  it("fits the longest monthly weekday on a 360px phone, weekday and all", async () => {
+    await page.viewport(360, 740);
+    const screen = await render(<Fields />);
+    await screen.getByRole("button", { name: /Repeat/ }).click();
+    await screen.getByRole("button", { name: "Monthly", exact: true }).click();
+    await screen.getByRole("button", { name: "On a weekday" }).click();
+    await screen.getByRole("combobox", { name: "Weekday" }).selectOptions("Wednesday");
+    await screen.getByRole("textbox", { name: "Every how many months" }).fill("12");
+
+    await expect
+      .element(screen.getByRole("button", { name: /Every 12 months, .+ Wed/ }))
+      .toBeVisible();
+    for (const control of screen
+      .getByTestId("sheet")
+      .element()
+      .querySelectorAll("button, select")) {
+      expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(340);
+    }
+  });
+
+  it("gives focus back to the Due tile once a day is picked", async () => {
+    const screen = await render(<Fields />);
+    const due = screen.getByRole("button", { name: /Due/ });
+    await due.click();
+    await screen.getByRole("group", { name: "Next due" }).getByRole("button").first().click();
+    await expect.element(due).toHaveFocus();
+  });
+
   it("takes a typed number of weeks, and goes back to the last good one when it's left empty", async () => {
     const screen = await render(<Fields />);
     await screen.getByRole("button", { name: /Repeat/ }).click();

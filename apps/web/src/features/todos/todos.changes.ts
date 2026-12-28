@@ -49,6 +49,8 @@ function edited(todo: Todo, { repeat, done, ...fields }: Omit<TodoChanges, "id">
     ...fields,
     // A fixed rule is anchored on the due date it's set with, as the API does
     ...(repeat !== undefined && { repeat: anchored(repeat, fields.dueOn ?? todo.dueOn) }),
+    // A tick's Undo would bring back a date from before this one
+    ...((repeat !== undefined || fields.dueOn !== undefined) && { lastMove: null }),
   };
   if (next.repeat) {
     // Never done itself: ticked here before it was made to repeat on another device, it moves on
@@ -157,7 +159,7 @@ export const todoChanges = {
     send: ({ id, dueOn }: { id: string; dueOn: string }) => updateTodo(id, { dueOn }),
     target: theTodos,
     describe: ({ id }, todos) => `Put off ${nameOf(todos, id)}`,
-    apply: (list, { id, dueOn }) => replaced(list, id, (todo) => ({ ...todo, dueOn })),
+    apply: (list, { id, dueOn }) => replaced(list, id, (todo) => edited(todo, { dueOn })),
     failure: MOVE_FAILED,
     undo: {
       by: changeTodo,

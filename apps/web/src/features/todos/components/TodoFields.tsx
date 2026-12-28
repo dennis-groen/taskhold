@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { DueChoices } from "@/components/DueChoices.tsx";
 import { CalendarBlankIcon, NoteIcon, RepeatIcon } from "@/components/icons.ts";
@@ -33,6 +33,12 @@ export function TodoFields({
   const { when, notes } = value;
   const { repeat, dueOn } = when;
   const pick = (picked: RepeatDraft) => onChange({ notes, when: picked });
+  const dueTile = useRef<HTMLButtonElement>(null);
+  const closeDue = () => {
+    // The panel goes away, so focus goes back to the tile that opened it
+    dueTile.current?.focus();
+    setOpen(null);
+  };
   const tile = (name: keyof typeof ids) => ({
     open: open === name,
     controls: ids[name],
@@ -44,6 +50,7 @@ export function TodoFields({
       <div className="grid grid-cols-2 gap-2">
         <Tile
           icon={<CalendarBlankIcon aria-hidden weight="bold" className="size-4" />}
+          ref={dueTile}
           label="Due"
           value={dueOn ? (rowDueLabel(dueOn, today) ?? "Today") : "No date"}
           {...tile("due")}
@@ -65,7 +72,7 @@ export function TodoFields({
 
       {open === "due" && (
         <TilePanel id={ids.due}>
-          <DueChoices when={when} today={today} onChange={pick} onChosen={() => setOpen(null)} />
+          <DueChoices when={when} today={today} onChange={pick} onChosen={closeDue} />
         </TilePanel>
       )}
       {open === "notes" && (

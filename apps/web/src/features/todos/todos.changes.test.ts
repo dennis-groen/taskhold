@@ -127,6 +127,26 @@ describe("a repeating to-do on the screen", () => {
     expect(putOff).toEqual({ ...rent, dueOn: "2026-11-10" });
   });
 
+  it("can't take back a tick once its rule changed, as the old date isn't one of the new days", () => {
+    const ticked = shownAfter(todoChanges.complete, { id: "rent", on: DAY }, rent) ?? rent;
+    const repeat = { kind: "rolling" as const, every: 1, unit: "week" as const };
+    expect(shownAfter(todoChanges.edit, { id: "rent", repeat }, ticked)).toMatchObject({
+      lastDoneOn: DAY,
+      lastMove: null,
+    });
+  });
+
+  it("can be ticked when it was saved by an app that didn't know to-dos repeat", () => {
+    const older = structuredClone(post);
+    for (const field of ["repeat", "lastDoneOn", "lastMove"]) Reflect.deleteProperty(older, field);
+    const repeat = { kind: "rolling" as const, every: 1, unit: "week" as const };
+    const made = shownAfter(todoChanges.edit, { id: "post", repeat }, older) ?? post;
+    expect(shownAfter(todoChanges.complete, { id: "post", on: DAY }, made)).toMatchObject({
+      dueOn: "2026-11-16",
+      lastDoneOn: DAY,
+    });
+  });
+
   it("stays open on its date and forgets when it was done once it no longer repeats", () => {
     expect(shownAfter(todoChanges.edit, { id: "rent", repeat: null }, rent)).toEqual({
       ...rent,

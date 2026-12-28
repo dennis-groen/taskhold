@@ -95,6 +95,18 @@ describe("looking at another rule and coming back", () => {
   });
 });
 
+describe("making something with a picked date repeat on set days", () => {
+  it("starts on that date, whichever way it's said", () => {
+    // 2027-03-01 is March's first Monday
+    const dueOn = "2027-03-01";
+    const weekly = pickKind(draftOf({ repeat: null, dueOn }), "fixed", TODAY);
+    const monthly = pickFixedUnit(weekly, "month", TODAY);
+    const weekday = pickMonthlyOn(monthly, "weekday", TODAY);
+    expect([weekly, monthly, weekday].map((draft) => draft.dueOn)).toEqual([dueOn, dueOn, dueOn]);
+    expect(weekday.repeat).toMatchObject({ week: 1, weekday: 1 });
+  });
+});
+
 describe("switching a monthly rule between a date and a weekday", () => {
   // 2026-11-28 is the month's fourth Saturday
   const on28th: FixedRepeatInput = { kind: "fixed", unit: "month", every: 3, days: [28] };

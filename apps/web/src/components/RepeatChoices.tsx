@@ -50,14 +50,20 @@ export function RepeatChoices({
         />
       )}
       {repeat && repeat.kind !== "fixed" && <RollingRepeat repeat={repeat} onChange={choose} />}
-      {repeat && (
-        <p className="text-sm text-pretty text-muted-foreground">
-          {repeat.kind === "fixed"
-            ? "It stays on its days. Done early, it counts for the day it was due."
-            : `${repeatLabel(repeat)}, counted from the day it's marked done.`}{" "}
-          {due}
-        </p>
-      )}
+      {/* Always there, so the date a change leads to is read out */}
+      <p
+        aria-live="polite"
+        className={repeat ? "text-sm text-pretty text-muted-foreground" : "sr-only"}
+      >
+        {repeat && (
+          <>
+            {repeat.kind === "fixed"
+              ? "It stays on its days."
+              : `${repeatLabel(repeat)}, counted from the day it's marked done.`}{" "}
+            {due}
+          </>
+        )}
+      </p>
     </div>
   );
 }
@@ -77,7 +83,7 @@ function RollingRepeat({
       <EveryStepper
         value={every}
         max={MAX_EVERY[unit]}
-        label={`Every how many ${unit}s`}
+        unit={unit}
         onChange={(many) => onChange({ ...repeat, every: many })}
       />
       <Choices
