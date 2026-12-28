@@ -74,6 +74,10 @@ _Avoid_: due (that's a chore's word)
 Going to the shop for one shopping list, by one or more members at once. A member starts it or joins the one that's running, and can leave it without ending it for the others. A list has at most one running.
 _Avoid_: shopping session, run; time away is **Away**, never a trip
 
+**Last seen**:
+Where a member on a trip last ticked something, for the others on it: the aisle, or the item when there's no aisle to name, and how long ago. It comes from their ticks, never from the phone's location.
+_Avoid_: location, position, whereabouts
+
 **Visit**:
 One stay on a shopping list, from opening it until leaving it. While it lasts, the app remembers what was added or put back on the list, so a second tap on the same thing takes it back, and whether the dock's card saying something is already on the list is up.
 _Avoid_: session
