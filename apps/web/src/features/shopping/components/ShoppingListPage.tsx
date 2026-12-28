@@ -114,7 +114,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   // The household's moved items, in this list's own aisle order, unless it's a plain list
   const aisles = useListAisles(list);
   const { board, settling, tapped, listRef, announcement } = useShoppingCard(list, aisles, user.id);
-  const { finished, finishedBy, finish } = useFinish({
+  const { finished, finishedSays, finish } = useFinish({
     trip: board.trip,
     itemCount: list.items.length,
   });
@@ -186,7 +186,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
             board={board}
             items={list.items}
             aisles={aisles}
-            left={company.left}
+            leftNote={company.leftNote}
             barScrolledAway={barScrolledAway}
           />
         }
@@ -199,9 +199,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
 
       {/* Always there, so screen readers hear each change (see useShoppingCard) */}
       <output className="sr-only">{announcement}</output>
-      <output className="sr-only">
-        {finished === "together" ? finishedWords(finished, finishedBy) : company.said}
-      </output>
+      <output className="sr-only">{finished === "together" ? finishedSays : company.said}</output>
 
       <TwoColumns
         side={beside && <BuyAgainPanel listId={listId} listName={list.name} viewer={user} />}
@@ -215,7 +213,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
               hasHousemates={hasHousemates}
               items={list.items}
               aisles={aisles}
-              left={company.left}
+              leftNote={company.leftNote}
               barRef={barRef}
             />
 
@@ -280,7 +278,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
               >
                 {canvas.empty === "finished" ? (
                   <>
-                    <span className="block">{finishedWords(finished, finishedBy)}</span>
+                    <span className="block">{finishedSays}</span>
                     <NextList doneId={listId} />
                   </>
                 ) : (
@@ -413,12 +411,6 @@ function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void 
       </Button>
     </div>
   );
-}
-
-/** The empty list after a shop, crediting the person you were out with when they finished it */
-function finishedWords(finished: "here" | "together" | null, by: string | null): string {
-  if (finished !== "together") return "Shopping done. Nice one.";
-  return by ? `${by} finished the shopping. Nice one.` : "Your trip is done. Nice one.";
 }
 
 /** Holds the empty-list launchpad's open state across renders; list-board.ts decides it */

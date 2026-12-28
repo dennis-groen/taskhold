@@ -10,7 +10,7 @@ export type Company = {
   /** How many ticks on the list are the viewer's */
   ticks: number;
   /** "Noor left the trip", until the viewer's next tick */
-  left: string | null;
+  leftNote: string | null;
   /** What screen readers hear: who last joined or left */
   said: string;
 };
@@ -18,7 +18,7 @@ export type Company = {
 type Now = { trip: TripView; ticks: number };
 
 export function companyAt({ trip, ticks }: Now): Company {
-  return { out: trip.me !== null, others: trip.others, ticks, left: null, said: "" };
+  return { out: trip.me !== null, others: trip.others, ticks, leftNote: null, said: "" };
 }
 
 /** The next state; `prev` itself when nothing changes */
@@ -32,19 +32,19 @@ export function companyFor(prev: Company, now: Now): Company {
   }
   const gone = without(prev.others, next.others);
   if (gone.length > 0) {
-    const left = `${firstNames(gone)} left the trip`;
-    return { ...next, left, said: left };
+    const leftNote = `${firstNames(gone)} left the trip`;
+    return { ...next, leftNote, said: leftNote };
   }
   const came = without(next.others, prev.others);
   if (came.length > 0) return { ...next, said: `${firstNames(came)} joined you` };
   if (prev.ticks === next.ticks) return prev;
   // Clearing takes your ticks off the list too, so only a new one counts as having read it
-  return { ...prev, ticks: next.ticks, left: next.ticks > prev.ticks ? null : prev.left };
+  return { ...prev, ticks: next.ticks, leftNote: next.ticks > prev.ticks ? null : prev.leftNote };
 }
 
 /** Someone's out with you, or has only just left */
-export function hasCompany({ others, left }: Company): boolean {
-  return others.length > 0 || left !== null;
+export function hasCompany({ others, leftNote }: Company): boolean {
+  return others.length > 0 || leftNote !== null;
 }
 
 function without(some: readonly Shopper[], others: readonly Shopper[]): Shopper[] {

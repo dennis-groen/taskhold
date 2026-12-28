@@ -3,7 +3,7 @@ import { onlineManager, useQueryClient, useSuspenseQuery } from "@tanstack/react
 
 import type { PersonSummary } from "@/lib/shared-with.ts";
 
-import { finishFor, type Finish } from "./list-board.ts";
+import { finishedWords, finishFor, type Finish } from "./list-board.ts";
 import {
   asksToTell,
   closeTripNews,
@@ -78,13 +78,14 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousem
  * (finishFor)
  */
 export function useFinish(now: { trip: TripView; itemCount: number }) {
-  const [state, setState] = useState<Finish>({ trip: now.trip, finished: null, by: null });
+  const [state, setState] = useState<Finish>({ trip: now.trip, finished: null, company: null });
   const next = finishFor(state, now);
   if (next !== state) setState(next);
   return {
     finished: next.finished,
-    finishedBy: next.by,
-    finish: (done: boolean) => setState({ ...next, finished: done ? "here" : null, by: null }),
+    /** What the empty list says then */
+    finishedSays: finishedWords(next),
+    finish: (done: boolean) => setState({ ...next, finished: done ? "here" : null, company: null }),
   };
 }
 

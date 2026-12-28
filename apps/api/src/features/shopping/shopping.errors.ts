@@ -9,6 +9,13 @@ export const listIdTaken = () =>
 export const tripIdTaken = () =>
   new AppError("conflict", "TRIP_ID_TAKEN", "Another trip already uses this id.");
 
+export const tripFull = () =>
+  new AppError(
+    "conflict",
+    "TRIP_FULL",
+    "This trip has been joined too many times. Start a new one once it's over.",
+  );
+
 export const itemNotFound = () =>
   new AppError("not_found", "ITEM_NOT_FOUND", "This item isn't on the list anymore.");
 

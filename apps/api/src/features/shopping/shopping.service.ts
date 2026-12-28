@@ -299,13 +299,17 @@ export async function deleteItem(
 export async function clearCheckedItems(
   userId: string,
   listId: string,
+  { joinedAt }: { joinedAt?: string | undefined } = {},
   send: SendPush = sendPush,
 ): Promise<number> {
   const cleared = await writeShopping(userId, async (scope) => {
     const { tx } = scope;
     const list = await findListIn(scope, listId);
     // Left first: the trip reads the list as it is before its ticked items go
-    const { news } = await shoppingTrips.leave(scope, list, userId, { clearing: true });
+    const { news } = await shoppingTrips.leave(scope, list, userId, {
+      clearing: true,
+      joinedAt,
+    });
     // What's cleared stays bought (bought-items.ts, rule 4), and its photos are kept for Undo a while
     const { removed, photoIds } = await shoppingRepo.deleteCheckedItems(list.id, tx);
     await photosRepo.unlinkPhotos(photoIds, tx);

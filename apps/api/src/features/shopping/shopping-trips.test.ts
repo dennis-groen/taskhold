@@ -2,15 +2,23 @@
 // and leaving one, the housemates' pushes and what's new for the shoppers (shopping-trips.ts,
 // rules 1-8).
 import { randomUUID } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { db } from "../../db/db.ts";
+import { app } from "../../app.ts";
+import { db, transaction } from "../../db/db.ts";
 import type { PushMessage, PushTarget } from "../../lib/push.ts";
+import { user } from "../auth/auth.table.ts";
 import * as householdsService from "../households/households.service.ts";
 import * as shoppingService from "./shopping.service.ts";
-import { shoppingTrip, shoppingTripStay } from "./shopping.table.ts";
+import {
+  shoppingItem,
+  shoppingPurchase,
+  shoppingTrip,
+  shoppingTripStay,
+} from "./shopping.table.ts";
 import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
 
 async function listOf(person: TestUser, name = "Groceries") {
@@ -200,12 +208,15 @@ describe("shopping trips", () => {
     const param = { listId: list.id };
 
     await json(
-      await housemate.api.shopping.lists[":listId"]["clear-checked"].$post({ param }),
+      await housemate.api.shopping.lists[":listId"]["clear-checked"].$post({ param, json: {} }),
       200,
     );
     expect(await currentTrip(shopper, list.id)).not.toBeNull();
 
-    await json(await shopper.api.shopping.lists[":listId"]["clear-checked"].$post({ param }), 200);
+    await json(
+      await shopper.api.shopping.lists[":listId"]["clear-checked"].$post({ param, json: {} }),
+      200,
+    );
     expect(await currentTrip(housemate, list.id)).toBeNull();
   });
 
@@ -344,7 +355,7 @@ describe("shopping together", () => {
     await tick(noor, list.id, eggs.id);
     push.sent.length = 0;
 
-    await shoppingService.clearCheckedItems(sam.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(sam.id, list.id, {}, push.send);
 
     expect(await currentTrip(noor, list.id)).toBeNull();
     // Noor too: it says why the list emptied
@@ -365,7 +376,7 @@ describe("shopping together", () => {
     await tick(noor, list.id, eggs.id);
     push.sent.length = 0;
 
-    await shoppingService.clearCheckedItems(sam.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(sam.id, list.id, {}, push.send);
     expect(await whoIsOut(hannah, list.id)).toEqual(["Noor Out"]);
     expect(push.sent).toEqual([]);
 
@@ -373,7 +384,7 @@ describe("shopping together", () => {
     await shoppingService.addItem(sam.id, list.id, { id: bread.id, name: "Bread" });
     await tick(sam, list.id, bread.id);
     await tick(noor, list.id, milk.id);
-    await shoppingService.clearCheckedItems(noor.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(noor.id, list.id, {}, push.send);
 
     expect(push.to(phones.hannah).map((s) => s.message)).toMatchObject([
       { title: "Sam and Noor are done shopping", body: "Got all 3 things on Groceries." },
@@ -407,6 +418,92 @@ describe("shopping together", () => {
     expect(await whoIsOut(hannah, list.id)).toEqual(["Hannah Home"]);
   });
 
+  it("doesn't put someone back on it when they come back to the household", async () => {
+    const { shopper: sam, housemate: noor, list } = await tripSetup();
+    await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+    await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() });
+    const { inviteCode } = await householdsService.removeMember(sam.id, noor.id);
+    const accept = noor.api.households.invites[":code"].accept;
+    await json(await accept.$post({ param: { code: inviteCode } }), 200);
+
+    expect((await currentTrip(sam, list.id))?.shoppers).toMatchObject([{ id: sam.id }]);
+    const again = await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() });
+    expect(again.shoppers).toMatchObject([{ id: sam.id }, { id: noor.id }]);
+  });
+
+  it("goes on for the others when the one who started it deletes their account", async () => {
+    const { shopper: sam, housemate: noor, list } = await tripSetup();
+    const { id } = await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+    await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() });
+
+    await db.delete(user).where(eq(user.id, sam.id));
+
+    expect(await currentTrip(noor, list.id)).toMatchObject({ id, shoppers: [{ id: noor.id }] });
+  });
+
+  it("keeps someone on who joined again before their clear arrived", async () => {
+    const { shopper: sam, housemate: noor, list } = await tripSetup();
+    await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() });
+    const first = await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+    const joinedAt = first.shoppers.find((each) => each.id === sam.id)?.joinedAt.toString();
+    await tick(sam, list.id, (await add(sam, list.id, "Milk")).id);
+    await shoppingService.endTrip(sam.id, list.id);
+    await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+
+    expect(await shoppingService.clearCheckedItems(sam.id, list.id, { joinedAt })).toBe(1);
+    expect((await currentTrip(sam, list.id))?.shoppers).toHaveLength(2);
+
+    // The one they're on now, as the app got it
+    const now = (await currentTrip(sam, list.id))?.shopper;
+    const mine = (await currentTrip(sam, list.id))?.shoppers.find((each) => each.id === now?.id);
+    await shoppingService.clearCheckedItems(sam.id, list.id, { joinedAt: mine?.joinedAt });
+    expect(await currentTrip(sam, list.id)).toBeNull();
+  });
+
+  it("clears while someone's tick of the same item is on its way", async () => {
+    const { shopper: sam, list } = await tripSetup();
+    await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+    const milk = await add(sam, list.id, "Milk");
+    await tick(sam, list.id, milk.id);
+
+    const clearing = await transaction(async (tx) => {
+      // A tick, in the order it writes: the item, then the purchase, which refers to the list
+      await tx.update(shoppingItem).set({ quantity: "2" }).where(eq(shoppingItem.id, milk.id));
+      const cleared = shoppingService.clearCheckedItems(sam.id, list.id);
+      // Long enough for the clear to hold the trip and wait for the item
+      await setTimeout(300);
+      await tx.insert(shoppingPurchase).values({
+        id: randomUUID(),
+        householdId: (await householdsService.getMembershipOf(sam.id))?.id ?? "",
+        listId: list.id,
+        name: "Milk",
+      });
+      return { cleared };
+    });
+
+    expect(await clearing.cleared).toBe(1);
+  });
+
+  it("can't be joined over and over", async () => {
+    const { shopper: sam, housemate: noor, list } = await tripSetup();
+    const { id } = await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+    const left = Temporal.Now.instant();
+    await db.insert(shoppingTripStay).values(
+      Array.from({ length: 49 }, () => ({
+        id: randomUUID(),
+        tripId: id,
+        userId: noor.id,
+        leftAt: left,
+      })),
+    );
+
+    const response = await noor.api.shopping.lists[":listId"].trip.$post({
+      param: { listId: list.id },
+      json: { id: randomUUID() },
+    });
+    expect(await errorCode(response, 409)).toBe("TRIP_FULL");
+  });
+
   it("tells each of them what the others added since they joined", async () => {
     const { sam, noor, hannah, list, phones, push } = await outTogether();
     await add(hannah, list.id, "oat milk");
@@ -431,6 +528,22 @@ describe("shopping together", () => {
 // An app from before trips could have several people reads only `shopper`, and takes the trip as its
 // own when that's its person
 describe("an app from before shopping together", () => {
+  it("clears and leaves the trip for an app that doesn't say which stay it ends", async () => {
+    const { shopper: sam, housemate: noor, list } = await tripSetup();
+    await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() });
+    await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() });
+    await tick(sam, list.id, (await add(sam, list.id, "Milk")).id);
+    await add(sam, list.id, "Bread");
+
+    const response = await app.request(`/api/shopping/lists/${list.id}/clear-checked`, {
+      method: "POST",
+      headers: { cookie: sam.cookie, origin: "http://localhost:5173" },
+    });
+
+    expect(await response.json()).toEqual({ removed: 1 });
+    expect((await currentTrip(noor, list.id))?.shoppers).toMatchObject([{ id: noor.id }]);
+  });
+
   it("sees each person on the trip as its shopper, and the first one out from home", async () => {
     const { sam, noor, hannah, list, push } = await outTogether();
 
@@ -549,7 +662,7 @@ describe("done shopping, for the housemates", () => {
     await add(housemate, list.id, "oat milk");
     await tick(shopper, list.id, bread.id);
 
-    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(shopper.id, list.id, {}, push.send);
 
     expect(push.to(shopperPhone)).toEqual([]);
     expect(push.to(housematePhone).map((s) => s.message)).toEqual([
@@ -570,7 +683,7 @@ describe("done shopping, for the housemates", () => {
     await tick(housemate, list.id, salt.id);
     await tick(shopper, list.id, bread.id);
 
-    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(shopper.id, list.id, {}, push.send);
 
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
       "Got the 1 thing on Groceries.",
@@ -609,7 +722,7 @@ describe("done shopping, for the housemates", () => {
     await tick(shopper, list.id, bread.id);
     await tick(shopper, list.id, eggs.id);
 
-    const removed = await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    const removed = await shoppingService.clearCheckedItems(shopper.id, list.id, {}, push.send);
 
     expect(removed).toBe(2);
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
@@ -638,7 +751,7 @@ describe("a push service that's down", () => {
     const bread = await add(housemate, list.id, "Bread");
     await tick(shopper, list.id, bread.id);
 
-    expect(await shoppingService.clearCheckedItems(shopper.id, list.id, down)).toBe(1);
+    expect(await shoppingService.clearCheckedItems(shopper.id, list.id, {}, down)).toBe(1);
 
     expect(await currentTrip(housemate, list.id)).toBeNull();
   });

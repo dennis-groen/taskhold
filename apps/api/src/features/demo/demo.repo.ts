@@ -51,6 +51,11 @@ export async function insertSeed(
   // Already announced, so nobody gets a push for it
   const tripId = crypto.randomUUID();
   await tx.insert(shoppingTrip).values({ id: tripId, householdId, notified: true, ...seed.trip });
+  // They were all in the household before anyone went out, or the trip wouldn't count them
+  await tx
+    .update(householdMember)
+    .set({ joinedAt: sql`${householdMember.joinedAt} - interval '1 day'` })
+    .where(eq(householdMember.householdId, householdId));
   await tx.insert(shoppingTripStay).values({
     id: tripId,
     tripId,

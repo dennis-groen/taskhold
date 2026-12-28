@@ -18,5 +18,15 @@
     "break": "offline change todos/restore: its variables were [{\"createdAt\":\"string\",\"done\":\"boolean\",\"doneAt\":\"string\",\"dueOn\":\"null\",\"id\":\"string\",\"name\":\"string\",\"notes\":\"null\"}], are [{\"createdAt\":\"string\",\"done\":\"boolean\",\"doneAt\":\"string\",\"dueOn\":\"null\",\"id\":\"string\",\"lastDoneOn\":\"null\",\"lastMove\":\"null\",\"name\":\"string\",\"notes\":\"null\",\"repeat\":\"null\"}]",
     "reason": "Restore's to-dos gain a repeat and when they were last done, read as none when missing. Only done one-off to-dos are put back this way, which have none.",
     "test": "puts back a to-do cleared by an app that didn't know to-dos repeat"
+  },
+  {
+    "break": "request POST /api/shopping/lists/:listId/clear-checked json: older apps send \"anything\", the API now takes \"object\"",
+    "reason": "The route read no body before, and older apps send none. A missing one is read as before: whatever stay the person has on the trip ends.",
+    "test": "clears and leaves the trip for an app that doesn't say which stay it ends"
+  },
+  {
+    "break": "offline change shopping/clear-checked: its variables were {\"listId\":\"string\"}, are {\"joinedAt\":\"string\",\"listId\":\"string\",\"shopperId\":\"string\"}",
+    "reason": "A clear gains an optional joinedAt, sent on only when it's there. shopperId was already sent, and is now in the example too.",
+    "test": "clears and leaves the trip for an app that doesn't say which stay it ends"
   }
 ]

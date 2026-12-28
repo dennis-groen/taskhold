@@ -48,12 +48,13 @@ export async function findRunningTrips(
       shoppingTripStay,
       and(eq(shoppingTripStay.tripId, shoppingTrip.id), isNull(shoppingTripStay.leftAt)),
     )
-    // Someone who has left the household isn't out for its list anymore
+    // Someone who has left the household isn't out for its list anymore, also once they're back
     .innerJoin(
       householdMember,
       and(
         eq(householdMember.userId, shoppingTripStay.userId),
         eq(householdMember.householdId, shoppingTrip.householdId),
+        lte(householdMember.joinedAt, shoppingTripStay.joinedAt),
       ),
     )
     .innerJoin(user, eq(user.id, shoppingTripStay.userId))
@@ -244,6 +245,7 @@ export async function claimNews(
                 eq(shoppingTrip.id, shoppingTripStay.tripId),
                 isNull(shoppingTrip.endedAt),
                 eq(householdMember.userId, shoppingTripStay.userId),
+                lte(householdMember.joinedAt, shoppingTripStay.joinedAt),
               ),
             ),
         ),

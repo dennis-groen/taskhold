@@ -89,6 +89,12 @@ export const forgetHistoryBody = z.object({
 /** Starts a trip or joins the one running; the id is the person's stay on it (shopping-trips.ts) */
 export const startTripBody = z.object({ id: z.uuid() });
 
+/**
+ * Clears the ticked items. `joinedAt` is the caller's place on the trip when they tapped it, as the
+ * list gave it. Apps from before shopping together send no body.
+ */
+export const clearCheckedBody = z.object({ joinedAt: z.iso.datetime().optional() });
+
 const aisleSchema = z.enum(AISLES);
 
 /** Moves an item, by name, to another aisle on all the household's lists; null puts it back */

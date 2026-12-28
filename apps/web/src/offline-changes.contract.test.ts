@@ -121,7 +121,7 @@ const EXAMPLES: Examples = {
     edit: { listId: LIST, itemId: ITEM, changes: { name: "Oat milk", quantity: "2" } },
     add: { listId: LIST, id: ITEM, name: "Milk", quantity: null, by: ME },
     remove: { listId: LIST, itemId: ITEM },
-    clearChecked: { listId: LIST },
+    clearChecked: { listId: LIST, shopperId: "person", joinedAt: "2026-11-01T12:00:00Z" },
     forgetHistory: { names: ["milk"] },
     moveToAisle: { name: "milk", label: "Milk", aisle: "Dairy & Eggs" },
     sortAisles: { listId: LIST, order: ["Produce", "Dairy & Eggs"] },

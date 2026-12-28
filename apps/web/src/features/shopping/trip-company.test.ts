@@ -22,14 +22,14 @@ describe("who's on the trip with you", () => {
   it("says who left, until your next tick", () => {
     // Clearing took your ticks with it
     const gone = companyFor(together, { trip: on([]), ticks: 0 });
-    expect(gone).toMatchObject({ left: "Noor left the trip", said: "Noor left the trip" });
+    expect(gone).toMatchObject({ leftNote: "Noor left the trip", said: "Noor left the trip" });
     expect(companyFor(gone, { trip: on([]), ticks: 0 })).toBe(gone);
-    expect(companyFor(gone, { trip: on([]), ticks: 1 }).left).toBeNull();
+    expect(companyFor(gone, { trip: on([]), ticks: 1 }).leftNote).toBeNull();
   });
 
   it("says who joined", () => {
     expect(companyFor(together, { trip: on([noor, sam]), ticks: 3 })).toMatchObject({
-      left: null,
+      leftNote: null,
       said: "Sam joined you",
     });
   });

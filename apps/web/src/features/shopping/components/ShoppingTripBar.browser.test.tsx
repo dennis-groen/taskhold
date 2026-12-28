@@ -48,7 +48,7 @@ function Bar() {
       aisles={USUAL_AISLES}
       newCount={0}
       allTicked={false}
-      left={null}
+      leftNote={null}
       barRef={barRef}
     />
   );

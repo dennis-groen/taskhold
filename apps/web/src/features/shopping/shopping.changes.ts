@@ -320,8 +320,10 @@ export const shoppingChanges = {
     ordered: true,
     // `shopperId` is who cleared: the API takes them off the list's trip too, or ends it when
     // everything was ticked, so that shows here at once. Changes saved by older apps don't carry
-    // it, and leave the trip to the next refetch.
-    send: ({ listId }: { listId: string; shopperId?: string }) => clearCheckedItems(listId),
+    // it, and leave the trip to the next refetch. `joinedAt` says which stay on the trip it ends, so
+    // a clear that arrives late can't take them off one they've joined since.
+    send: ({ listId, joinedAt }: { listId: string; shopperId?: string; joinedAt?: string }) =>
+      clearCheckedItems(listId, joinedAt),
     target: onList,
     describe: () => "Cleared ticked items",
     apply: (list, { shopperId }) => ({

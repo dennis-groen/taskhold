@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { USUAL_AISLES, type Aisles } from "./aisles.ts";
-import { finishFor, launchpadFor, listBoard, listCanvas, waitingByAisle } from "./list-board.ts";
+import {
+  finishedWords,
+  finishFor,
+  launchpadFor,
+  listBoard,
+  listCanvas,
+  waitingByAisle,
+} from "./list-board.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 
 const sam = { id: "sam", name: "Sam" };
@@ -343,20 +350,19 @@ describe("whether the shopping is done", () => {
     me: { ...sam, joinedAt },
     others: [{ ...kim, joinedAt }],
   };
-  const out = { trip: together, finished: null, by: null };
+  const out = { trip: together, finished: null, company: null };
 
-  it("is when the person you're out with finishes, and says it was them", () => {
+  it("is when the trip you're on with someone is over and the list is empty", () => {
     const done = finishFor(out, { trip: nobody, itemCount: 0 });
-    expect(done).toMatchObject({ finished: "together", by: "Kim" });
+    expect(done).toMatchObject({ finished: "together", company: "Kim" });
   });
 
-  it("names nobody when it could have been one of several", () => {
+  it("names everyone you were out with", () => {
     const noor = { id: "noor", name: "Noor", joinedAt };
     const three = { ...out, trip: { ...together, others: [...together.others, noor] } };
-    expect(finishFor(three, { trip: nobody, itemCount: 0 })).toMatchObject({
-      finished: "together",
-      by: null,
-    });
+    const done = finishFor(three, { trip: nobody, itemCount: 0 });
+    expect(finishedWords(done)).toBe("Your trip with Kim and Noor is done. Nice one.");
+    expect(finishedWords({ finished: "here", company: null })).toBe("Shopping done. Nice one.");
   });
 
   it("stays yours when you finished it here", () => {
@@ -365,12 +371,12 @@ describe("whether the shopping is done", () => {
   });
 
   it("starts afresh with your next trip, or once there's something to get again", () => {
-    const here = { trip: nobody, finished: "here" as const, by: null };
+    const here = { trip: nobody, finished: "here" as const, company: null };
     expect(finishFor(here, { trip: together, itemCount: 3 }).finished).toBeNull();
-    const done = { trip: nobody, finished: "together" as const, by: "Kim" };
+    const done = { trip: nobody, finished: "together" as const, company: "Kim" };
     expect(finishFor(done, { trip: nobody, itemCount: 1 })).toMatchObject({
       finished: null,
-      by: null,
+      company: null,
     });
   });
 

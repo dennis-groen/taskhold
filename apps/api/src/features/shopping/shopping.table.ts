@@ -137,10 +137,9 @@ export const shoppingTrip = pgTable(
     listId: text("list_id")
       .notNull()
       .references(() => shoppingList.id, { onDelete: "cascade" }),
-    // Who started it. Who's out now is in shoppingTripStay.
-    shopperId: text("shopper_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    // Who started it. Who's out now is in shoppingTripStay. Null once they've deleted their account,
+    // which leaves the others on the trip.
+    shopperId: text("shopper_id").references(() => user.id, { onDelete: "set null" }),
     startedAt: instant("started_at").default(now).notNull(),
     endedAt: instant("ended_at"),
     // Whether starting it sent notifications, so a restart soon after doesn't send them again

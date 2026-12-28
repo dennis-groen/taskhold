@@ -636,13 +636,17 @@
   {
     "change": "shopping/clear-checked",
     "vars": {
-      "listId": "00000000-0000-4000-8000-000000000001"
+      "listId": "00000000-0000-4000-8000-000000000001",
+      "shopperId": "person",
+      "joinedAt": "2026-11-01T12:00:00Z"
     },
     "requests": [
       {
         "method": "POST",
         "path": "/api/shopping/lists/00000000-0000-4000-8000-000000000001/clear-checked",
-        "body": null
+        "body": {
+          "joinedAt": "2026-11-01T12:00:00Z"
+        }
       }
     ]
   },

@@ -113,7 +113,7 @@ export const shoppingTogether: Scene = async (page, { firstList, housemate, shot
   });
   await housemate("add");
   await page
-    .getByText(/Noor finished the shopping/)
+    .getByText(/Your trip with Noor is done/)
     .last()
     .waitFor();
   await shot("noor-finished", { viewport: true });

@@ -124,25 +124,32 @@ export function launchpadFor(
 /** Whether this list's shopping is done, carried across renders, for the empty list to say so */
 export type Finish = {
   trip: TripView;
-  /** Cleared here with everything ticked, or finished by someone the viewer was out with */
+  /** Cleared here with everything ticked, or over for the viewer and those they were out with */
   finished: "here" | "together" | null;
-  /** Who finished it, when it could only have been one person */
-  by: string | null;
+  /** "Noor", "Noor and Sam": who the viewer was out with */
+  company: string | null;
 };
 
 /**
- * The next state; `prev` itself when nothing changes. The person you're out with finishing ends
- * your trip and empties the list without a tap here, so the list says it was them.
+ * The next state; `prev` itself when nothing changes. Someone you're out with finishing ends
+ * your trip and empties the list without a tap here, so the list says what happened. Not who did
+ * it: it can also have been you, on another device.
  */
 export function finishFor(prev: Finish, now: { trip: TripView; itemCount: number }): Finish {
   const nextTrip = !prev.trip.me && now.trip.me !== null;
   // Someone else's finish is old news once there's something to get again
   const refilled = prev.finished === "together" && now.itemCount > 0;
-  if (nextTrip || refilled) return { trip: now.trip, finished: null, by: null };
+  if (nextTrip || refilled) return { trip: now.trip, finished: null, company: null };
   if (prev.trip.trip?.id === now.trip.trip?.id && sameShoppers(prev.trip, now.trip)) return prev;
   if (prev.finished === "here" || !endedForUs(prev.trip, now)) return { ...prev, trip: now.trip };
-  const [only, more] = prev.trip.others;
-  return { trip: now.trip, finished: "together", by: only && !more ? firstNames([only]) : null };
+  return { trip: now.trip, finished: "together", company: firstNames(prev.trip.others) };
+}
+
+/** What the empty list says after a shop, null when none has just finished */
+export function finishedWords({ finished, company }: Pick<Finish, "finished" | "company">): string {
+  return finished === "together" && company !== null
+    ? `Your trip with ${company} is done. Nice one.`
+    : "Shopping done. Nice one.";
 }
 
 /** The viewer was out with others, and now nobody is and the list is empty */

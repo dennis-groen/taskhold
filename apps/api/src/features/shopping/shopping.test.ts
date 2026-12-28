@@ -85,7 +85,7 @@ describe("shopping lists", () => {
       lists.items.$post({ param, json: { name: "Sneaky" } }),
       lists.items[":itemId"].$patch({ param: itemParam, json: { checked: true } }),
       lists.items[":itemId"].$delete({ param: itemParam }),
-      lists["clear-checked"].$post({ param }),
+      lists["clear-checked"].$post({ param, json: {} }),
     ];
     for (const attempt of await Promise.all(attempts)) {
       expect(await errorCode(attempt, 404)).toBe("LIST_NOT_FOUND");
@@ -229,7 +229,10 @@ describe("shopping lists", () => {
       200,
     );
 
-    const cleared = await owner.api.shopping.lists[":listId"]["clear-checked"].$post({ param });
+    const cleared = await owner.api.shopping.lists[":listId"]["clear-checked"].$post({
+      param,
+      json: {},
+    });
     expect(await json(cleared, 200)).toEqual({ removed: 1 });
     const { list: after } = await json(
       await owner.api.shopping.lists[":listId"].$get({ param }),

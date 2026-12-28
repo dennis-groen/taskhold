@@ -18,21 +18,21 @@ export function ListMeta({
   board,
   items,
   aisles,
-  left,
+  leftNote,
   barScrolledAway,
 }: {
   board: ListBoard;
   items: readonly ShoppingItem[];
   aisles: Aisles;
   /** Who just left the trip, in words */
-  left: string | null;
+  leftNote: string | null;
   barScrolledAway: boolean;
 }) {
-  const { left: toGet, ticked, shopping, trip } = board;
+  const { left, ticked, shopping, trip } = board;
   return (
     <>
       <span>
-        <b className="text-count mr-[3px] text-base">{toGet}</b> to get
+        <b className="text-count mr-[3px] text-base">{left}</b> to get
       </span>
       {trip.others.length > 0 && !shopping ? (
         <HousematesOut others={trip.others} />
@@ -43,11 +43,11 @@ export function ListMeta({
           aisles={aisles}
           ticked={ticked.length}
         />
-      ) : barScrolledAway && left ? (
+      ) : barScrolledAway && leftNote ? (
         <>
           <span className="sr-only">{ticked.length} ticked</span>
           <span aria-hidden className="min-w-0 truncate">
-            {left}
+            {leftNote}
           </span>
         </>
       ) : (

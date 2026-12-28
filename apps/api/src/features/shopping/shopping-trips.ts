@@ -34,7 +34,7 @@ import type { HouseholdScope } from "../households/households.service.ts";
 import * as remindersService from "../reminders/reminders.service.ts";
 import * as tripsRepo from "./shopping-trips.repo.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
-import { tripIdTaken } from "./shopping.errors.ts";
+import { tripFull, tripIdTaken } from "./shopping.errors.ts";
 import type { ShoppingTrip } from "./shopping.schema.ts";
 import { doneShopping, firstName, newOnList } from "./trip-news.ts";
 
@@ -45,6 +45,9 @@ const QUIET_AFTER_PING = Temporal.Duration.from({ minutes: 30 });
 // What's added while someone's out waits this long before it's told, so a burst (Send to list
 // adds one item per request) arrives as one push
 const NEWS_SETTLES = Temporal.Duration.from({ seconds: 15 });
+
+// Joining again is a new stay, so a trip can only hold so many
+const MAX_STAYS = 50;
 
 /** Who to tell about a trip, after the write that started or ended it commits */
 export type TripNews = {
@@ -82,7 +85,10 @@ function tripFor({ id, startedAt, shoppers }: tripsRepo.RunningTrip, viewerId: s
   };
 }
 
-/** Puts the caller on the list's trip, starting one if none is running (rules 1-4) */
+/**
+ * Puts the caller on the list's trip, starting one if none is running (rules 1-4). Not through
+ * createOnce: a retry gives back the trip as it is now, not the stay it made.
+ */
 export async function start(
   scope: HouseholdScope,
   list: List,
@@ -113,6 +119,9 @@ export async function start(
     if (running.shoppers.some((shopper) => shopper.id === userId)) {
       return { trip: tripFor(running, userId), news: null };
     }
+    if ((await tripsRepo.findStays(running.id, tx)).length >= MAX_STAYS) throw tripFull();
+    // A stay from before they left the household and came back is over
+    await tripsRepo.endStays(running.id, now, { userId }, tx);
     annotate("shopping", { joined: true });
     return { trip: await join(scope, list, userId, { stayId, tripId: running.id }), news: null };
   }
@@ -150,7 +159,8 @@ async function join(
 
 /**
  * Takes the caller off the list's trip, ending it when they were the last or when they're clearing
- * a list with everything ticked (rules 5-6). Call it before clearing ticked items, so "Got" still
+ * a list with everything ticked (rules 5-6). `joinedAt` is the stay they meant to leave: a request
+ * that arrives late mustn't take them off one they've joined since. Call it before clearing ticked items, so "Got" still
  * sees them; someone at home clearing leaves everyone out, and only has them counted. Returns
  * whether the caller was on the trip, and what to tell if it ended.
  */
@@ -158,7 +168,7 @@ export async function leave(
   scope: HouseholdScope,
   list: List,
   userId: string,
-  { clearing }: { clearing: boolean },
+  { clearing, joinedAt }: { clearing: boolean; joinedAt?: string | undefined },
 ): Promise<{ left: boolean; news: TripNews | null }> {
   const { householdId, tx } = scope;
   await shoppingRepo.lockList({ householdId, listId: list.id }, tx);
@@ -170,8 +180,11 @@ export async function leave(
   const stays = await tripsRepo.findStays(running.id, tx);
   const got = gotOnTrip(items, stays, running.clearedItemIds);
   if (clearing) await tripsRepo.setClearedItems(running.id, got, tx);
-  if (!running.shoppers.some((shopper) => shopper.id === userId))
-    return { left: false, news: null };
+  const mine = running.shoppers.find((shopper) => shopper.id === userId);
+  const meant =
+    joinedAt === undefined ||
+    mine?.joinedAt.equals(Temporal.Instant.from(joinedAt).round("microsecond"));
+  if (!mine || !meant) return { left: false, news: null };
 
   scope.changed();
   const waiting = items.filter((item) => item.checkedAt === null);

@@ -251,8 +251,8 @@ export function lastTripHere(): Temporal.Instant | null {
 }
 
 /**
- * Whether "I'm going shopping" asks "Out shopping? Tell the house" instead: nobody's out, the
- * viewer ticked something in the last 15 minutes (people remember the button once they're in the
+ * Whether "I'm going shopping" asks "Out shopping? Let everyone know" instead, or Join stands out:
+ * the viewer isn't on a trip and ticked something in the last 15 minutes (people remember the button once they're in the
  * shop), there's someone to tell and a connection to tell them with, and this device hasn't had a
  * trip in the last two hours.
  */

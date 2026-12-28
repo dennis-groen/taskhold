@@ -27,7 +27,7 @@ export function ShoppingTripBar({
   hasHousemates,
   items,
   aisles,
-  left,
+  leftNote,
   barRef,
 }: {
   listId: string;
@@ -42,7 +42,7 @@ export function ShoppingTripBar({
   /** Everything on the list is ticked, so "Done shopping" below finishes the trip */
   allTicked: boolean;
   /** Who just left the trip, in words */
-  left: string | null;
+  leftNote: string | null;
   /** The bar, so the page can tell when it has scrolled away */
   barRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -73,7 +73,7 @@ export function ShoppingTripBar({
           newCount={newCount}
           allTicked={allTicked}
           accompanied={others.length > 0}
-          left={left}
+          leftNote={leftNote}
           onEnd={() => void leave()}
         >
           {others.length > 0 && <LastSeenLines others={others} items={items} aisles={aisles} />}
@@ -81,9 +81,9 @@ export function ShoppingTripBar({
       </div>
     );
   }
-  if (items.length === 0) return null;
-
   const joining = others.length > 0;
+  if (items.length === 0 && !joining) return null;
+
   const says = joining ? joinLabel(others) : "I'm going shopping";
   return (
     <div ref={barRef} className="px-1 pt-3">
@@ -103,13 +103,7 @@ export function ShoppingTripBar({
         {asks && !joining ? "Out shopping? Let everyone know" : says}
       </Button>
       {/* The label changing isn't read out by itself */}
-      <output className="sr-only">
-        {asks
-          ? joining
-            ? `Out shopping too? You can tap ${says} at the top.`
-            : "Out shopping? You can let everyone know at the top."
-          : ""}
-      </output>
+      <output className="sr-only">{asks ? askedAloud(joining, says) : ""}</output>
       {!online && (
         <p className="pt-1.5 text-center text-[0.8125rem] text-muted-foreground">
           {joining ? `Connect to ${says.replace("Join", "join")}` : "Connect to let everyone know"}
@@ -117,6 +111,12 @@ export function ShoppingTripBar({
       )}
     </div>
   );
+}
+
+function askedAloud(joining: boolean, says: string): string {
+  return joining
+    ? `Out shopping too? You can tap ${says} at the top.`
+    : "Out shopping? You can let everyone know at the top.";
 }
 
 /**
@@ -149,7 +149,7 @@ function MyTrip({
   newCount,
   allTicked,
   accompanied,
-  left,
+  leftNote,
   onEnd,
   children,
 }: {
@@ -158,7 +158,7 @@ function MyTrip({
   /** Someone else is on the trip */
   accompanied: boolean;
   /** Who just left the trip, in words */
-  left: string | null;
+  leftNote: string | null;
   onEnd: () => void;
   /** Where the others were last seen */
   children: ReactNode;
@@ -202,15 +202,15 @@ function MyTrip({
               {news}
             </button>
           ) : (
-            (news || left || !accompanied) && (
+            (news || leftNote || !accompanied) && (
               <p aria-hidden className="min-h-5 text-[0.8125rem] text-muted-foreground">
-                {left ?? (news || hint)}
+                {leftNote ?? (news || hint)}
               </p>
             )
           )}
-          {newCount > 0 && left && (
+          {newCount > 0 && leftNote && (
             <p aria-hidden className="text-[0.8125rem] leading-5 text-muted-foreground">
-              {left}
+              {leftNote}
             </p>
           )}
         </div>
