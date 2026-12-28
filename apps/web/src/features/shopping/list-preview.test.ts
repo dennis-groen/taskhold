@@ -42,12 +42,11 @@ describe("a list's preview on the overview", () => {
   });
 
   it("says who's out shopping for it", () => {
-    const trip = { id: "trip", shopper: noor, startedAt: "2026-11-01T12:00:00Z" };
+    const startedAt = "2026-11-01T12:00:00Z";
+    const shoppers = [{ ...noor, joinedAt: startedAt }];
+    const trip = { id: "trip", shopper: noor, startedAt, shoppers };
     expect(listPreview(list([], trip), USUAL_AISLES, "sam").trip).toBe("Noor is out shopping");
     expect(listPreview(list([], trip), USUAL_AISLES, "noor").trip).toBe("You're out shopping");
-    expect(listPreview(list([], { ...trip, shopper: null }), USUAL_AISLES, "sam").trip).toBe(
-      "Someone is out shopping",
-    );
   });
 });
 

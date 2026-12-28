@@ -16,6 +16,12 @@ export function namesInWords(names: readonly string[]): string {
   return `${fitted.slice(0, NAMES_SHOWN).join(", ")} and ${more} more`;
 }
 
+/** "Sam", "Sam and Noor", "Sam, Noor and Kim", "Sam, Noor and 2 others", as the app says it */
+function peopleInWords(names: readonly string[]): string {
+  if (names.length <= NAMES_SHOWN) return joinWithAnd(names);
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} others`;
+}
+
 /** The text, or its start and "…" when it's longer than `fits` characters */
 function shorten(text: string, fits: number): string {
   return text.length <= fits ? text : `${text.slice(0, fits - 1).trimEnd()}…`;
@@ -71,7 +77,7 @@ export function doneShopping(
     const still = `Still on ${list}: ${namesInWords(left)}.`;
     body = got === 0 ? still : `${still} Got ${things}.`;
   }
-  const names = namesInWords(shoppers.length > 0 ? shoppers.map(firstName) : [firstName(null)]);
+  const names = peopleInWords(shoppers.length > 0 ? shoppers.map(firstName) : [firstName(null)]);
   return { title: `${names} ${shoppers.length > 1 ? "are" : "is"} done shopping`, body };
 }
 

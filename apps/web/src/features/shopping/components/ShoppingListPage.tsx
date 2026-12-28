@@ -19,6 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { tapFeedback } from "@/lib/haptics.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
 import { useKeptFocus } from "@/lib/use-kept-focus.ts";
+import { usePassedUnderHeader } from "@/lib/use-passed-under-header.ts";
 
 import { cn } from "cn";
 
@@ -43,7 +44,8 @@ import { cartPreview } from "../list-cart.ts";
 import { nextToShop } from "../list-preview.ts";
 import { useShoppingCard } from "../shopping-card.hooks.ts";
 import { listsQuery } from "../shopping.queries.ts";
-import { showsAddedBy } from "../shopping-trip.ts";
+import { useFinish } from "../shopping-trip.hooks.ts";
+import { clearHint, showsAddedBy } from "../shopping-trip.ts";
 import { namesOf } from "../shopping-items.ts";
 import { AisleGroup } from "./AisleGroup.tsx";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
@@ -53,10 +55,11 @@ import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { DockCardRoom } from "./DockCard.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
 import { InCart } from "./InCart.tsx";
+import { ListMeta } from "./ListMeta.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListNotFound } from "./ListNotFound.tsx";
 import { PhotoViewer } from "./PhotoViewer.tsx";
-import { HousemateOut, ShoppingTripBar } from "./ShoppingTripBar.tsx";
+import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
@@ -96,8 +99,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
   // housemate removes the item while it's open.
   const [editingId, setEditingId] = useState<string | null>(null);
-  // Set by "Clear ticked", so the empty list congratulates instead of asking for a first item
-  const [finished, setFinished] = useState(false);
   // Buy again's full sheet, Sort aisles, or an item's photo: one at a time
   const [sheet, setSheet] = useState<"restock" | "aisles" | { photoOf: string } | null>(null);
   const sheetOpener = (name: "restock" | "aisles") => (open: boolean) =>
@@ -108,15 +109,25 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   });
   const historyCount = useBuyAgainHistoryCount();
   const beside = useBuyAgainBeside();
-  const launchpad = useLaunchpad(listId, list.items.length, finished);
 
   // The household's moved items, in this list's own aisle order, unless it's a plain list
   const aisles = useListAisles(list);
   const { board, settling, tapped, listRef, announcement } = useShoppingCard(list, aisles, user.id);
+  const { finished, finishedBy, finish } = useFinish({
+    trip: board.trip,
+    itemCount: list.items.length,
+  });
+  const launchpad = useLaunchpad(listId, list.items.length, finished !== null);
+  // Where the others were last seen, which the header says once the lines have scrolled under it
+  const seenRef = useRef<HTMLUListElement>(null);
+  const seenScrolledAway = usePassedUnderHeader(
+    seenRef,
+    board.shopping && board.trip.others.length > 0,
+  );
   const canvas = listCanvas(
     { itemCount: list.items.length },
     {
-      finished,
+      finished: finished !== null,
       // The panel beside the list offers what the launchpad would
       historyCount: beside ? 0 : historyCount,
       launchpadOpen: launchpad.open,
@@ -172,19 +183,12 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
           />
         }
         meta={
-          <>
-            <span>
-              <b className="text-count mr-[3px] text-base">{left}</b> to get
-            </span>
-            {/* With a housemate out, the meter alone says how many are ticked */}
-            {board.housemateTrip ? (
-              <HousemateOut trip={board.housemateTrip} />
-            ) : (
-              <span>
-                <b className="text-count mr-[3px] text-base">{ticked.length}</b> ticked
-              </span>
-            )}
-          </>
+          <ListMeta
+            board={board}
+            items={list.items}
+            aisles={aisles}
+            seenScrolledAway={seenScrolledAway}
+          />
         }
         meter={{ done: ticked.length, total: list.items.length }}
       />
@@ -202,7 +206,9 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
               newCount={newIds.size}
               allTicked={board.allTicked}
               hasHousemates={hasHousemates}
-              hasItems={list.items.length > 0}
+              items={list.items}
+              aisles={aisles}
+              seenRef={seenRef}
             />
 
             {/* Room at the sides and below for the card's lift, which the Fold would clip */}
@@ -241,11 +247,16 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
                         ticked={ticked}
                         allTicked={board.allTicked}
                         shopping={shopping}
+                        hint={clearHint({
+                          shopping,
+                          allTicked: board.allTicked,
+                          others: board.trip.others,
+                        })}
                         finishesTrip={board.clearFinishesTrip}
                         listName={list.name}
                         onClear={() => {
                           clearChecked();
-                          setFinished(left === 0);
+                          finish(left === 0);
                         }}
                       />
                     }
@@ -261,7 +272,7 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
               >
                 {canvas.empty === "finished" ? (
                   <>
-                    Shopping done. Nice one.
+                    <span className="block">{finishedWords(finished, finishedBy)}</span>
                     <NextList doneId={listId} />
                   </>
                 ) : (
@@ -396,6 +407,12 @@ function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void 
   );
 }
 
+/** The empty list after a shop, crediting the person you were out with when they finished it */
+function finishedWords(finished: "here" | "together" | null, by: string | null): string {
+  if (finished !== "together") return "Shopping done. Nice one.";
+  return by ? `${by} finished the shopping. Nice one.` : "Your trip is done. Nice one.";
+}
+
 /** Holds the empty-list launchpad's open state across renders; list-board.ts decides it */
 function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
   const now = { listId, itemCount, finished };
@@ -409,7 +426,7 @@ function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
 }
 
 /**
- * Inside In cart: the button that clears the ticked ones. Clearing ends your own trip too (the API
+ * Inside In cart: the button that clears the ticked ones. Clearing takes you off the trip too (the API
  * does both), so on your trip with everything ticked it's the one step that finishes the shop:
  * "Done shopping". The names are for screen readers; the rows above show them.
  */
@@ -417,6 +434,7 @@ function ClearTicked({
   ticked,
   allTicked,
   shopping,
+  hint,
   finishesTrip: finishes,
   listName,
   onClear,
@@ -425,6 +443,8 @@ function ClearTicked({
   allTicked: boolean;
   /** The viewer is out shopping for this list */
   shopping: boolean;
+  /** What clearing does, said under the button (clearHint) */
+  hint: string;
   /** Clearing now ends the viewer's trip with everything ticked: "Done shopping" */
   finishesTrip: boolean;
   listName: string;
@@ -447,11 +467,11 @@ function ClearTicked({
       >
         {finishes ? "Done shopping" : `Clear ${ticked.length} ticked`}
       </Button>
-      <p className="mt-2 px-2 text-center text-[0.8125rem] text-muted-foreground">
-        {shopping ? "Clears them for everyone and ends your trip" : "Clears them for everyone"}
+      <p className="mt-2 px-2 text-center text-[0.8125rem] text-balance text-muted-foreground">
+        {hint}
         <span className="sr-only">
-          : {namesOf(ticked.map((item) => item.name))} off {listName}. Buy again still remembers
-          them
+          . Takes {namesOf(ticked.map((item) => item.name))} off {listName}. Buy again still
+          remembers them
         </span>
       </p>
     </>

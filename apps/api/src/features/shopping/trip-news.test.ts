@@ -53,6 +53,9 @@ describe("done shopping", () => {
     expect(doneShopping(["Sam Shopper", "Noor Out"], "Groceries", 11, []).title).toBe(
       "Sam and Noor are done shopping",
     );
+    expect(doneShopping(["Sam", "Noor", "Kim", "Jo"], "Groceries", 11, []).title).toBe(
+      "Sam, Noor and 2 others are done shopping",
+    );
   });
 
   it("cuts long names short so the lock screen keeps the point", () => {

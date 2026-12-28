@@ -46,6 +46,14 @@ export function byMonth(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "shopping-together",
+    date: "2026-12-28",
+    area: "shop",
+    link: "/lists",
+    title: "Find each other in the shop",
+    body: "Out for the same list? Tap Join on it and split up. While you're both out, the list shows the aisle where the other last ticked something and how long ago, without using your location.",
+  },
+  {
     id: "repeating-todos",
     date: "2026-12-28",
     area: "todos",

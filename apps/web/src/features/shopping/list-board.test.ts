@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { USUAL_AISLES, type Aisles } from "./aisles.ts";
-import { launchpadFor, listBoard, listCanvas, waitingByAisle } from "./list-board.ts";
+import { finishFor, launchpadFor, listBoard, listCanvas, waitingByAisle } from "./list-board.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 
 const sam = { id: "sam", name: "Sam" };
@@ -192,6 +192,7 @@ describe("a trip", () => {
     id: `trip-${shopper.id}`,
     shopper,
     startedAt: "2026-11-01T12:00:00Z",
+    shoppers: [{ ...shopper, joinedAt: "2026-11-01T12:00:00Z" }],
   });
   const items = [
     item("kims", { createdAt: "2026-11-01T12:05:00Z", addedBy: kim }),
@@ -214,13 +215,13 @@ describe("a trip", () => {
     const shown = board(list(items, trip(kim)));
     expect(shown.shopping).toBe(false);
     expect(shown.newIds.size).toBe(0);
-    expect(shown.housemateTrip?.shopper).toEqual(kim);
+    expect(shown.trip.others).toMatchObject([kim]);
   });
 
   it("marks housemates' additions still to get since you left, on your own trip", () => {
     const shown = board(list(items, trip(sam)));
     expect(shown.shopping).toBe(true);
-    expect(shown.housemateTrip).toBeNull();
+    expect(shown.trip.others).toEqual([]);
     expect([...shown.newIds]).toEqual(["kims"]);
   });
 
@@ -331,5 +332,42 @@ describe("waitingByAisle", () => {
       USUAL_AISLES.of,
     );
     expect(Object.fromEntries(waiting)).toEqual({ "Dairy & Eggs": 2, Produce: 1 });
+  });
+});
+
+describe("whether the shopping is done", () => {
+  const joinedAt = "2026-11-01T12:00:00Z";
+  const nobody = { trip: null, me: null, others: [] };
+  const together = {
+    trip: { id: "trip", startedAt: joinedAt },
+    me: { ...sam, joinedAt },
+    others: [{ ...kim, joinedAt }],
+  };
+  const out = { trip: together, finished: null, by: null };
+
+  it("is when the person you're out with finishes, and says it was them", () => {
+    const done = finishFor(out, { trip: nobody, itemCount: 0 });
+    expect(done).toMatchObject({ finished: "together", by: "Kim" });
+  });
+
+  it("names nobody when it could have been one of several", () => {
+    const noor = { id: "noor", name: "Noor", joinedAt };
+    const three = { ...out, trip: { ...together, others: [...together.others, noor] } };
+    expect(finishFor(three, { trip: nobody, itemCount: 0 })).toMatchObject({
+      finished: "together",
+      by: null,
+    });
+  });
+
+  it("stays yours when you finished it here", () => {
+    const here = { ...out, finished: "here" as const };
+    expect(finishFor(here, { trip: nobody, itemCount: 0 }).finished).toBe("here");
+  });
+
+  it("isn't when you leave, or someone at home clears the list", () => {
+    const left = { ...together, me: null };
+    expect(finishFor(out, { trip: left, itemCount: 0 }).finished).toBeNull();
+    expect(finishFor(out, { trip: nobody, itemCount: 2 }).finished).toBeNull();
+    expect(finishFor(out, { trip: together, itemCount: 0 })).toBe(out);
   });
 });

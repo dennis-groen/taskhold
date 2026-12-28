@@ -1,6 +1,5 @@
 import {
   useMutationState,
-  onlineManager,
   useQueries,
   useQuery,
   useQueryClient,
@@ -20,7 +19,6 @@ import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import { listPreview, type ListPreview } from "./list-preview.ts";
 import type { BoughtItem, ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
-import { asksToTell, closeTripNews, lastTripHere, tripCommands, tripOf } from "./shopping-trip.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands, type ManageListCommands } from "./shopping-commands.ts";
 import { buyAgainFor, type BuyAgainFor } from "./buy-again.ts";
@@ -77,58 +75,6 @@ export function useItemPhoto(photoId: string | null): {
 /** Photos taken on this device and still waiting to upload */
 export function usePendingPhotoIds(): Set<string> {
   return new Set(useMutationState({ filters: waitingUploads, select: uploadedPhotoIds }).flat());
-}
-
-/**
- * Someone out shopping for the list (shopping-trip.ts decides what a start and an end do and say).
- * Needs a connection on purpose: a ping that waits offline and goes out at the checkout is worse
- * than none, so this is a plain call, not an offline change.
- */
-export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousemates: boolean) {
-  const { data: list } = useSuspenseQuery(listQuery(listId));
-  const commands = tripCommands(useQueryClient(), listId, viewer);
-  const [starting, setStarting] = useState(false);
-  const online = useSyncExternalStore(
-    (onChange) => onlineManager.subscribe(onChange),
-    () => onlineManager.isOnline(),
-  );
-  const { trip, mine } = tripOf(list, viewer.id);
-  // The open list marks what's new itself, so the "New on …" notification has said its piece:
-  // closed as the list opens and each time it comes back to the front
-  const myTripId = mine ? trip?.id : undefined;
-  useEffect(() => {
-    if (!myTripId) return;
-    const close = () => {
-      if (document.visibilityState === "visible") void closeTripNews(myTripId);
-    };
-    close();
-    document.addEventListener("visibilitychange", close);
-    return () => document.removeEventListener("visibilitychange", close);
-  }, [myTripId]);
-
-  return {
-    trip,
-    mine,
-    online,
-    /** Ask "Out shopping? Tell the house": the viewer is ticking things with nobody out */
-    asks:
-      !trip &&
-      asksToTell({
-        items: list.items,
-        viewerId: viewer.id,
-        now: Temporal.Now.instant(),
-        online,
-        hasHousemates,
-        lastTrip: lastTripHere(),
-      }),
-    starting,
-    start: async () => {
-      setStarting(true);
-      await commands.start();
-      setStarting(false);
-    },
-    end: commands.end,
-  };
 }
 
 /**

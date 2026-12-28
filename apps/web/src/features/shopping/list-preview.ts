@@ -1,11 +1,9 @@
 // What the Shopping overview says about a list without opening it: the first things to get, in the
 // order the list shows them, and who's out shopping for it. Pure, so the row only draws it.
-import { firstName } from "@/lib/shared-with.ts";
-
 import type { Aisles } from "./aisles.ts";
 import { listBoard } from "./list-board.ts";
 import type { ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
-import { tripOf } from "./shopping-trip.ts";
+import { shoppingWith } from "./shopping-trip.ts";
 
 /** More names than a phone's row has room for; the row cuts the line off where it ends */
 const NAMES_SHOWN = 6;
@@ -30,16 +28,8 @@ export function listPreview(list: ShoppingList, aisles: Aisles, viewerId: string
   return {
     next: names.slice(0, NAMES_SHOWN),
     more: Math.max(0, names.length - NAMES_SHOWN),
-    trip: tripLine(list, viewerId),
+    trip: shoppingWith(list, viewerId),
   };
-}
-
-function tripLine(list: ShoppingList, viewerId: string): string | null {
-  const { trip, mine } = tripOf(list, viewerId);
-  if (!trip) return null;
-  return mine
-    ? "You're out shopping"
-    : `${firstName(trip.shopper?.name ?? "Someone")} is out shopping`;
 }
 
 /** The next list with something to get, offered once this one's shopping is done; null for none */
