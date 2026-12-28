@@ -7,7 +7,6 @@ import {
   lastOfTodo,
   markDone,
   movedSince,
-  reopens,
   skip,
   type ChoreSchedule,
 } from "@taskhold/api/chore-schedule";
@@ -43,10 +42,11 @@ export function todoActions(todo: Todo, today: string): TodoActions {
 }
 
 function scheduleOf(todo: Todo): ChoreSchedule {
+  const dueOn = todo.dueOn === null ? null : Temporal.PlainDate.from(todo.dueOn);
   return {
     repeat: todo.repeat ? ruleOf(todo.repeat) : null,
-    dueOn: todo.dueOn === null ? null : Temporal.PlainDate.from(todo.dueOn),
-    last: todo.repeat ? lastOfTodo(memoryOf(todo)) : doneFor(todo),
+    dueOn,
+    last: todo.repeat ? lastOfTodo({ dueOn, ...memoryOf(todo) }) : doneFor(todo),
   };
 }
 
@@ -97,16 +97,6 @@ export function takenBack(todo: Todo): Todo {
   if (!todo.lastMove) return todo;
   const { dueOn, lastDoneOn } = todo.lastMove;
   return { ...todo, dueOn, lastDoneOn, lastMove: null };
-}
-
-/**
- * What a new rule or due date leaves of its latest tick or skip: no Undo, and one made due by the
- * day it was ticked wasn't done then after all
- */
-export function forgetsMove(todo: Todo, dueOn: string | null): Partial<Todo> {
-  const { lastMove } = memoryOf(todo);
-  const open = reopens(lastMove, dueOn === null ? null : Temporal.PlainDate.from(dueOn));
-  return { lastMove: null, ...(open && { lastDoneOn: todo.lastMove?.lastDoneOn ?? null }) };
 }
 
 /** What the toast after `action` on `todo` says, or null when the action changes nothing */

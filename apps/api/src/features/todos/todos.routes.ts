@@ -62,8 +62,7 @@ export const todoRoutes = protectedRouter()
     validate("json", undoMoveBody),
     async (c) => {
       const { todoId } = c.req.valid("param");
-      const { on } = c.req.valid("json");
-      const todo = await todosService.undoLastMove(c.get("user").id, todoId, on);
+      const todo = await todosService.undoLastMove(c.get("user").id, todoId, c.req.valid("json"));
       return c.json({ todo }, 200);
     },
   )

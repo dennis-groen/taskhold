@@ -13,7 +13,6 @@ import {
   lastOfTodo,
   markDone,
   movedSince,
-  reopens,
   skip,
   type ChoreSchedule,
 } from "../chores/chore-schedule.ts";
@@ -31,7 +30,7 @@ import {
   todoNotFound,
   todoNotRepeating,
 } from "./todos.errors.ts";
-import type { CreateTodoInput, Todo, UpdateTodoInput } from "./todos.schema.ts";
+import type { CreateTodoInput, Todo, UndoMoveInput, UpdateTodoInput } from "./todos.schema.ts";
 
 // Far above what a person uses; it keeps one account from filling the shared database
 const MAX_TODOS = 500;
@@ -89,7 +88,7 @@ export function updateTodo(
 ): Promise<Todo> {
   return writeTodo(userId, todoId, (current) => {
     const { name, notes, done, ifDueOn } = changes;
-    if (ifDueOn !== undefined && !sameDay(ifDueOn, current.dueOn)) return null;
+    if (ifDueOn && overtaken(current, ifDueOn, changes.dueOn)) return null;
     const dueOn = changes.dueOn === undefined ? current.dueOn : changes.dueOn;
     const repeat = changes.repeat === undefined ? repeatOf(current) : changes.repeat;
     if (repeat && !dueOn) throw todoDueDateRequired();
@@ -103,7 +102,7 @@ export function updateTodo(
       notes,
       dueOn,
       ...(changes.repeat !== undefined && repeatValues(changes.repeat, dueOn)),
-      ...(rescheduled && forgetsMove(current, dueOn)),
+      ...(rescheduled && NO_MOVE),
     };
     if (!repeat) {
       const doneAt = done === undefined ? undefined : done ? Temporal.Now.instant() : null;
@@ -121,7 +120,14 @@ export function updateTodo(
 
 /** What done or not done means from an app that shows a repeating to-do as a one-off one */
 function doneByOlderApp(todo: todosRepo.TodoRecord, done: boolean): todosRepo.TodoChanges {
-  if (done) return ticked(todo, Temporal.Now.plainDateISO("UTC")) ?? {};
+  if (done) {
+    const today = Temporal.Now.plainDateISO("UTC");
+    // Ahead of UTC it may be done today already, a day later than here. A skip that day is no reason
+    // to leave it: someone may do it after all.
+    const { lastDoneOn } = todo;
+    if (lastDoneOn && Temporal.PlainDate.compare(lastDoneOn, today) > 0) return {};
+    return ticked(todo, today) ?? {};
+  }
   return todo.movedBySkip === false ? takenBack(todo) : {};
 }
 
@@ -157,17 +163,14 @@ export function skipTodo(userId: string, todoId: string, today: Temporal.PlainDa
 }
 
 /**
- * Takes back the latest tick or skip of a repeating to-do, made on the day `on`: its due date and
- * Last done go back. One made on another day since, on another device, stays.
+ * Takes back the latest tick or skip of a repeating to-do: its due date and Last done go back. `move`
+ * says which one is meant, so one made since on another device stays.
  */
-export function undoLastMove(
-  userId: string,
-  todoId: string,
-  on: Temporal.PlainDate,
-): Promise<Todo> {
+export function undoLastMove(userId: string, todoId: string, move: UndoMoveInput): Promise<Todo> {
   return writeTodo(userId, todoId, (current) => {
     if (!current.movedOn) throw nothingToUndo();
-    return current.movedOn.equals(on) ? takenBack(current) : null;
+    const same = current.movedOn.equals(move.on) && current.movedBySkip === move.skipped;
+    return same ? takenBack(current) : null;
   });
 }
 
@@ -200,24 +203,16 @@ const NO_MOVE = {
   movedFromDoneOn: null,
 };
 
-/**
- * What a new rule or due date leaves of the latest tick or skip: no Undo, and one made due by the
- * day it was ticked wasn't done then after all
- */
-function forgetsMove(
-  current: todosRepo.TodoRecord,
-  dueOn: Temporal.PlainDate | null,
-): todosRepo.TodoChanges {
-  const open = reopens(memoryOf(current).lastMove, dueOn);
-  return { ...NO_MOVE, ...(open && { lastDoneOn: current.movedFromDoneOn }) };
-}
-
 function takenBack(current: todosRepo.TodoRecord): todosRepo.TodoChanges {
   return { ...NO_MOVE, dueOn: current.movedFromDueOn, lastDoneOn: current.movedFromDoneOn };
 }
 
 function scheduleOf(record: todosRepo.TodoRecord): ChoreSchedule {
-  return { repeat: repeatOf(record), dueOn: record.dueOn, last: lastOfTodo(memoryOf(record)) };
+  return {
+    repeat: repeatOf(record),
+    dueOn: record.dueOn,
+    last: lastOfTodo({ dueOn: record.dueOn, ...memoryOf(record) }),
+  };
 }
 
 /**
@@ -245,8 +240,19 @@ function writeTodo(
   });
 }
 
-function sameDay(one: Temporal.PlainDate | null, other: Temporal.PlainDate | null): boolean {
-  return one === null || other === null ? one === other : one.equals(other);
+/**
+ * Whether a put-off from `ifDueOn`, or its Undo, comes after another device moved the to-do on. A
+ * put-off leaves no tick or skip to undo, so when there is one, its own Undo is too late: the tick
+ * may have led to the same date.
+ */
+function overtaken(
+  { dueOn, movedOn }: todosRepo.TodoRecord,
+  ifDueOn: Temporal.PlainDate,
+  to: Temporal.PlainDate | null | undefined,
+): boolean {
+  if (!dueOn?.equals(ifDueOn)) return true;
+  const back = to && Temporal.PlainDate.compare(to, ifDueOn) < 0;
+  return Boolean(back && movedOn);
 }
 
 /** One that repeats has a due date, and a fixed rule is set on one of its days, its anchor */

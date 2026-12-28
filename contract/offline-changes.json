@@ -1091,14 +1091,16 @@
     "change": "todos/take-back",
     "vars": {
       "id": "00000000-0000-4000-8000-000000000009",
-      "on": "2026-12-16"
+      "on": "2026-12-16",
+      "skipped": false
     },
     "requests": [
       {
         "method": "POST",
         "path": "/api/todos/00000000-0000-4000-8000-000000000009/undo",
         "body": {
-          "on": "2026-12-16"
+          "on": "2026-12-16",
+          "skipped": false
         }
       }
     ]

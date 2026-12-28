@@ -161,7 +161,7 @@ const EXAMPLES: Examples = {
     },
     complete: { id: TODO, on: DAY },
     skip: { id: TODO, on: DAY },
-    takeBack: { id: TODO, on: DAY },
+    takeBack: { id: TODO, on: DAY, skipped: false },
     putOff: { id: TODO, dueOn: DAY, ifDueOn: "2026-12-15" },
     remove: TODO,
     clearDone: null,

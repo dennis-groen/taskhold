@@ -5,7 +5,7 @@ import { today } from "@/lib/dates.ts";
 import { defineChange } from "@/lib/offline-changes.ts";
 import { anchored } from "@/lib/repeat-rules.ts";
 
-import { completed, forgetsMove, skippedOver, takenBack } from "./todo-actions.ts";
+import { completed, skippedOver, takenBack } from "./todo-actions.ts";
 import {
   clearDoneTodos,
   completeTodo,
@@ -25,7 +25,7 @@ import { todosQuery } from "./todos.queries.ts";
 export type TodoChanges = Partial<TodoInput> & {
   id: string;
   done?: boolean;
-  ifDueOn?: string | null;
+  ifDueOn?: string;
 };
 
 /** A tick or skip of a repeating to-do, `on` the day it was made on this device */
@@ -33,6 +33,9 @@ export type MoveTodo = { id: string; on: string };
 
 /** Moving its due date from `ifDueOn` to `dueOn` */
 export type PutOffTodo = { id: string; dueOn: string; ifDueOn: string };
+
+/** Taking back the tick or skip made `on` that day */
+export type TakeBackTodo = MoveTodo & { skipped: boolean };
 
 const theTodos = () => todosQuery().queryKey;
 
@@ -52,15 +55,14 @@ const update = {
 
 /** The to-do after an edit, by the API's own rules: one that stops repeating forgets its past */
 function edited(todo: Todo, { repeat, done, ifDueOn, ...fields }: Omit<TodoChanges, "id">): Todo {
-  if (ifDueOn !== undefined && ifDueOn !== todo.dueOn) return todo;
+  if (ifDueOn && overtaken(todo, ifDueOn, fields.dueOn)) return todo;
   const next: Todo = {
     ...todo,
     ...fields,
     // A fixed rule is anchored on the due date it's set with, as the API does
     ...(repeat !== undefined && { repeat: anchored(repeat, fields.dueOn ?? todo.dueOn) }),
     // A tick's Undo would bring back a date from before this one
-    ...((repeat !== undefined || fields.dueOn !== undefined) &&
-      forgetsMove(todo, fields.dueOn ?? todo.dueOn)),
+    ...((repeat !== undefined || fields.dueOn !== undefined) && { lastMove: null }),
   };
   if (next.repeat) {
     // Never done itself: ticked here before it was made to repeat on another device, it moves on
@@ -72,6 +74,15 @@ function edited(todo: Todo, { repeat, done, ifDueOn, ...fields }: Omit<TodoChang
     ...(todo.repeat && { lastDoneOn: null, lastMove: null }),
     ...(done !== undefined && { done, doneAt: done ? Temporal.Now.instant().toString() : null }),
   };
+}
+
+/**
+ * Whether a put-off from `ifDueOn`, or its Undo, comes after a tick or skip on another device, as
+ * the API decides it
+ */
+function overtaken(todo: Todo, ifDueOn: string, to: string | null | undefined): boolean {
+  if (todo.dueOn !== ifDueOn) return true;
+  return Boolean(to && to < ifDueOn && todo.lastMove);
 }
 
 const changeTodo = defineChange("todos", "update", update);
@@ -90,11 +101,13 @@ const MOVE_FAILED = "Couldn't move that. Check your connection and try again.";
 const takeBack = defineChange("todos", "take-back", {
   idempotent: false,
   ordered: true,
-  send: ({ id, on }: MoveTodo) => undoTodoMove(id, on),
+  send: ({ id, ...move }: TakeBackTodo) => undoTodoMove(id, move),
   target: theTodos,
   describe: ({ id }, todos) => `Took back ${nameOf(todos, id)}`,
-  apply: (list, { id, on }) =>
-    replaced(list, id, (todo) => (todo.lastMove?.on === on ? takenBack(todo) : todo)),
+  apply: (list, { id, on, skipped }) =>
+    replaced(list, id, (todo) =>
+      todo.lastMove?.on === on && todo.lastMove.skipped === skipped ? takenBack(todo) : todo,
+    ),
   failure: "Couldn't undo that. Try again.",
 });
 
@@ -146,7 +159,7 @@ export const todoChanges = {
     describe: ({ id }, todos) => `Ticked ${nameOf(todos, id)}`,
     apply: (list, { id, on }) => replaced(list, id, (todo) => completed(todo, on)),
     failure: "Couldn't tick that off. Check your connection and try again.",
-    undo: { by: takeBack, vars: ({ id, on }) => ({ id, on }) },
+    undo: { by: takeBack, vars: ({ id, on }) => ({ id, on, skipped: false }) },
   }),
 
   // The API ignores a second skip on the same day
@@ -158,7 +171,7 @@ export const todoChanges = {
     describe: ({ id }, todos) => `Skipped ${nameOf(todos, id)}`,
     apply: (list, { id, on }) => replaced(list, id, (todo) => skippedOver(todo, on)),
     failure: MOVE_FAILED,
-    undo: { by: takeBack, vars: ({ id, on }) => ({ id, on }) },
+    undo: { by: takeBack, vars: ({ id, on }) => ({ id, on, skipped: true }) },
   }),
 
   takeBack,

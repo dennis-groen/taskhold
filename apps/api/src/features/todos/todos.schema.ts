@@ -46,10 +46,10 @@ export const updateTodoBody = z
     repeat: repeatInputSchema.optional(),
     done: z.boolean().optional(),
     /**
-     * Only change it while this is its due date. Putting it off sends it, as one that waited offline
-     * would otherwise pull a to-do ticked meanwhile back.
+     * Only change it while this is its due date. Putting it off and its Undo send it, as one that
+     * waited offline would otherwise pull a to-do ticked meanwhile back.
      */
-    ifDueOn: plainDateInputSchema.nullable().optional(),
+    ifDueOn: plainDateInputSchema.optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to change.",
@@ -58,8 +58,10 @@ export const updateTodoBody = z
 /** Ticking off or skipping one that repeats: what day it is where the person is */
 export const moveTodoBody = completeChoreBody;
 
-/** Taking back the latest tick or skip: the day it was made on, so a later one stays */
-export const undoMoveBody = z.object({ on: plainDateInputSchema });
+/** Taking back the latest tick or skip: which one is meant, so a later one stays */
+export const undoMoveBody = z.object({ on: plainDateInputSchema, skipped: z.boolean() });
+
+export type UndoMoveInput = z.output<typeof undoMoveBody>;
 
 export type CreateTodoInput = z.output<typeof createTodoBody>;
 export type UpdateTodoInput = z.output<typeof updateTodoBody>;

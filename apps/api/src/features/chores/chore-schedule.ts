@@ -60,15 +60,21 @@ export function isDone(chore: ChoreSchedule): boolean {
 
 /**
  * The newest thing that happened to a to-do, as `last` above. It has no history: it remembers the
- * last tick or skip while that can be taken back, and the day it was last done.
+ * last tick or skip while that can be taken back, and the day it was last done. A tick or skip moves
+ * it past that day, so one due by then had its date set back since: it's to do again, and there's
+ * nothing that stands in the way.
  */
 export function lastOfTodo(todo: {
+  dueOn: Temporal.PlainDate | null;
   lastMove: { on: Temporal.PlainDate; skipped: boolean } | null;
   lastDoneOn: Temporal.PlainDate | null;
 }): ChoreSchedule["last"] {
-  const { lastMove, lastDoneOn } = todo;
-  if (lastMove) return { on: lastMove.on, skipped: lastMove.skipped };
-  return lastDoneOn && { on: lastDoneOn, skipped: false };
+  const { dueOn, lastMove, lastDoneOn } = todo;
+  const last = lastMove
+    ? { on: lastMove.on, skipped: lastMove.skipped }
+    : lastDoneOn && { on: lastDoneOn, skipped: false };
+  const setBack = last && dueOn && Temporal.PlainDate.compare(dueOn, last.on) <= 0;
+  return setBack ? null : last;
 }
 
 /**
@@ -82,18 +88,6 @@ export function movedSince(
   return [todo.lastMove?.on, todo.lastDoneOn].some(
     (day) => day && Temporal.PlainDate.compare(day, today) > 0,
   );
-}
-
-/**
- * Whether changing a to-do's due date to `dueOn` says its latest tick wasn't so: it's due again by
- * the day it was ticked, and could otherwise be neither ticked nor undone that day.
- */
-export function reopens(
-  lastMove: { on: Temporal.PlainDate; skipped: boolean } | null,
-  dueOn: Temporal.PlainDate | null,
-): boolean {
-  if (!lastMove || lastMove.skipped || !dueOn) return false;
-  return Temporal.PlainDate.compare(dueOn, lastMove.on) <= 0;
 }
 
 export type MarkDone =

@@ -11,7 +11,6 @@ import {
   markDone,
   movedSince,
   nextFixedDay,
-  reopens,
   skip,
   type ChoreSchedule,
   type HeldChore,
@@ -50,12 +49,33 @@ describe("the newest thing that happened to a to-do", () => {
   it("is its last tick or skip, or the day it was last done once that was taken back", () => {
     const on = date("2026-11-09");
     const lastDoneOn = date("2026-11-02");
-    expect(lastOfTodo({ lastMove: { on, skipped: true }, lastDoneOn })).toEqual({
+    const dueOn = date("2026-11-10");
+    expect(lastOfTodo({ dueOn, lastMove: { on, skipped: true }, lastDoneOn })).toEqual({
       on,
       skipped: true,
     });
-    expect(lastOfTodo({ lastMove: null, lastDoneOn })).toEqual({ on: lastDoneOn, skipped: false });
-    expect(lastOfTodo({ lastMove: null, lastDoneOn: null })).toBeNull();
+    expect(lastOfTodo({ dueOn, lastMove: null, lastDoneOn })).toEqual({
+      on: lastDoneOn,
+      skipped: false,
+    });
+    expect(lastOfTodo({ dueOn, lastMove: null, lastDoneOn: null })).toBeNull();
+  });
+});
+
+describe("a to-do whose date was set back after a tick or skip", () => {
+  it.each([
+    ["the day of the tick", "2026-11-09", null],
+    ["the day before", "2026-11-08", null],
+    ["the day after", "2026-11-10", doneOn("2026-11-09")],
+  ])("is to do again when it's due %s", (_name, dueOn, last) => {
+    const todo = { dueOn: date(dueOn), lastMove: null, lastDoneOn: today };
+    expect(lastOfTodo(todo)).toEqual(last);
+  });
+
+  it("has nothing set back without a date", () => {
+    expect(lastOfTodo({ dueOn: null, lastMove: null, lastDoneOn: today })).toEqual(
+      doneOn("2026-11-09"),
+    );
   });
 });
 
@@ -69,17 +89,6 @@ describe("a to-do ticked or skipped before now", () => {
     ["done the day after, with nothing to undo", { lastMove: null, lastDoneOn: after }, true],
   ])("has moved since when it was %s: %s", (_name, todo, moved) => {
     expect(movedSince(todo, today)).toBe(moved);
-  });
-
-  it.each([
-    ["the day it was ticked", doneOn("2026-11-09"), today, true],
-    ["a day before", doneOn("2026-11-09"), before, true],
-    ["a day after", doneOn("2026-11-09"), after, false],
-    ["no date", doneOn("2026-11-09"), null, false],
-    ["the day it was skipped", skippedOn("2026-11-09"), today, false],
-    ["any day, never ticked", null, today, false],
-  ])("is open again when made due on %s", (_name, lastMove, dueOn, open) => {
-    expect(reopens(lastMove, dueOn)).toBe(open);
   });
 });
 

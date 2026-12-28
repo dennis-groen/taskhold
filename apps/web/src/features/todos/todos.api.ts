@@ -27,7 +27,7 @@ export async function createTodo(input: NewTodo): Promise<Todo> {
 export async function updateTodo(
   todoId: string,
   /** With `ifDueOn`, only while that's its due date */
-  changes: Partial<TodoInput> & { done?: boolean; ifDueOn?: string | null },
+  changes: Partial<TodoInput> & { done?: boolean; ifDueOn?: string },
 ): Promise<Todo> {
   return (
     await parseResponse(
@@ -48,10 +48,13 @@ export async function skipTodo(todoId: string, today: string): Promise<Todo> {
   return (await parseResponse(todos[":todoId"].skip.$post({ param, json: { today } }))).todo;
 }
 
-/** Takes back the latest tick or skip of a repeating to-do, made on the day `on` */
-export async function undoTodoMove(todoId: string, on: string): Promise<Todo> {
+/** Takes back a repeating to-do's latest tick or skip, while `move` is still the latest */
+export async function undoTodoMove(
+  todoId: string,
+  move: { on: string; skipped: boolean },
+): Promise<Todo> {
   const param = { todoId: pathParam(todoId) };
-  return (await parseResponse(todos[":todoId"].undo.$post({ param, json: { on } }))).todo;
+  return (await parseResponse(todos[":todoId"].undo.$post({ param, json: move }))).todo;
 }
 
 export async function deleteTodo(todoId: string): Promise<void> {

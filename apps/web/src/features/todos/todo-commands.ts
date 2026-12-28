@@ -58,7 +58,8 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
     startChange(queryClient, todoChanges.update, { id, done });
   const takeBack = (id: string) => {
     const move = find(id)?.lastMove;
-    if (move) startChange(queryClient, todoChanges.takeBack, { id, on: move.on });
+    if (move)
+      startChange(queryClient, todoChanges.takeBack, { id, on: move.on, skipped: move.skipped });
   };
 
   return {
@@ -134,7 +135,7 @@ function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
     ...rule,
     ...(input.name !== todo.name && { name: input.name }),
     ...(input.notes !== todo.notes && { notes: input.notes }),
-    // A rule goes with the date it was picked with, which is one of its days
-    ...((rule.repeat || input.dueOn !== todo.dueOn) && { dueOn: input.dueOn }),
+    // A set-days rule goes with the date it was picked with, which is one of its days
+    ...((rule.repeat?.kind === "fixed" || input.dueOn !== todo.dueOn) && { dueOn: input.dueOn }),
   };
 }

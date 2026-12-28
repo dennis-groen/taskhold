@@ -268,12 +268,20 @@ describe("saving a to-do that was ticked on another device meanwhile", () => {
 });
 
 describe("saving a to-do's rule", () => {
-  it("sends the date it was picked with, which a tick elsewhere may have moved", async () => {
+  it("sends a set-days rule with the date it was picked with, which a tick may have moved", async () => {
     const { name, notes, dueOn } = rent;
-    const repeat = { kind: "rolling" as const, every: 2, unit: "week" as const };
+    const repeat = { kind: "fixed", unit: "month", every: 2, week: 1, weekday: 1 } as const;
     todoCommands(appClient([rent])).save(rent, { name, notes, dueOn, repeat });
     await settled();
     expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { repeat, dueOn });
+  });
+
+  it("sends any other rule alone, so a tick on another device keeps its date", async () => {
+    const { name, notes, dueOn } = rent;
+    const repeat = { kind: "rolling", every: 2, unit: "week" } as const;
+    todoCommands(appClient([rent])).save(rent, { name, notes, dueOn, repeat });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { repeat });
   });
 
   it("sends none for a to-do saved on the device before they repeated", async () => {
@@ -314,7 +322,7 @@ describe("a repeating to-do", () => {
     });
     offer().undo();
     await settled();
-    expect(api.undoTodoMove).toHaveBeenCalledExactlyOnceWith("rent", DAY);
+    expect(api.undoTodoMove).toHaveBeenCalledExactlyOnceWith("rent", { on: DAY, skipped: false });
     expect(onUndo).toHaveBeenCalledOnce();
   });
 

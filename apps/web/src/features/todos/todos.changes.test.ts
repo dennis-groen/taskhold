@@ -119,7 +119,9 @@ describe("a repeating to-do on the screen", () => {
 
   it("goes back to exactly what it was when the tick is taken back", () => {
     const ticked = shownAfter(todoChanges.complete, { id: "rent", on: DAY }, rent);
-    expect(shownAfter(todoChanges.takeBack, { id: "rent", on: DAY }, ticked ?? post)).toEqual(rent);
+    expect(
+      shownAfter(todoChanges.takeBack, { id: "rent", on: DAY, skipped: false }, ticked ?? post),
+    ).toEqual(rent);
   });
 
   it("keeps its rhythm when put off", () => {
@@ -133,16 +135,25 @@ describe("a repeating to-do on the screen", () => {
     const late = { id: "rent", on: "2026-11-08" };
     expect(shownAfter(todoChanges.complete, late, ticked)).toEqual(ticked);
     expect(shownAfter(todoChanges.skip, late, ticked)).toEqual(ticked);
-    expect(shownAfter(todoChanges.takeBack, late, ticked)).toEqual(ticked);
+    for (const move of [
+      { ...late, skipped: false },
+      { id: "rent", on: DAY, skipped: true },
+    ]) {
+      expect(shownAfter(todoChanges.takeBack, move, ticked)).toEqual(ticked);
+    }
     const putOff = { id: "rent", dueOn: "2026-11-09", ifDueOn: "2026-11-02" };
     expect(shownAfter(todoChanges.putOff, putOff, ticked)).toEqual(ticked);
+    // The Undo of a put-off to the very date the tick led to
+    const undoPutOff = { id: "rent", dueOn: "2026-11-02", ifDueOn: "2026-12-07" };
+    expect(shownAfter(todoChanges.update, undoPutOff, ticked)).toEqual(ticked);
   });
 
-  it("is open again when its date is set back to the day of a mistaken tick", () => {
+  it("can be ticked again when its date is set back to the day of a tick", () => {
     const ticked = shownAfter(todoChanges.complete, { id: "rent", on: DAY }, rent) ?? post;
-    expect(shownAfter(todoChanges.edit, { id: "rent", dueOn: DAY }, ticked)).toEqual({
-      ...rent,
-      dueOn: DAY,
+    const back = shownAfter(todoChanges.edit, { id: "rent", dueOn: DAY }, ticked) ?? post;
+    expect(back).toMatchObject({ dueOn: DAY, lastDoneOn: DAY, lastMove: null });
+    expect(shownAfter(todoChanges.complete, { id: "rent", on: DAY }, back)).toMatchObject({
+      dueOn: "2026-12-07",
     });
   });
 
