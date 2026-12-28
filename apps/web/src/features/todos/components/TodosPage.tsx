@@ -24,15 +24,49 @@ import type { Todo } from "../todos.api.ts";
  * say nobody else sees them. Adding happens in the dock's field.
  */
 export function TodosPage() {
-  const { todos, save, setDone, remove, clearDone, moveToChores } = useTodos();
+  const {
+    todos,
+    save,
+    setDone,
+    complete,
+    skip,
+    putOff,
+    takeBack,
+    remove,
+    clearDone,
+    moveToChores,
+  } = useTodos();
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
   const unsynced = usePendingTickIds();
 
-  const { settling, touched, listRef } = useSettlingItems();
-  const board = todoBoard(todos, today, settling);
+  // A repeating to-do is never done: a tick moves its due date on. So a just-ticked one is held in
+  // its old place, looking done, for a moment, or the tick would never be seen.
+  const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Todo>();
+  const board = todoBoard(todos, today, settling, shown(todos));
   // The slab cheers when the last to-do due is ticked off
   const { cheer, ticked: cheerOn } = useCheer(todos, dueBy(today));
+
+  function tick(todo: Todo) {
+    cheerOn(todo);
+    if (todo.repeat) {
+      complete(todo, today, () => letGo(todo.id));
+      touched(todo.id, { ...todo, done: true });
+    } else {
+      touched(todo.id);
+      setDone(todo.id, true);
+    }
+  }
+
+  function untick(todo: Todo) {
+    if (todo.repeat) {
+      letGo(todo.id);
+      takeBack(todo.id);
+    } else {
+      touched(todo.id);
+      setDone(todo.id, false);
+    }
+  }
 
   const row = (todo: Todo) => (
     <TodoRow
@@ -41,11 +75,8 @@ export function TodosPage() {
       today={today}
       settling={settling.has(todo.id)}
       unsynced={unsynced.has(todo.id)}
-      onDone={(isDone) => {
-        if (isDone) cheerOn(todo);
-        touched(todo.id);
-        setDone(todo.id, isDone);
-      }}
+      nextDueOn={isHeld(todo.id) ? (todos.find((now) => now.id === todo.id)?.dueOn ?? null) : null}
+      onDone={(isDone) => (isDone ? tick(todo) : untick(todo))}
       onOpen={() => setOpenId(todo.id)}
     />
   );
@@ -127,10 +158,10 @@ export function TodosPage() {
         today={today}
         onSave={(changes) => save(openId ?? "", changes)}
         onDelete={() => openId && remove(openId)}
-        onDone={(todo) => {
-          touched(todo.id);
-          setDone(todo.id, !todo.done);
-        }}
+        onDone={(todo) => (todo.done ? untick(todo) : tick(todo))}
+        onSkip={(todo) => skip(todo, today)}
+        onPutOff={(todo) => putOff(todo, today)}
+        onTakeBack={(todo) => takeBack(todo.id)}
         onMove={(todo) => moveToChores(todo.id)}
         onClose={() => setOpenId(null)}
       />

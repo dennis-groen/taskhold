@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -9,7 +9,10 @@ import {
   SheetContent,
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
-import { BroomIcon, CheckIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
+import { Fact } from "@/components/layout/Fact.tsx";
+import { MainAction, MainActionDone } from "@/components/layout/MainAction.tsx";
+import { TwoLineButton } from "@/components/layout/TwoLineButton.tsx";
+import { BroomIcon, PencilSimpleIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
@@ -264,32 +267,16 @@ function ChoreActionButtons({
   return (
     <div className="mt-5">
       {primary.kind === "markDone" ? (
-        <Button
-          size="xl"
-          className="h-auto min-h-16 w-full flex-col gap-0 rounded-2xl py-2.5"
+        <MainAction
+          title="Mark done"
+          sub={primary.sub}
           onClick={() => {
             onComplete();
             onClose();
           }}
-        >
-          <span className="flex items-center gap-2 text-[1.0625rem] font-[750]">
-            <CheckIcon weight="bold" aria-hidden className="size-5" />
-            Mark done
-          </span>
-          {primary.sub && (
-            <span className="text-[0.8125rem] font-medium opacity-80">{primary.sub}</span>
-          )}
-        </Button>
+        />
       ) : (
-        <div className="flex min-h-16 flex-col items-center justify-center rounded-2xl bg-area-tint px-4 py-2.5 text-center">
-          <span className="flex items-center gap-2 font-[750] text-area-fg">
-            <CheckIcon weight="bold" aria-hidden className="size-5" />
-            {primary.title}
-          </span>
-          {primary.detail && (
-            <span className="text-[0.8125rem] text-muted-foreground">{primary.detail}</span>
-          )}
-        </div>
+        <MainActionDone title={primary.title} detail={primary.detail ?? null} />
       )}
 
       {others.length > 0 && (
@@ -370,35 +357,5 @@ function ChoreHistory({
         </ul>
       )}
     </section>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-2xl bg-muted px-3.5 py-2.5">
-      <dt className="text-xs font-[650] text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-[1.0625rem] font-[750]">{children}</dd>
-    </div>
-  );
-}
-
-function TwoLineButton({
-  title,
-  sub,
-  onClick,
-}: {
-  title: string;
-  sub: string;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="secondary"
-      onClick={onClick}
-      className="h-auto min-h-14 flex-col gap-0 rounded-2xl py-2"
-    >
-      <span className="text-[0.9375rem] font-[700]">{title}</span>
-      <span className="text-xs font-medium text-muted-foreground">{sub}</span>
-    </Button>
   );
 }

@@ -8,6 +8,7 @@ import { now } from "../../db/columns.ts";
 import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { chore, choreCompletion } from "../chores/chores.table.ts";
+import { repeatValues } from "../chores/repeat-columns.ts";
 import { sealFields } from "../house-info/sealed-fields.ts";
 import { houseInfoEntry } from "../house-info/house-info.table.ts";
 import { household, householdMember } from "../households/households.table.ts";
@@ -55,11 +56,7 @@ export async function insertSeed(
     seed.chores.map(({ history: _history, repeat, ...rest }) => ({
       ...rest,
       householdId,
-      repeatEvery: repeat?.every ?? null,
-      repeatUnit: repeat?.unit ?? null,
-      repeatKind: repeat?.kind ?? "rolling",
-      repeatDays: repeat?.kind === "fixed" ? [...repeat.days] : null,
-      repeatAnchor: repeat?.kind === "fixed" ? repeat.anchor : null,
+      ...repeatValues(repeat, repeat?.kind === "fixed" ? repeat.anchor : null),
     })),
   );
   const completions = seed.chores.flatMap(({ id, history }) =>
@@ -67,7 +64,13 @@ export async function insertSeed(
   );
   if (completions.length > 0) await tx.insert(choreCompletion).values(completions);
 
-  await tx.insert(todo).values(seed.todos.map((entry) => ({ ...entry, userId: visitorId })));
+  await tx.insert(todo).values(
+    seed.todos.map(({ repeat = null, ...entry }) => ({
+      ...entry,
+      userId: visitorId,
+      ...repeatValues(repeat, repeat?.kind === "fixed" ? repeat.anchor : null),
+    })),
+  );
   await tx.insert(houseInfoEntry).values(
     seed.houseInfo.map(({ fields, ...entry }) => {
       const id = crypto.randomUUID();

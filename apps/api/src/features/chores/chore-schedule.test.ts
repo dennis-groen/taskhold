@@ -7,6 +7,7 @@ import {
   heldAgain,
   heldDueOn,
   isDone,
+  lastOfTodo,
   markDone,
   nextFixedDay,
   skip,
@@ -40,6 +41,19 @@ describe("isDone", () => {
     ["a repeating chore, even done today", chore({ last: doneOn("2026-11-09") }), false],
   ])("%s: %s", (_name, schedule, done) => {
     expect(isDone(schedule)).toBe(done);
+  });
+});
+
+describe("the newest thing that happened to a to-do", () => {
+  it("is its last tick or skip, or the day it was last done once that was taken back", () => {
+    const on = date("2026-11-09");
+    const lastDoneOn = date("2026-11-02");
+    expect(lastOfTodo({ lastMove: { on, skipped: true }, lastDoneOn })).toEqual({
+      on,
+      skipped: true,
+    });
+    expect(lastOfTodo({ lastMove: null, lastDoneOn })).toEqual({ on: lastDoneOn, skipped: false });
+    expect(lastOfTodo({ lastMove: null, lastDoneOn: null })).toBeNull();
   });
 });
 
@@ -181,6 +195,42 @@ describe("fixed repeats", () => {
     expect(markDone(chore({ repeat: monthly, dueOn: date(dueOn) }), date(dueOn))).toEqual({
       kind: "done",
       dueOn: date(next),
+    });
+  });
+
+  it.each([
+    ["the first Monday", 1, 1, 1, "2026-11-02", "2026-12-07"],
+    ["the first Monday, when that's the 1st", 1, 1, 1, "2027-01-04", "2027-02-01"],
+    ["the last Friday, a month's fifth", 1, -1, 5, "2026-12-25", "2027-01-29"],
+    ["the fourth Thursday, over the year's end", 1, 4, 4, "2026-12-24", "2027-01-28"],
+    ["the first Monday of every third month", 3, 1, 1, "2026-11-02", "2027-02-01"],
+    ["the first Monday of a month once a year", 12, 1, 1, "2026-06-01", "2027-06-07"],
+  ] as const)("lands on %s", (_name, every, week, weekday, dueOn, next) => {
+    const repeat = {
+      kind: "fixed",
+      unit: "month",
+      every,
+      week,
+      weekday,
+      anchor: date(dueOn),
+    } as const;
+    expect(markDone(chore({ repeat, dueOn: date(dueOn) }), date(dueOn))).toEqual({
+      kind: "done",
+      dueOn: date(next),
+    });
+  });
+
+  it("keeps the months of a quarterly chore done two months late", () => {
+    const repeat = {
+      kind: "fixed",
+      unit: "month",
+      every: 3,
+      days: [1],
+      anchor: date("2026-09-01"),
+    } as const;
+    expect(markDone(chore({ repeat, dueOn: date("2026-09-01") }), today)).toEqual({
+      kind: "done",
+      dueOn: date("2026-12-01"),
     });
   });
 

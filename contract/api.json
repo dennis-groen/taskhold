@@ -411,8 +411,9 @@
                         "const": "month"
                       },
                       "every": {
-                        "type": "number",
-                        "const": 1
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
                       },
                       "days": {
                         "type": "array",
@@ -433,6 +434,60 @@
                       "unit",
                       "every",
                       "days"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "month"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "week": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 1
+                          },
+                          {
+                            "type": "number",
+                            "const": 2
+                          },
+                          {
+                            "type": "number",
+                            "const": 3
+                          },
+                          {
+                            "type": "number",
+                            "const": 4
+                          },
+                          {
+                            "type": "number",
+                            "const": -1
+                          }
+                        ]
+                      },
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "week",
+                      "weekday"
                     ]
                   }
                 ]
@@ -668,6 +723,167 @@
               }
             ]
           },
+          "repeat": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "rolling"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "day",
+                          "week"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "every",
+                      "unit"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "week"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 52
+                      },
+                      "days": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "days"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "month"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "days": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": -1,
+                            "maximum": 28
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 1,
+                        "maxItems": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "days"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "month"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "week": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 1
+                          },
+                          {
+                            "type": "number",
+                            "const": 2
+                          },
+                          {
+                            "type": "number",
+                            "const": 3
+                          },
+                          {
+                            "type": "number",
+                            "const": 4
+                          },
+                          {
+                            "type": "number",
+                            "const": -1
+                          }
+                        ]
+                      },
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "week",
+                      "weekday"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "done": {
             "type": "boolean"
           }
@@ -883,8 +1099,9 @@
                         "const": "month"
                       },
                       "every": {
-                        "type": "number",
-                        "const": 1
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
                       },
                       "days": {
                         "type": "array",
@@ -905,6 +1122,60 @@
                       "unit",
                       "every",
                       "days"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "month"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "week": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 1
+                          },
+                          {
+                            "type": "number",
+                            "const": 2
+                          },
+                          {
+                            "type": "number",
+                            "const": 3
+                          },
+                          {
+                            "type": "number",
+                            "const": 4
+                          },
+                          {
+                            "type": "number",
+                            "const": -1
+                          }
+                        ]
+                      },
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "week",
+                      "weekday"
                     ]
                   }
                 ]
@@ -1483,6 +1754,167 @@
                 "type": "null"
               }
             ]
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "rolling"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "day",
+                          "week"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "every",
+                      "unit"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "week"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 52
+                      },
+                      "days": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "days"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "month"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "days": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": -1,
+                            "maximum": 28
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 1,
+                        "maxItems": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "days"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fixed"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "const": "month"
+                      },
+                      "every": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12
+                      },
+                      "week": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 1
+                          },
+                          {
+                            "type": "number",
+                            "const": 2
+                          },
+                          {
+                            "type": "number",
+                            "const": 3
+                          },
+                          {
+                            "type": "number",
+                            "const": 4
+                          },
+                          {
+                            "type": "number",
+                            "const": -1
+                          }
+                        ]
+                      },
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "every",
+                      "week",
+                      "weekday"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1490,7 +1922,78 @@
         ]
       }
     },
+    "POST /api/todos/:todoId/complete": {
+      "param": {
+        "type": "object",
+        "properties": {
+          "todoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "todoId"
+        ]
+      },
+      "json": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "today"
+        ]
+      }
+    },
     "POST /api/todos/:todoId/move-to-chores": {
+      "param": {
+        "type": "object",
+        "properties": {
+          "todoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "todoId"
+        ]
+      }
+    },
+    "POST /api/todos/:todoId/skip": {
+      "param": {
+        "type": "object",
+        "properties": {
+          "todoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "todoId"
+        ]
+      },
+      "json": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "today"
+        ]
+      }
+    },
+    "POST /api/todos/:todoId/undo": {
       "param": {
         "type": "object",
         "properties": {
@@ -2086,6 +2589,177 @@
             }
           ]
         },
+        "repeatRule": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "rolling"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 365
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "every",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "week"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 52
+                    },
+                    "days": {},
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "days",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "month"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "days": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": -1,
+                          "maximum": 28
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 1,
+                      "maxItems": 1
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "days",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "month"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "week": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 1
+                        },
+                        {
+                          "type": "number",
+                          "const": 2
+                        },
+                        {
+                          "type": "number",
+                          "const": 3
+                        },
+                        {
+                          "type": "number",
+                          "const": 4
+                        },
+                        {
+                          "type": "number",
+                          "const": -1
+                        }
+                      ]
+                    },
+                    "weekday": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "week",
+                    "weekday",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "lastCompletion": {
           "anyOf": [
             {
@@ -2220,6 +2894,7 @@
         "dueOn",
         "assignee",
         "repeat",
+        "repeatRule",
         "lastCompletion",
         "done",
         "held",
@@ -2388,6 +3063,177 @@
             }
           ]
         },
+        "repeatRule": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "rolling"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 365
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "every",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "week"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 52
+                    },
+                    "days": {},
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "days",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "month"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "days": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": -1,
+                          "maximum": 28
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 1,
+                      "maxItems": 1
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "days",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "month"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "week": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 1
+                        },
+                        {
+                          "type": "number",
+                          "const": 2
+                        },
+                        {
+                          "type": "number",
+                          "const": 3
+                        },
+                        {
+                          "type": "number",
+                          "const": 4
+                        },
+                        {
+                          "type": "number",
+                          "const": -1
+                        }
+                      ]
+                    },
+                    "weekday": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "week",
+                    "weekday",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "lastCompletion": {
           "anyOf": [
             {
@@ -2469,12 +3315,184 @@
         "dueOn",
         "assignee",
         "repeat",
+        "repeatRule",
         "lastCompletion",
         "done",
         "held",
         "heldFrom"
       ],
       "additionalProperties": false
+    },
+    "chores.repeatRuleSchema": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "rolling"
+                },
+                "every": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 365
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "day",
+                    "week"
+                  ]
+                }
+              },
+              "required": [
+                "every",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "fixed"
+                },
+                "unit": {
+                  "type": "string",
+                  "const": "week"
+                },
+                "every": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 52
+                },
+                "days": {},
+                "anchor": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "kind",
+                "unit",
+                "every",
+                "days",
+                "anchor"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "fixed"
+                },
+                "unit": {
+                  "type": "string",
+                  "const": "month"
+                },
+                "every": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "days": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": -1,
+                      "maximum": 28
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "anchor": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "kind",
+                "unit",
+                "every",
+                "days",
+                "anchor"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "fixed"
+                },
+                "unit": {
+                  "type": "string",
+                  "const": "month"
+                },
+                "every": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                },
+                "week": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 1
+                    },
+                    {
+                      "type": "number",
+                      "const": 2
+                    },
+                    {
+                      "type": "number",
+                      "const": 3
+                    },
+                    {
+                      "type": "number",
+                      "const": 4
+                    },
+                    {
+                      "type": "number",
+                      "const": -1
+                    }
+                  ]
+                },
+                "weekday": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "anchor": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "kind",
+                "unit",
+                "every",
+                "week",
+                "weekday",
+                "anchor"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "chores.repeatSchema": {
       "anyOf": [
@@ -3893,12 +4911,240 @@
             }
           ]
         },
+        "lastDoneOn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
         },
         "done": {
           "type": "boolean"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "rolling"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 365
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "every",
+                    "unit"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "week"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 52
+                    },
+                    "days": {},
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "days",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "month"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "days": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": -1,
+                          "maximum": 28
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 1,
+                      "maxItems": 1
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "days",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "fixed"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "const": "month"
+                    },
+                    "every": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    },
+                    "week": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 1
+                        },
+                        {
+                          "type": "number",
+                          "const": 2
+                        },
+                        {
+                          "type": "number",
+                          "const": 3
+                        },
+                        {
+                          "type": "number",
+                          "const": 4
+                        },
+                        {
+                          "type": "number",
+                          "const": -1
+                        }
+                      ]
+                    },
+                    "weekday": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "unit",
+                    "every",
+                    "week",
+                    "weekday",
+                    "anchor"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastMove": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "skipped": {
+                  "type": "boolean"
+                },
+                "dueOn": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "lastDoneOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "on",
+                "at",
+                "skipped",
+                "dueOn",
+                "lastDoneOn"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3907,8 +5153,11 @@
         "notes",
         "dueOn",
         "doneAt",
+        "lastDoneOn",
         "createdAt",
-        "done"
+        "done",
+        "repeat",
+        "lastMove"
       ],
       "additionalProperties": false
     }

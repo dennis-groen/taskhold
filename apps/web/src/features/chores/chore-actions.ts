@@ -3,7 +3,7 @@
 // the one place the web app asks them, so the sheet, the page, the hooks and the changes agree.
 import { canPutOff, heldAgain, markDone, skip } from "@taskhold/api/chore-schedule";
 
-import { rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { nextDue } from "@/lib/dates.ts";
 
 import type { Chore } from "./chores.api.ts";
 import { scheduleOf } from "./chore-dates.ts";
@@ -70,12 +70,4 @@ export function actionToast(
     return { message: `${chore.name} skipped`, detail: nextDue(skipped.dueOn, today) };
   }
   return actions.putOff && { message: `${chore.name} moved to tomorrow` };
-}
-
-/** "Next due tomorrow, Fri 20 Nov", or "Next due Sat 21 Nov" when the day says it all */
-function nextDue(dueOn: string, today: string): string {
-  const when = rowDueLabel(dueOn, today);
-  return when && when !== shortDate(dueOn)
-    ? `Next due ${when.toLowerCase()}, ${shortDate(dueOn)}`
-    : `Next due ${shortDate(dueOn)}`;
 }

@@ -1,29 +1,18 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
-import { DuePicker } from "@/components/DuePicker.tsx";
+import { DueChoices } from "@/components/DueChoices.tsx";
 import { CalendarBlankIcon, RepeatIcon } from "@/components/icons.ts";
-import { Choices, Tile } from "@/components/layout/AddSheet.tsx";
+import { Tile, TilePanel } from "@/components/layout/AddSheet.tsx";
+import { RepeatChoices } from "@/components/RepeatChoices.tsx";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { rowDueLabel } from "@/lib/dates.ts";
+import type { RepeatDraft } from "@/lib/repeat-and-due.ts";
+import { repeatLabel } from "@/lib/repeat-rules.ts";
 import { youOrFirstName } from "@/lib/shared-with.ts";
 
-import { repeatLabel } from "../chore-dates.ts";
-import type { FixedRepeatInput, RepeatInput } from "../chores.api.ts";
-import {
-  MAX_EVERY,
-  pickDue,
-  pickFixedUnit,
-  pickKind,
-  pickRepeat,
-  repeatKind,
-  type ChoreDraft,
-  type RepeatDraft,
-} from "../repeat-and-due.ts";
+import type { ChoreDraft } from "../chore-draft.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
-import { EveryStepper } from "./EveryStepper.tsx";
-import { FixedDayChoices } from "./FixedDayChoices.tsx";
-import { FixedRepeatPicker } from "./FixedRepeatPicker.tsx";
 
 export type Member = { id: string; name: string; image: string | null };
 
@@ -85,7 +74,7 @@ export function ChoreFields({
       </div>
 
       {open === "who" && (
-        <Panel id={ids.who}>
+        <TilePanel id={ids.who}>
           <WhoChoices
             members={members}
             viewerId={viewerId}
@@ -95,35 +84,17 @@ export function ChoreFields({
               close();
             }}
           />
-        </Panel>
+        </TilePanel>
       )}
       {open === "due" && (
-        <Panel id={ids.due}>
-          {repeat?.kind === "fixed" ? (
-            <FixedDayChoices
-              rule={repeat}
-              value={dueOn}
-              today={today}
-              onChange={(day) => {
-                pick(pickDue(when, day, today));
-                close();
-              }}
-            />
-          ) : (
-            <DuePicker
-              value={dueOn}
-              today={today}
-              optional={repeat === null}
-              onChange={(day) => pick(pickDue(when, day, today))}
-              onChosen={close}
-            />
-          )}
-        </Panel>
+        <TilePanel id={ids.due}>
+          <DueChoices when={when} today={today} onChange={pick} onChosen={close} />
+        </TilePanel>
       )}
       {open === "repeat" && (
-        <Panel id={ids.repeat}>
+        <TilePanel id={ids.repeat}>
           <RepeatChoices when={when} today={today} next={next} onChange={pick} />
-        </Panel>
+        </TilePanel>
       )}
     </div>
   );
@@ -155,99 +126,6 @@ function WhoChoices({
           <span className="truncate">{member ? youOrFirstName(member, viewerId) : "Anyone"}</span>
         </Button>
       ))}
-    </div>
-  );
-}
-
-/** Once, every so many days or weeks, or on set days, with what that means for the due date */
-function RepeatChoices({
-  when,
-  today,
-  next,
-  onChange,
-}: {
-  when: RepeatDraft;
-  today: string;
-  next: string;
-  onChange: (when: RepeatDraft) => void;
-}) {
-  const { repeat, dueOn } = when;
-  // The due date follows the rule picked (repeat-and-due.ts)
-  const choose = (rule: RepeatInput) => onChange(pickRepeat(when, rule, today));
-  const due = dueOn && `${next} ${dueOn === today ? "today, " : ""}${shortDate(dueOn)}.`;
-  return (
-    <div className="flex flex-col gap-3">
-      <Choices
-        label="Repeat"
-        value={repeatKind(repeat)}
-        options={[
-          { value: "once", label: "Once" },
-          { value: "every", label: "Every…" },
-          { value: "fixed", label: "On set days" },
-        ]}
-        onChange={(kind) => onChange(pickKind(when, kind, today))}
-      />
-      {repeat?.kind === "fixed" && (
-        <FixedRepeatPicker
-          rule={repeat}
-          onChange={choose}
-          onUnit={(unit) => onChange(pickFixedUnit(when, unit, today))}
-        />
-      )}
-      {repeat && repeat.kind !== "fixed" && <RollingRepeat repeat={repeat} onChange={choose} />}
-      {repeat && (
-        <p className="text-sm text-pretty text-muted-foreground">
-          {repeat.kind === "fixed"
-            ? "It stays on its days. Done early, it counts for the day it was due."
-            : `${repeatLabel(repeat)}, counted from the day it's marked done.`}{" "}
-          {due}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** "Every [−] 2 [+] days | weeks", up to a year */
-function RollingRepeat({
-  repeat,
-  onChange,
-}: {
-  repeat: Exclude<RepeatInput, FixedRepeatInput>;
-  onChange: (repeat: RepeatInput) => void;
-}) {
-  const { every, unit } = repeat;
-  const s = every === 1 ? "" : "s";
-  return (
-    <div className="flex items-center gap-2.5">
-      <EveryStepper
-        value={every}
-        max={MAX_EVERY[unit]}
-        label={`Every how many ${unit}s`}
-        onChange={(many) => onChange({ ...repeat, every: many })}
-      />
-      <Choices
-        label="Unit"
-        value={unit}
-        options={[
-          { value: "day", label: `day${s}` },
-          { value: "week", label: `week${s}` },
-        ]}
-        onChange={(to) =>
-          onChange({ kind: "rolling", unit: to, every: Math.min(every, MAX_EVERY[to]) })
-        }
-        className="min-w-0 flex-1"
-      />
-    </div>
-  );
-}
-
-function Panel({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <div
-      id={id}
-      className="mt-3 border-t border-border pt-4 transition-[opacity,translate] duration-200 ease-(--ease-out) starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
-    >
-      {children}
     </div>
   );
 }

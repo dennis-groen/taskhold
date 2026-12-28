@@ -1,5 +1,5 @@
-// The schedule rules for chores: what marking one done, skipping it or putting it off does to its
-// due date. The API applies them when it saves; the web app shows the result before the API
+// The schedule rules for chores, which repeating to-dos follow too: what marking one done, skipping
+// it or putting it off does to its due date. The API applies them when it saves; the web app shows the result before the API
 // answers. Both import this one file (the web app as @taskhold/api/chore-schedule), so the rule
 // can't differ between them.
 //
@@ -18,8 +18,9 @@ export type RollingRule = { kind?: "rolling"; every: number; unit: "day" | "week
 
 /**
  * Fixed: on set calendar days. Weekly rules fall on ISO weekdays (1 is Monday) every `every` weeks,
- * counted from the week of `anchor`, so the rhythm never drifts. Monthly rules fall on one day of
- * the month, 1 to 28, or -1 for the last day.
+ * counted from the week of `anchor`, so the rhythm never drifts. Monthly rules fall every `every`
+ * months, counted from the month of `anchor`: on one day of the month, 1 to 28, or -1 for the last
+ * day, or on a monthly weekday, the first to fourth or last (-1) of its kind in the month.
  */
 export type FixedRule =
   | {
@@ -29,13 +30,17 @@ export type FixedRule =
       days: readonly number[];
       anchor: Temporal.PlainDate;
     }
-  | {
-      kind: "fixed";
-      unit: "month";
-      every: 1;
-      days: readonly [number];
-      anchor: Temporal.PlainDate;
-    };
+  | MonthlyRule;
+
+type MonthlyRule = {
+  kind: "fixed";
+  unit: "month";
+  every: number;
+  anchor: Temporal.PlainDate;
+} & ({ days: readonly [number] } | { week: MonthWeek; weekday: number });
+
+/** Which one of a weekday in its month: the first to fourth, or the last (LAST_WEEK) */
+export type MonthWeek = 1 | 2 | 3 | 4 | -1;
 
 export type RepeatRule = RollingRule | FixedRule;
 
@@ -51,6 +56,19 @@ export type ChoreSchedule = {
 /** Only a one-off chore is ever done; a repeating one moves on to its next due date instead */
 export function isDone(chore: ChoreSchedule): boolean {
   return chore.repeat === null && chore.last !== null && !chore.last.skipped;
+}
+
+/**
+ * The newest thing that happened to a to-do, as `last` above. It has no history: it remembers the
+ * last tick or skip while that can be taken back, and the day it was last done.
+ */
+export function lastOfTodo(todo: {
+  lastMove: { on: Temporal.PlainDate; skipped: boolean } | null;
+  lastDoneOn: Temporal.PlainDate | null;
+}): ChoreSchedule["last"] {
+  const { lastMove, lastDoneOn } = todo;
+  if (lastMove) return { on: lastMove.on, skipped: lastMove.skipped };
+  return lastDoneOn && { on: lastDoneOn, skipped: false };
 }
 
 export type MarkDone =
@@ -111,6 +129,9 @@ const UNCHANGED = { kind: "unchanged" } as const;
 /** A monthly rule's day for the last day of the month, however long the month is */
 export const LAST_DAY = -1;
 
+/** A monthly weekday's week for the last one in the month, its fourth or fifth */
+export const LAST_WEEK = -1;
+
 /**
  * The first fixed day of the rule after `after`. Worked out, never searched for day by day: the API
  * asks this for every held chore each time the chores are read, and the next day can be a year away.
@@ -118,10 +139,10 @@ export const LAST_DAY = -1;
 export function nextFixedDay(rule: FixedRule, after: Temporal.PlainDate): Temporal.PlainDate {
   const from = after.add({ days: 1 });
   if (rule.unit === "month") {
-    const [wanted] = rule.days;
-    if (wanted === LAST_DAY) return from.with({ day: from.daysInMonth });
-    const day = from.with({ day: wanted });
-    return before(day, from) ? day.add({ months: 1 }) : day;
+    const month = from.with({ day: 1 });
+    const past = monthsPast(rule, from);
+    const day = dayInMonth(rule, past === 0 ? month : month.add({ months: rule.every - past }));
+    return before(day, from) ? dayInMonth(rule, month.add({ months: rule.every })) : day;
   }
   const days = rule.days.filter((day) => day >= 1 && day <= 7).toSorted((a, b) => a - b);
   const [first] = days;
@@ -140,11 +161,28 @@ export function nextFixedDay(rule: FixedRule, after: Temporal.PlainDate): Tempor
 /** Whether the rule falls on `day` */
 export function isFixedDay(rule: FixedRule, day: Temporal.PlainDate): boolean {
   if (rule.unit === "month") {
-    const [wanted] = rule.days;
-    return day.day === (wanted === LAST_DAY ? day.daysInMonth : wanted);
+    return monthsPast(rule, day) === 0 && day.equals(dayInMonth(rule, day.with({ day: 1 })));
   }
   if (!rule.days.includes(day.dayOfWeek)) return false;
   return weeksBetween(rule.anchor, day) % rule.every === 0;
+}
+
+/** How many months past one of the rule's months `day` is, from 0 to `every` - 1 */
+function monthsPast(rule: MonthlyRule, day: Temporal.PlainDate): number {
+  const months = (day.year - rule.anchor.year) * 12 + day.month - rule.anchor.month;
+  return ((months % rule.every) + rule.every) % rule.every;
+}
+
+/** The rule's day in the month that starts on `first`, whether or not it's one of its months */
+function dayInMonth(rule: MonthlyRule, first: Temporal.PlainDate): Temporal.PlainDate {
+  const last = first.with({ day: first.daysInMonth });
+  if ("days" in rule) {
+    const [wanted] = rule.days;
+    return wanted === LAST_DAY ? last : first.with({ day: wanted });
+  }
+  const { week, weekday } = rule;
+  if (week === LAST_WEEK) return last.subtract({ days: (last.dayOfWeek - weekday + 7) % 7 });
+  return first.add({ days: ((weekday - first.dayOfWeek + 7) % 7) + (week - 1) * 7 });
 }
 
 /** How many calendar weeks (from Monday) `b` is after `a` */

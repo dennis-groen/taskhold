@@ -11,8 +11,8 @@ import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { useManageChores } from "../chores.hooks.ts";
-import { choreDraftOf } from "../repeat-and-due.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
+import { choreDraftOf } from "../chore-draft.ts";
 
 /**
  * Adding a chore, made for the keyboard being up: the name typed big, then Who, Due and Repeat as

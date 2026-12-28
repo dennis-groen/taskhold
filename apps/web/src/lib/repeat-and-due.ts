@@ -1,10 +1,17 @@
-// A chore's repeat rule and its due date change together (GLOSSARY.md: a repeating chore always
-// has a due date, and a fixed chore is due on one of its fixed days). Adding a chore and changing
-// one both go through here, by way of the same fields (components/RepeatAndDueFields.tsx).
-import { fixedDueOn, monthlyAround, sameRepeat, weeklyAround } from "./chore-dates.ts";
-import type { ChoreInput, Chore, FixedRepeatInput, RepeatInput } from "./chores.api.ts";
+// A chore's or to-do's repeat rule and its due date change together (GLOSSARY.md: a repeating one
+// always has a due date, and a fixed one is due on one of its fixed days). Adding one and changing
+// it both go through here, by way of the same choices (components/RepeatChoices.tsx, DueChoices.tsx).
+import {
+  fixedDueOn,
+  monthlyAround,
+  monthWeekdayAround,
+  sameRepeat,
+  weeklyAround,
+  type FixedRepeatInput,
+  type RepeatInput,
+} from "./repeat-rules.ts";
 
-/** A chore's repeat rule and due date, which change together. `dueOn: null` is "no date". */
+/** A repeat rule and due date, which change together. `dueOn: null` is "no date". */
 export type RepeatAndDue = { repeat: RepeatInput | null; dueOn: string | null };
 
 /**
@@ -13,7 +20,7 @@ export type RepeatAndDue = { repeat: RepeatInput | null; dueOn: string | null };
  */
 export type RepeatDraft = RepeatAndDue & { tried: readonly RepeatAndDue[] };
 
-/** The three ways a chore repeats, as the form offers them */
+/** The three ways to repeat, as the form offers them */
 export type RepeatKind = "once" | "every" | "fixed";
 
 /** How far a rolling repeat goes: up to a year, in days or weeks */
@@ -59,6 +66,30 @@ export function pickFixedUnit(
   return pickRepeat(draft, before?.repeat ?? first, today);
 }
 
+/** Which day of the month a monthly rule names: a date ("the 1st") or a weekday ("first Monday") */
+export type MonthlyOn = "date" | "weekday";
+
+export function monthlyOn(repeat: FixedRepeatInput): MonthlyOn {
+  return "weekday" in repeat ? "weekday" : "date";
+}
+
+/**
+ * Switches a monthly rule between a date and a weekday, back to what was picked before. The first
+ * time it's the due date said the other way, every as many months.
+ */
+export function pickMonthlyOn(draft: RepeatDraft, on: MonthlyOn, today: string): RepeatDraft {
+  const { repeat } = draft;
+  if (repeat?.kind === "fixed" && repeat.unit === "month" && monthlyOn(repeat) === on) return draft;
+  const before = draft.tried.find(
+    (one) =>
+      one.repeat?.kind === "fixed" && one.repeat.unit === "month" && monthlyOn(one.repeat) === on,
+  );
+  const around = draft.dueOn ?? today;
+  const first = on === "weekday" ? monthWeekdayAround(around) : monthlyAround(around);
+  const every = repeat?.kind === "fixed" && repeat.unit === "month" ? repeat.every : 1;
+  return pickRepeat(draft, before?.repeat ?? { ...first, every }, today);
+}
+
 /**
  * The rule the person picked (null for once), with the due date it takes:
  * - a rule picked before gets back the date it had, a late one included;
@@ -97,7 +128,7 @@ function dueWith(
 
 /**
  * A due date picked by hand. It holds whatever rule is looked at next, so the dates from before go;
- * a set-days rule takes it only when it's one of its days. A repeating chore always has a date.
+ * a set-days rule takes it only when it's one of its days. One that repeats always has a date.
  */
 export function pickDue(draft: RepeatDraft, picked: string | null, today: string): RepeatDraft {
   const { repeat } = draft;
@@ -113,26 +144,4 @@ export function everyFrom(typed: string, max: number): number | null {
   if (!/^\d+$/.test(typed.trim())) return null;
   const every = Number(typed);
   return every >= 1 && every <= max ? every : null;
-}
-
-/**
- * Whether saving `repeat` would clear the chore's history. The API does so when a repeating chore
- * becomes a one-off, since a one-off with a done in its history would be done already.
- */
-export function clearsHistory(
-  chore: Pick<Chore, "repeat" | "lastCompletion">,
-  repeat: RepeatInput | null,
-): boolean {
-  return chore.repeat !== null && repeat === null && chore.lastCompletion !== null;
-}
-
-/** Everything about a chore but its name, while it's being added or changed */
-export type ChoreDraft = { assigneeId: string | null; when: RepeatDraft };
-
-export function choreDraftOf({
-  assigneeId,
-  repeat,
-  dueOn,
-}: Pick<ChoreInput, "assigneeId" | "repeat" | "dueOn">): ChoreDraft {
-  return { assigneeId, when: draftOf({ repeat, dueOn }) };
 }

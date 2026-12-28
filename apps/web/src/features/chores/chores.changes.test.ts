@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { offerUndo } from "@/lib/feedback.ts";
 import { registerChanges, runChange } from "@/lib/offline-changes.ts";
+import type { RepeatInput } from "@/lib/repeat-rules.ts";
 
-import type { Chore, RepeatInput } from "./chores.api.ts";
+import type { Chore } from "./chores.api.ts";
 import { choreChanges } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
 

@@ -46,10 +46,15 @@ const fixedWeeklySchema = z.object({
     .transform((days) => [...new Set(days)].toSorted((a, b) => a - b)),
 });
 
+const everyMonths = z
+  .int()
+  .min(1, "Repeat at least every month.")
+  .max(12, "Repeat at most every 12 months.");
+
 const fixedMonthlySchema = z.object({
   kind: z.literal("fixed"),
   unit: z.literal("month"),
-  every: z.literal(1),
+  every: everyMonths,
   /** One day of the month, 1 to 28, or -1 for the last day (see chore-schedule.ts) */
   days: z.tuple([
     z
@@ -60,22 +65,47 @@ const fixedMonthlySchema = z.object({
   ]),
 });
 
+const monthlyWeekdaySchema = z.object({
+  kind: z.literal("fixed"),
+  unit: z.literal("month"),
+  every: everyMonths,
+  /** The first to fourth of its weekday in the month, or -1 for the last */
+  week: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)]),
+  /** ISO weekday, 1 for Monday to 7 for Sunday */
+  weekday: z.int().min(1).max(7),
+});
+
 /**
  * A repeat rule as callers send it. A fixed rule's anchor isn't sent: it's the due date the rule
  * is set with, which must be one of its fixed days.
  */
 export const repeatInputSchema = z
-  .union([rollingRepeatSchema, fixedWeeklySchema, fixedMonthlySchema])
+  .union([rollingRepeatSchema, fixedWeeklySchema, fixedMonthlySchema, monthlyWeekdaySchema])
   .nullable();
 
 const anchor = { anchor: plainDateSchema };
 
+/** A repeat rule as the API answers with it */
+export const repeatRuleSchema = z
+  .union([
+    rollingRepeatSchema,
+    fixedWeeklySchema.extend(anchor),
+    fixedMonthlySchema.extend(anchor),
+    monthlyWeekdaySchema.extend(anchor),
+  ])
+  .nullable();
+
 /**
- * A repeat rule as the API answers with it. Rolling and fixed both carry `every` and `unit`, so an
- * app from before fixed repeats still shows a fixed chore as repeating.
+ * The rules an app from before monthly weekdays and every few months knows (repeat-columns.ts:
+ * olderRepeat). Rolling and fixed both carry `every` and `unit`, so an app from before fixed
+ * repeats still shows a fixed chore as repeating.
  */
 export const repeatSchema = z
-  .union([rollingRepeatSchema, fixedWeeklySchema.extend(anchor), fixedMonthlySchema.extend(anchor)])
+  .union([
+    rollingRepeatSchema,
+    fixedWeeklySchema.extend(anchor),
+    fixedMonthlySchema.extend({ ...anchor, every: z.literal(1) }),
+  ])
   .nullable();
 
 export const choreRecordSchema = choreColumns
@@ -86,6 +116,7 @@ export const choreRecordSchema = choreColumns
     repeatUnit: true,
     repeatKind: true,
     repeatDays: true,
+    repeatWeek: true,
     repeatAnchor: true,
     dueOn: true,
     createdAt: true,
@@ -114,7 +145,10 @@ export const choreCompletionSchema = completionRecordSchema.pick({
 export const choreSchema = choreRecordSchema
   .pick({ id: true, name: true, dueOn: true, assignee: true })
   .extend({
+    /** For older apps, which read only this one: a stand-in when they don't know the rule */
     repeat: repeatSchema,
+    /** The rule itself */
+    repeatRule: repeatRuleSchema,
     lastCompletion: choreCompletionSchema.nullable(),
     done: z.boolean(),
     /**
@@ -131,7 +165,8 @@ export const choreSchema = choreRecordSchema
 
 export const choreDetailSchema = choreSchema.extend({ history: z.array(choreCompletionSchema) });
 
-export type Repeat = NonNullable<z.infer<typeof repeatSchema>>;
+export type Repeat = NonNullable<z.infer<typeof repeatRuleSchema>>;
+export type OlderRepeat = NonNullable<z.infer<typeof repeatSchema>>;
 export type RepeatInput = NonNullable<z.output<typeof repeatInputSchema>>;
 export type ChoreRecord = z.infer<typeof choreRecordSchema>;
 export type CompletionRecord = z.infer<typeof completionRecordSchema>;

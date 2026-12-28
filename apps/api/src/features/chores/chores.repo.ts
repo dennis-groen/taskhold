@@ -7,6 +7,7 @@ import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { CompletionRecord, ChoreRecord } from "./chores.schema.ts";
 import { chore, choreCompletion } from "./chores.table.ts";
+import type { RepeatColumns } from "./repeat-columns.ts";
 
 export type { CompletionRecord, ChoreRecord } from "./chores.schema.ts";
 export type ChoreValues = Pick<
@@ -16,6 +17,7 @@ export type ChoreValues = Pick<
   | "repeatUnit"
   | "repeatKind"
   | "repeatDays"
+  | "repeatWeek"
   | "repeatAnchor"
   | "dueOn"
   | "assigneeId"
@@ -27,6 +29,7 @@ const repeatColumns = {
   repeatUnit: chore.repeatUnit,
   repeatKind: chore.repeatKind,
   repeatDays: chore.repeatDays,
+  repeatWeek: chore.repeatWeek,
   repeatAnchor: chore.repeatAnchor,
 };
 
@@ -67,6 +70,7 @@ function toChoreRecord(row: ChoreRow): ChoreRecord {
     repeatUnit: row.repeatUnit,
     repeatKind: row.repeatKind,
     repeatDays: row.repeatDays,
+    repeatWeek: row.repeatWeek,
     repeatAnchor: row.repeatAnchor,
     dueOn: row.dueOn,
     assignee:
@@ -104,10 +108,8 @@ export async function findChore(
 }
 
 /** A chore's row as it is once locked */
-type LockedChore = Pick<
-  ChoreRecord,
-  "id" | "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor" | "dueOn"
-> & { assigneeId: string | null };
+type LockedChore = RepeatColumns &
+  Pick<ChoreRecord, "id" | "dueOn"> & { assigneeId: string | null };
 
 const lockedFields = {
   id: chore.id,

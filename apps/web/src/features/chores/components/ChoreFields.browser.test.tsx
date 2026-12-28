@@ -5,8 +5,8 @@ import { render } from "vitest-browser-react";
 
 import "@/styles/globals.css";
 
-import { choreDraftOf } from "../repeat-and-due.ts";
 import { ChoreFields } from "./ChoreFields.tsx";
+import { choreDraftOf } from "../chore-draft.ts";
 
 const EVERY_OTHER = {
   assigneeId: null,

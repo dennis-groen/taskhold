@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import type { FixedRepeatInput, RepeatInput } from "./chores.api.ts";
 import {
-  clearsHistory,
   draftOf,
   everyFrom,
   pickDue,
   pickFixedUnit,
   pickKind,
+  pickMonthlyOn,
   pickRepeat,
   type RepeatAndDue,
   type RepeatDraft,
 } from "./repeat-and-due.ts";
+import type { FixedRepeatInput, RepeatInput } from "./repeat-rules.ts";
 
 // 2026-11-28 is a Saturday
 const TODAY = "2026-11-28";
@@ -95,6 +95,31 @@ describe("looking at another rule and coming back", () => {
   });
 });
 
+describe("switching a monthly rule between a date and a weekday", () => {
+  // 2026-11-28 is the month's fourth Saturday
+  const on28th: FixedRepeatInput = { kind: "fixed", unit: "month", every: 3, days: [28] };
+
+  it("says the due date the other way, keeping the date and how many months", () => {
+    const weekday = pickMonthlyOn(draftOf({ repeat: on28th, dueOn: TODAY }), "weekday", TODAY);
+    expect(picked(weekday)).toEqual({
+      repeat: { kind: "fixed", unit: "month", every: 3, week: 4, weekday: 6 },
+      dueOn: TODAY,
+    });
+    expect(picked(pickMonthlyOn(weekday, "date", TODAY))).toEqual({ repeat: on28th, dueOn: TODAY });
+  });
+
+  it("calls a month's fifth weekday its last, as not every month has one", () => {
+    // 2026-11-30 is November's fifth Monday
+    const draft = draftOf({ repeat: { ...on28th, days: [-1] }, dueOn: "2026-11-30" });
+    expect(pickMonthlyOn(draft, "weekday", TODAY).repeat).toMatchObject({ week: -1, weekday: 1 });
+  });
+
+  it("changes nothing when what's picked is tapped again", () => {
+    const draft = draftOf({ repeat: on28th, dueOn: TODAY });
+    expect(pickMonthlyOn(draft, "date", TODAY)).toBe(draft);
+  });
+});
+
 describe("a due date picked by hand", () => {
   it("stays when another rule is picked after it", () => {
     const fixed = pickKind(draftOf({ repeat: WEEKLY, dueOn: "2026-12-10" }), "fixed", TODAY);
@@ -125,24 +150,5 @@ describe("typing how often", () => {
     for (const typed of ["", "0", "1.5", "-2", "366", "x"]) {
       expect(everyFrom(typed, 365), typed).toBeNull();
     }
-  });
-});
-
-describe("the warning that saving clears a chore's history", () => {
-  const lastCompletion = {
-    id: "c",
-    completedBy: null,
-    completedOn: "2026-11-20",
-    skipped: false,
-    createdAt: "2026-11-20T08:00:00Z",
-  };
-  const repeat = { kind: "rolling", every: 1, unit: "week" } as const;
-
-  it("shows only when a repeating chore with a history becomes a one-off", () => {
-    expect(clearsHistory({ repeat, lastCompletion }, null)).toBe(true);
-    expect(clearsHistory({ repeat, lastCompletion }, SATURDAYS)).toBe(false);
-    expect(clearsHistory({ repeat, lastCompletion: null }, null)).toBe(false);
-    // A one-off keeps its history when it's changed
-    expect(clearsHistory({ repeat: null, lastCompletion }, null)).toBe(false);
   });
 });

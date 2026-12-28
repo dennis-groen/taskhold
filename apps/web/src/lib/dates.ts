@@ -105,3 +105,39 @@ export function pastDayPhrase(date: string, on: string): string {
         year: day.year === Temporal.PlainDate.from(on).year ? undefined : "numeric",
       })}`;
 }
+
+/** "tomorrow", "today", or "on Mon 22 Dec": a due label as it reads after a verb */
+export function onDay(label: string): string {
+  const mid = midSentence(label);
+  return mid === label ? `on ${label}` : mid;
+}
+
+/** "Tomorrow" becomes "tomorrow" inside a sentence; a date like "Sat 5 Dec" keeps its capitals */
+export function midSentence(label: string): string {
+  return /^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label;
+}
+
+/** "Next due tomorrow, Fri 20 Nov", or "Next due Sat 21 Nov" when the day says it all */
+export function nextDue(dueOn: string, on: string): string {
+  const when = rowDueLabel(dueOn, on);
+  return when && when !== shortDate(dueOn)
+    ? `Next due ${when.toLowerCase()}, ${shortDate(dueOn)}`
+    : `Next due ${shortDate(dueOn)}`;
+}
+
+/**
+ * When something was done, on `day`, as it reads on the date in `at`: "Today, 08:14", "Yesterday,
+ * 19:02", "Sat 14 Nov, 10:30"
+ */
+export function momentLabel(
+  made: Temporal.Instant,
+  day: string,
+  at: { today: string; timeZone: string },
+): string {
+  const time = made
+    .toZonedDateTimeISO(at.timeZone)
+    .toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const days = daysBetween(day, at.today);
+  const date = days <= 0 ? "Today" : days === 1 ? "Yesterday" : shortDate(day);
+  return `${date}, ${time}`;
+}

@@ -1,11 +1,13 @@
 // What a chore's sheet says and offers: its four facts, the held line, Mark done or what stands in
 // for it, Skip this time and Put off, and the history. Pure, with the moment passed in, so every
 // rule the sheet reads by lives here and is tested here. What can be done comes from choreActions.
-import { daysBetween, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
+import { daysBetween, momentLabel, pastDateLabel, rowDueLabel, shortDate } from "@/lib/dates.ts";
 import { youOrFirstName, type PersonSummary } from "@/lib/shared-with.ts";
+import { canStillUndo } from "@/lib/undo-window.ts";
+import { repeatLabel } from "@/lib/repeat-rules.ts";
 
 import { choreActions } from "./chore-actions.ts";
-import { heldUntil, repeatLabel, whoIsBack } from "./chore-dates.ts";
+import { heldUntil, whoIsBack } from "./chore-dates.ts";
 import type { Chore, ChoreDetail } from "./chores.api.ts";
 
 type Completion = ChoreDetail["history"][number];
@@ -144,9 +146,6 @@ function capitalised(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-/** How long the newest entry in a chore's history can be taken back; after that it stands */
-const UNDO_WITHIN = Temporal.Duration.from({ hours: 24 });
-
 function historyLines(
   history: readonly Completion[],
   at: { viewerId: string; today: string; now: Temporal.Instant; timeZone: string },
@@ -158,9 +157,9 @@ function historyLines(
       id: completion.id,
       person: person && { name: person.name },
       line: `${who(person, at.viewerId)} ${completion.skipped ? "skipped it." : "marked it done."}`,
-      when: whenDone(made, completion.completedOn, at),
+      when: momentLabel(made, completion.completedOn, at),
       // Only the newest, and only for a while
-      undoable: index === 0 && Temporal.Duration.compare(at.now.since(made), UNDO_WITHIN) < 0,
+      undoable: index === 0 && canStillUndo(made, at.now),
     };
   });
 }
@@ -168,18 +167,4 @@ function historyLines(
 /** "You", a first name, or "Someone who left" */
 function who(person: PersonSummary | null, viewerId: string): string {
   return person ? youOrFirstName(person, viewerId) : "Someone who left";
-}
-
-/** "Today, 08:14", "Yesterday, 19:02", "Sat 14 Nov, 10:30" */
-function whenDone(
-  made: Temporal.Instant,
-  completedOn: string,
-  { today, timeZone }: { today: string; timeZone: string },
-): string {
-  const time = made
-    .toZonedDateTimeISO(timeZone)
-    .toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const days = daysBetween(completedOn, today);
-  const date = days <= 0 ? "Today" : days === 1 ? "Yesterday" : shortDate(completedOn);
-  return `${date}, ${time}`;
 }

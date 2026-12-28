@@ -4,10 +4,11 @@ import { RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { youOrFirstName } from "@/lib/shared-with.ts";
-import { daysBetween, pastDateLabel, rowDueLabel } from "@/lib/dates.ts";
+import { daysBetween, pastDateLabel, rowDueLabel, midSentence, onDay } from "@/lib/dates.ts";
+import { repeatLabel } from "@/lib/repeat-rules.ts";
 import { cn } from "cn";
 
-import { heldUntil, midSentence, onDay, repeatLabel } from "../chore-dates.ts";
+import { heldUntil } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 

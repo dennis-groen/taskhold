@@ -1,20 +1,20 @@
-import {
-  api,
-  parseResponse,
-  pathParam,
-  type InferRequestType,
-  type InferResponseType,
-} from "@/lib/api.ts";
+import { api, parseResponse, pathParam, type InferResponseType } from "@/lib/api.ts";
+import type { Repeat, RepeatInput } from "@/lib/repeat-rules.ts";
 
 const chores = api.chores;
 
-export type Chore = InferResponseType<typeof chores.$get, 200>["chores"][number];
-export type ChoreDetail = InferResponseType<(typeof chores)[":choreId"]["$get"], 200>["chore"];
-/** A repeat rule as the API answers with it: a fixed one carries its anchor */
-export type Repeat = NonNullable<Chore["repeat"]>;
-/** A repeat rule as it's sent: a fixed one is anchored on the due date it's sent with */
-export type RepeatInput = NonNullable<InferRequestType<typeof chores.$post>["json"]["repeat"]>;
-export type FixedRepeatInput = Extract<RepeatInput, { kind: "fixed" }>;
+type SentChore = InferResponseType<typeof chores.$get, 200>["chores"][number];
+type SentDetail = InferResponseType<(typeof chores)[":choreId"]["$get"], 200>["chore"];
+
+/** The API's `repeat` is a stand-in for older apps; here it's the rule itself (`repeatRule`) */
+type WithRule<Sent> = Omit<Sent, "repeat" | "repeatRule"> & { repeat: Repeat | null };
+
+export type Chore = WithRule<SentChore>;
+export type ChoreDetail = WithRule<SentDetail>;
+
+function withRule<Sent extends SentChore>({ repeatRule, ...chore }: Sent) {
+  return { ...chore, repeat: repeatRule };
+}
 
 export type ChoreInput = {
   name: string;
@@ -24,27 +24,29 @@ export type ChoreInput = {
 };
 
 export async function fetchChores(): Promise<Chore[]> {
-  return (await parseResponse(chores.$get())).chores;
+  return (await parseResponse(chores.$get())).chores.map(withRule);
 }
 
 export async function fetchChore(choreId: string): Promise<ChoreDetail> {
-  return (await parseResponse(chores[":choreId"].$get({ param: { choreId: pathParam(choreId) } })))
-    .chore;
+  const { chore } = await parseResponse(
+    chores[":choreId"].$get({ param: { choreId: pathParam(choreId) } }),
+  );
+  return withRule(chore);
 }
 
 export async function createChore(input: ChoreInput & { id: string }): Promise<ChoreDetail> {
-  return (await parseResponse(chores.$post({ json: input }))).chore;
+  const { chore } = await parseResponse(chores.$post({ json: input }));
+  return withRule(chore);
 }
 
 export async function updateChore(
   choreId: string,
   changes: Partial<ChoreInput>,
 ): Promise<ChoreDetail> {
-  return (
-    await parseResponse(
-      chores[":choreId"].$patch({ param: { choreId: pathParam(choreId) }, json: changes }),
-    )
-  ).chore;
+  const { chore } = await parseResponse(
+    chores[":choreId"].$patch({ param: { choreId: pathParam(choreId) }, json: changes }),
+  );
+  return withRule(chore);
 }
 
 export async function deleteChore(choreId: string): Promise<void> {
@@ -53,14 +55,13 @@ export async function deleteChore(choreId: string): Promise<void> {
 
 /** Marks the chore done today, `today` being the date on this device */
 export async function completeChore(choreId: string, today: string): Promise<ChoreDetail> {
-  return (
-    await parseResponse(
-      chores[":choreId"].complete.$post({
-        param: { choreId: pathParam(choreId) },
-        json: { today },
-      }),
-    )
-  ).chore;
+  const { chore } = await parseResponse(
+    chores[":choreId"].complete.$post({
+      param: { choreId: pathParam(choreId) },
+      json: { today },
+    }),
+  );
+  return withRule(chore);
 }
 
 /**
@@ -68,18 +69,18 @@ export async function completeChore(choreId: string, today: string): Promise<Cho
  * history. `today` is the date on this device.
  */
 export async function skipChore(choreId: string, today: string): Promise<ChoreDetail> {
-  return (
-    await parseResponse(
-      chores[":choreId"].skip.$post({ param: { choreId: pathParam(choreId) }, json: { today } }),
-    )
-  ).chore;
+  const { chore } = await parseResponse(
+    chores[":choreId"].skip.$post({ param: { choreId: pathParam(choreId) }, json: { today } }),
+  );
+  return withRule(chore);
 }
 
 /** Takes back the chore's most recent completion or skip */
 export async function undoCompletion(choreId: string): Promise<ChoreDetail> {
-  return (
-    await parseResponse(chores[":choreId"].undo.$post({ param: { choreId: pathParam(choreId) } }))
-  ).chore;
+  const { chore } = await parseResponse(
+    chores[":choreId"].undo.$post({ param: { choreId: pathParam(choreId) } }),
+  );
+  return withRule(chore);
 }
 
 /** Removes one-off chores that are done */

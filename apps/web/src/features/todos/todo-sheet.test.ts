@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+
+import { todoSheet } from "./todo-sheet.ts";
+import type { Todo } from "./todos.api.ts";
+
+// Monday 7 December 2026, just after eight in the morning
+const at = {
+  today: "2026-12-07",
+  now: Temporal.Instant.from("2026-12-07T08:20:00Z"),
+  timeZone: "UTC",
+};
+
+const plain: Todo = {
+  id: "rent",
+  name: "Send the rent",
+  notes: null,
+  dueOn: "2026-12-07",
+  done: false,
+  doneAt: null,
+  repeat: null,
+  lastDoneOn: null,
+  lastMove: null,
+  createdAt: "2026-11-01T09:00:00Z",
+};
+const rent: Todo = {
+  ...plain,
+  repeat: { kind: "fixed", unit: "month", every: 1, week: 1, weekday: 1, anchor: "2026-11-02" },
+  lastDoneOn: "2026-11-02",
+};
+const ticked: Todo = {
+  ...rent,
+  dueOn: "2027-01-04",
+  lastDoneOn: "2026-12-07",
+  lastMove: {
+    on: "2026-12-07",
+    at: "2026-12-07T08:14:00Z",
+    skipped: false,
+    dueOn: "2026-12-07",
+    lastDoneOn: "2026-11-02",
+  },
+};
+
+describe("a repeating to-do's sheet", () => {
+  it("says how it repeats, when it was last done and when a tick makes it due", () => {
+    expect(todoSheet(rent, at)).toMatchObject({
+      facts: { due: { text: "Today", late: false }, repeat: "Monthly on the first Mon" },
+      primary: { kind: "button", title: "Mark done", sub: "Next due Mon 4 Jan" },
+      others: [
+        { action: "skip", sub: "Next due Mon 4 Jan" },
+        { action: "putOff", sub: "Due tomorrow" },
+      ],
+      latest: null,
+    });
+  });
+
+  it("offers to take back a tick for a day, and has nothing to mark until tomorrow", () => {
+    const view = todoSheet(ticked, at);
+    expect(view.primary.kind).toBe("done");
+    expect(view.facts?.lastDone).toBe("Today");
+    expect(view.latest).toEqual({ what: "You marked it done.", when: "Today, 08:14" });
+
+    const dayLater = { ...at, now: Temporal.Instant.from("2026-12-08T08:14:00Z") };
+    expect(todoSheet(ticked, dayLater).latest).toBeNull();
+  });
+
+  it("reads one saved by an app from before to-dos repeated as a one-off", () => {
+    // Its saved copy has none of the fields
+    const saved = structuredClone(plain);
+    for (const field of ["repeat", "lastDoneOn", "lastMove"]) Reflect.deleteProperty(saved, field);
+    expect(todoSheet(saved, at)).toEqual(todoSheet(plain, at));
+  });
+});
+
+describe("a one-off to-do's sheet", () => {
+  it("can be marked done or put off when it's due, but not skipped", () => {
+    const view = todoSheet(plain, at);
+    expect(view.facts).toBeNull();
+    expect(view.primary).toEqual({ kind: "button", title: "Mark done", sub: null });
+    expect(view.others.map((other) => other.action)).toEqual(["putOff"]);
+  });
+});

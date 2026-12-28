@@ -46,6 +46,14 @@ export function byMonth(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "repeating-todos",
+    date: "2026-12-28",
+    area: "todos",
+    link: "/personal",
+    title: "To-dos that repeat",
+    body: "Your private to-dos can repeat like chores do. Both can also fall on a weekday of the month, like every first Monday, or come round every few months. Any to-do that's due can be put off to tomorrow.",
+  },
+  {
     id: "lost-phone-notifications",
     date: "2026-12-24",
     area: "home",

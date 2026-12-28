@@ -104,6 +104,18 @@ export function Tile({
   );
 }
 
+/** What a tile opens, under the tiles: its choices, or a field */
+export function TilePanel({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div
+      id={id}
+      className="mt-3 border-t border-border pt-4 transition-[opacity,translate] duration-200 ease-(--ease-out) starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+    >
+      {children}
+    </div>
+  );
+}
+
 /** Choices in a row, one picked: Once or Every…, days or weeks */
 export function Choices<T extends string>({
   label,

@@ -4,17 +4,20 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { runChange, startChange } from "@/lib/offline-changes.ts";
+import { sameRepeat } from "@/lib/repeat-rules.ts";
 import { createUndoHold } from "@/lib/undo-hold.ts";
 
+import { completed, todoActions, todoToast } from "./todo-actions.ts";
 import type { Todo, TodoInput } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
 import { todosQuery } from "./todos.queries.ts";
 
 /**
- * To-dos moved to Chores here that are waiting out their Undo: a move shares the to-do and deletes
- * its notes, so it's sent only once it can't be taken back, and housemates never see a chore vanish
+ * To-dos deleted or moved to Chores here that are waiting out their Undo. Deleting one takes its
+ * rhythm and when it was last done, and a move shares it and deletes its notes, so either is sent
+ * only once it can't be taken back, and housemates never see a chore vanish.
  */
-export const movingTodos = createUndoHold();
+export const leavingTodos = createUndoHold();
 
 export type TodoCommands = {
   add: (input: TodoInput) => void;
@@ -24,7 +27,18 @@ export type TodoCommands = {
    */
   save: (id: string, input: TodoInput) => void;
   setDone: (id: string, done: boolean) => void;
-  /** Deletes it, with Undo */
+  /**
+   * Ticks a repeating to-do off on `on` (today on this device), so it moves to its next time, and
+   * returns it as it is now. `onUndo` runs if it's taken back.
+   */
+  complete: (todo: Todo, on: string, onUndo?: () => void) => Todo;
+  /** Moves a repeating to-do to its next time without counting it as done */
+  skip: (todo: Todo, on: string) => void;
+  /** Moves the to-do to tomorrow when it's due */
+  putOff: (todo: Todo, on: string) => void;
+  /** Takes back a repeating to-do's latest tick or skip */
+  takeBack: (id: string) => void;
+  /** Takes it off the screen and offers Undo; it's deleted once that closes */
   remove: (id: string) => void;
   /** Deletes the done ones, with Undo */
   clearDone: () => void;
@@ -37,7 +51,7 @@ export type TodoCommands = {
 
 export function todoCommands(queryClient: QueryClient): TodoCommands {
   const todos = (): Todo[] =>
-    movingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
+    leavingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
   const find = (id: string) => todos().find((todo) => todo.id === id);
 
   return {
@@ -51,16 +65,37 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
       startChange(queryClient, todoChanges.edit, { id, ...changes });
     },
     setDone: (id, done) => startChange(queryClient, todoChanges.update, { id, done }),
+    complete: (todo, on, onUndo) => {
+      const toast = todoToast(todo, "complete", on);
+      if (!toast) return todo;
+      startChange(queryClient, todoChanges.complete, { id: todo.id, on }, { ...toast, onUndo });
+      return completed(todo, on);
+    },
+    skip: (todo, on) => {
+      const toast = todoToast(todo, "skip", on);
+      if (toast) startChange(queryClient, todoChanges.skip, { id: todo.id, on }, toast);
+    },
+    putOff: (todo, on) => {
+      const moved = todoActions(todo, on).putOff;
+      const toast = todoToast(todo, "putOff", on);
+      if (!moved || !toast) return;
+      startChange(queryClient, todoChanges.putOff, { id: todo.id, dueOn: moved.dueOn }, toast);
+    },
+    takeBack: (id) => {
+      if (find(id)?.lastMove) startChange(queryClient, todoChanges.takeBack, id);
+    },
     remove: (id) => {
       const todo = find(id);
       if (!todo) return;
-      startChange(queryClient, todoChanges.remove, id, { message: `${todo.name} deleted` });
+      leavingTodos.hold(queryClient, [id], { message: `${todo.name} deleted` }, () =>
+        runChange(queryClient, todoChanges.remove, id),
+      );
     },
     clearDone: () => {
       const count = todos().filter((todo) => todo.done).length;
       if (count === 0) return;
       // The API clears every done to-do, so one on its way to Chores has to go there first
-      movingTodos.commitNow(queryClient);
+      leavingTodos.commitNow(queryClient);
       startChange(queryClient, todoChanges.clearDone, null, {
         message: count === 1 ? "1 to-do cleared" : `${count} to-dos cleared`,
       });
@@ -69,7 +104,7 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
       // Nothing for a second tap: it's off the screen already
       const todo = find(id);
       if (!todo) return;
-      movingTodos.hold(
+      leavingTodos.hold(
         queryClient,
         [id],
         {
@@ -86,7 +121,11 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
 
 /** Only what's different from the to-do, so an edit from another device to the rest stays */
 function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
+  // A fixed rule moved to another of its days starts its rhythm there, so it's sent again to be
+  // anchored anew. Putting a to-do off moves only its date, and keeps the anchor.
+  const movedFixed = input.repeat?.kind === "fixed" && input.dueOn !== todo.dueOn;
   return {
+    ...((movedFixed || !sameRepeat(input.repeat, todo.repeat)) && { repeat: input.repeat }),
     ...(input.name !== todo.name && { name: input.name }),
     ...(input.notes !== todo.notes && { notes: input.notes }),
     ...(input.dueOn !== todo.dueOn && { dueOn: input.dueOn }),

@@ -1,14 +1,34 @@
 // Business rules for private to-dos. A to-do belongs to one person and only they can see or change
 // it; someone else's to-do looks the same as one that doesn't exist. To-dos don't depend on a
-// household, except for moving one to the household's chores.
+// household, except for moving one to the household's chores. One that repeats follows the chores'
+// schedule rules (chore-schedule.ts), but keeps no history: only its latest tick or skip, to undo.
+import { transaction, type Transaction } from "../../db/db.ts";
 import { announce } from "../live/live-changes.ts";
+import { couldBeToday } from "../../lib/client-today.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as choresService from "../chores/chores.service.ts";
-import type { ChoreDetail } from "../chores/chores.schema.ts";
+import {
+  isFixedDay,
+  lastOfTodo,
+  markDone,
+  skip,
+  type ChoreSchedule,
+} from "../chores/chore-schedule.ts";
+import type { ChoreDetail, RepeatInput } from "../chores/chores.schema.ts";
+import { repeatOf, repeatValues } from "../chores/repeat-columns.ts";
 import type { DueThing } from "../reminders/reminder-summary.ts";
 import * as todosRepo from "./todos.repo.ts";
-import { todoIdTaken, todoLimitReached, todoNotFound } from "./todos.errors.ts";
+import {
+  implausibleToday,
+  nothingToUndo,
+  todoDueDateRequired,
+  todoIdTaken,
+  todoLimitReached,
+  todoNotAFixedDay,
+  todoNotFound,
+  todoNotRepeating,
+} from "./todos.errors.ts";
 import type { CreateTodoInput, Todo, UpdateTodoInput } from "./todos.schema.ts";
 
 // Far above what a person uses; it keeps one account from filling the shared database
@@ -34,11 +54,14 @@ export function findDueTodos(
 
 export async function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {
   const id = input.id ?? crypto.randomUUID();
-  annotate("todos", { todo_id: id });
+  const repeat = input.repeat ?? null;
+  const dueOn = input.dueOn ?? null;
+  annotate("todos", { todo_id: id, repeat_kind: repeat && (repeat.kind ?? "rolling") });
   // Outside a transaction, so a to-do deleted between the insert and the read-back is gone
   const { row, created } = await createOnce({
     find: () => todosRepo.findTodo({ userId, todoId: id }),
     check: async () => {
+      checkRepeat(repeat, dueOn);
       if ((await todosRepo.countTodos(userId)) >= MAX_TODOS) throw todoLimitReached();
     },
     insert: () =>
@@ -47,7 +70,8 @@ export async function createTodo(userId: string, input: CreateTodoInput): Promis
         userId,
         name: input.name,
         notes: input.notes ?? null,
-        dueOn: input.dueOn ?? null,
+        dueOn,
+        ...repeatValues(repeat, dueOn),
       }),
     taken: todoIdTaken,
     gone: todoNotFound,
@@ -56,27 +80,152 @@ export async function createTodo(userId: string, input: CreateTodoInput): Promis
   return toTodo(row);
 }
 
-export async function updateTodo(
+export function updateTodo(
   userId: string,
   todoId: string,
   changes: UpdateTodoInput,
 ): Promise<Todo> {
+  return writeTodo(userId, todoId, (current) => {
+    const { name, notes, done } = changes;
+    const dueOn = changes.dueOn === undefined ? current.dueOn : changes.dueOn;
+    const repeat = changes.repeat === undefined ? repeatOf(current) : changes.repeat;
+    if (repeat && !dueOn) throw todoDueDateRequired();
+    // Setting a fixed rule anchors it on the due date. Moving only the date, as putting it off
+    // does, keeps the anchor.
+    if (changes.repeat !== undefined) checkRepeat(changes.repeat, dueOn);
+    const edited = {
+      name,
+      notes,
+      dueOn,
+      ...(changes.repeat !== undefined && repeatValues(changes.repeat, dueOn)),
+    };
+    if (!repeat) {
+      const doneAt = done === undefined ? undefined : done ? Temporal.Now.instant() : null;
+      // One that stops repeating is open, and starts over
+      return { ...edited, ...NO_MOVE, lastDoneOn: null, doneAt };
+    }
+    // Ticked or unticked by an app from before to-dos repeated, which knows no other way and
+    // doesn't say what day it is for the person
+    const { name: _name, notes: _notes, ...schedule } = edited;
+    const moved = done === undefined ? {} : doneByOlderApp({ ...current, ...schedule }, done);
+    // One that's done and made to repeat needs doing again
+    return { ...edited, ...moved, doneAt: null };
+  });
+}
+
+/** What done or not done means from an app that shows a repeating to-do as a one-off one */
+function doneByOlderApp(todo: todosRepo.TodoRecord, done: boolean): todosRepo.TodoChanges {
+  if (done) return ticked(todo, Temporal.Now.plainDateISO("UTC")) ?? {};
+  return todo.movedBySkip === false ? takenBack(todo) : {};
+}
+
+/**
+ * Ticks the to-do off today, `today` being the date where the person is. One that repeats is due
+ * again on its next time. Again the same day changes nothing, so a double tap counts once.
+ */
+export function completeTodo(
+  userId: string,
+  todoId: string,
+  today: Temporal.PlainDate,
+): Promise<Todo> {
+  if (!couldBeToday(today)) throw implausibleToday();
+  return writeTodo(userId, todoId, (current) => {
+    // Made a one-off on another device meanwhile
+    if (current.repeatEvery === null) {
+      return current.doneAt ? null : { doneAt: Temporal.Now.instant() };
+    }
+    return ticked(current, today);
+  });
+}
+
+/** Lets a repeating to-do pass this time: it's due on its next one, and doesn't count as done */
+export function skipTodo(userId: string, todoId: string, today: Temporal.PlainDate): Promise<Todo> {
+  if (!couldBeToday(today)) throw implausibleToday();
+  return writeTodo(userId, todoId, (current) => {
+    const skipped = skip(scheduleOf(current), today);
+    if (skipped.kind === "not-repeating") throw todoNotRepeating();
+    if (skipped.kind === "unchanged") return null;
+    return { ...moveFrom(current, today, true), dueOn: skipped.dueOn };
+  });
+}
+
+/** Takes back the latest tick or skip of a repeating to-do: its due date and Last done go back */
+export function undoLastMove(userId: string, todoId: string): Promise<Todo> {
+  return writeTodo(userId, todoId, (current) => {
+    if (!current.movedOn) throw nothingToUndo();
+    return takenBack(current);
+  });
+}
+
+/** What a tick on `today` changes in a repeating to-do; null when it was ticked today already */
+function ticked(
+  current: todosRepo.TodoRecord,
+  today: Temporal.PlainDate,
+): todosRepo.TodoChanges | null {
+  const done = markDone(scheduleOf(current), today);
+  if (done.kind === "unchanged") return null;
+  return { ...moveFrom(current, today, false), dueOn: done.dueOn, lastDoneOn: today };
+}
+
+/** Remembers a tick or skip on `today`, with what it's about to change, for undoLastMove */
+function moveFrom(current: todosRepo.TodoRecord, today: Temporal.PlainDate, bySkip: boolean) {
+  return {
+    movedOn: today,
+    movedAt: Temporal.Now.instant(),
+    movedBySkip: bySkip,
+    movedFromDueOn: current.dueOn,
+    movedFromDoneOn: current.lastDoneOn,
+  };
+}
+
+const NO_MOVE = {
+  movedOn: null,
+  movedAt: null,
+  movedBySkip: null,
+  movedFromDueOn: null,
+  movedFromDoneOn: null,
+};
+
+function takenBack(current: todosRepo.TodoRecord): todosRepo.TodoChanges {
+  return { ...NO_MOVE, dueOn: current.movedFromDueOn, lastDoneOn: current.movedFromDoneOn };
+}
+
+function scheduleOf(record: todosRepo.TodoRecord): ChoreSchedule {
+  return { repeat: repeatOf(record), dueOn: record.dueOn, last: lastOfTodo(memoryOf(record)) };
+}
+
+/**
+ * Changes one to-do under a lock, by what `decide` makes of it as it is, and tells the person's
+ * other devices. Null changes nothing.
+ */
+function writeTodo(
+  userId: string,
+  todoId: string,
+  decide: (current: todosRepo.TodoRecord) => todosRepo.TodoChanges | null,
+): Promise<Todo> {
   annotate("todos", { todo_id: todoId });
   const ref = { userId, todoId };
-  const updated = await todosRepo.updateTodo(ref, {
-    name: changes.name,
-    notes: changes.notes,
-    dueOn: changes.dueOn,
-    ...(changes.done !== undefined && {
-      doneAt: changes.done ? Temporal.Now.instant() : null,
-    }),
+  return transaction(async (tx) => {
+    const current = await todosRepo.lockTodo(ref, tx);
+    if (!current) throw todoNotFound();
+    const changes = decide(current);
+    annotate("todos", { repeats: current.repeatEvery !== null, unchanged: changes === null });
+    if (!changes) return toTodo(current);
+    const updated = await todosRepo.updateTodo(ref, changes, tx);
+    if (!updated) throw todoNotFound();
+    // Sent when the write commits
+    await changed(userId, tx);
+    return toTodo(updated);
   });
-  if (!updated) throw todoNotFound();
-  await changed(userId);
+}
 
-  const record = await todosRepo.findTodo(ref);
-  if (!record) throw todoNotFound();
-  return toTodo(record);
+/** One that repeats has a due date, and a fixed rule is set on one of its days, its anchor */
+function checkRepeat(repeat: RepeatInput | null, dueOn: Temporal.PlainDate | null) {
+  if (!repeat) return;
+  if (!dueOn) throw todoDueDateRequired();
+  if (repeat.kind === "fixed" && !isFixedDay({ ...repeat, anchor: dueOn }, dueOn)) {
+    throw todoNotAFixedDay();
+  }
 }
 
 /** Deleting a to-do that's already gone succeeds, so a retried delete doesn't fail */
@@ -95,8 +244,9 @@ export async function clearDoneTodos(userId: string): Promise<number> {
 }
 
 /**
- * Turns a private to-do into a one-off chore for the user's household, with the same name and due
- * date and nobody assigned, and removes the to-do. Notes stay private, so they don't go along.
+ * Turns a private to-do into a chore for the user's household, with the same name, due date and
+ * repeat rule and nobody assigned, and removes the to-do. Notes and when it was last done stay
+ * private, so they don't go along.
  */
 export async function moveToChores(userId: string, todoId: string): Promise<ChoreDetail> {
   annotate("todos", { todo_id: todoId });
@@ -107,20 +257,42 @@ export async function moveToChores(userId: string, todoId: string): Promise<Chor
     if (!removed) throw todoNotFound();
     // Sent when the write commits; the new chore is announced to the household by the write
     await announce({ userId, topic: "todos" }, scope.tx);
-    return choresService.createChoreIn(scope, {
-      name: removed.name.slice(0, 60),
-      repeat: null,
-      dueOn: removed.dueOn,
-      assigneeId: null,
-    });
+    const repeat = repeatOf(removed);
+    return choresService.createChoreIn(
+      scope,
+      { name: removed.name.slice(0, 60), repeat, dueOn: removed.dueOn, assigneeId: null },
+      repeat?.kind === "fixed" ? repeat.anchor : null,
+    );
   });
 }
 
 /** Tells the person's other devices that their to-dos changed. Nobody else hears about it. */
-function changed(userId: string) {
-  return announce({ userId, topic: "todos" });
+function changed(userId: string, tx?: Transaction) {
+  return announce({ userId, topic: "todos" }, tx);
+}
+
+/** What a repeating to-do remembers: its latest tick or skip, and when it was last done */
+function memoryOf(record: todosRepo.TodoRecord): Pick<Todo, "lastMove" | "lastDoneOn"> {
+  const { movedOn: on, movedAt: at, movedBySkip: skipped, movedFromDueOn: dueOn } = record;
+  const { lastDoneOn, movedFromDoneOn } = record;
+  const known = on !== null && at !== null && skipped !== null && dueOn !== null;
+  return {
+    lastMove: known ? { on, at, skipped, dueOn, lastDoneOn: movedFromDoneOn } : null,
+    lastDoneOn,
+  };
 }
 
 function toTodo(record: todosRepo.TodoRecord): Todo {
-  return { ...record, done: record.doneAt !== null };
+  const { id, name, notes, dueOn, doneAt, createdAt } = record;
+  return {
+    id,
+    name,
+    notes,
+    dueOn,
+    doneAt,
+    createdAt,
+    done: doneAt !== null,
+    repeat: repeatOf(record),
+    ...memoryOf(record),
+  };
 }

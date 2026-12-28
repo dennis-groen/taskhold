@@ -2,15 +2,15 @@
 // sent isn't always the stored one (docs/adr/0007-away-holds-chores-without-moving-due-dates.md),
 // so every read of a chore's due date, reminders included, comes through here: it picks the
 // household's trips and members on the same executor as the chores, works out today, and holds
-// each chore with heldDueOn. Also maps a chore's columns to and from its repeat rule.
+// each chore with heldDueOn.
 import type { Executor, Transaction } from "../../db/db.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as awayService from "../away/away.service.ts";
 import * as householdsService from "../households/households.service.ts";
-import { LAST_DAY, heldDueOn, type ChoreSchedule, type Trip } from "./chore-schedule.ts";
+import { heldDueOn, type ChoreSchedule, type Trip } from "./chore-schedule.ts";
 import * as choresRepo from "./chores.repo.ts";
 import type { ChoreRecord, CompletionRecord } from "./chores.repo.ts";
-import type { Repeat, RepeatInput } from "./chores.schema.ts";
+import { repeatOf, type RepeatColumns } from "./repeat-columns.ts";
 
 /** A chore as the API sends it: its row, newest history entry, and due date held by time away */
 export type ShownChore = {
@@ -116,48 +116,6 @@ function shownChore(record: ChoreRecord, latest: CompletionRecord | null, away: 
     away,
   );
   return { record, latest, stored, shown: { ...stored, dueOn }, held, heldFrom };
-}
-
-type RepeatColumns = Pick<
-  ChoreRecord,
-  "repeatEvery" | "repeatUnit" | "repeatKind" | "repeatDays" | "repeatAnchor"
->;
-
-/** A chore's repeat rule, from its columns */
-export function repeatOf(columns: RepeatColumns): Repeat | null {
-  const { repeatEvery: every, repeatUnit: unit, repeatDays: days, repeatAnchor: anchor } = columns;
-  if (every === null || unit === null) return null;
-  if (columns.repeatKind === "fixed" && days && anchor) {
-    const [day = LAST_DAY] = days;
-    return unit === "month"
-      ? { kind: "fixed", unit, every: 1, days: [day], anchor }
-      : { kind: "fixed", unit: "week", every, days, anchor };
-  }
-  // A month is only ever fixed (chore_repeat_kind_check)
-  return unit === "month" ? null : { kind: "rolling", every, unit };
-}
-
-/** The columns that hold a repeat rule. A fixed rule is anchored on the due date it's set with. */
-export function repeatValues(
-  repeat: RepeatInput | null,
-  dueOn: Temporal.PlainDate | null,
-): RepeatColumns {
-  if (repeat?.kind !== "fixed") {
-    return {
-      repeatEvery: repeat?.every ?? null,
-      repeatUnit: repeat?.unit ?? null,
-      repeatKind: "rolling",
-      repeatDays: null,
-      repeatAnchor: null,
-    };
-  }
-  return {
-    repeatEvery: repeat.every,
-    repeatUnit: repeat.unit,
-    repeatKind: "fixed",
-    repeatDays: [...repeat.days],
-    repeatAnchor: dueOn,
-  };
 }
 
 /**

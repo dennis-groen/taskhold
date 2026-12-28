@@ -1,7 +1,7 @@
 // What a demo household starts with: four lists, two months of shopping trips, chores that have
 // been kept up (mostly), private to-dos, House info, and six weeks of lunches. Everything is dated from `today`, so the demo never
 // looks stale. Plain records only; demo.repo.ts inserts them.
-import type { RepeatRule } from "../chores/chore-schedule.ts";
+import { nextFixedDay, type FixedRule, type RepeatRule } from "../chores/chore-schedule.ts";
 import type { EntryContent } from "../house-info/house-info.schema.ts";
 import { mealKey } from "../meals/meal-name.ts";
 
@@ -37,6 +37,9 @@ export type DemoSeed = {
   todos: {
     name: string;
     notes: string | null;
+    /** Missing for one that's done once */
+    repeat?: RepeatRule;
+    lastDoneOn?: Temporal.PlainDate;
     dueOn: Temporal.PlainDate | null;
     doneAt: Temporal.Instant | null;
   }[];
@@ -227,7 +230,7 @@ function buildRest(
         dueOn: today.add({ days: 6 }),
         doneAt: null,
       },
-      { name: "Send Noor the rent split", notes: null, dueOn: null, doneAt: null },
+      rentSplitOnFirstMondays(),
       { name: "Plan Sam's birthday dinner", notes: "He likes Thai", dueOn: null, doneAt: null },
       { name: "Cancel the gym trial", notes: null, dueOn: null, doneAt: hoursAgo(26) },
     ],
@@ -267,6 +270,25 @@ function buildRest(
    * A fixed chore: the bins go out every other Sunday, the next one from today on, and were put
    * out on the Sundays before it, once by someone else
    */
+  /** Private, and on the first Monday of every month: the next one, today included */
+  function rentSplitOnFirstMondays(): DemoSeed["todos"][number] {
+    const firstMonday = { kind: "fixed", unit: "month", every: 1, week: 1, weekday: 1 } as const;
+    const from = (after: Temporal.PlainDate) => {
+      const rule: FixedRule = { ...firstMonday, anchor: after };
+      return nextFixedDay(rule, after);
+    };
+    const dueOn = from(daysAgo(1));
+    return {
+      name: "Send Noor the rent split",
+      notes: null,
+      repeat: { ...firstMonday, anchor: dueOn },
+      dueOn,
+      doneAt: null,
+      // The first Monday of the month before
+      lastDoneOn: from(dueOn.subtract({ months: 1 }).with({ day: 1 }).subtract({ days: 1 })),
+    };
+  }
+
   function binsEveryOtherSunday(): DemoSeed["chores"][number] {
     // Sunday is ISO weekday 7: the next Sunday, or today when it's Sunday
     const dueOn = today.add({ days: (7 - today.dayOfWeek) % 7 });

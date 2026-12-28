@@ -1,18 +1,19 @@
 import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
-import { DuePicker } from "@/components/DuePicker.tsx";
 import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { today as todayOnDevice } from "@/lib/dates.ts";
+import { draftOf } from "@/lib/repeat-and-due.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
 import type { TodoInput } from "../todos.api.ts";
+import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
 
 /**
- * What to do, an optional due date and optional notes. For changing one; NewTodoForm adds one.
+ * Changing a to-do: its name, then when it's due, its notes and how it repeats with the same tiles as
+ * adding one (NewTodoForm).
  * `onSubmit` throws when saving fails; the form shows the message and keeps what was typed.
  */
 export function TodoForm({
@@ -30,10 +31,13 @@ export function TodoForm({
   /** Under Save, set apart: Delete */
   footer: ReactNode;
 }) {
-  const ids = { name: useId(), notes: useId() };
+  const nameId = useId();
+  const today = todayOnDevice();
   const [name, setName] = useState(initial.name);
-  const [dueOn, setDueOn] = useState(initial.dueOn);
-  const [notes, setNotes] = useState(initial.notes ?? "");
+  const [draft, setDraft] = useState<TodoDraft>(() => ({
+    when: draftOf(initial),
+    notes: initial.notes ?? "",
+  }));
   const errors = useFieldErrors<"name">();
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -46,7 +50,13 @@ export function TodoForm({
       return;
     }
     // Shows straight away; a failure shows as a notice (see todos.changes.ts)
-    onSubmit({ name: name.trim(), notes: notes.trim() || null, dueOn });
+    const { when, notes } = draft;
+    onSubmit({
+      name: name.trim(),
+      notes: notes.trim() || null,
+      dueOn: when.dueOn,
+      repeat: when.repeat,
+    });
   }
 
   return (
@@ -58,9 +68,9 @@ export function TodoForm({
       className="flex flex-col gap-6 outline-none"
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.name}>To-do</Label>
+        <Label htmlFor={nameId}>To-do</Label>
         <NameField
-          id={ids.name}
+          id={nameId}
           name="name"
           placeholder="Call the dentist"
           value={name}
@@ -74,23 +84,7 @@ export function TodoForm({
         <FieldError error={errors.messageFor("name")} />
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-semibold">Due</p>
-        <DuePicker value={dueOn} today={todayOnDevice()} optional onChange={setDueOn} />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.notes}>Notes</Label>
-        <Textarea
-          id={ids.notes}
-          placeholder="A phone number, an address, what to ask"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          maxLength={1000}
-          rows={3}
-          className="rounded-xl px-4 py-3 text-base md:text-base"
-        />
-      </div>
+      <TodoFields value={draft} today={today} next="Next due" onChange={setDraft} />
 
       <div className="flex flex-col gap-2">
         <Button type="submit" size="xl" className="rounded-2xl">

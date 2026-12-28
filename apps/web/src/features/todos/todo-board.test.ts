@@ -14,6 +14,9 @@ function todo(fields: Partial<Todo> & { id: string }): Todo {
     dueOn: null,
     done: false,
     doneAt: null,
+    repeat: null,
+    lastDoneOn: null,
+    lastMove: null,
     createdAt: "2026-11-01T09:00:00.000Z",
     ...fields,
   };
@@ -30,6 +33,16 @@ const ids = (todos: readonly Todo[]) => todos.map((each) => each.id);
 const dueOn = (date: string) => todoDue(todo({ id: "due", dueOn: date }), today);
 
 describe("the sections on the To-dos page", () => {
+  it("holds a just-ticked repeating to-do in its old place, and doesn't count it any more", () => {
+    const moved = todo({ id: "rent", dueOn: "2026-12-07" });
+    const look = { ...moved, dueOn: today, done: true };
+    const board = todoBoard([moved, dueToday], today, new Set(["rent"]), [look, dueToday]);
+
+    expect(ids(board.now[0]?.todos ?? [])).toEqual(["rent", "today"]);
+    expect(board.done).toEqual([]);
+    expect(board.counts).toEqual({ open: 2, overdue: 0, done: 0 });
+  });
+
   it("fills each group by how far off a to-do is due, and splits now from later at Today", () => {
     const board = todoBoard([undated, later, thisWeek, dueToday, late], today, none);
 

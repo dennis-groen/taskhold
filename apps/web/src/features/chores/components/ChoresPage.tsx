@@ -10,6 +10,7 @@ import { dueBy } from "@/lib/cheer.ts";
 import { groupCount, today as todayOnDevice } from "@/lib/dates.ts";
 import { useCheer } from "@/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
+import { repeatLabel } from "@/lib/repeat-rules.ts";
 import { cn } from "cn";
 
 import {
@@ -20,7 +21,6 @@ import {
   washingLine,
   type ChoreFilter,
 } from "../chore-board.ts";
-import { repeatLabel } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import {
   useChoreActions,

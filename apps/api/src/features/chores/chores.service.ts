@@ -19,11 +19,10 @@ import {
   readChore,
   readChores,
   readChoresOfAll,
-  repeatOf,
-  repeatValues,
   scheduleOf,
   type ShownChore,
 } from "./shown-chores.ts";
+import { olderRepeat, repeatOf, repeatValues } from "./repeat-columns.ts";
 import {
   assigneeNotMember,
   choreIdTaken,
@@ -74,10 +73,15 @@ export function createChore(userId: string, input: CreateChoreInput): Promise<Ch
   return writeChores(userId, (scope) => createChoreIn(scope, input));
 }
 
-/** Creates a chore inside a write another feature opened with writeChores (e.g. moving a to-do) */
+/**
+ * Creates a chore inside a write another feature opened with writeChores (moving a to-do). A fixed
+ * rule it comes with keeps `anchor`, so it stays in its rhythm when it was put off; otherwise it's
+ * anchored on the due date.
+ */
 export async function createChoreIn(
   scope: HouseholdScope,
   input: CreateChoreInput,
+  anchor: Temporal.PlainDate | null = null,
 ): Promise<ChoreDetail> {
   const { householdId, tx } = scope;
   const id = input.id ?? crypto.randomUUID();
@@ -86,12 +90,12 @@ export async function createChoreIn(
     find: () => choresRepo.findChore({ householdId, choreId: id }, tx),
     check: async () => {
       await checkChore(householdId, input, tx);
-      checkFixedDay(input.repeat, input.dueOn);
+      checkFixedDay(input.repeat, anchor ?? input.dueOn);
       if ((await choresRepo.countChores(householdId, tx)) >= MAX_CHORES) {
         throw choreLimitReached();
       }
     },
-    insert: () => choresRepo.insertChore({ id, householdId, ...toValues(input) }, tx),
+    insert: () => choresRepo.insertChore({ id, householdId, ...toValues(input, anchor) }, tx),
     taken: choreIdTaken,
   });
   if (created) {
@@ -405,20 +409,22 @@ async function loadDetail(
   };
 }
 
-function toValues(input: CreateChoreInput) {
+function toValues(input: CreateChoreInput, anchor: Temporal.PlainDate | null) {
   return {
     name: input.name,
-    ...repeatValues(input.repeat, input.dueOn),
+    ...repeatValues(input.repeat, anchor ?? input.dueOn),
     dueOn: input.dueOn,
     assigneeId: input.assigneeId,
   };
 }
 
 function toChore({ record, latest, stored, shown, held, heldFrom }: ShownChore): Chore {
+  const repeat = repeatOf(record);
   return {
     id: record.id,
     name: record.name,
-    repeat: repeatOf(record),
+    repeat: olderRepeat(repeat),
+    repeatRule: repeat,
     dueOn: shown.dueOn,
     assignee: record.assignee,
     lastCompletion: latest && toCompletion(latest),
