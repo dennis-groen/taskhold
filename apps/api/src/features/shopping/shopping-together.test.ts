@@ -12,36 +12,17 @@ import { user } from "../auth/auth.table.ts";
 import * as householdsService from "../households/households.service.ts";
 import * as shoppingService from "./shopping.service.ts";
 import { shoppingItem, shoppingPurchase, shoppingTripStay } from "./shopping.table.ts";
-import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
+import { errorCode, json, type TestUser } from "../../../test/harness.ts";
 import {
   add,
   currentTrip,
-  listOf,
   outShopping,
+  outTogether,
   recorder,
-  settled,
   tick,
   tripSetup,
   turnOn,
 } from "../../../test/trip-setup.ts";
-
-/** Sam and Noor out for Groceries together, with Hannah at home; every phone is on */
-async function outTogether() {
-  const sam = await signUp("Sam Shopper");
-  const noor = await signUp("Noor Out");
-  const hannah = await signUp("Hannah Home");
-  await householdWith(sam, noor, hannah);
-  const list = await listOf(sam);
-  const phones = {
-    sam: await turnOn(sam),
-    noor: await turnOn(noor),
-    hannah: await turnOn(hannah),
-  };
-  const push = recorder();
-  const trip = await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() }, push.send);
-  await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() }, push.send);
-  return { sam, noor, hannah, list, trip, phones, push };
-}
 
 async function whoIsOut(person: TestUser, listId: string) {
   return (await currentTrip(person, listId))?.shoppers.map((shopper) => shopper.name) ?? [];
@@ -277,26 +258,6 @@ describe("shopping together", () => {
       json: { id: randomUUID() },
     });
     expect(await errorCode(response, 409)).toBe("TRIP_FULL");
-  });
-
-  it("tells each of them what the others added since they joined", async () => {
-    const { sam, noor, hannah, list, phones, push } = await outTogether();
-    await add(hannah, list.id, "oat milk");
-    await add(sam, list.id, "eggs");
-    push.sent.length = 0;
-
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
-
-    const told = (phone: string) => push.to(phone).map((s) => s.message.body);
-    expect(told(phones.sam)).toEqual(["Oat milk · from Hannah"]);
-    expect(told(phones.noor)).toEqual(["Oat milk and eggs · from Hannah and Sam"]);
-    expect(told(phones.hannah)).toEqual([]);
-
-    await shoppingService.endTrip(noor.id, list.id, push.send);
-    push.sent.length = 0;
-    await add(hannah, list.id, "tea");
-    await shoppingService.tellShoppersWhatsNew(settled().add({ seconds: 30 }), push.send);
-    expect(told(phones.noor)).toEqual([]);
   });
 });
 

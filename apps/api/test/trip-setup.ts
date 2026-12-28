@@ -86,3 +86,21 @@ export async function outShopping() {
   push.sent.length = 0;
   return { shopper, housemate, list, trip, shopperPhone, housematePhone, push };
 }
+
+/** Sam and Noor out for Groceries together, with Hannah at home; every phone is on */
+export async function outTogether() {
+  const sam = await signUp("Sam Shopper");
+  const noor = await signUp("Noor Out");
+  const hannah = await signUp("Hannah Home");
+  await householdWith(sam, noor, hannah);
+  const list = await listOf(sam);
+  const phones = {
+    sam: await turnOn(sam),
+    noor: await turnOn(noor),
+    hannah: await turnOn(hannah),
+  };
+  const push = recorder();
+  const trip = await shoppingService.startTrip(sam.id, list.id, { id: randomUUID() }, push.send);
+  await shoppingService.startTrip(noor.id, list.id, { id: randomUUID() }, push.send);
+  return { sam, noor, hannah, list, trip, phones, push };
+}

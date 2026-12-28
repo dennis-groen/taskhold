@@ -16,6 +16,7 @@ import {
   currentTrip,
   listOf,
   outShopping,
+  outTogether,
   recorder,
   settled,
   tick,
@@ -170,6 +171,8 @@ describe("shopping trips", () => {
   });
 });
 
+// The job tells everyone in the database, and test files run at the same moment on one: only this
+// file runs it, or another's run would claim what these expect
 describe("telling the shopper what's new", () => {
   it("tells them what housemates added, not what they added themselves", async () => {
     const { shopper, housemate, list, trip, shopperPhone, housematePhone, push } =
@@ -190,6 +193,26 @@ describe("telling the shopper what's new", () => {
         renotify: true,
       },
     ]);
+  });
+
+  it("tells each person on a trip what the others added since they joined", async () => {
+    const { sam, noor, hannah, list, phones, push } = await outTogether();
+    await add(hannah, list.id, "oat milk");
+    await add(sam, list.id, "eggs");
+    push.sent.length = 0;
+
+    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+
+    const told = (phone: string) => push.to(phone).map((s) => s.message.body);
+    expect(told(phones.sam)).toEqual(["Oat milk · from Hannah"]);
+    expect(told(phones.noor)).toEqual(["Oat milk and eggs · from Hannah and Sam"]);
+    expect(told(phones.hannah)).toEqual([]);
+
+    await shoppingService.endTrip(noor.id, list.id, push.send);
+    push.sent.length = 0;
+    await add(hannah, list.id, "tea");
+    await shoppingService.tellShoppersWhatsNew(settled().add({ seconds: 30 }), push.send);
+    expect(told(phones.noor)).toEqual([]);
   });
 
   it("tells each shopper only about their own list", async () => {
