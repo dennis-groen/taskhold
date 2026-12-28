@@ -135,12 +135,20 @@ export type Finish = {
  * your trip and empties the list without a tap here, so the list says it was them.
  */
 export function finishFor(prev: Finish, now: { trip: TripView; itemCount: number }): Finish {
+  const nextTrip = !prev.trip.me && now.trip.me !== null;
+  // Someone else's finish is old news once there's something to get again
+  const refilled = prev.finished === "together" && now.itemCount > 0;
+  if (nextTrip || refilled) return { trip: now.trip, finished: null, by: null };
   if (prev.trip.trip?.id === now.trip.trip?.id && sameShoppers(prev.trip, now.trip)) return prev;
-  const { me, others } = prev.trip;
-  const over = me !== null && others.length > 0 && now.trip.trip === null && now.itemCount === 0;
-  if (!over || prev.finished === "here") return { ...prev, trip: now.trip };
-  const only = others.length === 1 ? others[0] : undefined;
-  return { trip: now.trip, finished: "together", by: only ? firstNames([only]) : null };
+  if (prev.finished === "here" || !endedForUs(prev.trip, now)) return { ...prev, trip: now.trip };
+  const [only, more] = prev.trip.others;
+  return { trip: now.trip, finished: "together", by: only && !more ? firstNames([only]) : null };
+}
+
+/** The viewer was out with others, and now nobody is and the list is empty */
+function endedForUs(was: TripView, now: { trip: TripView; itemCount: number }): boolean {
+  const together = was.me !== null && was.others.length > 0;
+  return together && now.trip.trip === null && now.itemCount === 0;
 }
 
 function sameShoppers(a: TripView, b: TripView): boolean {

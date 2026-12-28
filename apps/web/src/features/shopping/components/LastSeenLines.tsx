@@ -1,5 +1,3 @@
-import type { Ref } from "react";
-
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { useTickingNow } from "@/lib/use-ticking-now.ts";
 import { cn } from "cn";
@@ -17,18 +15,13 @@ type Seen = {
 
 /**
  * Where the others on your trip last ticked something, a line each, so you can find each other. The
- * place is what you look for, so it's the strongest thing on the line, and wraps rather than being
- * cut. Not a live region: it changes with every tick, and would talk over yours.
+ * place is what you look for, so it's the strongest thing on the line, and wraps before it's cut;
+ * with large text the time goes under it. Not a live region: it changes with every tick, and would talk over yours.
  */
-export function LastSeenLines({
-  ref,
-  others,
-  items,
-  aisles,
-}: Seen & { ref: Ref<HTMLUListElement> }) {
+export function LastSeenLines({ others, items, aisles }: Seen) {
   const now = useTickingNow();
   return (
-    <ul ref={ref} aria-label="Out with you" className="flex flex-col gap-2 pt-2.5">
+    <ul aria-label="Out with you" className="flex flex-col gap-2 pt-2.5">
       {lastSeen(others, items, aisles, now).map((seen) => (
         <li key={seen.id} className="flex gap-3">
           <span className="sr-only">{seenInWords(seen)}</span>
@@ -37,12 +30,15 @@ export function LastSeenLines({
           </span>
           <span
             aria-hidden
-            className="flex min-w-0 flex-1 items-baseline gap-3 text-[0.9375rem] leading-6"
+            className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 text-[0.9375rem] leading-6"
           >
             {seen.tick ? (
               <>
-                <span className="line-clamp-2 min-w-0 flex-1 text-muted-foreground">
-                  {seen.name} ·{" "}
+                <span className="line-clamp-2 min-w-0 flex-1 basis-36 text-muted-foreground">
+                  <span className="inline-block max-w-[12ch] truncate align-bottom">
+                    {seen.name}
+                  </span>
+                  {"\u00a0· "}
                   <span
                     className={cn(
                       "transition-colors duration-300 motion-reduce:transition-none",

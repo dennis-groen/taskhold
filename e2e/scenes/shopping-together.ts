@@ -61,11 +61,35 @@ export const shoppingTogether: Scene = async (page, { firstList, housemate, shot
   await shot("scrolled-three", { viewport: true });
   await page.setViewportSize({ width: 320, height: 700 });
   await shot("scrolled-three-narrow", { viewport: true });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await shot("scrolled-three-360", { viewport: true });
+  await page.setViewportSize({ width: 320, height: 700 });
   await page.mouse.wheel(0, -900);
   await page.waitForTimeout(400);
   await shot("last-seen-three-narrow", { viewport: true });
   await page.setViewportSize(size);
   await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  // Twice the text size
+  await page.goto(firstList);
+  await lines.waitFor();
+  await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%"));
+  await shot("last-seen-large-text", { viewport: true });
+
+  // Leaving with no signal
+  await page.goto(firstList);
+  await lines.waitFor();
+  // In the page, as a request the browser saw fail would be logged as an error
+  await page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) =>
+      init?.method === "DELETE"
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : send(input, init);
+  });
+  await page.getByRole("button", { name: "Leave trip" }).click();
+  await page.getByText(/you're still on the trip/).waitFor();
+  await shot("leave-without-signal", { viewport: true });
 
   // Noor goes, one way and then the other, while you look
   await page.goto(firstList);
@@ -76,6 +100,9 @@ export const shoppingTogether: Scene = async (page, { firstList, housemate, shot
   await housemate();
   await page.getByText("Noor left the trip").first().waitFor();
   await shot("noor-left", { viewport: true });
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(400);
+  await shot("noor-left-scrolled", { viewport: true });
   await page.unrouteAll({ behavior: "ignoreErrors" });
 
   await page.goto(firstList);
@@ -85,7 +112,10 @@ export const shoppingTogether: Scene = async (page, { firstList, housemate, shot
     sent.items = [];
   });
   await housemate("add");
-  await page.getByText(/Noor finished the shopping/).waitFor();
+  await page
+    .getByText(/Noor finished the shopping/)
+    .last()
+    .waitFor();
   await shot("noor-finished", { viewport: true });
   // An answer still on its way when the page closes would fail the run
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -121,11 +151,11 @@ async function withMoreOut(page: Page) {
     trip?.shoppers.push({ ...maximiliana, joinedAt }, { id: "jo", name: "Jo", joinedAt });
     const item = items.find((each) => !each.checked);
     if (!trip || !item) return;
-    // No aisle knows it, so the line names the item itself
+    // The latest tick, and no aisle knows it, so the line names the item itself
     Object.assign(item, {
       name: "Picture hooks for the hallway",
       checked: true,
-      checkedAt: minutesAgo(2),
+      checkedAt: minutesAgo(0),
       checkedBy: maximiliana,
     });
   });

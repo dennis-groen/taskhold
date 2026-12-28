@@ -12,6 +12,7 @@ import {
   tripOf,
   type TripView,
 } from "./shopping-trip.ts";
+import type { ShoppingItem } from "./shopping.api.ts";
 import { listQuery } from "./shopping.queries.ts";
 import { companyAt, companyFor, type Company } from "./trip-company.ts";
 
@@ -30,10 +31,6 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousem
   );
   const trip = tripOf(list, viewer.id);
   const { me, others } = trip;
-  const company = useCompany({
-    trip,
-    ticks: list.items.filter((item) => item.checkedBy?.id === viewer.id).length,
-  });
   // The open list marks what's new itself, so the "New on …" notification has said its piece:
   // closed as the list opens and each time it comes back to the front
   const myTripId = me ? trip.trip?.id : undefined;
@@ -52,8 +49,6 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousem
     mine: me !== null,
     /** Everyone else who is */
     others,
-    /** Who has joined and left while the viewer is out */
-    company,
     online,
     /** Stand out: the viewer is ticking things without being on a trip */
     asks:
@@ -69,8 +64,9 @@ export function useShoppingTrip(listId: string, viewer: PersonSummary, hasHousem
     starting,
     start: async () => {
       setStarting(true);
-      await commands.start();
+      const out = await commands.start();
       setStarting(false);
+      return out;
     },
     end: commands.end,
   };
@@ -93,7 +89,10 @@ export function useFinish(now: { trip: TripView; itemCount: number }) {
 }
 
 /** Who joins and leaves while the viewer is out (companyFor) */
-function useCompany(now: { trip: TripView; ticks: number }): Company {
+export function useCompany(trip: TripView, items: readonly ShoppingItem[]): Company {
+  const { me } = trip;
+  const ticks = me ? items.filter((item) => item.checkedBy?.id === me.id).length : 0;
+  const now = { trip, ticks };
   const [state, setState] = useState(() => companyAt(now));
   const next = companyFor(state, now);
   if (next !== state) setState(next);

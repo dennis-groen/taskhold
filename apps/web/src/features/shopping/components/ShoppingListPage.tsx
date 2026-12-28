@@ -44,7 +44,7 @@ import { cartPreview } from "../list-cart.ts";
 import { nextToShop } from "../list-preview.ts";
 import { useShoppingCard } from "../shopping-card.hooks.ts";
 import { listsQuery } from "../shopping.queries.ts";
-import { useFinish } from "../shopping-trip.hooks.ts";
+import { useCompany, useFinish } from "../shopping-trip.hooks.ts";
 import { clearHint, showsAddedBy } from "../shopping-trip.ts";
 import { namesOf } from "../shopping-items.ts";
 import { AisleGroup } from "./AisleGroup.tsx";
@@ -55,6 +55,7 @@ import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { DockCardRoom } from "./DockCard.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
 import { InCart } from "./InCart.tsx";
+import { hasCompany } from "../trip-company.ts";
 import { ListMeta } from "./ListMeta.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListNotFound } from "./ListNotFound.tsx";
@@ -118,12 +119,10 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
     itemCount: list.items.length,
   });
   const launchpad = useLaunchpad(listId, list.items.length, finished !== null);
-  // Where the others were last seen, which the header says once the lines have scrolled under it
-  const seenRef = useRef<HTMLUListElement>(null);
-  const seenScrolledAway = usePassedUnderHeader(
-    seenRef,
-    board.shopping && board.trip.others.length > 0,
-  );
+  const company = useCompany(board.trip, list.items);
+  // Once the trip bar has scrolled under the header, the header says where the others were last seen
+  const barRef = useRef<HTMLDivElement>(null);
+  const barScrolledAway = usePassedUnderHeader(barRef, board.shopping);
   const canvas = listCanvas(
     { itemCount: list.items.length },
     {
@@ -187,14 +186,22 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
             board={board}
             items={list.items}
             aisles={aisles}
-            seenScrolledAway={seenScrolledAway}
+            left={company.left}
+            barScrolledAway={barScrolledAway}
           />
         }
-        meter={{ done: ticked.length, total: list.items.length }}
+        meter={{
+          done: ticked.length,
+          total: list.items.length,
+          yields: barScrolledAway && hasCompany(company),
+        }}
       />
 
       {/* Always there, so screen readers hear each change (see useShoppingCard) */}
       <output className="sr-only">{announcement}</output>
+      <output className="sr-only">
+        {finished === "together" ? finishedWords(finished, finishedBy) : company.said}
+      </output>
 
       <TwoColumns
         side={beside && <BuyAgainPanel listId={listId} listName={list.name} viewer={user} />}
@@ -208,7 +215,8 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
               hasHousemates={hasHousemates}
               items={list.items}
               aisles={aisles}
-              seenRef={seenRef}
+              left={company.left}
+              barRef={barRef}
             />
 
             {/* Room at the sides and below for the card's lift, which the Fold would clip */}
@@ -470,7 +478,7 @@ function ClearTicked({
       <p className="mt-2 px-2 text-center text-[0.8125rem] text-balance text-muted-foreground">
         {hint}
         <span className="sr-only">
-          . Takes {namesOf(ticked.map((item) => item.name))} off {listName}. Buy again still
+          . This takes {namesOf(ticked.map((item) => item.name))} off {listName}. Buy again still
           remembers them
         </span>
       </p>

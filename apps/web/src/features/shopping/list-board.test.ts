@@ -364,6 +364,16 @@ describe("whether the shopping is done", () => {
     expect(finishFor(here, { trip: nobody, itemCount: 0 }).finished).toBe("here");
   });
 
+  it("starts afresh with your next trip, or once there's something to get again", () => {
+    const here = { trip: nobody, finished: "here" as const, by: null };
+    expect(finishFor(here, { trip: together, itemCount: 3 }).finished).toBeNull();
+    const done = { trip: nobody, finished: "together" as const, by: "Kim" };
+    expect(finishFor(done, { trip: nobody, itemCount: 1 })).toMatchObject({
+      finished: null,
+      by: null,
+    });
+  });
+
   it("isn't when you leave, or someone at home clears the list", () => {
     const left = { ...together, me: null };
     expect(finishFor(out, { trip: left, itemCount: 0 }).finished).toBeNull();

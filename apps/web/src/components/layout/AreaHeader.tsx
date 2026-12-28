@@ -148,14 +148,17 @@ const MAX_SEGMENTS = 24;
 export function Meter({
   done,
   total,
+  asBar = false,
   className,
 }: {
   done: number;
   total: number;
+  /** One bar that fills, however few things there are, for where there's little room */
+  asBar?: boolean;
   className?: string;
 }) {
   const label = `${done} of ${total} done`;
-  if (total > MAX_SEGMENTS) {
+  if (asBar || total > MAX_SEGMENTS) {
     return (
       <div className={cn("flex", className)}>
         <span className="sr-only">{label}</span>
@@ -265,7 +268,8 @@ export function CompactHeader({
   title: string;
   right?: ReactNode;
   meta?: ReactNode;
-  meter?: { done: number; total: number };
+  /** `yields`: the words matter more just now, so it's a short bar, and gone on a narrow phone */
+  meter?: { done: number; total: number; yields?: boolean };
   /** Goes up when the last thing is ticked off here: light sweeps across the slab once */
   cheer?: number;
 }) {
@@ -289,7 +293,14 @@ export function CompactHeader({
       {(meta || meter) && (
         <div className="flex items-center gap-3.5 px-5 pb-3.5 text-sm font-medium whitespace-nowrap">
           {meta}
-          {meter && meter.total > 0 && <Meter {...meter} className="flex-1" />}
+          {meter && meter.total > 0 && (
+            <Meter
+              done={meter.done}
+              total={meter.total}
+              asBar={meter.yields}
+              className={cn("flex-1", meter.yields && "min-w-10 max-[24rem]:hidden")}
+            />
+          )}
         </div>
       )}
     </header>

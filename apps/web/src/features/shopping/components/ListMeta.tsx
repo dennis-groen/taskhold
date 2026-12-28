@@ -18,28 +18,38 @@ export function ListMeta({
   board,
   items,
   aisles,
-  seenScrolledAway,
+  left,
+  barScrolledAway,
 }: {
   board: ListBoard;
   items: readonly ShoppingItem[];
   aisles: Aisles;
-  seenScrolledAway: boolean;
+  /** Who just left the trip, in words */
+  left: string | null;
+  barScrolledAway: boolean;
 }) {
-  const { left, ticked, shopping, trip } = board;
+  const { left: toGet, ticked, shopping, trip } = board;
   return (
     <>
       <span>
-        <b className="text-count mr-[3px] text-base">{left}</b> to get
+        <b className="text-count mr-[3px] text-base">{toGet}</b> to get
       </span>
       {trip.others.length > 0 && !shopping ? (
         <HousematesOut others={trip.others} />
-      ) : seenScrolledAway ? (
+      ) : barScrolledAway && trip.others.length > 0 ? (
         <LastSeenInHeader
           others={trip.others}
           items={items}
           aisles={aisles}
           ticked={ticked.length}
         />
+      ) : barScrolledAway && left ? (
+        <>
+          <span className="sr-only">{ticked.length} ticked</span>
+          <span aria-hidden className="min-w-0 truncate">
+            {left}
+          </span>
+        </>
       ) : (
         <Ticked count={ticked.length} />
       )}
@@ -104,15 +114,16 @@ function LastSeenInHeader({
       <span className="sr-only">{ticked} ticked</span>
       <span
         aria-hidden
-        // On the narrowest phones the place matters more than the meter
-        className="flex max-w-3/5 min-w-0 items-center max-[22rem]:max-w-none gap-1.5 transition-opacity duration-150 starting:opacity-0"
+        className="flex min-w-0 items-center gap-1.5 transition-opacity duration-150 motion-reduce:transition-none starting:opacity-0"
       >
-        <UserAvatar name={latest.name} image={null} size="sm" className="size-5" />
+        <UserAvatar name={latest.name} image={null} size="sm" className="data-[size=sm]:size-5" />
         <span className={cn("truncate", !faded && "font-bold")}>{place}</span>
         <span className="shrink-0 tabular-nums">
           · {minutesAgo === 0 ? "now" : `${minutesAgo} min`}
         </span>
-        {others.length > 1 && <span className="shrink-0">+{others.length - 1}</span>}
+        {others.length > 1 && (
+          <span className="shrink-0 max-[24rem]:hidden">+{others.length - 1}</span>
+        )}
       </span>
     </>
   );

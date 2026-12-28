@@ -1,6 +1,6 @@
 # Proposal: shopping together
 
-Status: proposed, nothing built yet. Area: Shopping (`apps/api/src/features/shopping/`, `apps/web/src/features/shopping/`). One new table, one new column on `shopping_trip`, one field added to a response. No new route, and no change to what the app sends.
+Status: built on this branch. As built, a few things differ from the text below: once the last-seen lines have scrolled away the list's header shows the most recent one; with others out your own button says "Leave trip"; three or more people make it "Join 3 people"; the bar says who left; and the empty list says who finished. The rules are kept in [features.md](../features.md). Area: Shopping (`apps/api/src/features/shopping/`, `apps/web/src/features/shopping/`). One new table, one new column on `shopping_trip`, one field added to a response. No new route, and no change to what the app sends.
 
 ## The problem
 

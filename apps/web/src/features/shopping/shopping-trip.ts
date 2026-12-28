@@ -95,7 +95,7 @@ export function clearHint({
   if (allTicked) {
     return `${cleared} and ends the trip for ${others.length === 1 ? "you both" : "all of you"}`;
   }
-  return `${cleared} and ends your trip. ${stillOut(others)}`;
+  return `${cleared} and takes you off the trip. ${stillOut(others)}`;
 }
 
 /** "Noor's still out", "Noor and Sam are still out" */
@@ -139,12 +139,12 @@ export function showsAddedBy({ onMyTrip, isNew }: { onMyTrip: boolean; isNew: bo
 export interface TripCommands {
   /**
    * Puts the viewer on the list's trip: starts one, telling the household, or joins the one that's
-   * running. Never rejects: a failure ends in a notice.
+   * running. Never rejects: a failure ends in a notice, and in false.
    */
-  start: () => Promise<void>;
+  start: () => Promise<boolean>;
   /**
-   * Takes the viewer off the trip on screen straight away, rolling back with a refetch if the API
-   * refuses. Never rejects.
+   * Takes the viewer off the trip on screen straight away, and puts them back if that fails. Never
+   * rejects.
    */
   end: () => Promise<void>;
 }
@@ -171,8 +171,12 @@ export function tripCommands(
         .then((started) => {
           setTrip(started);
           rememberTripHere(Temporal.Now.instant());
+          return true;
         })
-        .catch((err: unknown) => changeFailed(err, joining ? joinFailure(err) : startFailure(err)));
+        .catch((err: unknown) => {
+          changeFailed(err, joining ? joinFailure(err) : startFailure(err));
+          return false;
+        });
     },
     end: async () => {
       const ending = cachedTrip();
@@ -182,8 +186,12 @@ export function tripCommands(
       try {
         await endTrip(listId);
       } catch (err) {
-        await queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
-        changeFailed(err, endFailure(err));
+        // Without a connection a refetch wouldn't put them back, and the notice says they're still on it
+        if (isUnreachable(err) && ending) setTrip({ ...ending, shoppers: [...shoppersOn(ending)] });
+        const refetched = queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
+        if (!isUnreachable(err)) await refetched;
+        const accompanied = ending ? shoppersOn(ending).length > 1 : false;
+        changeFailed(err, endFailure(err, accompanied));
       }
     },
   };
@@ -306,8 +314,12 @@ function joinFailure(error: unknown): string {
     : "Couldn't join the trip. Try again.";
 }
 
-function endFailure(error: unknown): string {
-  return isUnreachable(error)
-    ? "No connection, so you're still on the trip. Check your signal and try again."
+/** In the words of the button tapped: "Leave trip" with others out, else "End trip" */
+function endFailure(error: unknown, accompanied: boolean): string {
+  if (isUnreachable(error)) {
+    return "No connection, so you're still on the trip. Check your signal and try again.";
+  }
+  return accompanied
+    ? "Couldn't take you off the trip. Try again."
     : "Couldn't end your trip. Try again.";
 }

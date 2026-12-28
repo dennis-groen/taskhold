@@ -42,6 +42,11 @@ export function companyFor(prev: Company, now: Now): Company {
   return { ...prev, ticks: next.ticks, left: next.ticks > prev.ticks ? null : prev.left };
 }
 
+/** Someone's out with you, or has only just left */
+export function hasCompany({ others, left }: Company): boolean {
+  return others.length > 0 || left !== null;
+}
+
 function without(some: readonly Shopper[], others: readonly Shopper[]): Shopper[] {
   return some.filter((shopper) => !others.some((other) => other.id === shopper.id));
 }

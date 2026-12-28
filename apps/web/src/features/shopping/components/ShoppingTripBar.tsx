@@ -27,7 +27,8 @@ export function ShoppingTripBar({
   hasHousemates,
   items,
   aisles,
-  seenRef,
+  left,
+  barRef,
 }: {
   listId: string;
   viewer: PersonSummary;
@@ -40,20 +41,23 @@ export function ShoppingTripBar({
   newCount: number;
   /** Everything on the list is ticked, so "Done shopping" below finishes the trip */
   allTicked: boolean;
-  /** Where the others were last seen, so the page can tell when it has scrolled away */
-  seenRef: RefObject<HTMLUListElement | null>;
+  /** Who just left the trip, in words */
+  left: string | null;
+  /** The bar, so the page can tell when it has scrolled away */
+  barRef: RefObject<HTMLDivElement | null>;
 }) {
-  const { mine, others, company, asks, start, end, starting, online } = useShoppingTrip(
+  const { mine, others, asks, start, end, starting, online } = useShoppingTrip(
     listId,
     viewer,
     hasHousemates,
   );
 
-  const { barRef, tapped } = useFocusAcrossTap(mine);
-  const goOut = () => {
-    if (starting) return;
-    tapped();
-    void start();
+  const tapped = useFocusAcrossTap(mine, barRef);
+  const goOut = async () => {
+    if (starting || !online) return;
+    tapped(true);
+    const out = await start();
+    if (!out) tapped(false);
   };
 
   if (mine) {
@@ -63,17 +67,14 @@ export function ShoppingTripBar({
           newCount={newCount}
           allTicked={allTicked}
           accompanied={others.length > 0}
-          left={company.left}
+          left={left}
           onEnd={() => {
-            tapped();
+            tapped(true);
             void end();
           }}
         >
-          {others.length > 0 && (
-            <LastSeenLines ref={seenRef} others={others} items={items} aisles={aisles} />
-          )}
+          {others.length > 0 && <LastSeenLines others={others} items={items} aisles={aisles} />}
         </MyTrip>
-        <output className="sr-only">{company.said}</output>
       </div>
     );
   }
@@ -90,10 +91,10 @@ export function ShoppingTripBar({
         size="lg"
         // From three people up it counts them, but two long names can still need a second line
         className="h-auto min-h-11 w-full py-1.5 whitespace-normal transition-colors duration-300 aria-disabled:opacity-50 motion-reduce:transition-none"
-        disabled={!online}
-        aria-disabled={starting || undefined}
+        // Not `disabled`, which couldn't take focus when you leave without a connection
+        aria-disabled={starting || !online || undefined}
         data-trip-focus="home"
-        onClick={goOut}
+        onClick={() => void goOut()}
       >
         <BasketIcon aria-hidden weight={asks ? "bold" : "regular"} />
         {asks && !joining ? "Out shopping? Let everyone know" : says}
@@ -119,22 +120,20 @@ export function ShoppingTripBar({
  * Going out and leaving swap the button for the bar and back, which would drop focus: after your
  * own tap it goes to what took the place of the control you tapped
  */
-function useFocusAcrossTap(mine: boolean) {
-  const barRef = useRef<HTMLDivElement>(null);
+function useFocusAcrossTap(mine: boolean, barRef: RefObject<HTMLDivElement | null>) {
   const wasTapped = useRef(false);
   useEffect(() => {
     if (!wasTapped.current) return;
     wasTapped.current = false;
+    // Gone on to something else while it was on its way
+    if (document.activeElement !== document.body) return;
     const target = mine ? "out" : "home";
     barRef.current
       ?.querySelector<HTMLElement>(`[data-trip-focus=${target}]`)
       ?.focus({ preventScroll: true });
-  }, [mine]);
-  return {
-    barRef,
-    tapped: () => {
-      wasTapped.current = true;
-    },
+  }, [mine, barRef]);
+  return (now: boolean) => {
+    wasTapped.current = now;
   };
 }
 
@@ -204,6 +203,11 @@ function MyTrip({
                 {left ?? (news || hint)}
               </p>
             )
+          )}
+          {newCount > 0 && left && (
+            <p aria-hidden className="truncate text-[0.8125rem] leading-5 text-muted-foreground">
+              {left}
+            </p>
           )}
         </div>
         {/* Its words end where the times below do. With others out it's only you who goes. */}

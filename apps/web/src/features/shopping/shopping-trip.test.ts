@@ -155,7 +155,9 @@ describe("clearing what's ticked", () => {
     expect(hint(false, true)).toBe("Clears them for everyone");
     expect(hint(true, true, [])).toBe("Clears them for everyone and ends your trip");
     expect(hint(true, true)).toBe("Clears them for everyone and ends the trip for you both");
-    expect(hint(true, false)).toBe("Clears them for everyone and ends your trip. Kim's still out");
+    expect(hint(true, false)).toBe(
+      "Clears them for everyone and takes you off the trip. Kim's still out",
+    );
   });
 });
 
@@ -224,7 +226,7 @@ describe("starting a trip", () => {
     const err = new TypeError("Failed to fetch");
     api.startTrip.mockRejectedValue(err);
 
-    await expect(tripCommands(queryClient, "list", sam).start()).resolves.toBeUndefined();
+    await expect(tripCommands(queryClient, "list", sam).start()).resolves.toBe(false);
 
     expect(shownTrip(queryClient)).toBeNull();
     expect(changeFailed).toHaveBeenCalledWith(
@@ -265,7 +267,7 @@ describe("starting a trip", () => {
       throw err;
     });
 
-    await expect(tripCommands(appClient(), "list", sam).start()).resolves.toBeUndefined();
+    await expect(tripCommands(appClient(), "list", sam).start()).resolves.toBe(false);
 
     expect(api.startTrip).not.toHaveBeenCalled();
     expect(changeFailed).toHaveBeenCalledWith(
@@ -325,8 +327,12 @@ describe("ending a trip", () => {
     const err = new TypeError("Failed to fetch");
     api.endTrip.mockRejectedValue(err);
 
-    await tripCommands(appClient(tripBy(sam)), "list", sam).end();
+    const client = appClient(tripBy(sam));
+    await tripCommands(client, "list", sam).end();
 
+    expect(client.getQueryData(listQuery("list").queryKey)?.trip?.shoppers).toEqual([
+      expect.objectContaining({ id: sam.id }),
+    ]);
     expect(changeFailed).toHaveBeenCalledWith(
       err,
       "No connection, so you're still on the trip. Check your signal and try again.",
