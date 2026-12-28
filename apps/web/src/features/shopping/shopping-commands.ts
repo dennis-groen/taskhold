@@ -6,17 +6,16 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { notify } from "@/lib/feedback.ts";
 import { startChange } from "@/lib/offline-changes.ts";
-import { photoStore } from "@/lib/photo-store.ts";
 import { shrinkImage } from "@/lib/shrink-image.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
 import { aislesFor, cachedAisles, isUsualOrder, walkingOrder } from "./aisles.ts";
 import { categorize, type Category } from "./categories.ts";
 import { itemKey } from "./item-entry.ts";
-import { holdPhoto } from "./item-photos.ts";
+import { keepTakenPhoto } from "./item-photos.ts";
 import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
-import { aislesQuery, listQuery, photoQuery } from "./shopping.queries.ts";
+import { aislesQuery, listQuery } from "./shopping.queries.ts";
 import { aisleChoiceFor } from "./plain-lists.ts";
 import { namesOf } from "./shopping-items.ts";
 import { closeTripNews, rememberTripHere } from "./shopping-trip.ts";
@@ -89,8 +88,6 @@ export function listCommands(
     remove: (itemId) => {
       const item = items().find((candidate) => candidate.id === itemId);
       if (!item) return;
-      // Its Undo puts the photo back too, offline included
-      if (item.photoId) holdPhoto(item.photoId);
       startChange(
         queryClient,
         shoppingChanges.remove,
@@ -101,8 +98,6 @@ export function listCommands(
     clearChecked: () => {
       const ticked = items().filter((item) => item.checked);
       if (ticked.length === 0) return;
-      // Their Undo puts their photos back too, offline included
-      for (const { photoId } of ticked) if (photoId) holdPhoto(photoId);
       // Clearing ends the viewer's own trip (the API does both), and Undo puts back only the items
       const list = queryClient.getQueryData(listQuery(listId).queryKey);
       const endsTrip = list?.trip?.shopper?.id === viewer.id;
@@ -127,13 +122,8 @@ export function listCommands(
       const item = items().find((candidate) => candidate.id === itemId);
       // Removed by a housemate meanwhile: the sheet it was taken from has closed
       if (!item) return "added";
-      if (item.photoId) holdPhoto(item.photoId);
-      const photoId = crypto.randomUUID();
-      // Held, then kept, before the change runs: its upload reads the photo from here, after a
-      // restart too, and a keep pass before the change is on the list mustn't drop it
-      holdPhoto(photoId);
-      await photoStore.put(photoId, photo);
-      queryClient.setQueryData(photoQuery(photoId).queryKey, photo);
+      // Kept before the change runs: its upload reads the photo from the phone, after a restart too
+      const photoId = await keepTakenPhoto(queryClient, photo);
       // Undo, for a retake, is the sheet's own (putPhotoBack): a toast would cover its Save
       startChange(queryClient, shoppingChanges.addPhoto, { listId, itemId, photoId });
       return "added";
@@ -141,7 +131,6 @@ export function listCommands(
     removePhoto: (itemId) => {
       const item = items().find((candidate) => candidate.id === itemId);
       if (!item?.photoId) return;
-      holdPhoto(item.photoId);
       startChange(queryClient, shoppingChanges.removePhoto, { listId, itemId });
     },
     putPhotoBack: (itemId, photoId) =>

@@ -1,6 +1,6 @@
 // What each thing a person does to a shopping list, or to the lists, sends and says. What the
 // changes do to the list is shopping.changes.test.ts's.
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notify, offerUndo } from "@/lib/feedback.ts";
@@ -8,7 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 import { photoStore } from "@/lib/photo-store.ts";
 
 import type { ShoppingItem, ShoppingList, ShoppingTrip } from "./shopping.api.ts";
-import { keepPhotosOf } from "./item-photos.ts";
+import { followListPhotos, keepPhotosOf } from "./item-photos.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listCommands, manageListCommands } from "./shopping-commands.ts";
 import { CATEGORIES, type Category } from "./categories.ts";
@@ -441,12 +441,20 @@ describe("an item's photo", () => {
   it("stays on the phone after its item is removed, so an Undo made offline brings it back", async () => {
     const queryClient = appClient([{ ...bread, photoId: "cover" }]);
     await photoStore.put("cover", photo);
-    listCommands(queryClient, "list", me).remove("bread");
+    followListPhotos(queryClient);
+    onlineManager.setOnline(false);
+    try {
+      listCommands(queryClient, "list", me).remove("bread");
+      // The pass that follows the list changing finds no list with the photo
+      await keepPhotosOf(queryClient, []);
 
-    // The pass that follows the list changing finds no list with the photo
-    await keepPhotosOf(queryClient, [], photoStore);
+      vi.mocked(offerUndo).mock.lastCall?.[1]();
 
-    expect(await photoStore.get("cover")).toBe(photo);
+      expect(shown(queryClient, "bread")?.photoId).toBe("cover");
+      expect(await photoStore.get("cover")).toBe(photo);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("does nothing for an item without a photo", async () => {

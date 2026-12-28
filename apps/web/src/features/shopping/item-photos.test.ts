@@ -1,12 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memoryPhotoStore } from "@/lib/photo-store.ts";
 
+import { KEPT_AFTER_UNLINK_MINUTES } from "@taskhold/api/photo-limits";
+
 import {
   followListPhotos,
-  holdPhoto,
   keepPhotosOf,
+  keepTakenPhoto,
   photosOn,
   photosToDrop,
 } from "./item-photos.ts";
@@ -42,6 +44,10 @@ const photo = (text: string) => new Blob([text], { type: "image/webp" });
 beforeEach(() => {
   vi.resetAllMocks();
   api.fetchPhoto.mockImplementation(async (photoId) => photo(photoId));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("photos kept on the device", () => {
@@ -105,15 +111,94 @@ describe("photos kept on the device", () => {
       interval: 1,
     });
   });
+});
 
-  it("keep a photo just taken off its item while Undo could put it back", async () => {
+/** A client following its lists' photos, with `lists` on it and their photos kept */
+async function following(...lists: ShoppingList[]) {
+  const queryClient = new QueryClient();
+  const store = memoryPhotoStore();
+  for (const list of lists) {
+    queryClient.setQueryData(listQuery(list.id).queryKey, list);
+    for (const photoId of photosOn(list)) {
+      await store.put(photoId, photo(photoId));
+      queryClient.setQueryData(photoQuery(photoId).queryKey, photo(photoId));
+    }
+  }
+  followListPhotos(queryClient, store);
+  await keepPhotosOf(queryClient, []);
+  return { queryClient, store };
+}
+
+describe("a photo that leaves a list on the device", () => {
+  it("is kept through the next pass, so an Undo made offline brings back a photo the phone has", async () => {
+    const { queryClient, store } = await following(
+      listWith("groceries", item("cover", "p1"), item("milk", null)),
+    );
+
+    // The item removed (a change shown here, or a housemate's removal refetched)
+    queryClient.setQueryData(
+      listQuery("groceries").queryKey,
+      listWith("groceries", item("milk", null)),
+    );
+    await keepPhotosOf(queryClient, []);
+
+    expect(await store.ids()).toEqual(["p1"]);
+  });
+
+  it("goes once the API no longer keeps it for Undo", async () => {
+    const { queryClient, store } = await following(listWith("groceries", item("cover", "p1")));
+    queryClient.setQueryData(listQuery("groceries").queryKey, listWith("groceries"));
+
+    const later = Temporal.Now.instant().add({ minutes: KEPT_AFTER_UNLINK_MINUTES + 1 });
+    vi.spyOn(Temporal.Now, "instant").mockReturnValue(later);
+    await keepPhotosOf(queryClient, []);
+
+    expect(await store.ids()).toEqual([]);
+  });
+
+  it("is kept when a retake replaces it", async () => {
+    const { queryClient, store } = await following(listWith("groceries", item("cover", "old")));
+
+    queryClient.setQueryData(
+      listQuery("groceries").queryKey,
+      listWith("groceries", item("cover", "new")),
+    );
+    await keepPhotosOf(queryClient, ["new"]);
+
+    expect((await store.ids()).toSorted()).toEqual(["new", "old"]);
+  });
+
+  it("is held from what a list brought back from the offline copy had, and that holds nothing", async () => {
+    const { queryClient, store } = await following();
+    await store.put("p1", photo("p1"));
+    await store.put("gone", photo("gone"));
+
+    // What hydrating the offline copy does: the query arrives with its list
+    queryClient.getQueryCache().build(queryClient, {
+      queryKey: listQuery("groceries").queryKey,
+      initialData: listWith("groceries", item("cover", "p1")),
+    });
+    await keepPhotosOf(queryClient, []);
+    expect(await store.ids()).toEqual(["p1"]);
+
+    // The refetch says the item went meanwhile
+    queryClient.setQueryData(listQuery("groceries").queryKey, listWith("groceries"));
+    await keepPhotosOf(queryClient, []);
+    expect(await store.ids()).toEqual(["p1"]);
+  });
+});
+
+describe("a photo just taken", () => {
+  it("is kept and shown at once, and a pass before its item has it doesn't drop it", async () => {
     const queryClient = new QueryClient();
     const store = memoryPhotoStore();
-    await store.put("removed", photo("removed"));
-    holdPhoto("removed");
+    followListPhotos(queryClient, store);
+    queryClient.setQueryData(listQuery("groceries").queryKey, listWith("groceries"));
 
-    await keepPhotosOf(queryClient, [], store);
+    const photoId = await keepTakenPhoto(queryClient, photo("taken"));
+    await keepPhotosOf(queryClient, []);
 
-    expect(await store.ids()).toEqual(["removed"]);
+    expect(await store.ids()).toEqual([photoId]);
+    expect(queryClient.getQueryData(photoQuery(photoId).queryKey)).toEqual(photo("taken"));
   });
 });
