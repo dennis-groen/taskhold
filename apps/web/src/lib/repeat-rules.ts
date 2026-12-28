@@ -159,9 +159,11 @@ function daysOf(rule: RepeatInput): string {
  * its date, and keeps the anchor.
  */
 export function repeatChange(
-  before: { repeat: RepeatInput | null; dueOn: string | null },
+  before: { repeat?: RepeatInput | null; dueOn: string | null },
   input: { repeat: RepeatInput | null; dueOn: string | null },
 ): { repeat?: RepeatInput | null } {
+  // One saved on the device by an app from before to-dos repeated has no `repeat` at all
+  const was = before.repeat ?? null;
   const movedFixed = input.repeat?.kind === "fixed" && input.dueOn !== before.dueOn;
-  return movedFixed || !sameRepeat(input.repeat, before.repeat) ? { repeat: input.repeat } : {};
+  return movedFixed || !sameRepeat(input.repeat, was) ? { repeat: input.repeat } : {};
 }

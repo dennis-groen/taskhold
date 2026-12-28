@@ -53,7 +53,7 @@ describe("private to-dos", () => {
       todos["move-to-chores"].$post({ param }),
       todos.complete.$post({ param, json: { today: utcToday().toString() } }),
       todos.skip.$post({ param, json: { today: utcToday().toString() } }),
-      todos.undo.$post({ param }),
+      todos.undo.$post({ param, json: { on: utcToday().toString() } }),
     ])) {
       expect(await errorCode(attempt, 404)).toBe("TODO_NOT_FOUND");
     }
@@ -127,6 +127,7 @@ describe("repeating to-dos", () => {
   const EVERY_3_DAYS = { kind: "rolling", every: 3, unit: "day" } as const;
   const in3Days = today.add({ days: 3 }).toString();
   const on = { json: { today: today.toString() } };
+  const undoOn = { json: { on: today.toString() } };
   /** The to-do's own routes, with its id filled in */
   const routesOf = (person: TestUser, todoId: string) => {
     const todos = person.api.todos[":todoId"];
@@ -134,7 +135,7 @@ describe("repeating to-dos", () => {
     return {
       complete: async () => (await json(await todos.complete.$post({ param, ...on }), 200)).todo,
       skip: async () => (await json(await todos.skip.$post({ param, ...on }), 200)).todo,
-      undo: async () => (await json(await todos.undo.$post({ param }), 200)).todo,
+      undo: async () => (await json(await todos.undo.$post({ param, ...undoOn }), 200)).todo,
       edit: async (changes: Parameters<typeof todos.$patch>[0]["json"]) =>
         (await json(await todos.$patch({ param, json: changes }), 200)).todo,
     };
@@ -169,7 +170,10 @@ describe("repeating to-dos", () => {
     const { owner, todo, complete, undo } = await plants();
     await complete();
     expect(await undo()).toEqual(todo);
-    const again = await owner.api.todos[":todoId"].undo.$post({ param: { todoId: todo.id } });
+    const again = await owner.api.todos[":todoId"].undo.$post({
+      param: { todoId: todo.id },
+      ...undoOn,
+    });
     expect(await errorCode(again, 409)).toBe("NOTHING_TO_UNDO");
   });
 
@@ -183,6 +187,26 @@ describe("repeating to-dos", () => {
     expect((await json(await skip.$post({ param, ...late }), 200)).todo).toEqual(ticked);
   });
 
+  it("keep a later tick when an earlier one's Undo or a put-off that waited offline arrives", async () => {
+    const { owner, todo, complete, edit } = await plants();
+    const ticked = await complete();
+    const undone = await owner.api.todos[":todoId"].undo.$post({
+      param: { todoId: todo.id },
+      json: { on: today.subtract({ days: 1 }).toString() },
+    });
+    expect((await json(undone, 200)).todo).toEqual(ticked);
+    const tomorrow = today.add({ days: 1 }).toString();
+    expect(await edit({ dueOn: tomorrow, ifDueOn: today.toString() })).toEqual(ticked);
+    expect(await edit({ dueOn: tomorrow, ifDueOn: in3Days })).toMatchObject({ dueOn: tomorrow });
+  });
+
+  it("can be ticked again once their date is set back to the day of a mistaken tick", async () => {
+    const { todo, complete, edit } = await plants();
+    await complete();
+    expect(await edit({ dueOn: today.toString() })).toEqual(todo);
+    expect((await complete()).dueOn).toBe(in3Days);
+  });
+
   it("can't be undone to a date from before their rule changed", async () => {
     const { owner, todo, complete, edit } = await plants();
     await complete();
@@ -191,7 +215,10 @@ describe("repeating to-dos", () => {
       lastDoneOn: today.toString(),
       lastMove: null,
     });
-    const undo = await owner.api.todos[":todoId"].undo.$post({ param: { todoId: todo.id } });
+    const undo = await owner.api.todos[":todoId"].undo.$post({
+      param: { todoId: todo.id },
+      ...undoOn,
+    });
     expect(await errorCode(undo, 409)).toBe("NOTHING_TO_UNDO");
   });
 

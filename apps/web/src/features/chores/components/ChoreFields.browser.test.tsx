@@ -86,6 +86,21 @@ describe("ChoreFields", () => {
     await expect.element(due).toHaveFocus();
   });
 
+  it("keeps focus on the stepper's button at its limit, which does nothing there", async () => {
+    const screen = await render(<Fields />);
+    await screen.getByRole("button", { name: /Repeat/ }).click();
+    await screen.getByRole("button", { name: "Every…", exact: true }).click();
+    const every = screen.getByRole("textbox", { name: /Every how many/ });
+    const unit = every.element().getAttribute("aria-label")?.split(" ").at(-1) ?? "";
+    await every.fill("2");
+    const fewer = screen.getByRole("button", { name: `Fewer ${unit}` });
+    await fewer.click();
+    await expect.element(every).toHaveValue("1");
+    await expect.element(fewer).toHaveFocus();
+    await fewer.click({ force: true });
+    await expect.element(every).toHaveValue("1");
+  });
+
   it("takes a typed number of weeks, and goes back to the last good one when it's left empty", async () => {
     const screen = await render(<Fields />);
     await screen.getByRole("button", { name: /Repeat/ }).click();

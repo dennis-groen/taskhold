@@ -12,6 +12,8 @@ import {
   isFixedDay,
   lastOfTodo,
   markDone,
+  movedSince,
+  reopens,
   skip,
   type ChoreSchedule,
 } from "../chores/chore-schedule.ts";
@@ -86,7 +88,8 @@ export function updateTodo(
   changes: UpdateTodoInput,
 ): Promise<Todo> {
   return writeTodo(userId, todoId, (current) => {
-    const { name, notes, done } = changes;
+    const { name, notes, done, ifDueOn } = changes;
+    if (ifDueOn !== undefined && !sameDay(ifDueOn, current.dueOn)) return null;
     const dueOn = changes.dueOn === undefined ? current.dueOn : changes.dueOn;
     const repeat = changes.repeat === undefined ? repeatOf(current) : changes.repeat;
     if (repeat && !dueOn) throw todoDueDateRequired();
@@ -100,7 +103,7 @@ export function updateTodo(
       notes,
       dueOn,
       ...(changes.repeat !== undefined && repeatValues(changes.repeat, dueOn)),
-      ...(rescheduled && NO_MOVE),
+      ...(rescheduled && forgetsMove(current, dueOn)),
     };
     if (!repeat) {
       const doneAt = done === undefined ? undefined : done ? Temporal.Now.instant() : null;
@@ -137,7 +140,7 @@ export function completeTodo(
     if (current.repeatEvery === null) {
       return current.doneAt ? null : { doneAt: Temporal.Now.instant() };
     }
-    return ticked(current, today);
+    return movedSince(memoryOf(current), today) ? null : ticked(current, today);
   });
 }
 
@@ -145,7 +148,7 @@ export function completeTodo(
 export function skipTodo(userId: string, todoId: string, today: Temporal.PlainDate): Promise<Todo> {
   if (!couldBeToday(today)) throw implausibleToday();
   return writeTodo(userId, todoId, (current) => {
-    if (movedSince(current, today)) return null;
+    if (movedSince(memoryOf(current), today)) return null;
     const skipped = skip(scheduleOf(current), today);
     if (skipped.kind === "not-repeating") throw todoNotRepeating();
     if (skipped.kind === "unchanged") return null;
@@ -153,23 +156,19 @@ export function skipTodo(userId: string, todoId: string, today: Temporal.PlainDa
   });
 }
 
-/** Takes back the latest tick or skip of a repeating to-do: its due date and Last done go back */
-export function undoLastMove(userId: string, todoId: string): Promise<Todo> {
+/**
+ * Takes back the latest tick or skip of a repeating to-do, made on the day `on`: its due date and
+ * Last done go back. One made on another day since, on another device, stays.
+ */
+export function undoLastMove(
+  userId: string,
+  todoId: string,
+  on: Temporal.PlainDate,
+): Promise<Todo> {
   return writeTodo(userId, todoId, (current) => {
     if (!current.movedOn) throw nothingToUndo();
-    return takenBack(current);
+    return current.movedOn.equals(on) ? takenBack(current) : null;
   });
-}
-
-/**
- * Whether it was ticked or skipped on a day after `today`: this one waited offline while another
- * device got there first, and moving it on again would miss a time
- */
-function movedSince(
-  { lastDoneOn, movedOn }: todosRepo.TodoRecord,
-  today: Temporal.PlainDate,
-): boolean {
-  return [lastDoneOn, movedOn].some((day) => day && Temporal.PlainDate.compare(day, today) > 0);
 }
 
 /** What a tick on `today` changes in a repeating to-do; null when it was ticked by then already */
@@ -177,7 +176,6 @@ function ticked(
   current: todosRepo.TodoRecord,
   today: Temporal.PlainDate,
 ): todosRepo.TodoChanges | null {
-  if (movedSince(current, today)) return null;
   const done = markDone(scheduleOf(current), today);
   if (done.kind === "unchanged") return null;
   return { ...moveFrom(current, today, false), dueOn: done.dueOn, lastDoneOn: today };
@@ -201,6 +199,18 @@ const NO_MOVE = {
   movedFromDueOn: null,
   movedFromDoneOn: null,
 };
+
+/**
+ * What a new rule or due date leaves of the latest tick or skip: no Undo, and one made due by the
+ * day it was ticked wasn't done then after all
+ */
+function forgetsMove(
+  current: todosRepo.TodoRecord,
+  dueOn: Temporal.PlainDate | null,
+): todosRepo.TodoChanges {
+  const open = reopens(memoryOf(current).lastMove, dueOn);
+  return { ...NO_MOVE, ...(open && { lastDoneOn: current.movedFromDoneOn }) };
+}
 
 function takenBack(current: todosRepo.TodoRecord): todosRepo.TodoChanges {
   return { ...NO_MOVE, dueOn: current.movedFromDueOn, lastDoneOn: current.movedFromDoneOn };
@@ -233,6 +243,10 @@ function writeTodo(
     await changed(userId, tx);
     return toTodo(updated);
   });
+}
+
+function sameDay(one: Temporal.PlainDate | null, other: Temporal.PlainDate | null): boolean {
+  return one === null || other === null ? one === other : one.equals(other);
 }
 
 /** One that repeats has a due date, and a fixed rule is set on one of its days, its anchor */

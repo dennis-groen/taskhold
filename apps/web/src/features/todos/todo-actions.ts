@@ -6,6 +6,8 @@ import {
   canPutOff,
   lastOfTodo,
   markDone,
+  movedSince,
+  reopens,
   skip,
   type ChoreSchedule,
 } from "@taskhold/api/chore-schedule";
@@ -30,11 +32,12 @@ export type TodoAction = keyof TodoActions;
 export function todoActions(todo: Todo, today: string): TodoActions {
   const schedule = scheduleOf(todo);
   const day = Temporal.PlainDate.from(today);
-  const done = schedule.repeat ? markDone(schedule, day) : null;
-  const skipped = skip(schedule, day);
+  const since = movedSince(memoryOf(todo), day);
+  const done = schedule.repeat && !since ? markDone(schedule, day) : null;
+  const skipped = since ? null : skip(schedule, day);
   return {
     complete: done?.kind === "done" && done.dueOn ? { dueOn: done.dueOn.toString() } : null,
-    skip: skipped.kind === "moved" ? { dueOn: skipped.dueOn.toString() } : null,
+    skip: skipped?.kind === "moved" ? { dueOn: skipped.dueOn.toString() } : null,
     putOff: canPutOff(schedule, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
   };
 }
@@ -43,15 +46,18 @@ function scheduleOf(todo: Todo): ChoreSchedule {
   return {
     repeat: todo.repeat ? ruleOf(todo.repeat) : null,
     dueOn: todo.dueOn === null ? null : Temporal.PlainDate.from(todo.dueOn),
-    last: todo.repeat ? lastOf(todo) : doneFor(todo),
+    last: todo.repeat ? lastOfTodo(memoryOf(todo)) : doneFor(todo),
   };
 }
 
-function lastOf({ lastMove, lastDoneOn }: Todo): ChoreSchedule["last"] {
-  return lastOfTodo({
-    lastMove: lastMove && { on: Temporal.PlainDate.from(lastMove.on), skipped: lastMove.skipped },
+/** Its latest tick or skip and the day it was last done, as the schedule rules read them */
+function memoryOf({ lastMove, lastDoneOn }: Todo) {
+  return {
+    lastMove: lastMove
+      ? { on: Temporal.PlainDate.from(lastMove.on), skipped: lastMove.skipped }
+      : null,
     lastDoneOn: lastDoneOn ? Temporal.PlainDate.from(lastDoneOn) : null,
-  });
+  };
 }
 
 /** A one-off to-do is done for good */
@@ -91,6 +97,16 @@ export function takenBack(todo: Todo): Todo {
   if (!todo.lastMove) return todo;
   const { dueOn, lastDoneOn } = todo.lastMove;
   return { ...todo, dueOn, lastDoneOn, lastMove: null };
+}
+
+/**
+ * What a new rule or due date leaves of its latest tick or skip: no Undo, and one made due by the
+ * day it was ticked wasn't done then after all
+ */
+export function forgetsMove(todo: Todo, dueOn: string | null): Partial<Todo> {
+  const { lastMove } = memoryOf(todo);
+  const open = reopens(lastMove, dueOn === null ? null : Temporal.PlainDate.from(dueOn));
+  return { lastMove: null, ...(open && { lastDoneOn: todo.lastMove?.lastDoneOn ?? null }) };
 }
 
 /** What the toast after `action` on `todo` says, or null when the action changes nothing */

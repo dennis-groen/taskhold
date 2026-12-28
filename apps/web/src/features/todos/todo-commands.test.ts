@@ -267,6 +267,25 @@ describe("saving a to-do that was ticked on another device meanwhile", () => {
   });
 });
 
+describe("saving a to-do's rule", () => {
+  it("sends the date it was picked with, which a tick elsewhere may have moved", async () => {
+    const { name, notes, dueOn } = rent;
+    const repeat = { kind: "rolling" as const, every: 2, unit: "week" as const };
+    todoCommands(appClient([rent])).save(rent, { name, notes, dueOn, repeat });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { repeat, dueOn });
+  });
+
+  it("sends none for a to-do saved on the device before they repeated", async () => {
+    const older = structuredClone(call);
+    Reflect.deleteProperty(older, "repeat");
+    const { notes, dueOn } = call;
+    todoCommands(appClient([older])).save(older, { name: "Dentist", notes, dueOn, repeat: null });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", { name: "Dentist" });
+  });
+});
+
 describe("ticking a one-off to-do", () => {
   it("marks it done, and unticking opens it again", async () => {
     const { tick, untick } = todoCommands(appClient());
@@ -295,7 +314,7 @@ describe("a repeating to-do", () => {
     });
     offer().undo();
     await settled();
-    expect(api.undoTodoMove).toHaveBeenCalledExactlyOnceWith("rent");
+    expect(api.undoTodoMove).toHaveBeenCalledExactlyOnceWith("rent", DAY);
     expect(onUndo).toHaveBeenCalledOnce();
   });
 
@@ -322,12 +341,18 @@ describe("putting a to-do off", () => {
     const late = { ...call, doneAt: null, dueOn: "2026-12-01" };
     todoCommands(appClient([late])).putOff(late, DAY);
     await settled();
-    expect(api.updateTodo).toHaveBeenLastCalledWith("call", { dueOn: "2026-12-08" });
+    expect(api.updateTodo).toHaveBeenLastCalledWith("call", {
+      dueOn: "2026-12-08",
+      ifDueOn: "2026-12-01",
+    });
     expect(offer().message).toBe("Call the dentist moved to tomorrow");
 
     offer().undo();
     await settled();
-    expect(api.updateTodo).toHaveBeenLastCalledWith("call", { dueOn: "2026-12-01" });
+    expect(api.updateTodo).toHaveBeenLastCalledWith("call", {
+      dueOn: "2026-12-01",
+      ifDueOn: "2026-12-08",
+    });
   });
 
   it("does nothing to one that isn't due yet", async () => {

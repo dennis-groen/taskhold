@@ -5,7 +5,7 @@ import { today } from "@/lib/dates.ts";
 import { defineChange } from "@/lib/offline-changes.ts";
 import { anchored } from "@/lib/repeat-rules.ts";
 
-import { completed, skippedOver, takenBack } from "./todo-actions.ts";
+import { completed, forgetsMove, skippedOver, takenBack } from "./todo-actions.ts";
 import {
   clearDoneTodos,
   completeTodo,
@@ -21,10 +21,18 @@ import {
 } from "./todos.api.ts";
 import { todosQuery } from "./todos.queries.ts";
 
-export type TodoChanges = Partial<TodoInput> & { id: string; done?: boolean };
+/** `ifDueOn`: only while that's its due date, for a date moved from there */
+export type TodoChanges = Partial<TodoInput> & {
+  id: string;
+  done?: boolean;
+  ifDueOn?: string | null;
+};
 
 /** A tick or skip of a repeating to-do, `on` the day it was made on this device */
 export type MoveTodo = { id: string; on: string };
+
+/** Moving its due date from `ifDueOn` to `dueOn` */
+export type PutOffTodo = { id: string; dueOn: string; ifDueOn: string };
 
 const theTodos = () => todosQuery().queryKey;
 
@@ -43,14 +51,16 @@ const update = {
 };
 
 /** The to-do after an edit, by the API's own rules: one that stops repeating forgets its past */
-function edited(todo: Todo, { repeat, done, ...fields }: Omit<TodoChanges, "id">): Todo {
+function edited(todo: Todo, { repeat, done, ifDueOn, ...fields }: Omit<TodoChanges, "id">): Todo {
+  if (ifDueOn !== undefined && ifDueOn !== todo.dueOn) return todo;
   const next: Todo = {
     ...todo,
     ...fields,
     // A fixed rule is anchored on the due date it's set with, as the API does
     ...(repeat !== undefined && { repeat: anchored(repeat, fields.dueOn ?? todo.dueOn) }),
     // A tick's Undo would bring back a date from before this one
-    ...((repeat !== undefined || fields.dueOn !== undefined) && { lastMove: null }),
+    ...((repeat !== undefined || fields.dueOn !== undefined) &&
+      forgetsMove(todo, fields.dueOn ?? todo.dueOn)),
   };
   if (next.repeat) {
     // Never done itself: ticked here before it was made to repeat on another device, it moves on
@@ -80,10 +90,11 @@ const MOVE_FAILED = "Couldn't move that. Check your connection and try again.";
 const takeBack = defineChange("todos", "take-back", {
   idempotent: false,
   ordered: true,
-  send: (id: string) => undoTodoMove(id),
+  send: ({ id, on }: MoveTodo) => undoTodoMove(id, on),
   target: theTodos,
-  describe: (id, todos) => `Took back ${nameOf(todos, id)}`,
-  apply: (list, id) => replaced(list, id, takenBack),
+  describe: ({ id }, todos) => `Took back ${nameOf(todos, id)}`,
+  apply: (list, { id, on }) =>
+    replaced(list, id, (todo) => (todo.lastMove?.on === on ? takenBack(todo) : todo)),
   failure: "Couldn't undo that. Try again.",
 });
 
@@ -135,7 +146,7 @@ export const todoChanges = {
     describe: ({ id }, todos) => `Ticked ${nameOf(todos, id)}`,
     apply: (list, { id, on }) => replaced(list, id, (todo) => completed(todo, on)),
     failure: "Couldn't tick that off. Check your connection and try again.",
-    undo: { by: takeBack, vars: ({ id }) => id },
+    undo: { by: takeBack, vars: ({ id, on }) => ({ id, on }) },
   }),
 
   // The API ignores a second skip on the same day
@@ -147,26 +158,24 @@ export const todoChanges = {
     describe: ({ id }, todos) => `Skipped ${nameOf(todos, id)}`,
     apply: (list, { id, on }) => replaced(list, id, (todo) => skippedOver(todo, on)),
     failure: MOVE_FAILED,
-    undo: { by: takeBack, vars: ({ id }) => id },
+    undo: { by: takeBack, vars: ({ id, on }) => ({ id, on }) },
   }),
 
   takeBack,
 
-  // Moves the date and nothing else, so a fixed rule keeps its rhythm
+  // Moves the date and nothing else, so a fixed rule keeps its rhythm. One that waited offline while
+  // another device ticked it does nothing.
   putOff: defineChange("todos", "put-off", {
     idempotent: true,
     ordered: true,
-    send: ({ id, dueOn }: { id: string; dueOn: string }) => updateTodo(id, { dueOn }),
+    send: ({ id, dueOn, ifDueOn }: PutOffTodo) => updateTodo(id, { dueOn, ifDueOn }),
     target: theTodos,
     describe: ({ id }, todos) => `Put off ${nameOf(todos, id)}`,
-    apply: (list, { id, dueOn }) => replaced(list, id, (todo) => edited(todo, { dueOn })),
+    apply: (list, { id, ...changes }) => replaced(list, id, (todo) => edited(todo, changes)),
     failure: MOVE_FAILED,
     undo: {
       by: changeTodo,
-      vars: ({ id }, before) => {
-        const todo = before?.find((candidate) => candidate.id === id);
-        return todo ? { id, dueOn: todo.dueOn } : null;
-      },
+      vars: ({ id, dueOn, ifDueOn }) => ({ id, dueOn: ifDueOn, ifDueOn: dueOn }),
     },
   }),
 

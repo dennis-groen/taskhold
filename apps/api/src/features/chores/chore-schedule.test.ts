@@ -9,7 +9,9 @@ import {
   isDone,
   lastOfTodo,
   markDone,
+  movedSince,
   nextFixedDay,
+  reopens,
   skip,
   type ChoreSchedule,
   type HeldChore,
@@ -54,6 +56,30 @@ describe("the newest thing that happened to a to-do", () => {
     });
     expect(lastOfTodo({ lastMove: null, lastDoneOn })).toEqual({ on: lastDoneOn, skipped: false });
     expect(lastOfTodo({ lastMove: null, lastDoneOn: null })).toBeNull();
+  });
+});
+
+describe("a to-do ticked or skipped before now", () => {
+  const [before, after] = [today.subtract({ days: 1 }), today.add({ days: 1 })];
+
+  it.each([
+    ["never touched", { lastMove: null, lastDoneOn: null }, false],
+    ["ticked the same day", { lastMove: { on: today }, lastDoneOn: today }, false],
+    ["skipped the day after", { lastMove: { on: after }, lastDoneOn: before }, true],
+    ["done the day after, with nothing to undo", { lastMove: null, lastDoneOn: after }, true],
+  ])("has moved since when it was %s: %s", (_name, todo, moved) => {
+    expect(movedSince(todo, today)).toBe(moved);
+  });
+
+  it.each([
+    ["the day it was ticked", doneOn("2026-11-09"), today, true],
+    ["a day before", doneOn("2026-11-09"), before, true],
+    ["a day after", doneOn("2026-11-09"), after, false],
+    ["no date", doneOn("2026-11-09"), null, false],
+    ["the day it was skipped", skippedOn("2026-11-09"), today, false],
+    ["any day, never ticked", null, today, false],
+  ])("is open again when made due on %s", (_name, lastMove, dueOn, open) => {
+    expect(reopens(lastMove, dueOn)).toBe(open);
   });
 });
 

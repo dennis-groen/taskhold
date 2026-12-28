@@ -119,12 +119,31 @@ describe("a repeating to-do on the screen", () => {
 
   it("goes back to exactly what it was when the tick is taken back", () => {
     const ticked = shownAfter(todoChanges.complete, { id: "rent", on: DAY }, rent);
-    expect(shownAfter(todoChanges.takeBack, "rent", ticked ?? post)).toEqual(rent);
+    expect(shownAfter(todoChanges.takeBack, { id: "rent", on: DAY }, ticked ?? post)).toEqual(rent);
   });
 
   it("keeps its rhythm when put off", () => {
-    const putOff = shownAfter(todoChanges.putOff, { id: "rent", dueOn: "2026-11-10" }, rent);
+    const vars = { id: "rent", dueOn: "2026-11-10", ifDueOn: "2026-11-02" };
+    const putOff = shownAfter(todoChanges.putOff, vars, rent);
     expect(putOff).toEqual({ ...rent, dueOn: "2026-11-10" });
+  });
+
+  it("stays where a tick on another device moved it when an older tick, Undo or put-off arrives", () => {
+    const ticked = shownAfter(todoChanges.complete, { id: "rent", on: DAY }, rent) ?? post;
+    const late = { id: "rent", on: "2026-11-08" };
+    expect(shownAfter(todoChanges.complete, late, ticked)).toEqual(ticked);
+    expect(shownAfter(todoChanges.skip, late, ticked)).toEqual(ticked);
+    expect(shownAfter(todoChanges.takeBack, late, ticked)).toEqual(ticked);
+    const putOff = { id: "rent", dueOn: "2026-11-09", ifDueOn: "2026-11-02" };
+    expect(shownAfter(todoChanges.putOff, putOff, ticked)).toEqual(ticked);
+  });
+
+  it("is open again when its date is set back to the day of a mistaken tick", () => {
+    const ticked = shownAfter(todoChanges.complete, { id: "rent", on: DAY }, rent) ?? post;
+    expect(shownAfter(todoChanges.edit, { id: "rent", dueOn: DAY }, ticked)).toEqual({
+      ...rent,
+      dueOn: DAY,
+    });
   });
 
   it("can't take back a tick once its rule changed, as the old date isn't one of the new days", () => {

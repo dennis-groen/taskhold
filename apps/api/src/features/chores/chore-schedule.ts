@@ -71,6 +71,31 @@ export function lastOfTodo(todo: {
   return lastDoneOn && { on: lastDoneOn, skipped: false };
 }
 
+/**
+ * Whether a to-do was ticked or skipped on a day after `today`: a tick or skip made then waited
+ * offline, or comes from another time zone, and moving it on again would miss a time.
+ */
+export function movedSince(
+  todo: { lastMove: { on: Temporal.PlainDate } | null; lastDoneOn: Temporal.PlainDate | null },
+  today: Temporal.PlainDate,
+): boolean {
+  return [todo.lastMove?.on, todo.lastDoneOn].some(
+    (day) => day && Temporal.PlainDate.compare(day, today) > 0,
+  );
+}
+
+/**
+ * Whether changing a to-do's due date to `dueOn` says its latest tick wasn't so: it's due again by
+ * the day it was ticked, and could otherwise be neither ticked nor undone that day.
+ */
+export function reopens(
+  lastMove: { on: Temporal.PlainDate; skipped: boolean } | null,
+  dueOn: Temporal.PlainDate | null,
+): boolean {
+  if (!lastMove || lastMove.skipped || !dueOn) return false;
+  return Temporal.PlainDate.compare(dueOn, lastMove.on) <= 0;
+}
+
 export type MarkDone =
   /** Done already: today, for a repeating chore, or at all, for a one-off one */
   | { kind: "unchanged" }

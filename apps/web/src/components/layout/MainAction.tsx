@@ -42,9 +42,9 @@ export function MainActionDone({
 }) {
   if (onUndo) {
     return (
-      <div className="flex min-h-16 items-center gap-3 rounded-2xl bg-area-tint py-2.5 pr-3 pl-4">
+      <div className="flex min-h-16 flex-wrap items-center gap-3 rounded-2xl bg-area-tint py-2.5 pr-3 pl-4">
         <CheckIcon weight="bold" aria-hidden className="size-5 shrink-0 text-area-fg" />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-[6rem] flex-1">
           <span className="block font-[750] text-area-fg">{title}</span>
           <span className="block text-[0.8125rem] text-muted-foreground tabular-nums">
             {detail}

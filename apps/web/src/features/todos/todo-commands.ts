@@ -57,7 +57,8 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
   const setDone = (id: string, done: boolean) =>
     startChange(queryClient, todoChanges.update, { id, done });
   const takeBack = (id: string) => {
-    if (find(id)?.lastMove) startChange(queryClient, todoChanges.takeBack, id);
+    const move = find(id)?.lastMove;
+    if (move) startChange(queryClient, todoChanges.takeBack, { id, on: move.on });
   };
 
   return {
@@ -86,8 +87,9 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
     putOff: (todo, on) => {
       const moved = todoActions(todo, on).putOff;
       const toast = todoToast(todo, "putOff", on);
-      if (!moved || !toast) return;
-      startChange(queryClient, todoChanges.putOff, { id: todo.id, dueOn: moved.dueOn }, toast);
+      if (!moved || !toast || !todo.dueOn) return;
+      const vars = { id: todo.id, dueOn: moved.dueOn, ifDueOn: todo.dueOn };
+      startChange(queryClient, todoChanges.putOff, vars, toast);
     },
     takeBack,
     remove: (id) => {
@@ -127,10 +129,12 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
 
 /** Only what's different from the to-do, so an edit from another device to the rest stays */
 function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
+  const rule = repeatChange(todo, input);
   return {
-    ...repeatChange(todo, input),
+    ...rule,
     ...(input.name !== todo.name && { name: input.name }),
     ...(input.notes !== todo.notes && { notes: input.notes }),
-    ...(input.dueOn !== todo.dueOn && { dueOn: input.dueOn }),
+    // A rule goes with the date it was picked with, which is one of its days
+    ...((rule.repeat || input.dueOn !== todo.dueOn) && { dueOn: input.dueOn }),
   };
 }

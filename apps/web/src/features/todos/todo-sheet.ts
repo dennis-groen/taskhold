@@ -86,7 +86,8 @@ function primaryOf(
   }
   return {
     kind: "done",
-    title: "Done today",
+    // Skipped where it's a day later already, it can't be ticked for today
+    title: todo.lastMove?.skipped ? "Skipped" : "Done today",
     detail: latest?.ticked ? latest.when : "Marking it again changes nothing",
   };
 }

@@ -42,13 +42,24 @@ export const createTodoBody = createInsertSchema(todo, todoFields)
 
 export const updateTodoBody = z
   .object(createUpdateSchema(todo, todoFields).pick({ name: true, notes: true, dueOn: true }).shape)
-  .extend({ repeat: repeatInputSchema.optional(), done: z.boolean().optional() })
+  .extend({
+    repeat: repeatInputSchema.optional(),
+    done: z.boolean().optional(),
+    /**
+     * Only change it while this is its due date. Putting it off sends it, as one that waited offline
+     * would otherwise pull a to-do ticked meanwhile back.
+     */
+    ifDueOn: plainDateInputSchema.nullable().optional(),
+  })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to change.",
   });
 
 /** Ticking off or skipping one that repeats: what day it is where the person is */
 export const moveTodoBody = completeChoreBody;
+
+/** Taking back the latest tick or skip: the day it was made on, so a later one stays */
+export const undoMoveBody = z.object({ on: plainDateInputSchema });
 
 export type CreateTodoInput = z.output<typeof createTodoBody>;
 export type UpdateTodoInput = z.output<typeof updateTodoBody>;
