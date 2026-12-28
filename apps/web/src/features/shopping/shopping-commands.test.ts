@@ -86,8 +86,12 @@ function shown(queryClient: QueryClient, id: string) {
   return queryClient.getQueryData(listQuery("list").queryKey)?.items.find((i) => i.id === id);
 }
 
-function tripBy(shopper: { id: string; name: string }): ShoppingTrip {
-  return { id: `trip-${shopper.id}`, shopper, startedAt: "2026-11-01T12:00:00Z" };
+type Person = { id: string; name: string };
+
+function tripBy(shopper: Person, ...others: Person[]): ShoppingTrip {
+  const startedAt = "2026-11-01T12:00:00Z";
+  const shoppers = [shopper, ...others].map((person) => ({ ...person, joinedAt: startedAt }));
+  return { id: `trip-${shopper.id}`, shopper, startedAt, shoppers };
 }
 
 function shownTrip(queryClient: QueryClient) {
@@ -167,6 +171,17 @@ describe("clearing ticked items", () => {
     listCommands(appClient([milk, eggs], tripBy(me)), "list", me).clearChecked();
 
     expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe("Done shopping · cleared 2 ticked items");
+  });
+
+  it("leaves the others out with things still to get, and says so", () => {
+    const sam = { id: "sam", name: "Sam Shopper" };
+    const queryClient = appClient(undefined, tripBy(me, sam));
+    listCommands(queryClient, "list", me).clearChecked();
+
+    expect(shownTrip(queryClient)?.shoppers.map((shopper) => shopper.id)).toEqual(["sam"]);
+    expect(vi.mocked(offerUndo).mock.lastCall?.[0]).toBe(
+      "Cleared 2 ticked items · Sam's still out",
+    );
   });
 
   it("leaves a housemate's trip running when someone at home clears", () => {

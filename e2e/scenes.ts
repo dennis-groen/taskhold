@@ -14,6 +14,7 @@ import { listStartAndEnd } from "./scenes/list-start-and-end.ts";
 import { longList } from "./scenes/long-list.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
 import { repeatingTodos } from "./scenes/repeating-todos.ts";
+import { shoppingTogether } from "./scenes/shopping-together.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
 import { weekShop } from "./scenes/week-shop.ts";
@@ -53,6 +54,7 @@ export const SCENES: Record<string, Scene> = {
   "long-list": longList,
   "plain-lists": plainLists,
   "repeating-todos": repeatingTodos,
+  "shopping-together": shoppingTogether,
   "shopping-trip": shoppingTrip,
   "time-away": timeAway,
   "week-shop": weekShop,

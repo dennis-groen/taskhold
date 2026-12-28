@@ -1,0 +1,2 @@
+ALTER TABLE "shopping_trip" ALTER COLUMN "shopper_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "shopping_trip" DROP CONSTRAINT "shopping_trip_shopper_id_user_id_fkey", ADD CONSTRAINT "shopping_trip_shopper_id_user_id_fkey" FOREIGN KEY ("shopper_id") REFERENCES "user"("id") ON DELETE SET NULL;

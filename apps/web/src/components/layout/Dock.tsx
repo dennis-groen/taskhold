@@ -295,7 +295,9 @@ function NavLink({
         .join(", ")}
       className={cn(
         "group/nav flex flex-1 items-center text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/80 aria-[current=page]:text-foreground data-[status=active]:text-foreground",
-        "min-h-11 flex-col justify-center gap-[3px] rounded-2xl text-xs",
+        // With large text the label grows only as far as five fit side by side, or each would cover
+        // the next one's taps
+        "min-h-11 min-w-0 flex-col justify-center gap-[3px] rounded-2xl text-[max(12px,min(0.75rem,3.4vw))]",
       )}
     >
       {({ isActive }) => {

@@ -2,8 +2,8 @@
 // what the canvas shows around them. Pure, so the list page only renders what this decides.
 import { inAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
-import type { ShoppingItem, ShoppingList, ShoppingTrip } from "./shopping.api.ts";
-import { newSinceTrip, tripOf } from "./shopping-trip.ts";
+import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
+import { firstNames, newSinceTrip, tripOf, type TripView } from "./shopping-trip.ts";
 
 export type ListSection = {
   /** Null when nothing needs a label: a plain list, or a list with one aisle */
@@ -27,8 +27,8 @@ export type ListBoard = {
   allTicked: boolean;
   /** The viewer is out shopping for this list */
   shopping: boolean;
-  /** A housemate's trip for this list, for the bar at the top */
-  housemateTrip: ShoppingTrip | null;
+  /** The list's trip, and who's on it */
+  trip: TripView;
   /** Housemates' additions since the viewer left, only on their own trip */
   newIds: ReadonlySet<string>;
   /** Clear ticked on your own trip with everything ticked is "Done shopping" */
@@ -59,7 +59,8 @@ export function listBoard(
   const left = list.items.length - ticked.length;
   const allTicked = list.items.length > 0 && left === 0;
   // While you're out shopping, what housemates added since you left is marked New
-  const { trip, mine: shopping } = tripOf(list, viewerId);
+  const trip = tripOf(list, viewerId);
+  const shopping = trip.me !== null;
   return {
     sections,
     cart,
@@ -69,8 +70,8 @@ export function listBoard(
     ticked,
     allTicked,
     shopping,
-    housemateTrip: shopping ? null : trip,
-    newIds: shopping && trip ? newSinceTrip(list.items, trip, viewerId) : NONE,
+    trip,
+    newIds: trip.me ? newSinceTrip(list.items, trip.me) : NONE,
     // Clearing ends your own trip too (the API does both), so then it's the step that finishes it
     clearFinishesTrip: shopping && allTicked,
   };
@@ -118,6 +119,51 @@ export function launchpadFor(
   }
   if (now.itemCount === 0 && !now.finished && !prev.open) return { listId: now.listId, open: true };
   return prev;
+}
+
+/** Whether this list's shopping is done, carried across renders, for the empty list to say so */
+export type Finish = {
+  trip: TripView;
+  /** Cleared here with everything ticked, or over for the viewer and those they were out with */
+  finished: "here" | "together" | null;
+  /** "Noor", "Noor and Sam": who the viewer was out with */
+  company: string | null;
+};
+
+/**
+ * The next state; `prev` itself when nothing changes. Someone you're out with finishing ends
+ * your trip and empties the list without a tap here, so the list says what happened. Not who did
+ * it: it can also have been you, on another device.
+ */
+export function finishFor(prev: Finish, now: { trip: TripView; itemCount: number }): Finish {
+  const nextTrip = !prev.trip.me && now.trip.me !== null;
+  // Someone else's finish is old news once there's something to get again
+  const refilled = prev.finished === "together" && now.itemCount > 0;
+  if (nextTrip || refilled) return { trip: now.trip, finished: null, company: null };
+  if (prev.trip.trip?.id === now.trip.trip?.id && sameShoppers(prev.trip, now.trip)) return prev;
+  if (prev.finished === "here" || !endedForUs(prev.trip, now)) return { ...prev, trip: now.trip };
+  return { trip: now.trip, finished: "together", company: firstNames(prev.trip.others) };
+}
+
+/** What the empty list says after a shop, null when none has just finished */
+export function finishedWords({ finished, company }: Pick<Finish, "finished" | "company">): string {
+  return finished === "together" && company !== null
+    ? `Your trip with ${company} is done. Nice one.`
+    : "Shopping done. Nice one.";
+}
+
+/** The viewer was out with others, and now nobody is and the list is empty */
+function endedForUs(was: TripView, now: { trip: TripView; itemCount: number }): boolean {
+  const together = was.me !== null && was.others.length > 0;
+  return together && now.trip.trip === null && now.itemCount === 0;
+}
+
+function sameShoppers(a: TripView, b: TripView): boolean {
+  return shopperIds(a) === shopperIds(b);
+}
+
+function shopperIds({ me, others }: TripView): string {
+  return [me?.id, ...others.map((other) => other.id)].join();
 }
 
 /** How many items each aisle has still to get */

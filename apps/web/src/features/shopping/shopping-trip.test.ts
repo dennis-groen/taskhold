@@ -4,16 +4,21 @@ import { QueryClient } from "@tanstack/react-query";
 import { DetailedError } from "@taskhold/api/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { changeFailed, inform } from "@/lib/feedback.ts";
+import { changeFailed } from "@/lib/feedback.ts";
 
 import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
 import {
   asksToTell,
+  clearHint,
+  joinLabel,
   newSinceTrip,
+  shoppingWith,
   showsAddedBy,
   timeOut,
+  tripAfterClear,
   tripCommands,
   tripOf,
+  whoIsOut,
 } from "./shopping-trip.ts";
 import { listQuery } from "./shopping.queries.ts";
 
@@ -22,14 +27,22 @@ const api = vi.hoisted(() => ({
   endTrip: vi.fn<(listId: string) => Promise<void>>(),
 }));
 vi.mock("./shopping.api.ts", () => ({ ...api, fetchList: vi.fn() }));
-vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), inform: vi.fn() }));
+vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn() }));
 
 const trip = { startedAt: "2026-11-01T12:00:00Z" };
 const sam = { id: "sam", name: "Sam" };
 const kim = { id: "kim", name: "Kim Jansen" };
 
-function tripBy(shopper: typeof sam): ShoppingTrip {
-  return { id: `trip-${shopper.id}`, shopper, startedAt: "2026-11-01T12:00:00Z" };
+const out = (person: typeof sam) => ({ ...person, joinedAt: trip.startedAt });
+
+/** A trip these people are on, as the API sends it to the first of them */
+function tripBy(shopper: typeof sam, ...others: (typeof sam)[]): ShoppingTrip {
+  return {
+    id: `trip-${shopper.id}`,
+    shopper,
+    startedAt: trip.startedAt,
+    shoppers: [shopper, ...others].map(out),
+  };
 }
 
 function appClient(current: ShoppingTrip | null = null) {
@@ -73,18 +86,78 @@ describe("newSinceTrip", () => {
       item("before", "2026-11-01T11:59:00Z", kim),
       item("ticked", "2026-11-01T12:08:00Z", kim, true),
     ];
-    expect(newSinceTrip(items, trip, "sam")).toEqual(new Set(["kims", "gone"]));
+    expect(newSinceTrip(items, out(sam))).toEqual(new Set(["kims", "gone"]));
   });
 });
 
-describe("tripOf", () => {
-  it("reads a list saved before trips existed as no trip", () => {
-    expect(tripOf({}, "sam")).toEqual({ trip: null, mine: false });
+describe("who's on a list's trip", () => {
+  const { id, startedAt } = tripBy(sam);
+
+  it("is nobody on a list saved before trips existed", () => {
+    expect(tripOf({}, "sam")).toEqual({ trip: null, me: null, others: [] });
   });
 
-  it("is mine only when the viewer is the shopper", () => {
-    expect(tripOf({ trip: tripBy(sam) }, "sam")).toEqual({ trip: tripBy(sam), mine: true });
-    expect(tripOf({ trip: tripBy(kim) }, "sam")).toEqual({ trip: tripBy(kim), mine: false });
+  it("tells the viewer apart from the others", () => {
+    const both = { trip: tripBy(sam, kim) };
+    expect(tripOf(both, "sam")).toEqual({
+      trip: { id, startedAt },
+      me: out(sam),
+      others: [out(kim)],
+    });
+    expect(tripOf(both, "noor")).toMatchObject({ me: null, others: [out(sam), out(kim)] });
+  });
+
+  it("is the one shopper on a list saved before several people could be out", () => {
+    const { shoppers: _shoppers, ...saved } = tripBy(sam);
+    expect(tripOf({ trip: saved }, "sam")).toEqual({
+      trip: { id, startedAt },
+      me: out(sam),
+      others: [],
+    });
+  });
+
+  it("is said in words, by how many there are", () => {
+    const noor = { id: "noor", name: "Noor" };
+    expect(joinLabel([out(kim), out(noor)])).toBe("Join Kim and Noor");
+    expect(joinLabel([out(kim), out(noor), out(sam)])).toBe("Join 3 people");
+    expect(whoIsOut([out(kim)])).toBe("Kim's out");
+    expect(whoIsOut([out(kim), out(noor)])).toBe("Kim and Noor are out");
+    expect(whoIsOut([out(kim), out(noor), out(sam)])).toBe("3 people out");
+    expect(shoppingWith({ trip: tripBy(sam, kim) }, "sam")).toBe("You're out shopping with Kim");
+    expect(shoppingWith({ trip: tripBy(sam, kim) }, "noor")).toBe("Sam and Kim are out shopping");
+    expect(shoppingWith({ trip: null }, "noor")).toBeNull();
+  });
+});
+
+const hint = (shopping: boolean, allTicked: boolean, others = [out(kim)]) =>
+  clearHint({ shopping, allTicked, others });
+
+describe("clearing what's ticked", () => {
+  const ticked = { checked: true };
+  const waiting = { checked: false };
+
+  it("ends the trip for everyone only when everything is ticked", () => {
+    const both = tripBy(sam, kim);
+    expect(tripAfterClear({ trip: both, items: [ticked, ticked] }, "sam")).toBeNull();
+    expect(tripAfterClear({ trip: both, items: [ticked, waiting] }, "sam")).toMatchObject({
+      shopper: kim,
+      shoppers: [out(kim)],
+    });
+    expect(tripAfterClear({ trip: tripBy(sam), items: [ticked, waiting] }, "sam")).toBeNull();
+    // Saved by an app from before several people could be out
+    const { shoppers: _shoppers, ...saved } = tripBy(sam);
+    expect(tripAfterClear({ trip: saved, items: [ticked, waiting] }, "sam")).toBeNull();
+    // Someone at home clearing ends nothing
+    expect(tripAfterClear({ trip: both, items: [ticked] }, "noor")).toEqual(both);
+  });
+
+  it("says beforehand what it does to the trip", () => {
+    expect(hint(false, true)).toBe("Clears them for everyone");
+    expect(hint(true, true, [])).toBe("Clears them for everyone and ends your trip");
+    expect(hint(true, true)).toBe("Clears them for everyone and ends the trip for you both");
+    expect(hint(true, false)).toBe(
+      "Clears them for everyone and takes you off the trip. Kim's still out",
+    );
   });
 });
 
@@ -124,7 +197,7 @@ describe("asking whether you're out shopping", () => {
 });
 
 describe("starting a trip", () => {
-  it("puts the viewer's trip on the list without a notice", async () => {
+  it("puts the viewer's trip on the list", async () => {
     const queryClient = appClient();
     api.startTrip.mockResolvedValue(tripBy(sam));
 
@@ -132,20 +205,18 @@ describe("starting a trip", () => {
 
     expect(api.startTrip).toHaveBeenCalledWith("list", expect.any(String));
     expect(shownTrip(queryClient)).toEqual(tripBy(sam));
-    expect(inform).not.toHaveBeenCalled();
     expect(changeFailed).not.toHaveBeenCalled();
   });
 
-  it("shows someone else's trip and says they were out first", async () => {
-    const queryClient = appClient();
-    api.startTrip.mockResolvedValue(tripBy(kim));
+  it("says joining failed, not that nobody was told, when someone is already out", async () => {
+    const err = new TypeError("Failed to fetch");
+    api.startTrip.mockRejectedValue(err);
 
-    await tripCommands(queryClient, "list", sam).start();
+    await tripCommands(appClient(tripBy(kim)), "list", sam).start();
 
-    expect(shownTrip(queryClient)).toEqual(tripBy(kim));
-    expect(inform).toHaveBeenCalledWith(
-      "Kim is already out shopping",
-      "They'll tick things off as they go.",
+    expect(changeFailed).toHaveBeenCalledWith(
+      err,
+      "No connection, so you haven't joined. Check your signal and try again.",
     );
   });
 
@@ -155,7 +226,7 @@ describe("starting a trip", () => {
     const err = new TypeError("Failed to fetch");
     api.startTrip.mockRejectedValue(err);
 
-    await expect(tripCommands(queryClient, "list", sam).start()).resolves.toBeUndefined();
+    await expect(tripCommands(queryClient, "list", sam).start()).resolves.toBe(false);
 
     expect(shownTrip(queryClient)).toBeNull();
     expect(changeFailed).toHaveBeenCalledWith(
@@ -196,7 +267,7 @@ describe("starting a trip", () => {
       throw err;
     });
 
-    await expect(tripCommands(appClient(), "list", sam).start()).resolves.toBeUndefined();
+    await expect(tripCommands(appClient(), "list", sam).start()).resolves.toBe(false);
 
     expect(api.startTrip).not.toHaveBeenCalled();
     expect(changeFailed).toHaveBeenCalledWith(
@@ -231,16 +302,41 @@ describe("ending a trip", () => {
     expect(changeFailed).not.toHaveBeenCalled();
   });
 
+  it("leaves the others out", async () => {
+    const queryClient = appClient(tripBy(sam, kim));
+    api.endTrip.mockResolvedValue();
+
+    await tripCommands(queryClient, "list", sam).end();
+
+    expect(shownTrip(queryClient)).toMatchObject({ shopper: kim, shoppers: [out(kim)] });
+  });
+
   it("refetches the list and says so when the end fails", async () => {
     const queryClient = appClient(tripBy(sam));
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const err = new DetailedError("Oops", { statusCode: 500 });
     api.endTrip.mockRejectedValue(err);
 
-    await expect(tripCommands(queryClient, "list", sam).end()).resolves.toBeUndefined();
+    await expect(tripCommands(queryClient, "list", sam).end()).resolves.toBe(false);
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: listQuery("list").queryKey });
     expect(changeFailed).toHaveBeenCalledWith(err, "Couldn't end your trip. Try again.");
+  });
+
+  it("says you're still on the trip when the server couldn't be reached", async () => {
+    const err = new TypeError("Failed to fetch");
+    api.endTrip.mockRejectedValue(err);
+
+    const client = appClient(tripBy(sam));
+    await tripCommands(client, "list", sam).end();
+
+    expect(client.getQueryData(listQuery("list").queryKey)?.trip?.shoppers).toEqual([
+      expect.objectContaining({ id: sam.id }),
+    ]);
+    expect(changeFailed).toHaveBeenCalledWith(
+      err,
+      "No connection, so you're still on the trip. Check your signal and try again.",
+    );
   });
 });
 
@@ -252,7 +348,7 @@ describe("who added it, on a row", () => {
   });
 });
 
-const at = (time: string) => timeOut(trip, Temporal.Instant.from(time));
+const at = (time: string) => timeOut(out(kim), Temporal.Instant.from(time));
 
 describe("how long a housemate has been out", () => {
   it("counts whole minutes, and says they just left before the first", () => {

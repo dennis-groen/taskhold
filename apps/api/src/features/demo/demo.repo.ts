@@ -17,6 +17,7 @@ import {
   shoppingList,
   shoppingPurchase,
   shoppingTrip,
+  shoppingTripStay,
 } from "../shopping/shopping.table.ts";
 import { meal, plannedMeal } from "../meals/meals.table.ts";
 import { todo } from "../todos/todos.table.ts";
@@ -48,9 +49,19 @@ export async function insertSeed(
     .insert(shoppingPurchase)
     .values(seed.purchases.map((bought) => ({ id: crypto.randomUUID(), householdId, ...bought })));
   // Already announced, so nobody gets a push for it
+  const tripId = crypto.randomUUID();
+  await tx.insert(shoppingTrip).values({ id: tripId, householdId, notified: true, ...seed.trip });
+  // They were all in the household before anyone went out, or the trip wouldn't count them
   await tx
-    .insert(shoppingTrip)
-    .values({ id: crypto.randomUUID(), householdId, notified: true, ...seed.trip });
+    .update(householdMember)
+    .set({ joinedAt: sql`${householdMember.joinedAt} - interval '1 day'` })
+    .where(eq(householdMember.householdId, householdId));
+  await tx.insert(shoppingTripStay).values({
+    id: tripId,
+    tripId,
+    userId: seed.trip.shopperId,
+    joinedAt: seed.trip.startedAt,
+  });
 
   await tx.insert(chore).values(
     seed.chores.map(({ history: _history, repeat, ...rest }) => ({

@@ -35,22 +35,31 @@ describe("what's new on the list", () => {
 
 describe("done shopping", () => {
   it("puts what's still to get first, then what was got", () => {
-    expect(doneShopping("Sam Shopper", "Groceries", 8, ["oat milk", "eggs"])).toEqual({
+    expect(doneShopping(["Sam Shopper"], "Groceries", 8, ["oat milk", "eggs"])).toEqual({
       title: "Sam is done shopping",
       body: "Still on Groceries: oat milk and eggs. Got 8 things.",
     });
-    expect(doneShopping("Sam", "Groceries", 1, []).body).toBe("Got the 1 thing on Groceries.");
-    expect(doneShopping("Sam", "Groceries", 0, ["oat milk"]).body).toBe(
+    expect(doneShopping(["Sam"], "Groceries", 1, []).body).toBe("Got the 1 thing on Groceries.");
+    expect(doneShopping(["Sam"], "Groceries", 0, ["oat milk"]).body).toBe(
       "Still on Groceries: oat milk.",
     );
-    expect(doneShopping(null, "Groceries", 0, [])).toEqual({
+    expect(doneShopping([], "Groceries", 0, [])).toEqual({
       title: "Someone is done shopping",
       body: "Nothing left on Groceries.",
     });
   });
 
+  it("names everyone who was on the trip", () => {
+    expect(doneShopping(["Sam Shopper", "Noor Out"], "Groceries", 11, []).title).toBe(
+      "Sam and Noor are done shopping",
+    );
+    expect(doneShopping(["Sam", "Noor", "Kim", "Jo"], "Groceries", 11, []).title).toBe(
+      "Sam, Noor and 2 others are done shopping",
+    );
+  });
+
   it("cuts long names short so the lock screen keeps the point", () => {
-    const { body } = doneShopping("Sam", "Saturday BBQ at the allotment", 2, [
+    const { body } = doneShopping(["Sam"], "Saturday BBQ at the allotment", 2, [
       "Extra mature cheddar, the big block from the deli",
     ]);
     expect(body).toBe(

@@ -63,7 +63,7 @@ export function createList(userId: string, input: CreateListInput): Promise<Shop
     });
     if (!created) {
       annotate("shopping", { retried: true });
-      return loadList(row, tx);
+      return loadList(row, userId, tx);
     }
     scope.changed();
     return { ...row, items: [], trip: null, aisleOrder: null };
@@ -75,7 +75,7 @@ export async function getList(userId: string, listId: string): Promise<ShoppingL
   const household = await householdsService.getMembershipOf(userId);
   const list = await shoppingRepo.findList({ householdId: household.id, listId });
   if (!list) throw listNotFound();
-  return loadList(list);
+  return loadList(list, userId);
 }
 
 /**
@@ -89,6 +89,7 @@ export async function getListsWithItems(
   const household = await householdsService.getMembershipOf(userId);
   const lists = await loadLists(
     await shoppingRepo.findListsById({ householdId: household.id, listIds }),
+    userId,
   );
   annotate("shopping", { list_count: lists.length });
   return lists;
@@ -97,7 +98,7 @@ export async function getListsWithItems(
 /** All the household's lists, oldest first, each as getList gives it */
 export async function getFullLists(userId: string): Promise<ShoppingList[]> {
   const household = await householdsService.getMembershipOf(userId);
-  return loadLists(await shoppingRepo.findLists(household.id));
+  return loadLists(await shoppingRepo.findLists(household.id), userId);
 }
 
 export async function renameList(userId: string, listId: string, name: string): Promise<void> {
@@ -292,24 +293,28 @@ export async function deleteItem(
 }
 
 /**
- * Removes everything that's been checked off, and ends the caller's own trip, telling the
- * household how it went (shopping-trips.ts). Returns how many items went.
+ * Removes everything that's been checked off, and takes the caller off the list's trip, or ends it
+ * when that was everything on the list (shopping-trips.ts). Returns how many items went.
  */
 export async function clearCheckedItems(
   userId: string,
   listId: string,
+  { joinedAt }: { joinedAt?: string | undefined } = {},
   send: SendPush = sendPush,
 ): Promise<number> {
   const cleared = await writeShopping(userId, async (scope) => {
     const { tx } = scope;
     const list = await findListIn(scope, listId);
-    // Ended first: the trip reads the list as it ends, before its ticked items go
-    const { ended, news } = await shoppingTrips.end(scope, list, userId, { ownOnly: true });
+    // Left first: the trip reads the list as it is before its ticked items go
+    const { news } = await shoppingTrips.leave(scope, list, userId, {
+      clearing: true,
+      joinedAt,
+    });
     // What's cleared stays bought (bought-items.ts, rule 4), and its photos are kept for Undo a while
     const { removed, photoIds } = await shoppingRepo.deleteCheckedItems(list.id, tx);
     await photosRepo.unlinkPhotos(photoIds, tx);
     annotate("shopping", { removed_count: removed });
-    if (removed > 0 || ended > 0) scope.changed();
+    if (removed > 0) scope.changed();
     return { removed, news };
   });
   if (cleared.news) await shoppingTrips.tell(userId, cleared.news, send);
@@ -317,8 +322,8 @@ export async function clearCheckedItems(
 }
 
 /**
- * Tells the household the person is going shopping for this list (shopping-trips.ts). Returns the
- * trip now running: if someone else is already out, that is theirs, and nobody is told again.
+ * Puts the person on the list's trip (shopping-trips.ts): starts one and tells the household, or
+ * joins the one that's running, which tells nobody. Returns the trip.
  */
 export async function startTrip(
   userId: string,
@@ -326,18 +331,21 @@ export async function startTrip(
   input: { id: string },
   send: SendPush = sendPush,
 ): Promise<ShoppingTrip> {
-  annotate("shopping", { trip_id: input.id });
   const { trip, news } = await writeShopping(userId, async (scope) =>
     shoppingTrips.start(scope, await findListIn(scope, listId), userId, input.id),
   );
   const notified = news ? await shoppingTrips.tell(userId, news, send) : 0;
-  annotate("shopping", { notified: news !== null, housemates_notified: notified });
+  annotate("shopping", {
+    trip_id: trip.id,
+    notified: news !== null,
+    housemates_notified: notified,
+  });
   return trip;
 }
 
 /**
- * Ends the list's trip, whoever started it. Ending one that's already gone succeeds. When the
- * shopper ends their own, the household hears how it went (shopping-trips.ts).
+ * Takes the person off the list's trip, ending it when they were the last, which tells the
+ * household how it went (shopping-trips.ts). Succeeds, doing nothing, when they aren't on it.
  */
 export async function endTrip(
   userId: string,
@@ -346,9 +354,8 @@ export async function endTrip(
 ): Promise<void> {
   const done = await writeShopping(userId, async (scope) => {
     const list = await findListIn(scope, listId);
-    const { ended, news } = await shoppingTrips.end(scope, list, userId, { ownOnly: false });
-    annotate("shopping", { trips_ended: ended });
-    if (ended > 0) scope.changed();
+    const { left, news } = await shoppingTrips.leave(scope, list, userId, { clearing: false });
+    annotate("shopping", { left_trip: left });
     return news;
   });
   if (done) await shoppingTrips.tell(userId, done, send);
@@ -396,9 +403,13 @@ async function findListIn(scope: HouseholdScope, listId: string) {
   return list;
 }
 
-/** A list with its items and the trip running for it, if any */
-async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Promise<ShoppingList> {
-  const [loaded] = await loadLists([list], executor);
+/** A list with its items and the trip running for it, if any, as this person gets it */
+async function loadList(
+  list: shoppingRepo.ListRecord,
+  viewerId: string,
+  executor?: Executor,
+): Promise<ShoppingList> {
+  const [loaded] = await loadLists([list], viewerId, executor);
   if (!loaded) throw listNotFound();
   annotate("shopping", { item_count: loaded.items.length });
   return loaded;
@@ -407,11 +418,12 @@ async function loadList(list: shoppingRepo.ListRecord, executor?: Executor): Pro
 /** These lists, each with its items and running trip, in the same two queries however many */
 async function loadLists(
   lists: readonly shoppingRepo.ListRecord[],
+  viewerId: string,
   executor?: Executor,
 ): Promise<ShoppingList[]> {
   const ids = lists.map((list) => list.id);
   const items = await shoppingRepo.findItemsOfAll(ids, executor);
-  const trips = await shoppingTrips.runningTrips(ids, executor);
+  const trips = await shoppingTrips.runningTrips(ids, viewerId, executor);
   return lists.map((list) => ({
     ...list,
     items: (items.get(list.id) ?? []).map(toItem),

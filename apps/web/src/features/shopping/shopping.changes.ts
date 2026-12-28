@@ -26,6 +26,7 @@ import {
   type ShoppingListSummary,
 } from "./shopping.api.ts";
 import { aislesQuery, historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
+import { tripAfterClear } from "./shopping-trip.ts";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
 /** `photoId` only links a photo the household keeps (Undo of Remove photo); older apps never send it */
@@ -317,15 +318,18 @@ export const shoppingChanges = {
   clearChecked: defineChange("shopping", "clear-checked", {
     idempotent: true,
     ordered: true,
-    // `shopperId` is who cleared: the API ends their trip on the list too, so it ends here at once.
-    // Changes saved by older apps don't carry it, and leave the trip to the next refetch.
-    send: ({ listId }: { listId: string; shopperId?: string }) => clearCheckedItems(listId),
+    // `shopperId` is who cleared: the API takes them off the list's trip too, or ends it when
+    // everything was ticked, so that shows here at once. Changes saved by older apps don't carry
+    // it, and leave the trip to the next refetch. `joinedAt` says which stay on the trip it ends, so
+    // a clear that arrives late can't take them off one they've joined since.
+    send: ({ listId, joinedAt }: { listId: string; shopperId?: string; joinedAt?: string }) =>
+      clearCheckedItems(listId, joinedAt),
     target: onList,
     describe: () => "Cleared ticked items",
     apply: (list, { shopperId }) => ({
       ...list,
       items: list.items.filter((item) => !item.checked),
-      ...(shopperId !== undefined && list.trip?.shopper?.id === shopperId && { trip: null }),
+      ...(shopperId !== undefined && { trip: tripAfterClear(list, shopperId) }),
     }),
     also: (update) => [update(theLists, withListCounts())],
     undo: {

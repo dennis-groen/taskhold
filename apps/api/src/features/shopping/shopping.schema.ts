@@ -86,7 +86,14 @@ export const forgetHistoryBody = z.object({
   names: z.array(itemName(z.string())).min(1).max(20),
 });
 
+/** Starts a trip or joins the one running; the id is the person's stay on it (shopping-trips.ts) */
 export const startTripBody = z.object({ id: z.uuid() });
+
+/**
+ * Clears the ticked items. `joinedAt` is the caller's place on the trip when they tapped it, as the
+ * list gave it. Apps from before shopping together send no body.
+ */
+export const clearCheckedBody = z.object({ joinedAt: z.iso.datetime().optional() });
 
 const aisleSchema = z.enum(AISLES);
 
@@ -136,8 +143,14 @@ export const shoppingItemSchema = shoppingItemRecordSchema.extend({ checked: z.b
 
 export const shoppingTripSchema = z.object({
   id: z.string(),
+  /**
+   * For apps from before a trip could have several people, which take a trip as their own when this
+   * is them: whoever asks if they're on it, else the first still out. Newer apps read `shoppers`.
+   */
   shopper: userColumns.nullable(),
   startedAt: instantSchema,
+  /** Who's out now, first to join first */
+  shoppers: z.array(userColumns.extend({ joinedAt: instantSchema })),
 });
 
 export const shoppingListSchema = listColumns.pick({ id: true, name: true }).extend({

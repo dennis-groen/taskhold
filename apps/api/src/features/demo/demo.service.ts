@@ -167,10 +167,9 @@ export async function housemateActs(
 
   const lists = await shoppingService.getFullLists(housemate.id);
   // The list they're out shopping for comes first
-  lists.sort(
-    (a, b) =>
-      Number(b.trip?.shopper?.id === housemate.id) - Number(a.trip?.shopper?.id === housemate.id),
-  );
+  const isOut = (list: (typeof lists)[number], personId: string) =>
+    list.trip?.shoppers.some((shopper) => shopper.id === personId) ?? false;
+  lists.sort((a, b) => Number(isOut(b, housemate.id)) - Number(isOut(a, housemate.id)));
   for (const list of does === "add" ? [] : lists) {
     // Items come newest first
     const unticked = list.items.findLast((item) => !item.checked);
@@ -184,7 +183,7 @@ export async function housemateActs(
     }
   }
 
-  const list = lists.find((each) => each.trip?.shopper?.id === userId) ?? lists[0];
+  const list = lists.find((each) => isOut(each, userId)) ?? lists[0];
   if (!list) throw notInDemo();
   // Something not already waiting on the list, so it shows as a new item
   const waiting = new Set(list.items.filter((item) => !item.checked).map((item) => item.name));

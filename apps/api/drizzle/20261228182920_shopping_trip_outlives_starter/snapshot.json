@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dcc85236-4ec3-455b-b0b9-841f9c5bd5a8",
+  "prevIds": [
+    "ddcb9237-bd2a-453a-8a28-1d4a42c3cc6e"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shopping_trip",
+        "shopper_id"
+      ],
+      "writes": [
+        "s|colprop|public.shopping_trip.shopper_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_trip",
+        "n|sch|public",
+        "n|col|public.shopping_trip.shopper_id"
+      ],
+      "sqlHash": "ed7ebeb3895690e4"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shopping_trip"
+      ],
+      "writes": [
+        "s|fk|public.shopping_trip.shopping_trip_shopper_id_user_id_fkey",
+        "n|fk|public.shopping_trip.shopping_trip_shopper_id_user_id_fkey",
+        "e|fk|public.shopping_trip.shopping_trip_shopper_id_user_id_fkey",
+        "n|con|public.shopping_trip.shopping_trip_shopper_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_trip",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.shopping_trip.shopper_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "1892a0c38377d395"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"shopping_trip\",\"shopper_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"shopping_trip\",\"shopping_trip_shopper_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}

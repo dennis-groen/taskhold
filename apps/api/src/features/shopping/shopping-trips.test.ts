@@ -1,98 +1,28 @@
 // A shopping trip, through the API and the shopping service with a push recorder: starting and
 // ending one, the housemates' pushes and what's new for the shopper (shopping-trips.ts, rules 1-8).
+// Several people on one trip: shopping-together.test.ts.
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { db } from "../../db/db.ts";
-import type { PushMessage, PushTarget } from "../../lib/push.ts";
 import * as householdsService from "../households/households.service.ts";
 import * as shoppingService from "./shopping.service.ts";
-import { shoppingTrip } from "./shopping.table.ts";
-import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
-
-async function listOf(person: TestUser, name = "Groceries") {
-  const { list } = await json(await person.api.shopping.lists.$post({ json: { name } }), 201);
-  return list;
-}
-
-/** Subscribes a made-up device; returns its endpoint */
-async function turnOn(person: TestUser) {
-  const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
-  const response = await person.api.reminders.subscription.$put({
-    json: {
-      subscription: { endpoint, keys: { p256dh: "BPublicKey-x_1", auth: "secret_1" } },
-      timeZone: "UTC",
-    },
-  });
-  await json(response, 200);
-  return endpoint;
-}
-
-/** A push sender that records what it would send */
-function recorder() {
-  const sent: { endpoint: string; message: PushMessage }[] = [];
-  const send = async (target: PushTarget, message: PushMessage) => {
-    sent.push({ endpoint: target.endpoint, message });
-    return "sent" as const;
-  };
-  return { sent, send, to: (endpoint: string) => sent.filter((s) => s.endpoint === endpoint) };
-}
-
-async function currentTrip(person: TestUser, listId: string) {
-  const { list } = await json(
-    await person.api.shopping.lists[":listId"].$get({ param: { listId } }),
-    200,
-  );
-  return list.trip;
-}
-
-async function tripSetup() {
-  const shopper = await signUp("Sam Shopper");
-  const housemate = await signUp("Hannah Home");
-  await householdWith(shopper, housemate);
-  const list = await listOf(shopper, "Groceries");
-  return { shopper, housemate, list };
-}
-
-async function add(person: TestUser, listId: string, name: string) {
-  const items = person.api.shopping.lists[":listId"].items;
-  const { item } = await json(await items.$post({ param: { listId }, json: { name } }), 201);
-  return item;
-}
-
-async function tick(person: TestUser, listId: string, itemId: string) {
-  const item = person.api.shopping.lists[":listId"].items[":itemId"];
-  await json(await item.$patch({ param: { listId, itemId }, json: { checked: true } }), 200);
-}
-
-/** A run of the scheduler once what was added so far has settled */
-function settled() {
-  return Temporal.Now.instant().add({ seconds: 30 });
-}
-
-/** A shopper out for Groceries, with phones on for both them and their housemate */
-async function outShopping() {
-  const shopper = await signUp("Sam Shopper");
-  const housemate = await signUp("Hannah Home");
-  await householdWith(shopper, housemate);
-  const { list } = await json(
-    await shopper.api.shopping.lists.$post({ json: { name: "Groceries" } }),
-    201,
-  );
-  const shopperPhone = await turnOn(shopper);
-  const housematePhone = await turnOn(housemate);
-  const push = recorder();
-  const trip = await shoppingService.startTrip(
-    shopper.id,
-    list.id,
-    { id: randomUUID() },
-    push.send,
-  );
-  push.sent.length = 0;
-  return { shopper, housemate, list, trip, shopperPhone, housematePhone, push };
-}
+import { shoppingTrip, shoppingTripStay } from "./shopping.table.ts";
+import { errorCode, householdWith, json, signUp } from "../../../test/harness.ts";
+import {
+  add,
+  currentTrip,
+  listOf,
+  outShopping,
+  outTogether,
+  recorder,
+  settled,
+  tick,
+  tripSetup,
+  turnOn,
+} from "../../../test/trip-setup.ts";
 
 describe("shopping trips", () => {
   it("tell housemates with a phone, and not the shopper", async () => {
@@ -149,32 +79,6 @@ describe("shopping trips", () => {
     expect(push.sent).toHaveLength(2);
   });
 
-  it("give the first shopper's trip back when someone else starts one", async () => {
-    const { shopper, housemate, list } = await tripSetup();
-    const shopperPhone = await turnOn(shopper);
-    await turnOn(housemate);
-    const push = recorder();
-    const first = await shoppingService.startTrip(
-      shopper.id,
-      list.id,
-      { id: randomUUID() },
-      push.send,
-    );
-    expect(push.sent).toHaveLength(1);
-
-    const second = await shoppingService.startTrip(
-      housemate.id,
-      list.id,
-      { id: randomUUID() },
-      push.send,
-    );
-
-    expect(second.id).toBe(first.id);
-    expect(second.shopper?.id).toBe(shopper.id);
-    expect(push.sent).toHaveLength(1);
-    expect(push.to(shopperPhone)).toEqual([]);
-  });
-
   it("make one trip and one push when the same id is sent twice", async () => {
     const { shopper, housemate, list } = await tripSetup();
     await turnOn(housemate);
@@ -225,25 +129,32 @@ describe("shopping trips", () => {
     const param = { listId: list.id };
 
     await json(
-      await housemate.api.shopping.lists[":listId"]["clear-checked"].$post({ param }),
+      await housemate.api.shopping.lists[":listId"]["clear-checked"].$post({ param, json: {} }),
       200,
     );
     expect(await currentTrip(shopper, list.id)).not.toBeNull();
 
-    await json(await shopper.api.shopping.lists[":listId"]["clear-checked"].$post({ param }), 200);
+    await json(
+      await shopper.api.shopping.lists[":listId"]["clear-checked"].$post({ param, json: {} }),
+      200,
+    );
     expect(await currentTrip(housemate, list.id)).toBeNull();
   });
 
-  it("end when anyone ends them, and ending twice is fine", async () => {
+  it("aren't ended by a housemate who isn't on them", async () => {
     const { shopper, housemate, list } = await tripSetup();
     const push = recorder();
     await shoppingService.startTrip(shopper.id, list.id, { id: randomUUID() }, push.send);
-    const trip = housemate.api.shopping.lists[":listId"].trip;
     const param = { listId: list.id };
 
-    expect((await trip.$delete({ param })).status).toBe(204);
-    expect(await currentTrip(shopper, list.id)).toBeNull();
-    expect((await trip.$delete({ param })).status).toBe(204);
+    const housemateEnds = housemate.api.shopping.lists[":listId"].trip;
+    expect((await housemateEnds.$delete({ param })).status).toBe(204);
+    expect(await currentTrip(housemate, list.id)).not.toBeNull();
+
+    const shopperEnds = shopper.api.shopping.lists[":listId"].trip;
+    expect((await shopperEnds.$delete({ param })).status).toBe(204);
+    expect(await currentTrip(housemate, list.id)).toBeNull();
+    expect((await shopperEnds.$delete({ param })).status).toBe(204);
   });
 
   it("are not found from another household", async () => {
@@ -260,7 +171,8 @@ describe("shopping trips", () => {
   });
 });
 
-// The scheduler looks at every trip in the database, so each test checks its own shopper's phone
+// The job tells everyone in the database, and test files run at the same moment on one: only this
+// file runs it, or another's run would claim what these expect
 describe("telling the shopper what's new", () => {
   it("tells them what housemates added, not what they added themselves", async () => {
     const { shopper, housemate, list, trip, shopperPhone, housematePhone, push } =
@@ -281,6 +193,26 @@ describe("telling the shopper what's new", () => {
         renotify: true,
       },
     ]);
+  });
+
+  it("tells each person on a trip what the others added since they joined", async () => {
+    const { sam, noor, hannah, list, phones, push } = await outTogether();
+    await add(hannah, list.id, "oat milk");
+    await add(sam, list.id, "eggs");
+    push.sent.length = 0;
+
+    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+
+    const told = (phone: string) => push.to(phone).map((s) => s.message.body);
+    expect(told(phones.sam)).toEqual(["Oat milk · from Hannah"]);
+    expect(told(phones.noor)).toEqual(["Oat milk and eggs · from Hannah and Sam"]);
+    expect(told(phones.hannah)).toEqual([]);
+
+    await shoppingService.endTrip(noor.id, list.id, push.send);
+    push.sent.length = 0;
+    await add(hannah, list.id, "tea");
+    await shoppingService.tellShoppersWhatsNew(settled().add({ seconds: 30 }), push.send);
+    expect(told(phones.noor)).toEqual([]);
   });
 
   it("tells each shopper only about their own list", async () => {
@@ -314,9 +246,9 @@ describe("telling the shopper what's new", () => {
     await shoppingService.tellShoppersWhatsNew(settled(), push.send);
     // The mark the first run left sits a little ahead of now; the next add lands after it
     await db
-      .update(shoppingTrip)
-      .set({ toldShopperUntil: Temporal.Now.instant().subtract({ seconds: 1 }) })
-      .where(eq(shoppingTrip.id, trip.id));
+      .update(shoppingTripStay)
+      .set({ toldUntil: Temporal.Now.instant().subtract({ seconds: 1 }) })
+      .where(eq(shoppingTripStay.tripId, trip.id));
     await add(housemate, list.id, "eggs");
 
     await shoppingService.tellShoppersWhatsNew(settled(), push.send);
@@ -366,7 +298,7 @@ describe("done shopping, for the housemates", () => {
     await add(housemate, list.id, "oat milk");
     await tick(shopper, list.id, bread.id);
 
-    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(shopper.id, list.id, {}, push.send);
 
     expect(push.to(shopperPhone)).toEqual([]);
     expect(push.to(housematePhone).map((s) => s.message)).toEqual([
@@ -387,7 +319,7 @@ describe("done shopping, for the housemates", () => {
     await tick(housemate, list.id, salt.id);
     await tick(shopper, list.id, bread.id);
 
-    await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    await shoppingService.clearCheckedItems(shopper.id, list.id, {}, push.send);
 
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
       "Got the 1 thing on Groceries.",
@@ -404,14 +336,6 @@ describe("done shopping, for the housemates", () => {
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
       "Got the 1 thing on Groceries.",
     ]);
-  });
-
-  it("tells nobody when a housemate ends the shopper's trip", async () => {
-    const { housemate, list, push } = await outShopping();
-
-    await shoppingService.endTrip(housemate.id, list.id, push.send);
-
-    expect(push.sent).toEqual([]);
   });
 
   it("tells nobody about a trip that told nobody it started", async () => {
@@ -434,7 +358,7 @@ describe("done shopping, for the housemates", () => {
     await tick(shopper, list.id, bread.id);
     await tick(shopper, list.id, eggs.id);
 
-    const removed = await shoppingService.clearCheckedItems(shopper.id, list.id, push.send);
+    const removed = await shoppingService.clearCheckedItems(shopper.id, list.id, {}, push.send);
 
     expect(removed).toBe(2);
     expect(push.to(housematePhone).map((s) => s.message.body)).toEqual([
@@ -463,7 +387,7 @@ describe("a push service that's down", () => {
     const bread = await add(housemate, list.id, "Bread");
     await tick(shopper, list.id, bread.id);
 
-    expect(await shoppingService.clearCheckedItems(shopper.id, list.id, down)).toBe(1);
+    expect(await shoppingService.clearCheckedItems(shopper.id, list.id, {}, down)).toBe(1);
 
     expect(await currentTrip(housemate, list.id)).toBeNull();
   });

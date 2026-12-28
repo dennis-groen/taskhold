@@ -440,7 +440,11 @@ export async function countItems(listId: string, executor: Executor = db): Promi
   return rows[0]?.total ?? 0;
 }
 
-/** Locks the list row until the transaction ends, so two people starting a trip take turns */
+/**
+ * Locks the list row until the transaction ends, so people starting, joining and leaving a trip take
+ * turns. Not "update", which would also hold up a tick: its purchase refers to the list, and a tick
+ * holding an item that a clear waits for would then wait for the clear.
+ */
 export async function lockList(
   ref: { householdId: string; listId: string },
   executor: Executor,
@@ -450,7 +454,7 @@ export async function lockList(
     .from(shoppingList)
     .where(and(eq(shoppingList.id, ref.listId), eq(shoppingList.householdId, ref.householdId)))
     .limit(1)
-    .for("update");
+    .for("no key update");
   return rows[0] ?? null;
 }
 

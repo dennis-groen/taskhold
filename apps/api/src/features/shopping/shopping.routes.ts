@@ -20,6 +20,7 @@ import {
   photoParam,
   setAisleBody,
   sortByAisleBody,
+  clearCheckedBody,
   startTripBody,
   updateItemBody,
   type ListsWithItems,
@@ -163,11 +164,19 @@ export const shoppingRoutes = protectedRouter()
     await shoppingService.deleteItem(c.get("user").id, c.req.valid("param"));
     return c.body(null, 204);
   })
-  .post("/lists/:listId/clear-checked", validate("param", listParam), async (c) => {
-    const { listId } = c.req.valid("param");
-    const removed = await shoppingService.clearCheckedItems(c.get("user").id, listId);
-    return c.json({ removed }, 200);
-  })
+  .post(
+    "/lists/:listId/clear-checked",
+    validate("param", listParam),
+    validate("json", clearCheckedBody),
+    async (c) => {
+      const removed = await shoppingService.clearCheckedItems(
+        c.get("user").id,
+        c.req.valid("param").listId,
+        c.req.valid("json"),
+      );
+      return c.json({ removed }, 200);
+    },
+  )
   .post(
     "/lists/:listId/trip",
     validate("param", listParam),

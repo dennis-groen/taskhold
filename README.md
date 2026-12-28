@@ -16,7 +16,7 @@ Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, an
 
 ## What it does
 
-- **Shared shopping lists:** quick add that reads "2 milk" and pasted lists, items grouped into supermarket aisles in your shop's order, a photo on an item, and "Buy again" suggestions from what the household has bought before. Tell the others you're going shopping, and what they add meanwhile reaches your phone.
+- **Shared shopping lists:** quick add that reads "2 milk" and pasted lists, items grouped into supermarket aisles in your shop's order, a photo on an item, and "Buy again" suggestions from what the household has bought before. Tell the others you're going shopping, or join them and see which aisle they were last in, and what they add meanwhile reaches your phone.
 - **Repeating chores:** the next due date counts from when a chore was done, or falls on set days for things like bin day. Skip one or put it off to tomorrow, assign it to someone, and see who did it last.
 - **Meals:** plan the household's lunch for each day of the week, with a cook, ingredients and a note or link. Send the ingredients for one lunch or the whole week to a shopping list, and pick from meals you've cooked before.
 - **Time away:** plan the days you're gone, and chores that are yours wait until you're home.

@@ -1,13 +1,13 @@
-// Going shopping on this device: "I'm going shopping", "I'm done", and what the cached list shows
-// meanwhile. A trip needs a connection on purpose (a ping that waits offline and goes out at the
+// Going shopping on this device: starting or joining a trip, leaving it, and what the cached list
+// shows meanwhile. A trip needs a connection on purpose (a ping that waits offline and goes out at the
 // checkout is worse than none), so these are plain calls, not offline changes.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { isUnreachable } from "@/lib/api.ts";
 import { readStorage, writeStorage } from "@/lib/device-storage.ts";
-import { changeFailed, inform } from "@/lib/feedback.ts";
+import { changeFailed } from "@/lib/feedback.ts";
 import { closeNotifications } from "@/lib/push-device.ts";
-import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
+import { firstName, namesList, type PersonSummary } from "@/lib/shared-with.ts";
 
 import {
   endTrip,
@@ -18,14 +18,114 @@ import {
 } from "./shopping.api.ts";
 import { listQuery } from "./shopping.queries.ts";
 
-/** The list's trip, and whether the viewer is the one out shopping */
+/** Someone out on a trip */
+export type Shopper = ShoppingTrip["shoppers"][number];
+
+/** A trip as the cache may hold it: saved by an app from before several people could be on one */
+type SavedTrip = Omit<ShoppingTrip, "shoppers"> & { shoppers?: ShoppingTrip["shoppers"] };
+
+/** Who's out on the trip, first to join first */
+export function shoppersOn(trip: SavedTrip | null | undefined): readonly Shopper[] {
+  if (!trip) return [];
+  if (trip.shoppers) return trip.shoppers;
+  return trip.shopper ? [{ ...trip.shopper, joinedAt: trip.startedAt }] : [];
+}
+
+export type TripView = {
+  /** When the trip started, and its id; null when nobody is out */
+  trip: { id: string; startedAt: string } | null;
+  /** The viewer's own place on it, if they're out */
+  me: Shopper | null;
+  /** Everyone else who's out */
+  others: readonly Shopper[];
+};
+
+/** The list's trip as the viewer sees it */
 export function tripOf(
   // A list saved on the device before trips existed has no trip field
-  list: { trip?: ShoppingTrip | null },
+  list: { trip?: SavedTrip | null },
   viewerId: string,
-): { trip: ShoppingTrip | null; mine: boolean } {
-  const trip = list.trip ?? null;
-  return { trip, mine: trip?.shopper?.id === viewerId };
+): TripView {
+  const shoppers = shoppersOn(list.trip);
+  if (!list.trip || shoppers.length === 0) return { trip: null, me: null, others: [] };
+  return {
+    trip: { id: list.trip.id, startedAt: list.trip.startedAt },
+    me: shoppers.find((shopper) => shopper.id === viewerId) ?? null,
+    others: shoppers.filter((shopper) => shopper.id !== viewerId),
+  };
+}
+
+/** The trip once this person has left it: null when they were the last */
+export function withoutShopper(trip: SavedTrip, shopperId: string): ShoppingTrip | null {
+  const shoppers = shoppersOn(trip).filter((shopper) => shopper.id !== shopperId);
+  const first = shoppers[0];
+  if (!first) return null;
+  return { ...trip, shopper: { id: first.id, name: first.name }, shoppers };
+}
+
+/** The list's trip once this person clears what's ticked: over when that's everything */
+export function tripAfterClear(
+  { trip, items }: { trip?: SavedTrip | null; items: readonly Pick<ShoppingItem, "checked">[] },
+  shopperId: string,
+): ShoppingTrip | null {
+  if (!trip) return null;
+  const onIt = shoppersOn(trip).some((shopper) => shopper.id === shopperId);
+  if (onIt && items.every((item) => item.checked)) return null;
+  return withoutShopper(trip, shopperId);
+}
+
+/** "Join Noor", "Join Noor and Sam", "Join 3 people" */
+export function joinLabel(others: readonly Shopper[]): string {
+  return others.length > 2 ? `Join ${others.length} people` : `Join ${firstNames(others)}`;
+}
+
+/** What clearing the ticked items does besides, said under the button (the API decides it) */
+export function clearHint({
+  shopping,
+  allTicked,
+  others,
+}: {
+  shopping: boolean;
+  allTicked: boolean;
+  others: readonly Shopper[];
+}): string {
+  const cleared = "Clears them for everyone";
+  if (!shopping) return cleared;
+  if (others.length === 0) return `${cleared} and ends your trip`;
+  if (allTicked) {
+    return `${cleared} and ends the trip for ${others.length === 1 ? "you both" : "all of you"}`;
+  }
+  return `${cleared} and takes you off the trip. ${stillOut(others)}`;
+}
+
+/** "Noor's still out", "Noor and Sam are still out" */
+export function stillOut(others: readonly Shopper[]): string {
+  return others.length === 1
+    ? `${firstNames(others)}'s still out`
+    : `${firstNames(others)} are still out`;
+}
+
+/** Who's out for the list, for the overview: "You're out shopping with Noor". Null when nobody is. */
+export function shoppingWith(list: { trip?: SavedTrip | null }, viewerId: string): string | null {
+  const { trip, me, others } = tripOf(list, viewerId);
+  if (!trip) return null;
+  if (me) {
+    return others.length === 0
+      ? "You're out shopping"
+      : `You're out shopping with ${firstNames(others)}`;
+  }
+  return `${firstNames(others)} ${others.length === 1 ? "is" : "are"} out shopping`;
+}
+
+/** "Noor", "Noor and Sam" */
+export function firstNames(shoppers: readonly Shopper[]): string {
+  return namesList(shoppers.map((shopper) => firstName(shopper.name)));
+}
+
+/** Who's out, for the list's bar, which has room for two names: "Noor's out", "3 people out" */
+export function whoIsOut(others: readonly Shopper[]): string {
+  if (others.length > 2) return `${others.length} people out`;
+  return others.length === 1 ? `${firstNames(others)}'s out` : `${firstNames(others)} are out`;
 }
 
 /**
@@ -37,10 +137,16 @@ export function showsAddedBy({ onMyTrip, isNew }: { onMyTrip: boolean; isNew: bo
 }
 
 export interface TripCommands {
-  /** Tells the household the viewer is going shopping. Never rejects: a failure ends in a notice. */
-  start: () => Promise<void>;
-  /** Ends the trip on screen straight away, rolling back with a refetch if the API refuses. Never rejects. */
-  end: () => Promise<void>;
+  /**
+   * Puts the viewer on the list's trip: starts one, telling the household, or joins the one that's
+   * running. Never rejects: a failure ends in a notice, and in false.
+   */
+  start: () => Promise<boolean>;
+  /**
+   * Takes the viewer off the trip on screen straight away, and puts them back if that fails. Never
+   * rejects: a failure ends in a notice, and in false.
+   */
+  end: () => Promise<boolean>;
 }
 
 export function tripCommands(
@@ -54,53 +160,58 @@ export function tripCommands(
     );
   }
 
+  const cachedTrip = () => queryClient.getQueryData(listQuery(listId).queryKey)?.trip;
+
   return {
-    start: () =>
+    start: () => {
+      const joining = shoppersOn(cachedTrip()).length > 0;
       // Started inside the chain, so anything that throws on the way still ends in the notice
-      Promise.resolve()
+      return Promise.resolve()
         .then(() => startTrip(listId, crypto.randomUUID()))
         .then((started) => {
           setTrip(started);
           rememberTripHere(Temporal.Now.instant());
-          if (started.shopper && started.shopper.id !== viewer.id) {
-            inform(
-              `${firstName(started.shopper.name)} is already out shopping`,
-              "They'll tick things off as they go.",
-            );
-          }
+          return true;
         })
-        .catch((err: unknown) => changeFailed(err, startFailure(err))),
+        .catch((err: unknown) => {
+          changeFailed(err, joining ? joinFailure(err) : startFailure(err));
+          return false;
+        });
+    },
     end: async () => {
-      const ending = queryClient.getQueryData(listQuery(listId).queryKey)?.trip;
-      setTrip(null);
+      const ending = cachedTrip();
+      setTrip(ending ? withoutShopper(ending, viewer.id) : null);
       rememberTripHere(Temporal.Now.instant());
       if (ending) void closeTripNews(ending.id);
       try {
         await endTrip(listId);
+        return true;
       } catch (err) {
-        await queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
-        changeFailed(err, "Couldn't end your trip. Try again.");
+        // Straight away: without a connection the refetch below couldn't put them back
+        if (ending) setTrip({ ...ending, shoppers: [...shoppersOn(ending)] });
+        void queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
+        changeFailed(err, endFailure(err, shoppersOn(ending).length > 1));
+        return false;
       }
     },
   };
 }
 
 /**
- * The items other people put on the list after the shopper left that are still to get: what the
+ * The items other people put on the list after the shopper went out that are still to get: what the
  * shopper's phone marks New, so they don't walk past it. Ticked ones are dealt with, so they drop out.
  */
 export function newSinceTrip(
   items: readonly Pick<ShoppingItem, "id" | "checked" | "createdAt" | "addedBy">[],
-  trip: Pick<ShoppingTrip, "startedAt">,
-  viewerId: string,
+  me: Shopper,
 ): Set<string> {
-  const left = Temporal.Instant.from(trip.startedAt);
+  const left = Temporal.Instant.from(me.joinedAt);
   return new Set(
     items
       .filter(
         (item) =>
           !item.checked &&
-          item.addedBy?.id !== viewerId &&
+          item.addedBy?.id !== me.id &&
           Temporal.Instant.compare(Temporal.Instant.from(item.createdAt), left) > 0,
       )
       .map((item) => item.id),
@@ -140,8 +251,8 @@ export function lastTripHere(): Temporal.Instant | null {
 }
 
 /**
- * Whether "I'm going shopping" asks "Out shopping? Tell the house" instead: nobody's out, the
- * viewer ticked something in the last 15 minutes (people remember the button once they're in the
+ * Whether "I'm going shopping" asks "Out shopping? Let everyone know" instead, or Join stands out:
+ * the viewer isn't on a trip and ticked something in the last 15 minutes (people remember the button once they're in the
  * shop), there's someone to tell and a connection to tell them with, and this device hasn't had a
  * trip in the last two hours.
  */
@@ -173,13 +284,13 @@ export function asksToTell({
   );
 }
 
-/** How long the shopper has been gone: for screen readers "left 5 min ago", on the bar "5 min" */
+/** How long they've been gone: for screen readers "left 5 min ago", on the bar "5 min" */
 export function timeOut(
-  trip: Pick<ShoppingTrip, "startedAt">,
+  { joinedAt }: Pick<Shopper, "joinedAt">,
   now: Temporal.Instant,
 ): { spoken: string; short: string } {
   const minutes = Math.floor(
-    now.since(Temporal.Instant.from(trip.startedAt), { largestUnit: "minute" }).minutes,
+    now.since(Temporal.Instant.from(joinedAt), { largestUnit: "minute" }).minutes,
   );
   return minutes < 1
     ? { spoken: "left just now", short: "just left" }
@@ -194,4 +305,21 @@ function startFailure(error: unknown): string {
   return isUnreachable(error)
     ? "No connection, so nobody was told. Check your signal and try again."
     : "Couldn't start your trip, so nobody was told. Try again.";
+}
+
+/** The same for joining, which tells nobody anyway */
+function joinFailure(error: unknown): string {
+  return isUnreachable(error)
+    ? "No connection, so you haven't joined. Check your signal and try again."
+    : "Couldn't join the trip. Try again.";
+}
+
+/** In the words of the button tapped: "Leave trip" with others out, else "End trip" */
+function endFailure(error: unknown, accompanied: boolean): string {
+  if (isUnreachable(error)) {
+    return "No connection, so you're still on the trip. Check your signal and try again.";
+  }
+  return accompanied
+    ? "Couldn't take you off the trip. Try again."
+    : "Couldn't end your trip. Try again.";
 }

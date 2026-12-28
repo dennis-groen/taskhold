@@ -72,7 +72,7 @@ describe("starting the demo", () => {
       200,
     );
     expect(list.items.length).toBeGreaterThan(15);
-    expect(list.trip?.shopper?.name).toBe("Noor");
+    expect(list.trip?.shoppers.map((shopper) => shopper.name)).toEqual(["Noor"]);
 
     const { items: history } = await json(await api.shopping.history.$get(), 200);
     expect(history.length).toBeGreaterThan(20);
