@@ -60,6 +60,12 @@ export function ShoppingTripBar({
     if (!out) tapped(false);
   };
 
+  const leave = async () => {
+    tapped(true);
+    // Back on the trip when it fails, so the bar takes the focus back too
+    if (!(await end())) tapped(true);
+  };
+
   if (mine) {
     return (
       <div ref={barRef}>
@@ -68,10 +74,7 @@ export function ShoppingTripBar({
           allTicked={allTicked}
           accompanied={others.length > 0}
           left={left}
-          onEnd={() => {
-            tapped(true);
-            void end();
-          }}
+          onEnd={() => void leave()}
         >
           {others.length > 0 && <LastSeenLines others={others} items={items} aisles={aisles} />}
         </MyTrip>
@@ -169,14 +172,15 @@ function MyTrip({
 
   return (
     <div className="px-1 pt-3">
-      <div className="flex items-center gap-3">
+      {/* With large text the button goes under the words */}
+      <div className="flex flex-wrap items-center gap-x-3">
         <span
           aria-hidden
           className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-area-tint text-area-fg"
         >
           <BasketIcon weight="bold" className="size-[18px]" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-36">
           <p
             tabIndex={-1}
             data-trip-focus="out"
@@ -199,19 +203,24 @@ function MyTrip({
             </button>
           ) : (
             (news || left || !accompanied) && (
-              <p aria-hidden className="min-h-5 truncate text-[0.8125rem] text-muted-foreground">
+              <p aria-hidden className="min-h-5 text-[0.8125rem] text-muted-foreground">
                 {left ?? (news || hint)}
               </p>
             )
           )}
           {newCount > 0 && left && (
-            <p aria-hidden className="truncate text-[0.8125rem] leading-5 text-muted-foreground">
+            <p aria-hidden className="text-[0.8125rem] leading-5 text-muted-foreground">
               {left}
             </p>
           )}
         </div>
         {/* Its words end where the times below do. With others out it's only you who goes. */}
-        <Button variant="ghost" size="sm" className="-mr-3 min-h-11 shrink-0" onClick={onEnd}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-mr-3 ml-auto min-h-11 shrink-0"
+          onClick={onEnd}
+        >
           {accompanied ? "Leave trip" : "End trip"}
         </Button>
       </div>

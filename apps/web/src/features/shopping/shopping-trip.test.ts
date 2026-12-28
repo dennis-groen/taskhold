@@ -317,7 +317,7 @@ describe("ending a trip", () => {
     const err = new DetailedError("Oops", { statusCode: 500 });
     api.endTrip.mockRejectedValue(err);
 
-    await expect(tripCommands(queryClient, "list", sam).end()).resolves.toBeUndefined();
+    await expect(tripCommands(queryClient, "list", sam).end()).resolves.toBe(false);
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: listQuery("list").queryKey });
     expect(changeFailed).toHaveBeenCalledWith(err, "Couldn't end your trip. Try again.");

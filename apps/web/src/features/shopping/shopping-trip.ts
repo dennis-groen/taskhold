@@ -144,9 +144,9 @@ export interface TripCommands {
   start: () => Promise<boolean>;
   /**
    * Takes the viewer off the trip on screen straight away, and puts them back if that fails. Never
-   * rejects.
+   * rejects: a failure ends in a notice, and in false.
    */
-  end: () => Promise<void>;
+  end: () => Promise<boolean>;
 }
 
 export function tripCommands(
@@ -185,13 +185,13 @@ export function tripCommands(
       if (ending) void closeTripNews(ending.id);
       try {
         await endTrip(listId);
+        return true;
       } catch (err) {
-        // Without a connection a refetch wouldn't put them back, and the notice says they're still on it
-        if (isUnreachable(err) && ending) setTrip({ ...ending, shoppers: [...shoppersOn(ending)] });
-        const refetched = queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
-        if (!isUnreachable(err)) await refetched;
-        const accompanied = ending ? shoppersOn(ending).length > 1 : false;
-        changeFailed(err, endFailure(err, accompanied));
+        // Straight away: without a connection the refetch below couldn't put them back
+        if (ending) setTrip({ ...ending, shoppers: [...shoppersOn(ending)] });
+        void queryClient.invalidateQueries({ queryKey: listQuery(listId).queryKey });
+        changeFailed(err, endFailure(err, shoppersOn(ending).length > 1));
+        return false;
       }
     },
   };
