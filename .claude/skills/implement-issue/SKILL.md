@@ -1,6 +1,6 @@
 ---
 name: implement-issue
-description: Unattended build of one GitHub issue into a reviewable change. Run by .github/workflows/agent-implement.yml when an issue gets agent:implement.
+description: Unattended build of one GitHub issue into a reviewable change. Run by .github/workflows/agent-implement.yml when an issue gets agent:implement or the architecture review files one.
 disable-model-invocation: true
 ---
 

@@ -1,12 +1,15 @@
 # Each weekday, Claude runs the architecture-review project skill (.claude/skills/architecture-review)
-# and files one fresh deepening opportunity as an issue labelled source:architecture-review. Nothing
-# is built until someone adds agent:implement to the issue; agent-implement.yml takes it from there.
+# and files one fresh deepening opportunity as an issue labelled source:architecture-review.
+# agent-implement.yml then builds it in the same run and opens a pull request, which is where a
+# person reviews it.
 # Modelled on mattpocock/course-video-manager's architecture review.
 #
-# Claude runs in `review` with a read-only token; `publish` creates the issue from what it reports.
+# Claude runs in `review` with a read-only token; `publish` creates the issue from what it reports,
+# and `implement` calls agent-implement.yml with it.
 # Runs skip while ten or more proposals are open.
 #
-# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (`claude setup-token`).
+# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (`claude setup-token`); agent-implement.yml explains the
+# optional AGENT_PR_TOKEN.
 name: Architecture review
 
 on:
@@ -113,6 +116,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       issues: write
+    outputs:
+      issue: ${{ steps.publish.outputs.issue }}
     steps:
       - name: Create the issue
         id: publish
@@ -135,15 +140,18 @@ jobs:
             exit 1
           fi
           jq -r '.body' "$result" > "$RUNNER_TEMP/body.md"
-          printf '\n\n---\nFiled by the [architecture review](%s). Add `agent:implement` to have Claude build it.\n' \
+          printf '\n\n---\nFiled by the [architecture review](%s), which also has Claude build it and open a pull request.\n' \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/body.md"
           gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --color 5319e7 \
             --description "Proposed by the architecture review workflow" > /dev/null 2>&1 || true
           gh label create agent:implement --repo "$GITHUB_REPOSITORY" --color 0e8a16 \
             --description "Have Claude build this issue (agent-implement.yml)" > /dev/null 2>&1 || true
+          # agent:implement only shows that it's being built: a label added with GITHUB_TOKEN starts no
+          # workflow, so the implement job below calls agent-implement.yml itself
           url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-            --body-file "$RUNNER_TEMP/body.md" --label "$LABEL" | tail -n 1)
+            --body-file "$RUNNER_TEMP/body.md" --label "$LABEL" --label agent:implement | tail -n 1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "issue=${url##*/}" >> "$GITHUB_OUTPUT"
           echo "Published $url"
 
       - name: Summarise run
@@ -172,3 +180,19 @@ jobs:
               jq -r '.reason // "No reason given."' "$result"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  implement:
+    name: Build the proposal
+    needs: publish
+    if: needs.publish.outputs.issue != ''
+    # The most any job in agent-implement.yml asks for; each one narrows it to what it needs
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/agent-implement.yml
+    with:
+      issue: ${{ needs.publish.outputs.issue }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      AGENT_PR_TOKEN: ${{ secrets.AGENT_PR_TOKEN }}

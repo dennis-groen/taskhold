@@ -4,7 +4,7 @@ description: Unattended architecture review. Picks one fresh deepening opportuni
 disable-model-invocation: true
 ---
 
-This runs unattended in CI: nobody answers a question. Make every call yourself, pick one deepening, write it up, and end with the structured output the workflow turns into an issue labelled `source:architecture-review`. Read only: the proposal is your whole product. A person reads it and adds `agent:implement` to have it built.
+This runs unattended in CI: nobody answers a question. Make every call yourself, pick one deepening, write it up, and end with the structured output the workflow turns into an issue labelled `source:architecture-review`. Read only: the proposal is your whole product. The workflow has another agent build it straight away, and a person first looks at the pull request, so the proposal has to stand without a correction.
 
 Call the Skill tool with "codebase-design" for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**, the deletion test) and use those terms exactly. Domain words come from `GLOSSARY.md`.
 
