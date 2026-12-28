@@ -5,6 +5,7 @@ import type { z } from "zod";
 
 import { db } from "../../db/db.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
+import { nextFixedDay } from "./chore-schedule.ts";
 import type { repeatInputSchema } from "./chores.schema.ts";
 import { chore as choreTable, choreCompletion } from "./chores.table.ts";
 import {
@@ -335,6 +336,9 @@ describe("fixed repeats", () => {
     days: [today.dayOfWeek],
   });
 
+  const firstMonday = (every: number, anchor = today) =>
+    ({ kind: "fixed", unit: "month", every, week: 1, weekday: 1, anchor }) as const;
+
   it("keeps its weeks after being put off", async () => {
     const owner = await signUp();
     await householdWith(owner);
@@ -394,6 +398,38 @@ describe("fixed repeats", () => {
       200,
     );
     expect(renamed).toMatchObject({ name: "Pay rent", repeat: { ...rent, days: [-1] } });
+  });
+
+  it("shows an older app a monthly weekday as about as often, and keeps the rule through its edits", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const monday = nextFixedDay(firstMonday(3), today);
+    const chore = await choreOf(owner, {
+      name: "Change the filter",
+      repeat: { kind: "fixed", unit: "month", every: 3, week: 1, weekday: 1 },
+      dueOn: monday.toString(),
+    });
+    const rule = { ...firstMonday(3), anchor: monday.toString() };
+    expect(chore).toMatchObject({
+      dueOn: monday.toString(),
+      repeat: { kind: "rolling", every: 13, unit: "week" },
+      repeatRule: rule,
+    });
+
+    // It sends only what was changed: the name, or a date picked freely as for a rolling chore
+    const edit = async (json_: { name?: string; dueOn?: string }) =>
+      (
+        await json(
+          await owner.api.chores[":choreId"].$patch({ param: { choreId: chore.id }, json: json_ }),
+          200,
+        )
+      ).chore;
+    expect((await edit({ name: "Filter" })).repeatRule).toEqual(rule);
+    const moved = await edit({ dueOn: monday.add({ days: 1 }).toString() });
+    expect(moved.repeatRule).toEqual(rule);
+    // Its next time is back on the rule's days
+    const { chore: done } = await json(await complete(owner, chore.id), 200);
+    expect(done.dueOn).toBe(nextFixedDay(firstMonday(3, monday), monday).toString());
   });
 
   it("keeps the history when switching between rolling and fixed", async () => {

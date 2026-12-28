@@ -81,34 +81,38 @@ Work a household shares, done once or again and again on a repeat rule.
 _Avoid_: task
 
 **Repeat rule**:
-How a repeating chore comes back. It's either rolling or fixed.
+How a repeating chore or to-do comes back. It's either rolling or fixed.
 _Avoid_: interval, recurrence, schedule
 
 **Rolling**:
-A repeat rule counted from the day the chore was last done: every so many days or weeks after it.
+A repeat rule counted from the day the chore or to-do was last done: every so many days or weeks after it.
 _Avoid_: relative, floating
 
 **Fixed**:
-A repeat rule tied to the calendar: on set weekdays every week or every few weeks, or on one day of the month, which can be its last day. Days the household missed don't pile up.
+A repeat rule tied to the calendar: on set weekdays every week or every few weeks, or every month or every few months, on a day of the month (which can be its last) or on a monthly weekday. Missed days don't pile up.
 _Avoid_: absolute, scheduled
 
+**Monthly weekday**:
+One weekday counted within its month: the first, second, third, fourth or last ("first Monday", "last Friday"). Every month has exactly one of each.
+_Avoid_: nth weekday, ordinal
+
 **Fixed day**:
-A day a fixed chore falls on.
+A day a fixed chore or to-do falls on.
 _Avoid_: occurrence, slot
 
 **Due date**:
-The calendar day a chore should be done by. A repeating chore always has one; a one-off chore may not.
+The calendar day a chore or to-do should be done by. A repeating one always has one; a one-off one may not.
 
 **Mark done**:
 Recording that someone did a chore today. A rolling chore's due date moves one repeat on from today; a fixed chore's moves to its first fixed day after its due date, or after today when it's late, so doing it early counts for the day it was due; a one-off chore is done for good.
 _Avoid_: complete, tick off
 
 **Skip**:
-Letting a repeating chore pass this time: its due date moves one repeat on (a fixed chore's to its next fixed day), the skip goes in its history, and nobody is credited with doing it.
+Letting a repeating chore or to-do pass this time: its due date moves one repeat on (a fixed one's to its next fixed day), and it doesn't count as done. A chore's skip goes in its history.
 _Avoid_: completion
 
 **Put off**:
-Moving a due chore to tomorrow. Only the due date changes; nothing goes in its history. A fixed chore put off leaves its fixed day until it's next done or skipped.
+Moving a due chore or to-do to tomorrow. Only the due date changes; nothing goes in a chore's history. A fixed one put off leaves its fixed day until it's next done or skipped.
 _Avoid_: postpone, snooze
 
 **Away**:
@@ -119,9 +123,19 @@ _Avoid_: holiday, vacation, pause, snooze
 A chore that doesn't come due while the people it waits for are away: one assigned to an away member, or any chore once every member is away. A held chore due by the last day away comes back due on the first day home, a fixed one on its first fixed day from then. Nothing goes in its history. Anyone at home can still do it.
 _Avoid_: paused, frozen, suspended
 
+**Last done**:
+The day a repeating to-do was last ticked off. It's all a to-do remembers; only chores have a history.
+_Avoid_: history, streak
+
 **History**:
 The times a chore was marked done or skipped, newest first. Undo takes back the newest. A chore that stops repeating starts over with an empty history.
 _Avoid_: completions
+
+### To-dos
+
+**To-do**:
+Something one person means to do, done once or again and again on a repeat rule. Only they can see it, and it stays theirs when they leave a household.
+_Avoid_: task, private chore, personal chore
 
 ### House info
 

@@ -4,7 +4,11 @@
   "vitest": {
     "configFile": "vitest.mutation.config.ts"
   },
-  "mutate": ["src/features/chores/chore-schedule.ts", "src/features/chores/shown-chores.ts:99-151"],
+  "mutate": [
+    "src/features/chores/chore-schedule.ts",
+    "src/features/chores/repeat-columns.ts",
+    "src/features/chores/shown-chores.ts:125-134"
+  ],
   "coverageAnalysis": "perTest",
   "reporters": ["clear-text", "progress"],
   "thresholds": {

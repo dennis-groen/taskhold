@@ -42,15 +42,17 @@ const isNow = (group: DueGroup) => group === "overdue" || group === "today";
 /**
  * The page's sections, done list, header counts and empty state. `settling` holds the to-dos just
  * ticked or unticked here: they stay among the open ones for a moment, so a slip can be untapped
- * in place.
+ * in place. `shown` is the to-dos as their rows look meanwhile, where they differ: a repeating one
+ * just ticked is due next time already, but stays ticked in its old place. The counts go by `todos`.
  */
 export function todoBoard(
   todos: readonly Todo[],
   today: string,
   settling: ReadonlySet<string>,
+  shown: readonly Todo[] = todos,
 ): TodoBoard {
-  const open = todos.filter((todo) => !todo.done || settling.has(todo.id));
-  const done = todos.filter((todo) => todo.done && !settling.has(todo.id));
+  const open = shown.filter((todo) => !todo.done || settling.has(todo.id));
+  const done = shown.filter((todo) => todo.done && !settling.has(todo.id));
 
   const sections = DUE_GROUPS.flatMap(({ group, label }): TodoSection[] => {
     const inGroup = open.filter((todo) => dueGroup(todo.dueOn, today) === group);

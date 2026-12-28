@@ -5,8 +5,8 @@ import { render } from "vitest-browser-react";
 
 import "@/styles/globals.css";
 
-import { choreDraftOf } from "../repeat-and-due.ts";
 import { ChoreFields } from "./ChoreFields.tsx";
+import { choreDraftOf } from "../chore-draft.ts";
 
 const EVERY_OTHER = {
   assigneeId: null,
@@ -56,6 +56,49 @@ describe("ChoreFields", () => {
       const { right } = control.getBoundingClientRect();
       expect(right, control.getAttribute("aria-label") ?? "").toBeLessThanOrEqual(340);
     }
+  });
+
+  it("fits the longest monthly weekday on a 360px phone, weekday and all", async () => {
+    await page.viewport(360, 740);
+    const screen = await render(<Fields />);
+    await screen.getByRole("button", { name: /Repeat/ }).click();
+    await screen.getByRole("button", { name: "Monthly", exact: true }).click();
+    await screen.getByRole("button", { name: "On a weekday" }).click();
+    await screen.getByRole("combobox", { name: "Weekday" }).selectOptions("Wednesday");
+    await screen.getByRole("textbox", { name: "Every how many months" }).fill("12");
+
+    await expect
+      .element(screen.getByRole("button", { name: /Every 12 months, .+ Wed/ }))
+      .toBeVisible();
+    for (const control of screen
+      .getByTestId("sheet")
+      .element()
+      .querySelectorAll("button, select")) {
+      expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(340);
+    }
+  });
+
+  it("gives focus back to the Due tile once a day is picked", async () => {
+    const screen = await render(<Fields />);
+    const due = screen.getByRole("button", { name: /Due/ });
+    await due.click();
+    await screen.getByRole("group", { name: "Next due" }).getByRole("button").first().click();
+    await expect.element(due).toHaveFocus();
+  });
+
+  it("keeps focus on the stepper's button at its limit, which does nothing there", async () => {
+    const screen = await render(<Fields />);
+    await screen.getByRole("button", { name: /Repeat/ }).click();
+    await screen.getByRole("button", { name: "Every…", exact: true }).click();
+    const every = screen.getByRole("textbox", { name: /Every how many/ });
+    const unit = every.element().getAttribute("aria-label")?.split(" ").at(-1) ?? "";
+    await every.fill("2");
+    const fewer = screen.getByRole("button", { name: `Fewer ${unit}` });
+    await fewer.click();
+    await expect.element(every).toHaveValue("1");
+    await expect.element(fewer).toHaveFocus();
+    await fewer.click({ force: true });
+    await expect.element(every).toHaveValue("1");
   });
 
   it("takes a typed number of weeks, and goes back to the last good one when it's left empty", async () => {

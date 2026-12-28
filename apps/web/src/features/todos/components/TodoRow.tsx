@@ -1,7 +1,10 @@
 import { useId } from "react";
 
+import { RepeatIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
+import { midSentence, rowDueLabel } from "@/lib/dates.ts";
+import { repeatLabel } from "@/lib/repeat-rules.ts";
 import { cn } from "cn";
 
 import { todoDue } from "../todo-board.ts";
@@ -9,13 +12,14 @@ import type { Todo } from "../todos.api.ts";
 
 /**
  * One to-do: the square box on the right ticks it off (square, as it's yours alone); tapping the
- * rest opens it. When it's due and the first line of its notes show under the name.
+ * rest opens it. When it's due, how it repeats and the first line of its notes show under the name.
  */
 export function TodoRow({
   todo,
   today,
   settling = false,
   unsynced = false,
+  nextDueOn = null,
   onDone,
   onOpen,
 }: {
@@ -25,6 +29,8 @@ export function TodoRow({
   settling?: boolean;
   /** Ticked or unticked on this phone and still waiting to sync: its box says so */
   unsynced?: boolean;
+  /** A repeating to-do ticked here a moment ago: when it's due next, which the row says */
+  nextDueOn?: string | null;
   onDone: (done: boolean) => void;
   onOpen: () => void;
 }) {
@@ -32,7 +38,7 @@ export function TodoRow({
   const detailId = useId();
   const { row: due, late: overdue } = todoDue(todo, today);
   const note = firstNoteLine(todo.notes);
-  const oneLine = !note && due === null;
+  const oneLine = !note && due === null && !todo.repeat;
 
   return (
     <li
@@ -58,7 +64,20 @@ export function TodoRow({
           </span>
           {unsynced && <span className="sr-only">, not synced yet</span>}
         </span>
-        {!oneLine && <TodoDetail id={detailId} note={note} due={due} overdue={overdue} />}
+        {!oneLine && (
+          <span
+            id={detailId}
+            className="mt-[3px] flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground"
+          >
+            <TodoDetail
+              todo={todo}
+              note={note}
+              due={due}
+              overdue={overdue}
+              next={nextDueOn && rowDueLabel(nextDueOn, today)}
+            />
+          </span>
+        )}
       </button>
       <span className="relative grid size-11 shrink-0 place-items-center">
         <Checkbox
@@ -79,30 +98,47 @@ function firstNoteLine(notes: string | null): string | undefined {
   return notes?.split("\n").find((line) => line.trim() !== "");
 }
 
-/** The line under the name, as a chore's reads: when it's due (red when it's late), then the note */
+/**
+ * The line under the name, as a chore's reads: when it's due (red when it's late), how it repeats,
+ * then the note, which gives way first
+ */
 function TodoDetail({
-  id,
+  todo,
   note,
   due,
   overdue,
+  next,
 }: {
-  id: string;
+  todo: Todo;
   note: string | undefined;
   due: string | null;
   overdue: boolean;
+  /** Just ticked, and due again then: the only thing the line says */
+  next: string | null;
 }) {
+  if (next) {
+    return (
+      <span className="truncate font-[650] text-area-fg">Done · next due {midSentence(next)}</span>
+    );
+  }
   return (
-    <span
-      id={id}
-      className="mt-[3px] flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground"
-    >
+    <>
       {due !== null && (
         <span className={cn("tabular-nums", overdue && "font-[650] text-destructive")}>{due}</span>
       )}
-      {due !== null && note && (
-        <span aria-hidden className="size-[3px] shrink-0 rounded-full bg-current opacity-60" />
+      {due !== null && todo.repeat && <Dot />}
+      {todo.repeat && (
+        <span className="flex min-w-0 items-center gap-1">
+          <RepeatIcon aria-hidden weight="bold" className="size-[15px] shrink-0" />
+          <span className="truncate">{repeatLabel(todo.repeat)}</span>
+        </span>
       )}
-      {note && <span className="min-w-0 truncate">{note}</span>}
-    </span>
+      {(due !== null || todo.repeat) && note && <Dot />}
+      {note && <span className="min-w-0 shrink-[99] truncate">{note}</span>}
+    </>
   );
+}
+
+function Dot() {
+  return <span aria-hidden className="size-[3px] shrink-0 rounded-full bg-current opacity-60" />;
 }

@@ -7,10 +7,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import { runChange, startChange, type UndoOffer } from "@/lib/offline-changes.ts";
 import { createUndoHold } from "@/lib/undo-hold.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
+import { repeatChange } from "@/lib/repeat-rules.ts";
 
 import type { Chore, ChoreInput } from "./chores.api.ts";
 import { actionToast, choreActions, type ChoreAction } from "./chore-actions.ts";
-import { sameRepeat } from "./chore-dates.ts";
 import { choreChanges, markedDone } from "./chores.changes.ts";
 
 /** Chores deleted here that are waiting out their Undo, as deleting one takes its history too */
@@ -148,9 +148,5 @@ function changedFields(chore: Chore, input: ChoreInput): Partial<ChoreInput> {
   if (input.name !== chore.name) changes.name = input.name;
   if (input.dueOn !== chore.dueOn) changes.dueOn = input.dueOn;
   if (input.assigneeId !== (chore.assignee?.id ?? null)) changes.assigneeId = input.assigneeId;
-  // A fixed rule moved to another of its days starts its rhythm there, so it's sent again to be
-  // anchored anew. Putting a chore off moves only its date, and keeps the anchor.
-  const movedFixed = input.repeat?.kind === "fixed" && changes.dueOn !== undefined;
-  if (!sameRepeat(input.repeat, chore.repeat) || movedFixed) changes.repeat = input.repeat;
-  return changes;
+  return { ...changes, ...repeatChange(chore, input) };
 }

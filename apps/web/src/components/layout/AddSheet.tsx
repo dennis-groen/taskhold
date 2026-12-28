@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { BroomIcon, LockIcon, XIcon, type Icon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
@@ -59,6 +59,7 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
  * opens its choices under the row. `wide` takes a row of its own, with the value beside the name.
  */
 export function Tile({
+  ref,
   icon,
   label,
   value,
@@ -67,6 +68,7 @@ export function Tile({
   onClick,
   controls,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   icon: ReactNode;
   label: string;
   value: ReactNode;
@@ -78,6 +80,7 @@ export function Tile({
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-expanded={open}
       aria-controls={controls}
@@ -101,6 +104,18 @@ export function Tile({
         {value}
       </span>
     </button>
+  );
+}
+
+/** What a tile opens, under the tiles: its choices, or a field */
+export function TilePanel({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div
+      id={id}
+      className="mt-3 border-t border-border pt-4 transition-[opacity,translate] duration-200 ease-(--ease-out) starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+    >
+      {children}
+    </div>
   );
 }
 

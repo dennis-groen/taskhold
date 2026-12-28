@@ -8,7 +8,7 @@ import { registerChanges } from "@/lib/offline-changes.ts";
 
 import type { Todo } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
-import { movingTodos, todoCommands } from "./todo-commands.ts";
+import { leavingTodos, todoCommands } from "./todo-commands.ts";
 import { todosQuery } from "./todos.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -17,6 +17,9 @@ const api = vi.hoisted(() => ({
   deleteTodo: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   clearDoneTodos: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   moveToChores: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  completeTodo: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  skipTodo: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  undoTodoMove: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./todos.api.ts", () => ({ ...api, fetchTodos: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({
@@ -44,8 +47,22 @@ const post: Todo = {
   dueOn: null,
   done: true,
   doneAt: "2026-11-09T10:00:00Z",
+  repeat: null,
+  lastDoneOn: null,
+  lastMove: null,
   createdAt: "2026-11-08T10:00:00Z",
 };
+/** Every first Monday, due on Monday 7 December 2026 */
+const rent: Todo = {
+  ...post,
+  id: "rent",
+  name: "Send the rent",
+  dueOn: "2026-12-07",
+  done: false,
+  doneAt: null,
+  repeat: { kind: "fixed", unit: "month", every: 1, week: 1, weekday: 1, anchor: "2026-12-07" },
+};
+const DAY = "2026-12-07";
 const call: Todo = { ...post, id: "call", name: "Call the dentist", notes: null, done: false };
 
 function appClient(todos: Todo[] = [post, call]) {
@@ -75,7 +92,7 @@ describe("clearing done to-dos", () => {
 
 /** The to-dos as the page shows them: those on the device, without the ones on their way to Chores */
 const onScreen = (queryClient: QueryClient) =>
-  movingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
+  leavingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
 const idsOnScreen = (queryClient: QueryClient) => onScreen(queryClient).map((todo) => todo.id);
 
 /** An Undo toast that was offered: Undo, and closing without it (timed out, swiped or replaced) */
@@ -209,10 +226,11 @@ describe("moving a to-do to chores", () => {
 
 describe("saving a to-do", () => {
   it("sends only the fields that changed", async () => {
-    todoCommands(appClient()).save("call", {
+    todoCommands(appClient()).save(call, {
       name: "Call the dentist",
       notes: "Ask about Friday",
       dueOn: null,
+      repeat: null,
     });
 
     await vi.waitFor(
@@ -222,5 +240,165 @@ describe("saving a to-do", () => {
         }),
       { interval: 1 },
     );
+  });
+
+  it("sends a set-days rule again when its date moves, so the rhythm starts there", async () => {
+    const { name, notes, repeat } = rent;
+    todoCommands(appClient([rent])).save(rent, { name, notes, repeat, dueOn: "2027-01-04" });
+
+    await vi.waitFor(
+      () =>
+        expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", {
+          dueOn: "2027-01-04",
+          repeat,
+        }),
+      { interval: 1 },
+    );
+  });
+});
+
+describe("saving a to-do that was ticked on another device meanwhile", () => {
+  it("sends the new name and leaves the date the tick moved it to", async () => {
+    const ticked = { ...rent, dueOn: "2027-01-04", lastDoneOn: DAY };
+    const { notes, repeat, dueOn } = rent;
+    todoCommands(appClient([ticked])).save(rent, { name: "Pay the rent", notes, repeat, dueOn });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { name: "Pay the rent" });
+  });
+});
+
+describe("saving a to-do's rule", () => {
+  it("sends a set-days rule with the date it was picked with, which a tick may have moved", async () => {
+    const { name, notes, dueOn } = rent;
+    const repeat = { kind: "fixed", unit: "month", every: 2, week: 1, weekday: 1 } as const;
+    todoCommands(appClient([rent])).save(rent, { name, notes, dueOn, repeat });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { repeat, dueOn });
+  });
+
+  it("sends any other rule alone, so a tick on another device keeps its date", async () => {
+    const { name, notes, dueOn } = rent;
+    const repeat = { kind: "rolling", every: 2, unit: "week" } as const;
+    todoCommands(appClient([rent])).save(rent, { name, notes, dueOn, repeat });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { repeat });
+  });
+
+  it("sends a one-off's first rule with the date it needs", async () => {
+    const dated = { ...call, dueOn: DAY };
+    const { name, notes } = dated;
+    const repeat = { kind: "rolling", every: 3, unit: "day" } as const;
+    todoCommands(appClient([dated])).save(dated, { name, notes, dueOn: DAY, repeat });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", { repeat, dueOn: DAY });
+  });
+
+  it("sends none for a to-do saved on the device before they repeated", async () => {
+    const older = structuredClone(call);
+    Reflect.deleteProperty(older, "repeat");
+    const { notes, dueOn } = call;
+    todoCommands(appClient([older])).save(older, { name: "Dentist", notes, dueOn, repeat: null });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", { name: "Dentist" });
+  });
+});
+
+describe("ticking a one-off to-do", () => {
+  it("marks it done, and unticking opens it again", async () => {
+    const { tick, untick } = todoCommands(appClient());
+    expect(tick(call, DAY)).toBe(true);
+    untick(call);
+    await settled();
+    expect(api.updateTodo.mock.calls).toEqual([
+      ["call", { done: true }],
+      ["call", { done: false }],
+    ]);
+  });
+});
+
+describe("a repeating to-do", () => {
+  it("is ticked off for today, says when it's next due, and can be taken back", async () => {
+    const queryClient = appClient([rent]);
+    const onUndo = vi.fn<() => void>();
+    expect(todoCommands(queryClient).tick(rent, DAY, onUndo)).toBe(true);
+    await settled();
+
+    expect(onScreen(queryClient)).toMatchObject([{ dueOn: "2027-01-04" }]);
+    expect(api.completeTodo).toHaveBeenCalledExactlyOnceWith("rent", DAY);
+    expect(offer()).toMatchObject({
+      message: "Send the rent is done",
+      detail: "Next due Mon 4 Jan",
+    });
+    offer().undo();
+    await settled();
+    expect(api.undoTodoMove).toHaveBeenCalledExactlyOnceWith("rent", { on: DAY, skipped: false });
+    expect(onUndo).toHaveBeenCalledOnce();
+  });
+
+  it("sends nothing for a second tick on the same day", async () => {
+    const queryClient = appClient([rent]);
+    const { tick } = todoCommands(queryClient);
+    expect(tick(rent, DAY)).toBe(true);
+    const [ticked = rent] = onScreen(queryClient);
+    expect(tick(ticked, DAY)).toBe(false);
+    await settled();
+    expect(api.completeTodo).toHaveBeenCalledOnce();
+  });
+
+  it("is skipped to its next time", async () => {
+    todoCommands(appClient([rent])).skip(rent, DAY);
+    await settled();
+    expect(api.skipTodo).toHaveBeenCalledExactlyOnceWith("rent", DAY);
+    expect(offer()).toMatchObject({ message: "Send the rent skipped" });
+  });
+});
+
+describe("putting a to-do off", () => {
+  it("moves a late one-off to tomorrow, and Undo gives it its old date", async () => {
+    const late = { ...call, doneAt: null, dueOn: "2026-12-01" };
+    todoCommands(appClient([late])).putOff(late, DAY);
+    await settled();
+    expect(api.updateTodo).toHaveBeenLastCalledWith("call", {
+      dueOn: "2026-12-08",
+      ifDueOn: "2026-12-01",
+    });
+    expect(offer().message).toBe("Call the dentist moved to tomorrow");
+
+    offer().undo();
+    await settled();
+    expect(api.updateTodo).toHaveBeenLastCalledWith("call", {
+      dueOn: "2026-12-01",
+      ifDueOn: "2026-12-08",
+    });
+  });
+
+  it("does nothing to one that isn't due yet", async () => {
+    const later = { ...call, doneAt: null, dueOn: "2026-12-20" };
+    todoCommands(appClient([later])).putOff(later, DAY);
+    await settled();
+    expect(offerUndo).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleting a to-do", () => {
+  it("waits out its Undo, which leaves it as it was, rhythm and all", async () => {
+    const queryClient = appClient([rent, call]);
+    todoCommands(queryClient).remove("rent");
+    await settled();
+    expect(idsOnScreen(queryClient)).toEqual(["call"]);
+    expect(api.deleteTodo).not.toHaveBeenCalled();
+
+    offer().undo();
+    offer().close();
+    await settled();
+    expect(onScreen(queryClient)).toEqual([rent, call]);
+    expect(api.deleteTodo).not.toHaveBeenCalled();
+  });
+
+  it("deletes it once the toast closes", async () => {
+    todoCommands(appClient([rent])).remove("rent");
+    offer().close();
+    await settled();
+    expect(api.deleteTodo).toHaveBeenCalledExactlyOnceWith("rent");
   });
 });

@@ -1,12 +1,24 @@
 // The schedule rules as properties: each holds for every chore, rule, history and set of trips
-// fast-check makes up, not only the examples in chore-schedule.test.ts. The seed is fixed so a
-// failure is the same on every machine; it prints the smallest case it shrank to. Run more cases
-// with FC_RUNS=100000 pnpm test chore-schedule (vitest.config.ts passes it on).
+// fast-check makes up, not only the examples in chore-schedule.test.ts. What it
+// makes up is in test/schedule-arbitraries.ts.
 import * as fc from "fast-check";
-import { describe, expect, inject, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
+  START,
+  anyDates,
+  dates,
+  fixedRules,
+  lastEntries,
+  monthlyRules,
+  monthlyWeekdayRules,
+  rollingRules,
+  rules,
+  weeklyRules,
+} from "../../../test/schedule-arbitraries.ts";
+import {
   LAST_DAY,
+  LAST_WEEK,
   canPutOff,
   heldAgain,
   heldDueOn,
@@ -18,58 +30,8 @@ import {
   type ChoreSchedule,
   type FixedRule,
   type RepeatRule,
-  type RollingRule,
   type Trip,
 } from "./chore-schedule.ts";
-import type { RepeatInput } from "./chores.schema.ts";
-import { repeatOf, repeatValues, scheduleOf } from "./shown-chores.ts";
-
-declare module "vitest" {
-  export interface ProvidedContext {
-    /** How many cases each property tries: FC_RUNS, or 1,000 */
-    propertyRuns: number;
-  }
-}
-
-fc.configureGlobal({ seed: 20_261_216, numRuns: inject("propertyRuns") });
-
-// Dates in a few months around one point, so due dates, today and trips overlap often
-const START = Temporal.PlainDate.from("2026-01-01");
-const dateIn = (days: number) =>
-  fc.integer({ min: 0, max: days }).map((n) => START.add({ days: n }));
-const dates = dateIn(150);
-// Further apart for the repeat rules on their own: leap years, month ends, a year's weeks
-const anyDates = dateIn(4 * 366);
-
-const rollingRules: fc.Arbitrary<RollingRule> = fc.record({
-  // Rules saved before fixed repeats have no kind
-  kind: fc.constantFrom("rolling" as const, undefined),
-  every: fc.integer({ min: 1, max: 365 }),
-  unit: fc.constantFrom("day" as const, "week" as const),
-});
-
-const weeklyRules: fc.Arbitrary<FixedRule> = fc.record({
-  kind: fc.constant("fixed" as const),
-  unit: fc.constant("week" as const),
-  every: fc.integer({ min: 1, max: 52 }),
-  days: fc
-    .uniqueArray(fc.integer({ min: 1, max: 7 }), { minLength: 1, maxLength: 7 })
-    .map((days) => days.toSorted((a, b) => a - b)),
-  anchor: anyDates,
-});
-
-const monthlyRules: fc.Arbitrary<FixedRule> = fc.record({
-  kind: fc.constant("fixed" as const),
-  unit: fc.constant("month" as const),
-  every: fc.constant(1 as const),
-  days: fc.tuple(fc.oneof(fc.integer({ min: 1, max: 28 }), fc.constant(LAST_DAY))),
-  anchor: anyDates,
-});
-
-const fixedRules = fc.oneof(weeklyRules, monthlyRules);
-const rules: fc.Arbitrary<RepeatRule> = fc.oneof(rollingRules, fixedRules);
-
-const lastEntries = fc.option(fc.record({ on: dates, skipped: fc.boolean() }), { nil: null });
 
 /** A repeating chore: it always has a due date */
 const repeatingChores: fc.Arbitrary<
@@ -96,6 +58,9 @@ function fixedDaysBetween(fixedRule: FixedRule, from: Temporal.PlainDate, to: Te
   }
   return found;
 }
+
+/** Months since year 0, so two dates' months can be compared */
+const months = (day: Temporal.PlainDate) => day.year * 12 + day.month;
 
 describe("marking a chore done", () => {
   it("moves a repeating chore to a day after today", () => {
@@ -300,10 +265,27 @@ describe("fixed days", () => {
         const next = nextFixedDay(rule, after);
         const [wanted] = rule.days;
         expect(next.day).toBe(wanted === LAST_DAY ? next.daysInMonth : wanted);
-        // In the same month or the one after
-        const month = next.toPlainYearMonth();
-        const thisMonth = after.toPlainYearMonth();
-        expect(month.equals(thisMonth) || month.equals(thisMonth.add({ months: 1 }))).toBe(true);
+      }),
+    );
+  });
+
+  it("falls on a monthly weekday: that weekday, in the first to fourth or the last seven days", () => {
+    fc.assert(
+      fc.property(monthlyWeekdayRules, anyDates, (rule, after) => {
+        const next = nextFixedDay(rule, after);
+        expect(next.dayOfWeek).toBe(rule.weekday);
+        if (rule.week === LAST_WEEK) expect(next.daysInMonth - next.day).toBeLessThan(7);
+        else expect(Math.ceil(next.day / 7)).toBe(rule.week);
+      }),
+    );
+  });
+
+  it("falls once in every `every`th month, counted from the anchor's month", () => {
+    fc.assert(
+      fc.property(fc.oneof(monthlyRules, monthlyWeekdayRules), anyDates, (rule, after) => {
+        const next = nextFixedDay(rule, after);
+        expect(Math.abs(months(next) - months(rule.anchor)) % rule.every).toBe(0);
+        expect(months(nextFixedDay(rule, next)) - months(next)).toBe(rule.every);
       }),
     );
   });
@@ -466,103 +448,6 @@ describe("holding chores while people are away", () => {
         const { held, dueOn: dayHome, heldFrom } = shown;
         if (!held || !dayHome || !heldFrom || !before(next, dayHome)) expect(again).toBe(false);
         else expect(again).toBe(!before(next, heldFrom) || !before(home.today, heldFrom));
-      }),
-    );
-  });
-});
-
-/** A fixed rule as an app sends it: without its anchor, which is the due date it's set with */
-function withoutAnchor(rule: FixedRule): RepeatInput {
-  const [day = LAST_DAY] = rule.days;
-  return rule.unit === "month"
-    ? { kind: "fixed", unit: "month", every: 1, days: [day] }
-    : { kind: "fixed", unit: "week", every: rule.every, days: [...rule.days] };
-}
-
-describe("storing a repeat rule", () => {
-  it("reads back the rule it stored, a fixed one anchored on the due date it was set with", () => {
-    fc.assert(
-      fc.property(rules, dates, (repeat, dueOn) => {
-        // A fixed rule is sent without its anchor
-        const input = repeat.kind === "fixed" ? withoutAnchor(repeat) : repeat;
-        const stored = repeatOf(repeatValues(input, dueOn));
-        expect(stored).toEqual(
-          repeat.kind === "fixed"
-            ? { ...repeat, days: [...repeat.days], anchor: dueOn }
-            : { kind: "rolling", every: repeat.every, unit: repeat.unit },
-        );
-      }),
-    );
-  });
-
-  it("stores no rule for a one-off chore", () => {
-    fc.assert(
-      fc.property(fc.option(dates, { nil: null }), (dueOn) => {
-        expect(repeatOf(repeatValues(null, dueOn))).toBeNull();
-      }),
-    );
-  });
-
-  it("stores only rows the chore table's check constraints allow", () => {
-    fc.assert(
-      fc.property(fc.option(rules, { nil: null }), dates, (repeat, dueOn) => {
-        const input = repeat?.kind === "fixed" ? withoutAnchor(repeat) : repeat;
-        const row = repeatValues(input, dueOn);
-        expect(["rolling", "fixed"]).toContain(row.repeatKind);
-        // chore_repeat_check: both or neither of every and unit
-        expect(row.repeatEvery === null).toBe(row.repeatUnit === null);
-        // chore_repeat_kind_check
-        if (row.repeatKind === "fixed") {
-          expect(row.repeatAnchor).not.toBeNull();
-          expect(row.repeatDays?.length).toBeGreaterThan(0);
-        } else {
-          expect(row.repeatDays).toBeNull();
-          expect(row.repeatAnchor).toBeNull();
-          expect(row.repeatUnit).not.toBe("month");
-        }
-      }),
-    );
-  });
-
-  it("reads any row, even one the constraints forbid, as no rule or a whole one (a fixed rule missing its parts as rolling)", () => {
-    const columns = fc.record({
-      repeatEvery: fc.option(fc.integer({ min: 1, max: 52 }), { nil: null }),
-      repeatUnit: fc.constantFrom(null, "day" as const, "week" as const, "month" as const),
-      repeatKind: fc.constantFrom("rolling" as const, "fixed" as const),
-      // Never empty: chore_repeat_kind_check holds a fixed rule's days to 1–7, and an empty list
-      // would read as a weekly rule that falls on no day
-      repeatDays: fc.option(
-        fc.array(fc.integer({ min: -1, max: 28 }), { minLength: 1, maxLength: 3 }),
-        {
-          nil: null,
-        },
-      ),
-      repeatAnchor: fc.option(dates, { nil: null }),
-    });
-    fc.assert(
-      fc.property(columns, (row) => {
-        const repeat = repeatOf(row);
-        if (repeat === null) return;
-        expect(row.repeatEvery).not.toBeNull();
-        expect(repeat.every).toBe(row.repeatUnit === "month" ? 1 : row.repeatEvery);
-        if (repeat.kind === "fixed") {
-          expect(row.repeatKind).toBe("fixed");
-          expect(repeat.anchor).toEqual(row.repeatAnchor);
-          expect(repeat.days.length).toBeGreaterThan(0);
-        } else {
-          expect(["day", "week"]).toContain(repeat.unit);
-        }
-      }),
-    );
-  });
-
-  it("schedules a chore from its row and the newest entry in its history", () => {
-    fc.assert(
-      fc.property(fc.option(rules, { nil: null }), dates, lastEntries, (repeat, dueOn, entry) => {
-        const input = repeat?.kind === "fixed" ? withoutAnchor(repeat) : repeat;
-        const row = { ...repeatValues(input, dueOn), dueOn };
-        const latest = entry && { completedOn: entry.on, skipped: entry.skipped };
-        expect(scheduleOf(row, latest)).toEqual({ repeat: repeatOf(row), dueOn, last: entry });
       }),
     );
   });

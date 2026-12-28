@@ -21,7 +21,7 @@ Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, an
 - **Meals:** plan the household's lunch for each day of the week, with a cook, ingredients and a note or link. Send the ingredients for one lunch or the whole week to a shopping list, and pick from meals you've cooked before.
 - **Time away:** plan the days you're gone, and chores that are yours wait until you're home.
 - **House info:** the Wi-Fi with a QR code for guests, door codes, contacts and notes. After someone leaves the household, it lists the hidden passwords and codes they knew.
-- **Private to-dos:** visible only to the person who wrote them, and one tap turns one into a household chore.
+- **Private to-dos:** visible only to the person who wrote them, once or repeating like chores, and one tap turns one into a household chore.
 - **Reminders:** one push notification a day with your chores and to-dos that are due, at a time you pick.
 - **Households:** join with an 8-character invite code or a link. If the owner leaves, the member who joined earliest takes over. The code is replaced whenever someone leaves or is removed.
 - **Works offline:** the installed app opens without a connection, and most changes made meanwhile are sent when it's back.

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   groupCount,
   daysBetween,
+  onDay,
   dueGroup,
   pastDateLabel,
   pastDayPhrase,
@@ -71,5 +72,12 @@ describe("the count beside a group's heading", () => {
 
   it("counts every row in what isn't due yet", () => {
     expect(groupCount("week", [open, ticked])).toEqual({ count: 2, late: false });
+  });
+});
+
+describe("onDay", () => {
+  it("reads a due label after a verb", () => {
+    expect(onDay("Tomorrow")).toBe("tomorrow");
+    expect(onDay("Mon 22 Dec")).toBe("on Mon 22 Dec");
   });
 });

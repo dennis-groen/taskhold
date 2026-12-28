@@ -946,12 +946,35 @@
     ]
   },
   {
+    "change": "todos/complete",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "on": "2026-12-16"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009/complete",
+        "body": {
+          "today": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
     "change": "todos/edit",
     "vars": {
       "id": "00000000-0000-4000-8000-000000000009",
       "name": "Call the plumber today",
       "notes": "Before noon",
-      "dueOn": "2026-12-16"
+      "dueOn": "2026-12-16",
+      "repeat": {
+        "kind": "fixed",
+        "unit": "month",
+        "every": 1,
+        "week": 1,
+        "weekday": 1
+      }
     },
     "requests": [
       {
@@ -960,7 +983,14 @@
         "body": {
           "name": "Call the plumber today",
           "notes": "Before noon",
-          "dueOn": "2026-12-16"
+          "dueOn": "2026-12-16",
+          "repeat": {
+            "kind": "fixed",
+            "unit": "month",
+            "every": 1,
+            "week": 1,
+            "weekday": 1
+          }
         }
       }
     ]
@@ -973,6 +1003,24 @@
         "method": "POST",
         "path": "/api/todos/00000000-0000-4000-8000-000000000009/move-to-chores",
         "body": null
+      }
+    ]
+  },
+  {
+    "change": "todos/put-off",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "dueOn": "2026-12-16",
+      "ifDueOn": "2026-12-15"
+    },
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009",
+        "body": {
+          "dueOn": "2026-12-16",
+          "ifDueOn": "2026-12-15"
+        }
       }
     ]
   },
@@ -997,6 +1045,9 @@
         "dueOn": null,
         "done": true,
         "doneAt": "2026-12-16T10:00:00Z",
+        "repeat": null,
+        "lastDoneOn": null,
+        "lastMove": null,
         "createdAt": "2026-12-15T10:00:00Z"
       }
     ],
@@ -1016,6 +1067,40 @@
         "path": "/api/todos/00000000-0000-4000-8000-000000000009",
         "body": {
           "done": true
+        }
+      }
+    ]
+  },
+  {
+    "change": "todos/skip",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "on": "2026-12-16"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009/skip",
+        "body": {
+          "today": "2026-12-16"
+        }
+      }
+    ]
+  },
+  {
+    "change": "todos/take-back",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "on": "2026-12-16",
+      "skipped": false
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009/undo",
+        "body": {
+          "on": "2026-12-16",
+          "skipped": false
         }
       }
     ]

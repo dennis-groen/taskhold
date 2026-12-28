@@ -152,7 +152,17 @@ const EXAMPLES: Examples = {
   todos: {
     add: { id: TODO, name: "Call the plumber", notes: null, dueOn: null },
     update: { id: TODO, done: true },
-    edit: { id: TODO, name: "Call the plumber today", notes: "Before noon", dueOn: DAY },
+    edit: {
+      id: TODO,
+      name: "Call the plumber today",
+      notes: "Before noon",
+      dueOn: DAY,
+      repeat: { kind: "fixed", unit: "month", every: 1, week: 1, weekday: 1 },
+    },
+    complete: { id: TODO, on: DAY },
+    skip: { id: TODO, on: DAY },
+    takeBack: { id: TODO, on: DAY, skipped: false },
+    putOff: { id: TODO, dueOn: DAY, ifDueOn: "2026-12-15" },
     remove: TODO,
     clearDone: null,
     moveToChores: TODO,
@@ -164,6 +174,9 @@ const EXAMPLES: Examples = {
         dueOn: null,
         done: true,
         doneAt: "2026-12-16T10:00:00Z",
+        repeat: null,
+        lastDoneOn: null,
+        lastMove: null,
         createdAt: "2026-12-15T10:00:00Z",
       },
     ],
@@ -181,7 +194,8 @@ beforeEach(async () => {
     PHOTO,
     new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
   );
-  // The API is the boundary: record what reaches it, and answer every request with an empty OK
+  // The API is the boundary: record what reaches it, and answer every request with an OK and a chore
+  // that says nothing, which the chore requests read
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const request = new Request(new URL(url, "http://app.test"), init);
@@ -195,7 +209,7 @@ beforeEach(async () => {
         ? JSON.parse(text)
         : null;
     sent.push({ method: request.method, path: pathname + search, body });
-    return Response.json({});
+    return Response.json({ chore: {} });
   });
 });
 

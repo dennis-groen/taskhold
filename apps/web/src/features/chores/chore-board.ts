@@ -1,9 +1,8 @@
 // The household's chores as the Chores page lays them out: which group each goes in, what the
 // groups are called, and what the header and the Chores tab's badge count. Pure, so the page, the
 // badge and the wide-screen rail can't disagree.
-import { dueGroup, rowDueLabel, type DueGroup } from "@/lib/dates.ts";
+import { dueGroup, rowDueLabel, type DueGroup, midSentence } from "@/lib/dates.ts";
 
-import { midSentence } from "./chore-dates.ts";
 import type { Chore } from "./chores.api.ts";
 
 export type ChoreGroupKind = DueGroup | "waiting";

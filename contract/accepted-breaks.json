@@ -8,5 +8,15 @@
     "break": "request DELETE /api/viewer/other-sessions json: older apps send \"anything\", the API now takes \"object\"",
     "reason": "The route read no body before, and older apps send none. A missing one is read as no device named, so notifications stop on every device until this one next opens Household or Notifications.",
     "test": "stop everywhere when an app from before devices were named signs out of the others"
+  },
+  {
+    "break": "offline change todos/edit: its variables were {\"dueOn\":\"string\",\"id\":\"string\",\"name\":\"string\",\"notes\":\"string\"}, are {\"dueOn\":\"string\",\"id\":\"string\",\"name\":\"string\",\"notes\":\"string\",\"repeat\":{\"every\":\"number\",\"kind\":\"string\",\"unit\":\"string\",\"week\":\"number\",\"weekday\":\"number\"}}",
+    "reason": "An edit gains an optional repeat, read as leaving the rule alone when it's missing: an app from before to-dos repeated never sends one.",
+    "test": "leaves the rule alone for an edit waiting from an app that didn't know to-dos repeat"
+  },
+  {
+    "break": "offline change todos/restore: its variables were [{\"createdAt\":\"string\",\"done\":\"boolean\",\"doneAt\":\"string\",\"dueOn\":\"null\",\"id\":\"string\",\"name\":\"string\",\"notes\":\"null\"}], are [{\"createdAt\":\"string\",\"done\":\"boolean\",\"doneAt\":\"string\",\"dueOn\":\"null\",\"id\":\"string\",\"lastDoneOn\":\"null\",\"lastMove\":\"null\",\"name\":\"string\",\"notes\":\"null\",\"repeat\":\"null\"}]",
+    "reason": "Restore's to-dos gain a repeat and when they were last done, read as none when missing. Only done one-off to-dos are put back this way, which have none.",
+    "test": "puts back a to-do cleared by an app that didn't know to-dos repeat"
   }
 ]

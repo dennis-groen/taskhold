@@ -9,9 +9,10 @@ import { isDone } from "@taskhold/api/chore-schedule";
 
 import { defineChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
+import { anchored } from "@/lib/repeat-rules.ts";
 
 import { choreActions } from "./chore-actions.ts";
-import { anchored, scheduleOf } from "./chore-dates.ts";
+import { scheduleOf } from "./chore-dates.ts";
 import {
   clearDoneChores,
   completeChore,

@@ -50,10 +50,14 @@
     "shopping/toggle",
     "todos/add",
     "todos/clear-done",
+    "todos/complete",
     "todos/edit",
     "todos/move-to-chores",
+    "todos/put-off",
     "todos/remove",
     "todos/restore",
+    "todos/skip",
+    "todos/take-back",
     "todos/update"
   ]
 }

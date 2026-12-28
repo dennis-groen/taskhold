@@ -2,21 +2,30 @@
 // Every query is scoped to the owner, so someone else's to-do id reads as missing.
 import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
-import { db, type Executor } from "../../db/db.ts";
-import type { Todo } from "./todos.schema.ts";
+import { db, type Executor, type Transaction } from "../../db/db.ts";
 import { todo } from "./todos.table.ts";
 
-export type TodoRecord = Pick<Todo, "id" | "name" | "notes" | "dueOn" | "doneAt" | "createdAt">;
-export type TodoChanges = Partial<
-  Pick<typeof todo.$inferInsert, "name" | "notes" | "dueOn" | "doneAt">
->;
+export type TodoRecord = Omit<typeof todo.$inferSelect, "userId" | "updatedAt">;
+export type TodoChanges = Partial<Omit<TodoRecord, "id" | "createdAt">>;
 
 const fields = {
   id: todo.id,
   name: todo.name,
   notes: todo.notes,
   dueOn: todo.dueOn,
+  repeatEvery: todo.repeatEvery,
+  repeatUnit: todo.repeatUnit,
+  repeatKind: todo.repeatKind,
+  repeatDays: todo.repeatDays,
+  repeatWeek: todo.repeatWeek,
+  repeatAnchor: todo.repeatAnchor,
   doneAt: todo.doneAt,
+  lastDoneOn: todo.lastDoneOn,
+  movedOn: todo.movedOn,
+  movedAt: todo.movedAt,
+  movedBySkip: todo.movedBySkip,
+  movedFromDueOn: todo.movedFromDueOn,
+  movedFromDoneOn: todo.movedFromDoneOn,
   createdAt: todo.createdAt,
 };
 
@@ -71,15 +80,18 @@ export async function findTodo(
   return rows[0] ?? null;
 }
 
+/** As findTodo, locking the row until the transaction ends, so two taps at once count once */
+export async function lockTodo(
+  ref: { userId: string; todoId: string },
+  tx: Transaction,
+): Promise<TodoRecord | null> {
+  const rows = await tx.select(fields).from(todo).where(ownedBy(ref)).for("update");
+  return rows[0] ?? null;
+}
+
 /** Returns false when a to-do with that id already exists, e.g. a retried request */
 export async function insertTodo(
-  values: {
-    id?: typeof todo.$inferInsert.id;
-    userId: typeof todo.$inferInsert.userId;
-    name: typeof todo.$inferInsert.name;
-    notes: typeof todo.$inferInsert.notes;
-    dueOn: typeof todo.$inferInsert.dueOn;
-  },
+  values: typeof todo.$inferInsert,
   executor: Executor = db,
 ): Promise<boolean> {
   const rows = await executor
@@ -90,18 +102,14 @@ export async function insertTodo(
   return rows.length > 0;
 }
 
-/** Returns false when the user has no to-do with that id */
+/** Returns the to-do as it is now, or null when the user has no to-do with that id */
 export async function updateTodo(
   ref: { userId: string; todoId: string },
   changes: TodoChanges,
   executor: Executor = db,
-): Promise<boolean> {
-  const rows = await executor
-    .update(todo)
-    .set(changes)
-    .where(ownedBy(ref))
-    .returning({ id: todo.id });
-  return rows.length > 0;
+): Promise<TodoRecord | null> {
+  const rows = await executor.update(todo).set(changes).where(ownedBy(ref)).returning(fields);
+  return rows[0] ?? null;
 }
 
 /** Returns the deleted to-do, or null when the user had no to-do with that id */
