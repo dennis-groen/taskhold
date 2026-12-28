@@ -1,4 +1,5 @@
 import {
+  useMutationState,
   onlineManager,
   useQueries,
   useQuery,
@@ -14,6 +15,7 @@ import { useMediaQuery } from "@/lib/use-media-query.ts";
 import { useObjectUrl } from "@/lib/use-object-url.ts";
 
 import { addTarget, targetList } from "./add-target.ts";
+import { uploadedPhotoIds, waitingUploads } from "./item-photos.ts";
 import { aislesFor, listAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import { listPreview, type ListPreview } from "./list-preview.ts";
@@ -74,7 +76,7 @@ export function useItemPhoto(photoId: string | null): {
 
 /** Photos taken on this device and still waiting to upload */
 export function usePendingPhotoIds(): Set<string> {
-  return new Set(useWaitingVars(shoppingChanges.addPhoto).map((vars) => vars.photoId));
+  return new Set(useMutationState({ filters: waitingUploads, select: uploadedPhotoIds }).flat());
 }
 
 /**

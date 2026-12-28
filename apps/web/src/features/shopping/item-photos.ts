@@ -1,9 +1,12 @@
 // Which item photos this device keeps (photo-store.ts), so they show in a shop without signal: the
 // photos of every list it keeps (the offline copy, the lists loaded ahead), fetched as soon as a list
 // arrives or changes and whenever the connection comes back, so a housemate's photo is there before
-// the list is first opened in the shop; and photos taken here that are still waiting to upload.
-// Everything else it had goes, so photos taken off items don't pile up on the phone.
-import { onlineManager, type QueryClient } from "@tanstack/react-query";
+// the list is first opened in the shop; photos taken here that are still waiting to upload; and,
+// for a while, photos that just left a list, so an Undo made offline brings back one the phone still
+// has. Everything else it had goes, so photos taken off items don't pile up on the phone.
+//
+// Each query client has its own: the store it keeps photos in, given once, and what it holds.
+import { onlineManager, type MutationFilters, type QueryClient } from "@tanstack/react-query";
 
 import { KEPT_AFTER_UNLINK_MINUTES } from "@taskhold/api/photo-limits";
 
@@ -16,24 +19,36 @@ import { photoQuery, shoppingKeys } from "./shopping.queries.ts";
 // How long a held photo stays on the phone whatever the lists say: as long as the API keeps one
 // taken off its item, for Undo
 const HELD_MS = KEPT_AFTER_UNLINK_MINUTES * 60 * 1000;
-/** Photos held on the phone, by when */
-const heldPhotos = new Map<string, number>();
 
-/**
- * Keeps a photo on the phone for a while whatever the lists say: one just taken, before its change
- * puts it on the item (a keep pass meanwhile would find no list with it), and one just taken off its
- * item (Remove photo, Retake, the item removed or cleared), so an Undo made offline brings back a
- * photo the phone still has
- */
-export function holdPhoto(photoId: string, now = Temporal.Now.instant().epochMilliseconds): void {
-  heldPhotos.set(photoId, now);
+type Photos = {
+  store: PhotoStore;
+  /** Photos kept whatever the lists say, by when they were held */
+  held: Map<string, number>;
+  /** The photos each list query had when last seen, by query hash */
+  seen: Map<string, Set<string>>;
+  followed: boolean;
+};
+
+const photosByClient = new WeakMap<QueryClient, Photos>();
+
+/** The client's photos, made on first use with `store` */
+function photosOf(queryClient: QueryClient, store: PhotoStore = photoStore): Photos {
+  let photos = photosByClient.get(queryClient);
+  if (!photos) {
+    photos = { store, held: new Map(), seen: new Map(), followed: false };
+    photosByClient.set(queryClient, photos);
+  }
+  return photos;
 }
 
-function held(now: number): string[] {
-  for (const [photoId, at] of heldPhotos) {
-    if (now - at > HELD_MS) heldPhotos.delete(photoId);
+const now = () => Temporal.Now.instant().epochMilliseconds;
+
+function held(photos: Photos): string[] {
+  const at = now();
+  for (const [photoId, since] of photos.held) {
+    if (at - since > HELD_MS) photos.held.delete(photoId);
   }
-  return [...heldPhotos.keys()];
+  return [...photos.held.keys()];
 }
 
 /** The photos on a list's items */
@@ -55,31 +70,56 @@ export function photosToDrop(
 }
 
 /**
+ * Keeps a photo just taken on this device: held, since no list has it until its change runs, put in
+ * the store its upload reads it from (after a restart too), and shown at once. Returns its new id.
+ */
+export async function keepTakenPhoto(
+  queryClient: QueryClient,
+  photo: Blob,
+  store?: PhotoStore,
+): Promise<string> {
+  const photos = photosOf(queryClient, store);
+  const photoId = crypto.randomUUID();
+  photos.held.set(photoId, now());
+  await photos.store.put(photoId, photo);
+  queryClient.setQueryData(photoQuery(photoId, photos.store).queryKey, photo);
+  return photoId;
+}
+
+/** Uploads of photos taken on this device, still waiting */
+export const waitingUploads = {
+  mutationKey: shoppingChanges.addPhoto.key,
+  status: "pending",
+} satisfies MutationFilters;
+
+/** The photo a waiting upload carries */
+export function uploadedPhotoIds(mutation: { state: { variables: unknown } }): string[] {
+  const vars = mutation.state.variables;
+  const photoId: unknown =
+    typeof vars === "object" && vars !== null && "photoId" in vars ? vars.photoId : null;
+  return typeof photoId === "string" ? [photoId] : [];
+}
+
+/** Photos taken on this device and still waiting to upload */
+export function waitingPhotoIds(queryClient: QueryClient): string[] {
+  return queryClient.getMutationCache().findAll(waitingUploads).flatMap(uploadedPhotoIds);
+}
+
+/**
  * Fetches the photos of an opened list (`photoIds`) that the device doesn't have yet, and keeps
  * them; then drops the kept photos nothing needs. A failure (no signal) leaves a photo to fetch when it's opened.
  */
 export async function keepPhotosOf(
   queryClient: QueryClient,
   photoIds: readonly string[],
-  store: PhotoStore = photoStore,
+  store?: PhotoStore,
 ): Promise<void> {
+  const photos = photosOf(queryClient, store);
   await Promise.all(
-    photoIds.map((photoId) => queryClient.prefetchQuery(photoQuery(photoId, store))),
+    photoIds.map((photoId) => queryClient.prefetchQuery(photoQuery(photoId, photos.store))),
   );
-  const lists = listsOn(queryClient);
-  const waiting = queryClient
-    .getMutationCache()
-    .findAll({ mutationKey: shoppingChanges.addPhoto.key, status: "pending" })
-    .flatMap((mutation) => photoIdOf(mutation.state.variables));
-  const keep = [...photoIds, ...waiting, ...held(Temporal.Now.instant().epochMilliseconds)];
-  await store.remove(photosToDrop(await store.ids(), lists, keep));
-}
-
-/** The photo a waiting upload carries */
-function photoIdOf(vars: unknown): string[] {
-  const photoId: unknown =
-    typeof vars === "object" && vars !== null && "photoId" in vars ? vars.photoId : null;
-  return typeof photoId === "string" ? [photoId] : [];
+  const keep = [...photoIds, ...waitingPhotoIds(queryClient), ...held(photos)];
+  await photos.store.remove(photosToDrop(await photos.store.ids(), listsOn(queryClient), keep));
 }
 
 /** Every list the device has */
@@ -89,16 +129,27 @@ function listsOn(queryClient: QueryClient): ShoppingList[] {
     .flatMap(([, data]) => (data ? [data] : []));
 }
 
-const followed = new WeakSet<QueryClient>();
+/** The photos on a list query's list, which may not have arrived */
+function photosAt(queryClient: QueryClient, queryHash: string): Set<string> {
+  const query = queryClient.getQueryCache().get(queryHash);
+  const list = query && queryClient.getQueryData<ShoppingList>(query.queryKey);
+  return new Set(list ? photosOn(list) : []);
+}
+
+/** The hash is the key as JSON: ["shopping","list",<id>] */
+const isList = (queryHash: string) => queryHash.startsWith('["shopping","list",');
 
 /**
  * Keeps the photos of every list on the device from now on: at once, after each list loads or
  * changes (a housemate's photo arrives through live updates), and when the connection is back.
+ * A photo that leaves a list on the device (a change shown here, a rollback, a refetch) is held
+ * while the API keeps it, so whichever command took it off, its Undo finds it offline.
  * Once per query client; returns nothing to stop, as it lasts as long as the app.
  */
-export function followListPhotos(queryClient: QueryClient, store: PhotoStore = photoStore): void {
-  if (followed.has(queryClient)) return;
-  followed.add(queryClient);
+export function followListPhotos(queryClient: QueryClient, store?: PhotoStore): void {
+  const photos = photosOf(queryClient, store);
+  if (photos.followed) return;
+  photos.followed = true;
   let queued = false;
   const keep = () => {
     if (queued) return;
@@ -106,14 +157,33 @@ export function followListPhotos(queryClient: QueryClient, store: PhotoStore = p
     // One pass for a burst of list refetches
     setTimeout(() => {
       queued = false;
-      void keepPhotosOf(queryClient, listsOn(queryClient).flatMap(photosOn), store);
+      void keepPhotosOf(queryClient, listsOn(queryClient).flatMap(photosOn));
     }, 0);
   };
+  const cache = queryClient.getQueryCache();
+  for (const query of cache.getAll()) {
+    if (isList(query.queryHash))
+      photos.seen.set(query.queryHash, photosAt(queryClient, query.queryHash));
+  }
   keep();
-  queryClient.getQueryCache().subscribe((event) => {
-    // The hash is the key as JSON: ["shopping","list",<id>]
-    if (!event.query.queryHash.startsWith('["shopping","list",')) return;
-    if (event.type === "updated" && event.action.type === "success") keep();
+  cache.subscribe((event) => {
+    const queryHash: string = event.query.queryHash;
+    if (!isList(queryHash)) return;
+    if (event.type === "added") {
+      // Brought back from the offline copy, or about to load: what it has is where it starts
+      photos.seen.set(queryHash, photosAt(queryClient, queryHash));
+    } else if (event.type === "removed") {
+      // A deleted list: its photos simply go with the next pass
+      photos.seen.delete(queryHash);
+    } else if (event.type === "updated" && event.action.type === "success") {
+      const next = photosAt(queryClient, queryHash);
+      const at = now();
+      for (const photoId of photos.seen.get(queryHash) ?? []) {
+        if (!next.has(photoId)) photos.held.set(photoId, at);
+      }
+      photos.seen.set(queryHash, next);
+      keep();
+    }
   });
   onlineManager.subscribe((online) => {
     if (online) keep();

@@ -388,6 +388,7 @@ export const shoppingChanges = {
     idempotent: true,
     ordered: true,
     send: async ({ listId, itemId, photoId }: ItemPhoto) => {
+      // send has no query client to ask item-photos.ts, which put the photo in this same store
       const photo = await photoStore.get(photoId);
       // Storage cleared since it was taken: nothing left to send
       if (!photo) throw new Error("The photo isn't on this device anymore");
