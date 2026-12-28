@@ -49,12 +49,12 @@ export function newOnList(
 }
 
 /**
- * The housemates' message once the shopper is done: what's still to get comes first, so it
- * survives a lock screen cutting the body short. `got` counts what the shopper ticked on the trip;
- * `left` is what's still on the list.
+ * The housemates' message once a trip is over: what's still to get comes first, so it survives a
+ * lock screen cutting the body short. `shoppers` is everyone who was on it, `got` counts what they
+ * ticked on it, and `left` is what's still on the list.
  */
 export function doneShopping(
-  shopperName: string | null | undefined,
+  shoppers: readonly string[],
   listName: string,
   got: number,
   left: readonly string[],
@@ -71,7 +71,8 @@ export function doneShopping(
     const still = `Still on ${list}: ${namesInWords(left)}.`;
     body = got === 0 ? still : `${still} Got ${things}.`;
   }
-  return { title: `${firstName(shopperName)} is done shopping`, body };
+  const names = namesInWords(shoppers.length > 0 ? shoppers.map(firstName) : [firstName(null)]);
+  return { title: `${names} ${shoppers.length > 1 ? "are" : "is"} done shopping`, body };
 }
 
 function capitalise(text: string): string {

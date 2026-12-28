@@ -4466,12 +4466,37 @@
                       "startedAt": {
                         "type": "string",
                         "format": "date-time"
+                      },
+                      "shoppers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "joinedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "joinedAt"
+                          ],
+                          "additionalProperties": false
+                        }
                       }
                     },
                     "required": [
                       "id",
                       "shopper",
-                      "startedAt"
+                      "startedAt",
+                      "shoppers"
                     ],
                     "additionalProperties": false
                   },
@@ -4774,12 +4799,37 @@
                 "startedAt": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "shoppers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "joinedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "joinedAt"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "id",
                 "shopper",
-                "startedAt"
+                "startedAt",
+                "shoppers"
               ],
               "additionalProperties": false
             },
@@ -4887,12 +4937,37 @@
         "startedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "shoppers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "joinedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "joinedAt"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "id",
         "shopper",
-        "startedAt"
+        "startedAt",
+        "shoppers"
       ],
       "additionalProperties": false
     },

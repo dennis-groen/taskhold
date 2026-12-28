@@ -440,7 +440,7 @@ export async function countItems(listId: string, executor: Executor = db): Promi
   return rows[0]?.total ?? 0;
 }
 
-/** Locks the list row until the transaction ends, so two people starting a trip take turns */
+/** Locks the list row until the transaction ends, so people starting, joining and leaving a trip take turns */
 export async function lockList(
   ref: { householdId: string; listId: string },
   executor: Executor,
