@@ -284,6 +284,15 @@ describe("saving a to-do's rule", () => {
     expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("rent", { repeat });
   });
 
+  it("sends a one-off's first rule with the date it needs", async () => {
+    const dated = { ...call, dueOn: DAY };
+    const { name, notes } = dated;
+    const repeat = { kind: "rolling", every: 3, unit: "day" } as const;
+    todoCommands(appClient([dated])).save(dated, { name, notes, dueOn: DAY, repeat });
+    await settled();
+    expect(api.updateTodo).toHaveBeenCalledExactlyOnceWith("call", { repeat, dueOn: DAY });
+  });
+
   it("sends none for a to-do saved on the device before they repeated", async () => {
     const older = structuredClone(call);
     Reflect.deleteProperty(older, "repeat");

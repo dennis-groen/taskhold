@@ -124,8 +124,8 @@ function doneByOlderApp(todo: todosRepo.TodoRecord, done: boolean): todosRepo.To
     const today = Temporal.Now.plainDateISO("UTC");
     // Ahead of UTC it may be done today already, a day later than here. A skip that day is no reason
     // to leave it: someone may do it after all.
-    const { lastDoneOn } = todo;
-    if (lastDoneOn && Temporal.PlainDate.compare(lastDoneOn, today) > 0) return {};
+    const { last } = scheduleOf(todo);
+    if (!last?.skipped && movedSince(last, today)) return {};
     return ticked(todo, today) ?? {};
   }
   return todo.movedBySkip === false ? takenBack(todo) : {};
@@ -146,7 +146,7 @@ export function completeTodo(
     if (current.repeatEvery === null) {
       return current.doneAt ? null : { doneAt: Temporal.Now.instant() };
     }
-    return movedSince(memoryOf(current), today) ? null : ticked(current, today);
+    return movedSince(scheduleOf(current).last, today) ? null : ticked(current, today);
   });
 }
 
@@ -154,8 +154,9 @@ export function completeTodo(
 export function skipTodo(userId: string, todoId: string, today: Temporal.PlainDate): Promise<Todo> {
   if (!couldBeToday(today)) throw implausibleToday();
   return writeTodo(userId, todoId, (current) => {
-    if (movedSince(memoryOf(current), today)) return null;
-    const skipped = skip(scheduleOf(current), today);
+    const schedule = scheduleOf(current);
+    if (movedSince(schedule.last, today)) return null;
+    const skipped = skip(schedule, today);
     if (skipped.kind === "not-repeating") throw todoNotRepeating();
     if (skipped.kind === "unchanged") return null;
     return { ...moveFrom(current, today, true), dueOn: skipped.dueOn };

@@ -131,11 +131,13 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
 /** Only what's different from the to-do, so an edit from another device to the rest stays */
 function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
   const rule = repeatChange(todo, input);
+  // A set-days rule goes with the date it was picked with, one of its days, and a first rule with
+  // the date it needs. Any other leaves the date a tick on another device may have moved.
+  const needsDate = rule.repeat && (rule.repeat.kind === "fixed" || !todo.repeat);
   return {
     ...rule,
     ...(input.name !== todo.name && { name: input.name }),
     ...(input.notes !== todo.notes && { notes: input.notes }),
-    // A set-days rule goes with the date it was picked with, which is one of its days
-    ...((rule.repeat?.kind === "fixed" || input.dueOn !== todo.dueOn) && { dueOn: input.dueOn }),
+    ...((needsDate || input.dueOn !== todo.dueOn) && { dueOn: input.dueOn }),
   };
 }

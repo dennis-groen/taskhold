@@ -81,13 +81,8 @@ export function lastOfTodo(todo: {
  * Whether a to-do was ticked or skipped on a day after `today`: a tick or skip made then waited
  * offline, or comes from another time zone, and moving it on again would miss a time.
  */
-export function movedSince(
-  todo: { lastMove: { on: Temporal.PlainDate } | null; lastDoneOn: Temporal.PlainDate | null },
-  today: Temporal.PlainDate,
-): boolean {
-  return [todo.lastMove?.on, todo.lastDoneOn].some(
-    (day) => day && Temporal.PlainDate.compare(day, today) > 0,
-  );
+export function movedSince(last: ChoreSchedule["last"], today: Temporal.PlainDate): boolean {
+  return last !== null && Temporal.PlainDate.compare(last.on, today) > 0;
 }
 
 export type MarkDone =

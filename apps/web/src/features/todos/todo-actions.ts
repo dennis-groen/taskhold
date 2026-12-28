@@ -31,7 +31,7 @@ export type TodoAction = keyof TodoActions;
 export function todoActions(todo: Todo, today: string): TodoActions {
   const schedule = scheduleOf(todo);
   const day = Temporal.PlainDate.from(today);
-  const since = movedSince(memoryOf(todo), day);
+  const since = movedSince(schedule.last, day);
   const done = schedule.repeat && !since ? markDone(schedule, day) : null;
   const skipped = since ? null : skip(schedule, day);
   return {

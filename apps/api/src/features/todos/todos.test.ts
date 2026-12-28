@@ -234,6 +234,9 @@ describe("repeating to-dos", () => {
     const param = { todoId: todo.id };
     const ticked = (await json(await complete.$post({ param, json: tomorrow }), 200)).todo;
     expect(await edit({ done: true })).toEqual(ticked);
+    // Set back to that day, it's to do again, in either app
+    await edit({ dueOn: tomorrow.today });
+    expect((await edit({ done: true })).dueOn).toBe(in3Days);
   });
 
   it("can't be undone to a date from before their rule changed", async () => {

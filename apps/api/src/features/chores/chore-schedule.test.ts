@@ -79,16 +79,14 @@ describe("a to-do whose date was set back after a tick or skip", () => {
   });
 });
 
-describe("a to-do ticked or skipped before now", () => {
-  const [before, after] = [today.subtract({ days: 1 }), today.add({ days: 1 })];
-
+describe("movedSince", () => {
   it.each([
-    ["never touched", { lastMove: null, lastDoneOn: null }, false],
-    ["ticked the same day", { lastMove: { on: today }, lastDoneOn: today }, false],
-    ["skipped the day after", { lastMove: { on: after }, lastDoneOn: before }, true],
-    ["done the day after, with nothing to undo", { lastMove: null, lastDoneOn: after }, true],
-  ])("has moved since when it was %s: %s", (_name, todo, moved) => {
-    expect(movedSince(todo, today)).toBe(moved);
+    ["never touched", null, false],
+    ["ticked the same day", doneOn("2026-11-09"), false],
+    ["skipped the day after", skippedOn("2026-11-10"), true],
+    ["done the day after", doneOn("2026-11-10"), true],
+  ])("a to-do %s: %s", (_name, last, moved) => {
+    expect(movedSince(last, today)).toBe(moved);
   });
 });
 
