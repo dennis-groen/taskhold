@@ -92,6 +92,7 @@ jobs:
       DATABASE_URL: postgres://unused@localhost/unused
     outputs:
       result: ${{ steps.claude.outputs.structured_output }}
+      base: ${{ steps.base.outputs.sha }}
       changed: ${{ steps.patch.outputs.changed }}
       checks_passed: ${{ steps.checks.outputs.passed }}
     steps:
@@ -99,6 +100,9 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Note the commit Claude builds on
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -206,7 +210,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          # The commit the patch was made on: main may have moved during the build, and then the patch
+          # might not apply. A clash shows as a conflict on the PR instead of losing the work.
+          ref: ${{ needs.implement.outputs.base }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
