@@ -1,20 +1,22 @@
 // What a person can do to a to-do right now, what each would do to it, and what the toast says after.
-// The schedule rules come from the API (@taskhold/api/chore-schedule), as for chores; the sheet, the
-// commands and the changes all ask here, so they agree. A to-do saved on the device by an app from
-// before they repeated has none of the new fields, so a missing one reads as none.
+// The rules come from the API (@taskhold/api/todo-moves), which applies the same ones when it saves,
+// so what shows before it answers is what it will answer with. This file only turns a `Todo` into
+// what they take and back; the sheet, the commands and the changes all ask here, so they agree. A
+// to-do saved on the device by an app from before they repeated has none of the new fields, so a
+// missing one reads as none.
 import {
-  canPutOff,
-  lastOfTodo,
-  markDone,
-  movedSince,
-  skip,
-  type ChoreSchedule,
-} from "@taskhold/api/chore-schedule";
+  actionsOn,
+  edit,
+  skipTime,
+  takeBack,
+  tick,
+  type TodoState,
+} from "@taskhold/api/todo-moves";
 
-import { localDate, nextDue } from "@/lib/dates.ts";
-import { ruleOf, type RepeatInput } from "@/lib/repeat-rules.ts";
+import { nextDue, today as todayHere } from "@/lib/dates.ts";
+import { anchored, ruleOf, type RepeatInput } from "@/lib/repeat-rules.ts";
 
-import type { Todo } from "./todos.api.ts";
+import type { Todo, TodoInput } from "./todos.api.ts";
 
 /** What each action would do if tapped on `today`; null where it isn't offered */
 export type TodoActions = {
@@ -29,74 +31,101 @@ export type TodoActions = {
 export type TodoAction = keyof TodoActions;
 
 export function todoActions(todo: Todo, today: string): TodoActions {
-  const schedule = scheduleOf(todo);
-  const day = Temporal.PlainDate.from(today);
-  const since = movedSince(schedule.last, day);
-  const done = schedule.repeat && !since ? markDone(schedule, day) : null;
-  const skipped = since ? null : skip(schedule, day);
-  return {
-    complete: done?.kind === "done" && done.dueOn ? { dueOn: done.dueOn.toString() } : null,
-    skip: skipped?.kind === "moved" ? { dueOn: skipped.dueOn.toString() } : null,
-    putOff: canPutOff(schedule, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
-  };
+  const { complete, skip, putOff } = actionsOn(stateOf(todo), Temporal.PlainDate.from(today));
+  return { complete: offered(complete), skip: offered(skip), putOff: offered(putOff) };
 }
 
-function scheduleOf(todo: Todo): ChoreSchedule {
-  const dueOn = todo.dueOn === null ? null : Temporal.PlainDate.from(todo.dueOn);
-  return {
-    repeat: todo.repeat ? ruleOf(todo.repeat) : null,
-    dueOn,
-    last: todo.repeat ? lastOfTodo({ dueOn, ...memoryOf(todo) }) : doneFor(todo),
-  };
-}
-
-/** Its latest tick or skip and the day it was last done, as the schedule rules read them */
-function memoryOf({ lastMove, lastDoneOn }: Todo) {
-  return {
-    lastMove: lastMove
-      ? { on: Temporal.PlainDate.from(lastMove.on), skipped: lastMove.skipped }
-      : null,
-    lastDoneOn: lastDoneOn ? Temporal.PlainDate.from(lastDoneOn) : null,
-  };
-}
-
-/** A one-off to-do is done for good */
-function doneFor({ doneAt }: Todo): ChoreSchedule["last"] {
-  return doneAt === null
-    ? null
-    : { on: Temporal.PlainDate.from(localDate(doneAt)), skipped: false };
-}
+const offered = (dueOn: Temporal.PlainDate | null) => dueOn && { dueOn: dueOn.toString() };
 
 /** Whether saving `repeat` would forget when it was last done, and the Undo of its latest tick */
 export function forgetsLastDone(todo: Todo, repeat: RepeatInput | null): boolean {
   return Boolean(todo.repeat && !repeat && (todo.lastDoneOn || todo.lastMove));
 }
 
-/** The repeating to-do after a tick on `today`; the same one when that changes nothing */
+/** The to-do after a tick on `today`; the same one when that changes nothing */
 export function completed(todo: Todo, today: string): Todo {
-  const next = todoActions(todo, today).complete;
-  return next ? { ...moved(todo, today, false), dueOn: next.dueOn, lastDoneOn: today } : todo;
+  return todoOf(todo, tick(stateOf(todo), Temporal.PlainDate.from(today), Temporal.Now.instant()));
 }
 
 /** The repeating to-do after skipping it on `today`; the same one when that changes nothing */
 export function skippedOver(todo: Todo, today: string): Todo {
-  const next = todoActions(todo, today).skip;
-  return next ? { ...moved(todo, today, true), dueOn: next.dueOn } : todo;
+  const skipped = skipTime(stateOf(todo), Temporal.PlainDate.from(today), Temporal.Now.instant());
+  return todoOf(todo, skipped.kind === "moved" ? skipped.todo : null);
 }
 
-/** With a tick or skip on `today` remembered, and what it's about to change */
-function moved(todo: Todo, today: string, bySkip: boolean): Todo {
-  if (todo.dueOn === null) return todo;
-  const at = Temporal.Now.instant().toString();
-  const { dueOn, lastDoneOn } = todo;
-  return { ...todo, lastMove: { on: today, at, skipped: bySkip, dueOn, lastDoneOn } };
+/** The to-do with its tick or skip made `on` that day taken back; the same one when it's not the latest */
+export function takenBack(todo: Todo, move: { on: string; skipped: boolean }): Todo {
+  return todoOf(todo, takeBack(stateOf(todo), { ...move, on: Temporal.PlainDate.from(move.on) }));
 }
 
-/** The to-do with its latest tick or skip taken back */
-export function takenBack(todo: Todo): Todo {
-  if (!todo.lastMove) return todo;
-  const { dueOn, lastDoneOn } = todo.lastMove;
-  return { ...todo, dueOn, lastDoneOn, lastMove: null };
+/** What an edit changes, as it's sent. `ifDueOn`: only while that's its due date. */
+export type TodoEdit = Partial<TodoInput> & { done?: boolean; ifDueOn?: string };
+
+/** The to-do after an edit; the same one when a put-off, or its Undo, came too late */
+export function edited(todo: Todo, { repeat, done, ifDueOn, ...fields }: TodoEdit): Todo {
+  const { dueOn, ...named } = fields;
+  // A fixed rule is anchored on the due date it's set with, as the API does
+  const rule = repeat === undefined ? undefined : anchored(repeat, dueOn ?? todo.dueOn ?? null);
+  const changes = {
+    repeat: rule && ruleOf(rule),
+    dueOn: dueOn === undefined ? undefined : dayOf(dueOn),
+    done,
+    ifDueOn: ifDueOn === undefined ? undefined : Temporal.PlainDate.from(ifDueOn),
+  };
+  const day = Temporal.PlainDate.from(todayHere());
+  const next = todoOf(todo, edit(stateOf(todo), changes, day, Temporal.Now.instant()));
+  return next === todo ? todo : { ...next, ...named, ...(rule !== undefined && { repeat: rule }) };
+}
+
+/** Saved on the device by an app from before to-dos repeated, a to-do has none of these */
+type SavedTodo = Omit<Todo, "repeat" | "lastDoneOn" | "lastMove"> &
+  Partial<Pick<Todo, "repeat" | "lastDoneOn" | "lastMove">>;
+
+/** The to-do as the rules take it */
+function stateOf(todo: SavedTodo): TodoState {
+  const { repeat = null, dueOn, doneAt, lastDoneOn = null, lastMove = null } = todo;
+  return {
+    repeat: repeat && ruleOf(repeat),
+    dueOn: dayOf(dueOn),
+    doneAt: doneAt === null ? null : Temporal.Instant.from(doneAt),
+    lastDoneOn: dayOf(lastDoneOn),
+    lastMove: lastMove && {
+      skipped: lastMove.skipped,
+      on: Temporal.PlainDate.from(lastMove.on),
+      at: Temporal.Instant.from(lastMove.at),
+      dueOn: Temporal.PlainDate.from(lastMove.dueOn),
+      lastDoneOn: dayOf(lastMove.lastDoneOn),
+    },
+  };
+}
+
+/** `todo` as the rules left it, or the same to-do for null. Its rule stays as the API sent it. */
+function todoOf(todo: Todo, next: TodoState | null): Todo {
+  if (!next) return todo;
+  const { dueOn, doneAt, lastDoneOn, lastMove } = next;
+  return {
+    ...todo,
+    dueOn: text(dueOn),
+    doneAt: text(doneAt),
+    done: doneAt !== null,
+    lastDoneOn: text(lastDoneOn),
+    lastMove: lastMove && {
+      ...lastMove,
+      on: lastMove.on.toString(),
+      at: lastMove.at.toString(),
+      dueOn: lastMove.dueOn.toString(),
+      lastDoneOn: text(lastMove.lastDoneOn),
+    },
+  };
+}
+
+/** A date or instant as the API sends it */
+function text(value: Temporal.PlainDate | Temporal.Instant | null): string | null {
+  return value?.toString() ?? null;
+}
+
+function dayOf(sent: string | null | undefined): Temporal.PlainDate | null {
+  return sent ? Temporal.PlainDate.from(sent) : null;
 }
 
 /** What the toast after `action` on `todo` says, or null when the action changes nothing */

@@ -10,6 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 type RestrictedImportPattern = {
   regex?: string;
+  group?: string[];
   allowTypeImports?: boolean;
 };
 
@@ -43,6 +44,7 @@ function restrictedImportPatterns(override: OxlintOverride): RestrictedImportPat
   if (!Array.isArray(rule) || !isRecord(rule[1]) || !Array.isArray(rule[1].patterns)) return [];
   return rule[1].patterns.filter(isRecord).map((pattern) => ({
     regex: typeof pattern.regex === "string" ? pattern.regex : undefined,
+    group: Array.isArray(pattern.group) ? pattern.group.map(String) : undefined,
     allowTypeImports:
       typeof pattern.allowTypeImports === "boolean" ? pattern.allowTypeImports : undefined,
   }));
@@ -161,8 +163,16 @@ describe("repository invariants", () => {
         (pattern) => pattern.regex === ".*" && pattern.allowTypeImports === true,
       ),
     );
+    // The to-do moves may import the schedule rules, themselves shared, and nothing else
+    const todoMoves = "apps/api/src/features/todos/todo-moves.ts";
+    const todoMovesOverride = oxlint.overrides?.find((override) =>
+      override.files?.includes(todoMoves),
+    );
+    expect(restrictedImportPatterns(todoMovesOverride ?? {})).toEqual([
+      { group: ["*", "!../chores/chore-schedule.ts"], allowTypeImports: true },
+    ]);
 
-    expect(typesOnlyOverride?.files?.toSorted()).toEqual(sharedFiles);
+    expect([...(typesOnlyOverride?.files ?? []), todoMoves].toSorted()).toEqual(sharedFiles);
   });
 
   // A later override replaces no-restricted-imports instead of adding to it, so each narrower

@@ -22,6 +22,11 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./todos.api.ts", () => ({ ...api, fetchTodos: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
+// An older app's tick or untick counts for the day it is on this device, as the API's for its own
+vi.mock("@/lib/dates.ts", async (original) => ({
+  ...(await original<typeof import("@/lib/dates.ts")>()),
+  today: () => "2026-11-09",
+}));
 
 const post: Todo = {
   id: "post",
@@ -191,6 +196,45 @@ describe("a repeating to-do on the screen", () => {
       repeat,
       done: false,
       doneAt: null,
+    });
+  });
+});
+
+/** Rent skipped `on` that day, due on `dueOn` after */
+const skippedOn = (on: string, dueOn: string) => ({
+  ...rent,
+  dueOn,
+  lastMove: {
+    on,
+    at: "2026-11-09T09:00:00Z",
+    skipped: true,
+    dueOn: "2026-11-02",
+    lastDoneOn: "2026-10-05",
+  },
+});
+
+// Where the screen once showed something the API then corrected: each shows what the API answers
+describe("what the screen shows is what the API answers", () => {
+  it("keeps a skip when an older app unticks, as only a tick is taken back", () => {
+    const skipped = skippedOn(DAY, "2026-12-07");
+    const shown = shownAfter(todoChanges.update, { id: "rent", done: false }, skipped);
+    expect(shown).toEqual(skipped);
+  });
+
+  it("ticks one an older app ticks though it was skipped on a later day", () => {
+    const skipped = skippedOn("2026-11-10", "2026-12-07");
+    const shown = shownAfter(todoChanges.update, { id: "rent", done: true }, skipped);
+    expect(shown).toMatchObject({
+      dueOn: "2027-01-04",
+      lastDoneOn: DAY,
+      lastMove: { on: DAY, skipped: false, dueOn: "2026-12-07", lastDoneOn: "2026-10-05" },
+    });
+  });
+
+  it("marks done a tick of one made a one-off on another device meanwhile", () => {
+    const open = { ...post, done: false, doneAt: null };
+    expect(shownAfter(todoChanges.complete, { id: "post", on: DAY }, open)).toMatchObject({
+      done: true,
     });
   });
 });

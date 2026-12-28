@@ -1,8 +1,8 @@
 [
   {
     "measure": "first-load-js",
-    "max": 155,
-    "reason": "React DOM (66 kB gzipped) and TanStack Router and Query (36 kB) are needed for the first paint; the rest is the app shell. Shrink by splitting the shell or replacing React DOM."
+    "max": 156,
+    "reason": "React DOM (66 kB gzipped) and TanStack Router and Query (36 kB) are needed for the first paint; the rest is the app shell. Raised from 155 to 156 for the to-do moves (@taskhold/api/todo-moves), which every to-do change applies on the phone so it shows what the API will answer. Shrink by splitting the shell or replacing React DOM."
   },
   {
     "measure": "precache",

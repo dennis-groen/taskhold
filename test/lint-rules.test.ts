@@ -184,6 +184,22 @@ const PROBES: Probe[] = [
     line: `import type { Chore } from "./chores.schema.ts";`,
     expect: null,
   },
+  {
+    file: `${API}/features/todos/todo-moves.ts`,
+    line: `import { markDone } from "../chores/chore-schedule.ts";`,
+    expect: null,
+  },
+  {
+    file: `${API}/features/todos/todo-moves.ts`,
+    line: `import { repeatOf } from "../chores/repeat-columns.ts";`,
+    expect:
+      "The web app bundles this file (see exports in apps/api/package.json). Import types, or the schedule rules in ../chores/chore-schedule.ts, so no server code reaches the browser.",
+  },
+  {
+    file: `${API}/features/todos/todo-moves.ts`,
+    line: `import type { Todo } from "./todos.schema.ts";`,
+    expect: null,
+  },
 
   // Web shared code
   {
