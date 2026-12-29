@@ -7,9 +7,7 @@ import {
   heldAgain,
   heldDueOn,
   isDone,
-  lastOfTodo,
   markDone,
-  movedSince,
   nextFixedDay,
   skip,
   type ChoreSchedule,
@@ -42,51 +40,6 @@ describe("isDone", () => {
     ["a repeating chore, even done today", chore({ last: doneOn("2026-11-09") }), false],
   ])("%s: %s", (_name, schedule, done) => {
     expect(isDone(schedule)).toBe(done);
-  });
-});
-
-describe("the newest thing that happened to a to-do", () => {
-  it("is its last tick or skip, or the day it was last done once that was taken back", () => {
-    const on = date("2026-11-09");
-    const lastDoneOn = date("2026-11-02");
-    const dueOn = date("2026-11-10");
-    expect(lastOfTodo({ dueOn, lastMove: { on, skipped: true }, lastDoneOn })).toEqual({
-      on,
-      skipped: true,
-    });
-    expect(lastOfTodo({ dueOn, lastMove: null, lastDoneOn })).toEqual({
-      on: lastDoneOn,
-      skipped: false,
-    });
-    expect(lastOfTodo({ dueOn, lastMove: null, lastDoneOn: null })).toBeNull();
-  });
-});
-
-describe("a to-do whose date was set back after a tick or skip", () => {
-  it.each([
-    ["the day of the tick", "2026-11-09", null],
-    ["the day before", "2026-11-08", null],
-    ["the day after", "2026-11-10", doneOn("2026-11-09")],
-  ])("is to do again when it's due %s", (_name, dueOn, last) => {
-    const todo = { dueOn: date(dueOn), lastMove: null, lastDoneOn: today };
-    expect(lastOfTodo(todo)).toEqual(last);
-  });
-
-  it("has nothing set back without a date", () => {
-    expect(lastOfTodo({ dueOn: null, lastMove: null, lastDoneOn: today })).toEqual(
-      doneOn("2026-11-09"),
-    );
-  });
-});
-
-describe("movedSince", () => {
-  it.each([
-    ["never touched", null, false],
-    ["ticked the same day", doneOn("2026-11-09"), false],
-    ["skipped the day after", skippedOn("2026-11-10"), true],
-    ["done the day after", doneOn("2026-11-10"), true],
-  ])("a to-do %s: %s", (_name, last, moved) => {
-    expect(movedSince(last, today)).toBe(moved);
   });
 });
 

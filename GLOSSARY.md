@@ -136,7 +136,7 @@ A chore that doesn't come due while the people it waits for are away: one assign
 _Avoid_: paused, frozen, suspended
 
 **Last done**:
-The day a repeating to-do was last ticked off. It's all a to-do remembers; only chores have a history.
+The day a repeating to-do was last ticked off. With its latest tick or skip, kept so that it can be undone, it's all a to-do remembers; only chores have a history.
 _Avoid_: history, streak
 
 **History**:

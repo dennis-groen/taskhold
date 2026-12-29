@@ -475,6 +475,26 @@
       }
     },
 
+    // The to-do moves build on the chores' schedule rules, which the web app bundles too, and import
+    // nothing else at runtime
+    {
+      "files": ["apps/api/src/features/todos/todo-moves.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!../chores/chore-schedule.ts"],
+                "allowTypeImports": true,
+                "message": "The web app bundles this file (see exports in apps/api/package.json). Import types, or the schedule rules in ../chores/chore-schedule.ts, so no server code reaches the browser."
+              }
+            ]
+          }
+        ]
+      }
+    },
+
     {
       "files": ["apps/web/**"],
       "plugins": ["react", "jsx-a11y"],
