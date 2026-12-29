@@ -104,29 +104,27 @@ export async function updateMeal(
 }
 
 function selectPlannedMeals(executor: Executor) {
-  return (
-    executor
-      .select({
-        id: plannedMeal.id,
-        mealId: plannedMeal.mealId,
-        day: plannedMeal.day,
-        cookId: householdMember.userId,
-        cookName: user.name,
-        cookImage: user.image,
-      })
-      .from(plannedMeal)
-      // Only while they're still in this household, since before they were named: someone who
-      // left isn't anyone's cook, and joining again doesn't make them one
-      .leftJoin(
-        householdMember,
-        and(
-          eq(householdMember.userId, plannedMeal.cookId),
-          eq(householdMember.householdId, plannedMeal.householdId),
-          lte(householdMember.joinedAt, plannedMeal.cookSetAt),
-        ),
-      )
-      .leftJoin(user, eq(user.id, householdMember.userId))
-  );
+  return executor
+    .select({
+      id: plannedMeal.id,
+      mealId: plannedMeal.mealId,
+      day: plannedMeal.day,
+      cookId: householdMember.userId,
+      cookName: user.name,
+      cookImage: user.image,
+    })
+    .from(plannedMeal)
+    // Only while they're still in this household, since before they were named: someone who
+    // left isn't anyone's cook, and joining again doesn't make them one
+    .leftJoin(
+      householdMember,
+      and(
+        eq(householdMember.userId, plannedMeal.cookId),
+        eq(householdMember.householdId, plannedMeal.householdId),
+        lte(householdMember.joinedAt, plannedMeal.cookSetAt),
+      ),
+    )
+    .leftJoin(user, eq(user.id, householdMember.userId));
 }
 
 type PlannedMealRow = Awaited<ReturnType<ReturnType<typeof selectPlannedMeals>["where"]>>[number];

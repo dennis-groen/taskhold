@@ -18,8 +18,8 @@ function withoutAnchor(rule: FixedRule): RepeatInput {
 }
 
 describe("storing a repeat rule", () => {
-  it("reads back the rule it stored, a fixed one anchored on the due date it was set with", () => {
-    fc.assert(
+  it("reads back the rule it stored, a fixed one anchored on the due date it was set with", async () => {
+    await fc.assert(
       fc.property(rules, dates, (repeat, dueOn) => {
         // A fixed rule is sent without its anchor
         const input = repeat.kind === "fixed" ? withoutAnchor(repeat) : repeat;
@@ -33,8 +33,8 @@ describe("storing a repeat rule", () => {
     );
   });
 
-  it("tells an older app only rules it knows, about as often as the real one", () => {
-    fc.assert(
+  it("tells an older app only rules it knows, about as often as the real one", async () => {
+    await fc.assert(
       fc.property(rules, dates, (repeat, anchor) => {
         const rule = repeatOf(
           repeatValues(repeat.kind === "fixed" ? withoutAnchor(repeat) : repeat, anchor),
@@ -53,8 +53,8 @@ describe("storing a repeat rule", () => {
     );
   });
 
-  it("keeps the anchor of a rule that has one", () => {
-    fc.assert(
+  it("keeps the anchor of a rule that has one", async () => {
+    await fc.assert(
       fc.property(fc.option(rules, { nil: null }), (repeat) => {
         const anchor = repeat?.kind === "fixed" ? repeat.anchor : null;
         expect(anchorOf(repeat)).toEqual(anchor);
@@ -63,16 +63,16 @@ describe("storing a repeat rule", () => {
     );
   });
 
-  it("stores no rule for a one-off chore", () => {
-    fc.assert(
+  it("stores no rule for a one-off chore", async () => {
+    await fc.assert(
       fc.property(fc.option(dates, { nil: null }), (dueOn) => {
         expect(repeatOf(repeatValues(null, dueOn))).toBeNull();
       }),
     );
   });
 
-  it("stores only rows the chore table's check constraints allow", () => {
-    fc.assert(
+  it("stores only rows the chore table's check constraints allow", async () => {
+    await fc.assert(
       fc.property(fc.option(rules, { nil: null }), dates, (repeat, dueOn) => {
         const input = repeat?.kind === "fixed" ? withoutAnchor(repeat) : repeat;
         const row = repeatValues(input, dueOn);
@@ -97,7 +97,7 @@ describe("storing a repeat rule", () => {
     );
   });
 
-  it("reads any row, even one the constraints forbid, as no rule or a whole one (a fixed rule missing its parts as rolling)", () => {
+  it("reads any row, even one the constraints forbid, as no rule or a whole one (a fixed rule missing its parts as rolling)", async () => {
     const columns = fc.record({
       repeatEvery: fc.option(fc.integer({ min: 1, max: 52 }), { nil: null }),
       repeatUnit: fc.constantFrom(null, "day" as const, "week" as const, "month" as const),
@@ -113,7 +113,7 @@ describe("storing a repeat rule", () => {
       repeatWeek: fc.option(fc.integer({ min: -2, max: 6 }), { nil: null }),
       repeatAnchor: fc.option(dates, { nil: null }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(columns, (row) => {
         const repeat = repeatOf(row);
         if (repeat === null) return;
@@ -132,8 +132,8 @@ describe("storing a repeat rule", () => {
     );
   });
 
-  it("schedules a chore from its row and the newest entry in its history", () => {
-    fc.assert(
+  it("schedules a chore from its row and the newest entry in its history", async () => {
+    await fc.assert(
       fc.property(fc.option(rules, { nil: null }), dates, lastEntries, (repeat, dueOn, entry) => {
         const input = repeat?.kind === "fixed" ? withoutAnchor(repeat) : repeat;
         const row = { ...repeatValues(input, dueOn), dueOn };

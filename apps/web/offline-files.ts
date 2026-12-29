@@ -7,8 +7,8 @@
 // - What's new: it's opened from the toast after a new version arrives, which needed a
 //   connection, and its button looks for a newer one. Its notes too, which only ever grow: without
 //   them the toast waits for the next start with a connection
-// - the latin-ext and Vietnamese cuts of Archivo; until one is fetched, offline text that needs it
-//   falls back to the system font for those letters
+// - the latin-ext, Vietnamese and extra (arrows, fractions, symbols) cuts of Archivo; until one is
+//   fetched, offline text that needs it falls back to the system font for those characters
 // - the manifest and the two icons only the browser itself fetches, to install the app or keep its
 //   name and icon up to date (icon-192 stays: notifications show it)
 // - push-handler.js: the service worker imports it, and browsers keep that copy with the worker
@@ -40,6 +40,7 @@ const LATER_MODULES = [
 
 /** Files other than chunks that aren't precached, as Workbox globs */
 export const LATER_FILES = [
+  "**/archivo-extra-*.woff2",
   "**/archivo-latin-ext-*.woff2",
   "**/archivo-vietnamese-*.woff2",
   "**/apple-touch-icon.png",
