@@ -41,7 +41,8 @@ export async function createChore(input: ChoreInput & { id: string }): Promise<C
 
 export async function updateChore(
   choreId: string,
-  changes: Partial<ChoreInput>,
+  /** With `ifDueOn` and `ifLastOn`, only while it's still due then and last done or skipped then */
+  changes: Partial<ChoreInput> & { ifDueOn?: string; ifLastOn?: string | null },
 ): Promise<ChoreDetail> {
   const { chore } = await parseResponse(
     chores[":choreId"].$patch({ param: { choreId: pathParam(choreId) }, json: changes }),
@@ -53,32 +54,38 @@ export async function deleteChore(choreId: string): Promise<void> {
   await parseResponse(chores[":choreId"].$delete({ param: { choreId: pathParam(choreId) } }));
 }
 
-/** Marks the chore done today, `today` being the date on this device */
-export async function completeChore(choreId: string, today: string): Promise<ChoreDetail> {
+/**
+ * What a tick or skip says: the date on this device, the id of the history entry it makes, and the
+ * day of the newest one shown here. Those saved by older apps only have the date.
+ */
+export type MoveOn = { today: string; entryId?: string; lastOn?: string | null };
+
+/** Marks the chore done today */
+export async function completeChore(choreId: string, move: MoveOn): Promise<ChoreDetail> {
   const { chore } = await parseResponse(
-    chores[":choreId"].complete.$post({
-      param: { choreId: pathParam(choreId) },
-      json: { today },
-    }),
+    chores[":choreId"].complete.$post({ param: { choreId: pathParam(choreId) }, json: move }),
   );
   return withRule(chore);
 }
 
 /**
  * Skips a repeating chore this time: its due date moves one interval on, and the skip goes in its
- * history. `today` is the date on this device.
+ * history.
  */
-export async function skipChore(choreId: string, today: string): Promise<ChoreDetail> {
+export async function skipChore(choreId: string, move: MoveOn): Promise<ChoreDetail> {
   const { chore } = await parseResponse(
-    chores[":choreId"].skip.$post({ param: { choreId: pathParam(choreId) }, json: { today } }),
+    chores[":choreId"].skip.$post({ param: { choreId: pathParam(choreId) }, json: move }),
   );
   return withRule(chore);
 }
 
-/** Takes back the chore's most recent completion or skip */
-export async function undoCompletion(choreId: string): Promise<ChoreDetail> {
+/**
+ * Takes back the chore's most recent completion or skip; with `entryId`, only while that's the most
+ * recent one
+ */
+export async function undoCompletion(choreId: string, entryId?: string): Promise<ChoreDetail> {
   const { chore } = await parseResponse(
-    chores[":choreId"].undo.$post({ param: { choreId: pathParam(choreId) } }),
+    chores[":choreId"].undo.$post({ param: { choreId: pathParam(choreId) }, json: { entryId } }),
   );
   return withRule(chore);
 }

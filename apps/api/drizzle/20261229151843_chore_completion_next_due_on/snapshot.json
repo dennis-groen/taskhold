@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "93c2ec87-6091-4a3b-853b-8bb9764b4b1e",
+  "prevIds": [
+    "dcc85236-4ec3-455b-b0b9-841f9c5bd5a8"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chore_completion",
+        "next_due_on"
+      ],
+      "writes": [
+        "s|col|public.chore_completion.next_due_on",
+        "n|col|public.chore_completion.next_due_on",
+        "e|col|public.chore_completion.next_due_on"
+      ],
+      "reads": [
+        "n|tbl|public.chore_completion",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore_completion",
+        "name": "next_due_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

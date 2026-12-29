@@ -4,8 +4,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { errorMessage } from "@/lib/api.ts";
-import { base64UrlToBytes, type PushDevice } from "@/lib/push-device.ts";
-
+import { base64UrlToBytes, type PushDevice } from "./browser-push-device.ts";
 import {
   saveDevice,
   sendTestReminder,

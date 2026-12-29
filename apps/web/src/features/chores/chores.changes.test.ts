@@ -62,15 +62,17 @@ describe("marking a chore done", () => {
     const queryClient = appClient();
     api.completeChore.mockResolvedValue({});
     api.undoCompletion.mockResolvedValue({ ...bins, history: [] });
-    const done = { choreId: "bins", on: "2026-11-09", by: me };
+    const done = { choreId: "bins", on: "2026-11-09", by: me, entryId: "mine", lastOn: null };
 
     await runChange(queryClient, choreChanges.complete, done, { message: "Bins out done." });
     expect(shown(queryClient)?.dueOn).toBe("2026-11-16");
-    expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09");
+    expect(shown(queryClient)?.lastCompletion?.id).toBe("mine");
+    const sent = { today: "2026-11-09", entryId: "mine", lastOn: null };
+    expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", sent);
 
     tapUndo();
     await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-09"), { interval: 1 });
-    expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins");
+    expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins", "mine");
   });
 
   it("offers no Undo when it was done already today, which would take back that time", async () => {
@@ -91,10 +93,68 @@ describe("marking a chore done", () => {
     await runChange(
       queryClient,
       choreChanges.complete,
-      { choreId: "bins", on: "2026-11-09", by: me },
+      { choreId: "bins", on: "2026-11-09", by: me, entryId: "mine", lastOn: "2026-11-09" },
       { message: "Bins out done." },
     );
     expect(offerUndo).not.toHaveBeenCalled();
+  });
+});
+
+describe("a change that waited while a housemate did the chore", () => {
+  const doneLater: Chore = {
+    ...bins,
+    dueOn: "2026-11-17",
+    lastCompletion: {
+      id: "later",
+      completedBy: { id: "noor", name: "Noor" },
+      completedOn: "2026-11-10",
+      skipped: false,
+      createdAt: "2026-11-10T08:00:00Z",
+    },
+  };
+  const tick = { choreId: "bins", on: "2026-11-09", by: me, entryId: "mine", lastOn: null };
+  const putOff = { choreId: "bins", dueOn: "2026-11-10", ifDueOn: "2026-11-09", ifLastOn: null };
+
+  it("leaves the chore as the housemate's tick left it, and offers no Undo", async () => {
+    const queryClient = appClient([doneLater]);
+    const toast = { message: "Bins out done." };
+    await runChange(queryClient, choreChanges.complete, tick, toast);
+    await runChange(queryClient, choreChanges.putOff, putOff);
+    expect(shown(queryClient)).toEqual(doneLater);
+    expect(offerUndo).not.toHaveBeenCalled();
+  });
+
+  it("still moves the date for a put-off, or its Undo, waiting from an older app, sent without what it saw", async () => {
+    const queryClient = appClient([doneLater]);
+    api.updateChore.mockResolvedValue({});
+    const putOffBefore = { choreId: "bins", dueOn: "2026-11-11" };
+    await runChange(queryClient, choreChanges.putOff, putOffBefore);
+    expect(shown(queryClient)?.dueOn).toBe("2026-11-11");
+    expect(api.updateChore).toHaveBeenLastCalledWith("bins", { dueOn: "2026-11-11" });
+
+    const undoBefore = { choreId: "bins", dueOn: "2026-11-09" };
+    await runChange(queryClient, choreChanges.moveDueDate, undoBefore);
+    expect(shown(queryClient)?.dueOn).toBe("2026-11-09");
+    expect(api.updateChore).toHaveBeenLastCalledWith("bins", { dueOn: "2026-11-09" });
+  });
+
+  it("sends a tick or skip waiting from an older app, which has no entry id or last day", async () => {
+    const queryClient = appClient();
+    api.completeChore.mockResolvedValue({});
+    api.skipChore.mockResolvedValue({ ...bins, history: [] });
+    const today = "2026-11-09";
+    await runChange(queryClient, choreChanges.complete, { choreId: "bins", on: today, by: me });
+    expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", { today });
+    await runChange(queryClient, choreChanges.skip, { choreId: "bins", today, by: me });
+    expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", { today });
+  });
+
+  it("sends an Undo waiting from an older app, which names no entry", async () => {
+    const queryClient = appClient([doneLater]);
+    api.undoCompletion.mockResolvedValue({ ...bins, history: [] });
+    await runChange(queryClient, choreChanges.undo, "bins");
+    expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins");
+    expect(shown(queryClient)?.dueOn).toBe("2026-11-09");
   });
 });
 
@@ -106,14 +166,19 @@ describe("putting a chore off", () => {
     await runChange(
       queryClient,
       choreChanges.putOff,
-      { choreId: "bins", dueOn: "2026-11-10" },
+      { choreId: "bins", dueOn: "2026-11-10", ifDueOn: "2026-11-09", ifLastOn: null },
       { message: "Bins out moved to tomorrow." },
     );
     expect(shown(queryClient)?.dueOn).toBe("2026-11-10");
 
     tapUndo();
     await vi.waitFor(
-      () => expect(api.updateChore).toHaveBeenLastCalledWith("bins", { dueOn: "2026-11-09" }),
+      () =>
+        expect(api.updateChore).toHaveBeenLastCalledWith("bins", {
+          dueOn: "2026-11-09",
+          ifDueOn: "2026-11-10",
+          ifLastOn: null,
+        }),
       { interval: 1 },
     );
     expect(shown(queryClient)?.dueOn).toBe("2026-11-09");
@@ -128,12 +193,15 @@ describe("putting a chore off", () => {
       choreId: "bins",
       today: "2026-11-09",
       by: me,
+      entryId: "mine",
+      lastOn: null,
     });
     // Overdue, so it moves a week on from today, not from its due date
     await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-16"), { interval: 1 });
     expect(shown(queryClient)?.lastCompletion).toMatchObject({ skipped: true, completedBy: me });
     expect(shown(queryClient)?.done).toBe(false);
-    expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", "2026-11-09");
+    const vars = { today: "2026-11-09", entryId: "mine", lastOn: null };
+    expect(api.skipChore).toHaveBeenCalledExactlyOnceWith("bins", vars);
 
     const saved = { ...bins, dueOn: "2026-11-16", history: [] };
     answer.resolve(saved);

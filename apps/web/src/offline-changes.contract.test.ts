@@ -24,6 +24,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const LIST = id(1);
 const ITEM = id(2);
 const CHORE = id(3);
+const TICK = id(11);
 const TRIP = id(4);
 const OWN_TRIP = id(5);
 const ENTRY = id(6);
@@ -68,11 +69,12 @@ const EXAMPLES: Examples = {
     cancel: { tripId: TRIP },
   },
   chores: {
-    complete: { choreId: CHORE, on: DAY, by: ME },
+    complete: { choreId: CHORE, on: DAY, by: ME, entryId: TICK, lastOn: null },
+    takeBack: { choreId: CHORE, entryId: TICK },
     undo: CHORE,
-    skip: { choreId: CHORE, today: DAY, by: ME },
-    putOff: { choreId: CHORE, dueOn: "2026-12-17" },
-    moveDueDate: { choreId: CHORE, dueOn: DAY },
+    skip: { choreId: CHORE, today: DAY, by: ME, entryId: TICK, lastOn: null },
+    putOff: { choreId: CHORE, dueOn: "2026-12-17", ifDueOn: DAY, ifLastOn: null },
+    moveDueDate: { choreId: CHORE, dueOn: DAY, ifDueOn: "2026-12-17", ifLastOn: null },
     add: {
       id: CHORE,
       name: "Bins",

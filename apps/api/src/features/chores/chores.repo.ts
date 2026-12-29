@@ -171,7 +171,10 @@ export async function updateChore(
   return rows.length > 0;
 }
 
-/** Gives each of these chores of the household its own new due date, in one query */
+/**
+ * Gives each of these chores of the household its own new due date. The history entry that led to
+ * the old one follows, so Undo doesn't take this for a date someone picked since.
+ */
 export async function updateDueDates(
   householdId: string,
   moves: readonly { choreId: string; dueOn: Temporal.PlainDate }[],
@@ -181,18 +184,22 @@ export async function updateDueDates(
   const dates = moves.map(
     ({ choreId, dueOn }) => sql`when ${choreId} then ${dueOn.toString()}::date`,
   );
+  const dueOn = sql`case ${chore.id} ${sql.join(dates, sql` `)} end`;
+  const moved = and(
+    eq(chore.householdId, householdId),
+    inArray(
+      chore.id,
+      moves.map(({ choreId }) => choreId),
+    ),
+  );
   await tx
-    .update(chore)
-    .set({ dueOn: sql`case ${chore.id} ${sql.join(dates, sql` `)} end` })
+    .update(choreCompletion)
+    .set({ nextDueOn: dueOn })
+    .from(chore)
     .where(
-      and(
-        eq(chore.householdId, householdId),
-        inArray(
-          chore.id,
-          moves.map(({ choreId }) => choreId),
-        ),
-      ),
+      and(eq(choreCompletion.choreId, chore.id), eq(choreCompletion.nextDueOn, chore.dueOn), moved),
     );
+  await tx.update(chore).set({ dueOn }).where(moved);
 }
 
 /** Deletes the chore and its history (ON DELETE CASCADE). Returns false when there was no such chore. */
@@ -228,6 +235,7 @@ const completionFields = {
   completedByName: user.name,
   completedOn: choreCompletion.completedOn,
   previousDueOn: choreCompletion.previousDueOn,
+  nextDueOn: choreCompletion.nextDueOn,
   skipped: choreCompletion.skipped,
   createdAt: choreCompletion.createdAt,
 };
@@ -284,17 +292,25 @@ export async function findCompletions(
   return rows.map(toCompletionRecord);
 }
 
+/** False when `id`, which the app may choose, is an entry's already: this one, sent twice */
 export async function insertCompletion(
   values: {
+    id?: string;
     choreId: string;
     completedById: string;
     completedOn: Temporal.PlainDate;
     previousDueOn: Temporal.PlainDate | null;
+    nextDueOn: Temporal.PlainDate | null;
     skipped?: boolean;
   },
   executor: Executor = db,
-): Promise<void> {
-  await executor.insert(choreCompletion).values(values);
+): Promise<boolean> {
+  const rows = await executor
+    .insert(choreCompletion)
+    .values(values)
+    .onConflictDoNothing({ target: choreCompletion.id })
+    .returning({ id: choreCompletion.id });
+  return rows.length > 0;
 }
 
 export async function deleteCompletion(

@@ -9,7 +9,7 @@ import type { RepeatInput } from "@/lib/repeat-rules.ts";
 
 import type { Chore, ChoreInput } from "./chores.api.ts";
 import { choreChanges } from "./chores.changes.ts";
-import { deletedChores, manageChoreCommands } from "./chore-commands.ts";
+import { choreActionCommands, deletedChores, manageChoreCommands } from "./chore-commands.ts";
 import { choresQuery } from "./chores.queries.ts";
 
 const api = vi.hoisted(() => ({
@@ -112,6 +112,49 @@ describe("saving a chore", () => {
           dueOn: "2026-11-16",
           repeat,
         }),
+      { interval: 1 },
+    );
+  });
+});
+
+describe("doing chores", () => {
+  const lastCompletion = {
+    id: "entry",
+    completedBy: { id: "sam", name: "Sam Jones" },
+    completedOn: "2026-11-02",
+    skipped: false,
+    createdAt: "2026-11-02T08:00:00Z",
+  };
+
+  it("puts a chore off from the date and last time it shows", async () => {
+    const chore = { ...bins, lastCompletion };
+    choreActionCommands(appClient([chore]), sam).putOff(chore, "2026-11-09");
+    const sent = { dueOn: "2026-11-10", ifDueOn: "2026-11-09", ifLastOn: "2026-11-02" };
+    await vi.waitFor(() => expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", sent), {
+      interval: 1,
+    });
+  });
+
+  it("ticks and skips with an id for the entry and the last time it shows, and Undo names that id", async () => {
+    const chore = { ...bins, lastCompletion };
+    const commands = choreActionCommands(appClient([chore]), sam);
+    const entryId = commands.markDone(chore, "2026-11-09").lastCompletion?.id;
+    const sent = { today: "2026-11-09", entryId, lastOn: "2026-11-02" };
+    await vi.waitFor(
+      () => expect(api.completeChore).toHaveBeenCalledExactlyOnceWith("bins", sent),
+      {
+        interval: 1,
+      },
+    );
+    commands.skip(chore, "2026-11-09");
+    await vi.waitFor(() => expect(api.skipChore).toHaveBeenCalledOnce(), { interval: 1 });
+    const skip = api.skipChore.mock.lastCall?.[1];
+    expect(skip).toMatchObject({ today: "2026-11-09", lastOn: "2026-11-02" });
+    expect(skip).toHaveProperty("entryId");
+    expect(skip).not.toHaveProperty("entryId", entryId);
+    commands.undo("bins", "entry");
+    await vi.waitFor(
+      () => expect(api.undoCompletion).toHaveBeenCalledExactlyOnceWith("bins", "entry"),
       { interval: 1 },
     );
   });

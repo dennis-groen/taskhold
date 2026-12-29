@@ -46,6 +46,14 @@ export function byMonth(
 /** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "late-chore-changes",
+    date: "2026-12-29",
+    area: "chores",
+    link: "/chores",
+    title: "Chores keep up when you're offline",
+    body: "Ticked, skipped or put off a chore without a connection? If someone at home did it in the meantime, theirs now stays as it is. Undo only takes back your own tap, and waits for a connection if there isn't one.",
+  },
+  {
     id: "shopping-together",
     date: "2026-12-28",
     area: "shop",

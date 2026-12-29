@@ -4,7 +4,7 @@
 // What marking done, skipping and putting off do to a due date is chore-schedule.ts's, shared with
 // the web app, and reading a chore as it's sent, held by time away, is shown-chores.ts's. This
 // file decides who may do it, locks, and writes.
-import type { Executor } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as awayService from "../away/away.service.ts";
@@ -12,7 +12,16 @@ import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import { remindsAbout, type DueThing } from "../reminders/reminder-summary.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
-import { heldDueOn, isDone, isFixedDay, markDone, skip } from "./chore-schedule.ts";
+import {
+  changedSince,
+  heldDueOn,
+  isDone,
+  isFixedDay,
+  markDone,
+  movedSince,
+  skip,
+  unseenOn,
+} from "./chore-schedule.ts";
 import { logger } from "../../lib/logger.ts";
 import * as choresRepo from "./chores.repo.ts";
 import {
@@ -39,6 +48,7 @@ import type {
   ChoreCompletion,
   ChoreDetail,
   CreateChoreInput,
+  MoveOnInput,
   Repeat,
   RepeatInput,
   UpdateChoreInput,
@@ -122,6 +132,10 @@ export async function updateChore(
     // Locked, so the merged result is checked against what's actually there
     const current = await choresRepo.lockChore(ref, tx);
     if (!current) throw choreNotFound();
+    if (await overtaken(ref, edit, tx)) {
+      annotate("chores", { overtaken: true });
+      return loadDetail(householdId, choreId, tx);
+    }
     // An app from before fixed repeats shows a fixed rule as a rolling one, and sends that back
     // with any edit (a monthly one even as weekly). It can't mean to change a rule it can't show.
     const fromOlderApp = edit.repeat != null && edit.repeat.kind === undefined;
@@ -159,6 +173,22 @@ export async function updateChore(
   });
 }
 
+/**
+ * Whether a put-off, or its Undo, comes after the chore moved on. The device saw a held chore's day
+ * home, while the date it was just put off to is the stored one, so either will do.
+ */
+async function overtaken(
+  { householdId, choreId }: { householdId: string; choreId: string },
+  { ifDueOn, ifLastOn }: UpdateChoreInput,
+  tx: Transaction,
+): Promise<boolean> {
+  if (!ifDueOn) return false;
+  const read = await readChore(householdId, choreId, { executor: tx });
+  if (!read) return true;
+  const seen = { dueOn: ifDueOn.toString(), lastOn: ifLastOn?.toString() ?? null };
+  return changedSince(read.chore.stored, seen) && changedSince(read.chore.shown, seen);
+}
+
 /** Deleting a chore that's already gone, or isn't the household's, does nothing, like for to-dos */
 export async function deleteChore(userId: string, choreId: string): Promise<void> {
   annotate("chores", { chore_id: choreId });
@@ -174,12 +204,14 @@ export async function deleteChore(userId: string, choreId: string): Promise<void
 /**
  * Records that the user did the chore today, `today` being the date where they are. A repeating
  * chore is next due one interval after today. Doing it again the same day changes nothing, so a
- * double tap or two people at once count once.
+ * double tap or two people at once count once, and neither does one that waited offline while someone
+ * did or skipped it on a later day. When a housemate skipped it today and the person's app didn't
+ * know (`lastOn`), it was done for the time that was skipped, not the one after.
  */
 export async function completeChore(
   userId: string,
   choreId: string,
-  today: Temporal.PlainDate,
+  { today, entryId, lastOn }: MoveOnInput,
 ): Promise<ChoreDetail> {
   annotate("chores", { chore_id: choreId });
   if (!couldBeToday(today)) throw implausibleToday();
@@ -189,18 +221,31 @@ export async function completeChore(
     const read = await readChore(householdId, choreId, { today, executor: tx, lock: true });
     if (!read) throw choreNotFound();
 
-    const { shown, record } = read.chore;
-    const done = markDone(shown, today);
+    const { shown, record, latest } = read.chore;
+    const late = movedSince(shown, today);
+    const skippedFrom =
+      latest?.skipped && unseenOn(shown, today, lastOn) ? latest.previousDueOn : null;
+    const done = markDone(skippedFrom ? { ...shown, dueOn: skippedFrom } : shown, today);
     annotate("chores", {
       repeats: shown.repeat !== null,
       already_done: done.kind === "unchanged",
+      overtaken: late,
     });
+    if (late) return loadDetail(householdId, choreId, tx);
     if (done.kind === "unchanged") return loadDetail(householdId, choreId, tx);
 
-    await choresRepo.insertCompletion(
-      { choreId, completedById: userId, completedOn: today, previousDueOn: record.dueOn },
+    const inserted = await choresRepo.insertCompletion(
+      {
+        id: entryId,
+        choreId,
+        completedById: userId,
+        completedOn: today,
+        previousDueOn: record.dueOn,
+        nextDueOn: done.dueOn,
+      },
       tx,
     );
+    if (!inserted) return loadDetail(householdId, choreId, tx);
     if (shown.repeat) await choresRepo.updateChore(ref, { dueOn: done.dueOn }, tx);
     scope.changed();
     return loadDetail(householdId, choreId, tx);
@@ -210,12 +255,14 @@ export async function completeChore(
 /**
  * Skips a repeating chore this time: its due date moves one repeat on (see chore-schedule.ts) and
  * the skip goes in its history, so Undo can put the date back and nobody's credited with doing it.
- * Skipping twice the same day changes nothing, so a double tap counts once.
+ * Skipping twice the same day changes nothing, so a double tap counts once, and neither does a skip
+ * that waited offline while someone did or skipped it on a later day, or the same day without the
+ * person's app knowing (`lastOn`).
  */
 export async function skipChore(
   userId: string,
   choreId: string,
-  today: Temporal.PlainDate,
+  { today, entryId, lastOn }: MoveOnInput,
 ): Promise<ChoreDetail> {
   annotate("chores", { chore_id: choreId });
   if (!couldBeToday(today)) throw implausibleToday();
@@ -227,19 +274,24 @@ export async function skipChore(
     const { shown, record } = read.chore;
     const skipped = skip(shown, today);
     if (skipped.kind === "not-repeating") throw notRepeating();
-    annotate("chores", { already_skipped: skipped.kind === "unchanged" });
+    const late = movedSince(shown, today) || unseenOn(shown, today, lastOn);
+    annotate("chores", { already_skipped: skipped.kind === "unchanged", overtaken: late });
+    if (late) return loadDetail(householdId, choreId, tx);
     if (skipped.kind === "unchanged") return loadDetail(householdId, choreId, tx);
 
-    await choresRepo.insertCompletion(
+    const inserted = await choresRepo.insertCompletion(
       {
+        id: entryId,
         choreId,
         completedById: userId,
         completedOn: today,
         previousDueOn: record.dueOn,
+        nextDueOn: skipped.dueOn,
         skipped: true,
       },
       tx,
     );
+    if (!inserted) return loadDetail(householdId, choreId, tx);
     await choresRepo.updateChore(ref, { dueOn: skipped.dueOn }, tx);
     scope.changed();
     return loadDetail(householdId, choreId, tx);
@@ -247,9 +299,15 @@ export async function skipChore(
 }
 
 /**
- * Removes the chore's most recent completion or skip and puts its due date back to what it was
+ * Removes the chore's most recent completion or skip and puts its due date back to what it was.
+ * `entryId` says which one is meant: when it's no longer the newest, someone did or skipped the chore
+ * since, or took it back already, and nothing changes. A due date someone changed since stays.
  */
-export async function undoLastCompletion(userId: string, choreId: string): Promise<ChoreDetail> {
+export async function undoLastCompletion(
+  userId: string,
+  choreId: string,
+  entryId?: string,
+): Promise<ChoreDetail> {
   annotate("chores", { chore_id: choreId });
   return writeChores(userId, async (scope) => {
     const { householdId, tx } = scope;
@@ -257,13 +315,18 @@ export async function undoLastCompletion(userId: string, choreId: string): Promi
     const current = await choresRepo.lockChore(ref, tx);
     if (!current) throw choreNotFound();
     const [latest] = await choresRepo.findCompletions(choreId, 1, tx);
+    if (entryId && latest?.id !== entryId) {
+      annotate("chores", { overtaken: true });
+      return loadDetail(householdId, choreId, tx);
+    }
     if (!latest) throw nothingToUndo();
 
     await choresRepo.deleteCompletion(latest.id, tx);
     // A repeating chore must keep a due date. previousDueOn can be empty when the chore was a
     // one-off without a date at the time, and has been made to repeat since.
     const repeats = current.repeatEvery !== null;
-    if (repeats && latest.previousDueOn !== null) {
+    const changedByHand = latest.nextDueOn && !current.dueOn?.equals(latest.nextDueOn);
+    if (repeats && latest.previousDueOn !== null && !changedByHand) {
       await choresRepo.updateChore(ref, { dueOn: latest.previousDueOn }, tx);
     }
     scope.changed();

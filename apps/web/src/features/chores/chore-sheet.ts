@@ -106,11 +106,19 @@ function markDoneSub(chore: Chore, dueOn: string | null, viewerId: string): stri
 
 /**
  * What stands in for Mark done when marking it again changes nothing: a one-off chore is done for
- * good, on the day it was done; a repeating one was done today
+ * good, on the day it was done; a repeating one was done today, or done or skipped on a later day
+ * by someone whose day started earlier (another time zone)
  */
 function doneNote(chore: Chore, today: string): { title: string; detail?: string } {
   if (chore.done && chore.lastCompletion) {
     return { title: `Done ${pastDateLabel(chore.lastCompletion.completedOn, today)}` };
+  }
+  const newest = chore.lastCompletion;
+  if (newest && newest.completedOn > today) {
+    return {
+      title: newest.skipped ? "Skipped already" : "Done already",
+      detail: `On ${shortDate(newest.completedOn)}, where it's a day ahead`,
+    };
   }
   return { title: "Done today", detail: "Marking it again changes nothing" };
 }

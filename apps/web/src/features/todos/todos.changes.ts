@@ -33,21 +33,8 @@ export type TakeBackTodo = MoveTodo & { skipped: boolean };
 
 const theTodos = () => todosQuery().queryKey;
 
-// Ordered, so done and not-done arrive as they were tapped, and never before the to-do's add
-const update = {
-  idempotent: true,
-  ordered: true,
-  send: ({ id, ...changes }: TodoChanges) => updateTodo(id, changes),
-  target: theTodos,
-  describe: ({ id, done }: TodoChanges, todos: Todo[] | undefined) => {
-    const name = todos?.find((todo) => todo.id === id)?.name ?? "a to-do";
-    return done === undefined ? `Changed ${name}` : `${done ? "Ticked" : "Unticked"} ${name}`;
-  },
-  apply: (list: Todo[], { id, ...changes }: TodoChanges) =>
-    list.map((todo) => (todo.id === id ? edited(todo, changes) : todo)),
-};
-
-const changeTodo = defineChange("todos", "update", update);
+/** For a change that does the same when it's sent twice, so it's kept across a restart */
+const repeatable = { idempotent: true, ordered: true, target: theTodos };
 
 /** What a waiting change calls the to-do it's about */
 const nameOf = (todos: Todo[] | undefined, id: string) =>
@@ -55,6 +42,20 @@ const nameOf = (todos: Todo[] | undefined, id: string) =>
 
 const replaced = (list: Todo[], id: string, by: (todo: Todo) => Todo) =>
   list.map((todo) => (todo.id === id ? by(todo) : todo));
+
+// Ordered, so done and not-done arrive as they were tapped, and never before the to-do's add
+const update = {
+  ...repeatable,
+  send: ({ id, ...changes }: TodoChanges) => updateTodo(id, changes),
+  describe: ({ id, done }: TodoChanges, todos: Todo[] | undefined) => {
+    const name = nameOf(todos, id);
+    return done === undefined ? `Changed ${name}` : `${done ? "Ticked" : "Unticked"} ${name}`;
+  },
+  apply: (list: Todo[], { id, ...changes }: TodoChanges) =>
+    replaced(list, id, (todo) => edited(todo, changes)),
+};
+
+const changeTodo = defineChange("todos", "update", update);
 
 const MOVE_FAILED = "Couldn't move that. Check your connection and try again.";
 
@@ -74,25 +75,21 @@ const takeBack = defineChange("todos", "take-back", {
 // Brings deleted to-dos back as they were, with the same ids. Only one-off ones: Clear done never
 // has another, and deleting waits out its Undo instead (todo-commands.ts).
 const restore = defineChange("todos", "restore", {
-  idempotent: true,
-  ordered: true,
+  ...repeatable,
   send: async (removed: Todo[]) => {
     for (const { id, name, notes, dueOn, done } of removed) {
       await createTodo({ id, name, notes, dueOn });
       if (done) await updateTodo(id, { done });
     }
   },
-  target: theTodos,
   apply: (list, removed) => [...list, ...removed],
 });
 
 export const todoChanges = {
   // The id comes from the app, so the API ignores a second copy
   add: defineChange("todos", "add", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: (input: NewTodo) => createTodo(input),
-    target: theTodos,
     describe: ({ name }) => `Added ${name}`,
     apply: (list, { repeat = null, ...input }) => [
       ...list,
@@ -112,10 +109,8 @@ export const todoChanges = {
 
   // Ticks off a repeating to-do. The API ignores a second tick on the same day.
   complete: defineChange("todos", "complete", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ id, on }: MoveTodo) => completeTodo(id, on),
-    target: theTodos,
     describe: ({ id }, todos) => `Ticked ${nameOf(todos, id)}`,
     apply: (list, { id, on }) => replaced(list, id, (todo) => completed(todo, on)),
     failure: "Couldn't tick that off. Check your connection and try again.",
@@ -124,10 +119,8 @@ export const todoChanges = {
 
   // The API ignores a second skip on the same day
   skip: defineChange("todos", "skip", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ id, on }: MoveTodo) => skipTodo(id, on),
-    target: theTodos,
     describe: ({ id }, todos) => `Skipped ${nameOf(todos, id)}`,
     apply: (list, { id, on }) => replaced(list, id, (todo) => skippedOver(todo, on)),
     failure: MOVE_FAILED,
@@ -139,10 +132,8 @@ export const todoChanges = {
   // Moves the date and nothing else, so a fixed rule keeps its rhythm. One that waited offline while
   // another device ticked it does nothing.
   putOff: defineChange("todos", "put-off", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ id, dueOn, ifDueOn }: PutOffTodo) => updateTodo(id, { dueOn, ifDueOn }),
-    target: theTodos,
     describe: ({ id }, todos) => `Put off ${nameOf(todos, id)}`,
     apply: (list, { id, ...changes }) => replaced(list, id, (todo) => edited(todo, changes)),
     failure: MOVE_FAILED,
@@ -177,17 +168,14 @@ export const todoChanges = {
     send: (id: string) => moveToChores(id),
     target: theTodos,
     alsoChanges: ["chores"],
-    describe: (id, todos) =>
-      `Moved ${todos?.find((todo) => todo.id === id)?.name ?? "a to-do"} to Chores`,
+    describe: (id, todos) => `Moved ${nameOf(todos, id)} to Chores`,
     apply: (list, id) => list.filter((todo) => todo.id !== id),
     failure: "Couldn't move it to chores. Try again.",
   }),
 
   clearDone: defineChange("todos", "clear-done", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: (_vars: null) => clearDoneTodos(),
-    target: theTodos,
     describe: () => "Cleared done to-dos",
     apply: (list) => list.filter((todo) => !todo.done),
     undo: {

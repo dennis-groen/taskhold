@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { browserPushDevice } from "@/lib/push-device.ts";
-
+import { browserPushDevice } from "./browser-push-device.ts";
 import * as notifications from "./device-notifications.ts";
 import type { DeviceState, FirstTap } from "./device-notifications.ts";
 

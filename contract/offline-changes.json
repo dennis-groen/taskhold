@@ -164,14 +164,18 @@
       "by": {
         "id": "user-1",
         "name": "Ana"
-      }
+      },
+      "entryId": "00000000-0000-4000-8000-000000000011",
+      "lastOn": null
     },
     "requests": [
       {
         "method": "POST",
         "path": "/api/chores/00000000-0000-4000-8000-000000000003/complete",
         "body": {
-          "today": "2026-12-16"
+          "today": "2026-12-16",
+          "entryId": "00000000-0000-4000-8000-000000000011",
+          "lastOn": null
         }
       }
     ]
@@ -180,14 +184,18 @@
     "change": "chores/due-date",
     "vars": {
       "choreId": "00000000-0000-4000-8000-000000000003",
-      "dueOn": "2026-12-16"
+      "dueOn": "2026-12-16",
+      "ifDueOn": "2026-12-17",
+      "ifLastOn": null
     },
     "requests": [
       {
         "method": "PATCH",
         "path": "/api/chores/00000000-0000-4000-8000-000000000003",
         "body": {
-          "dueOn": "2026-12-16"
+          "dueOn": "2026-12-16",
+          "ifDueOn": "2026-12-17",
+          "ifLastOn": null
         }
       }
     ]
@@ -222,14 +230,18 @@
     "change": "chores/put-off",
     "vars": {
       "choreId": "00000000-0000-4000-8000-000000000003",
-      "dueOn": "2026-12-17"
+      "dueOn": "2026-12-17",
+      "ifDueOn": "2026-12-16",
+      "ifLastOn": null
     },
     "requests": [
       {
         "method": "PATCH",
         "path": "/api/chores/00000000-0000-4000-8000-000000000003",
         "body": {
-          "dueOn": "2026-12-17"
+          "dueOn": "2026-12-17",
+          "ifDueOn": "2026-12-16",
+          "ifLastOn": null
         }
       }
     ]
@@ -253,14 +265,34 @@
       "by": {
         "id": "user-1",
         "name": "Ana"
-      }
+      },
+      "entryId": "00000000-0000-4000-8000-000000000011",
+      "lastOn": null
     },
     "requests": [
       {
         "method": "POST",
         "path": "/api/chores/00000000-0000-4000-8000-000000000003/skip",
         "body": {
-          "today": "2026-12-16"
+          "today": "2026-12-16",
+          "entryId": "00000000-0000-4000-8000-000000000011",
+          "lastOn": null
+        }
+      }
+    ]
+  },
+  {
+    "change": "chores/take-back",
+    "vars": {
+      "choreId": "00000000-0000-4000-8000-000000000003",
+      "entryId": "00000000-0000-4000-8000-000000000011"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/chores/00000000-0000-4000-8000-000000000003/undo",
+        "body": {
+          "entryId": "00000000-0000-4000-8000-000000000011"
         }
       }
     ]
@@ -272,7 +304,7 @@
       {
         "method": "POST",
         "path": "/api/chores/00000000-0000-4000-8000-000000000003/undo",
-        "body": null
+        "body": {}
       }
     ]
   },

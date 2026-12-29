@@ -3,11 +3,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  changedSince,
   canPutOff,
   heldAgain,
   heldDueOn,
   isDone,
   markDone,
+  movedSince,
+  unseenOn,
   nextFixedDay,
   skip,
   type ChoreSchedule,
@@ -40,6 +43,61 @@ describe("isDone", () => {
     ["a repeating chore, even done today", chore({ last: doneOn("2026-11-09") }), false],
   ])("%s: %s", (_name, schedule, done) => {
     expect(isDone(schedule)).toBe(done);
+  });
+});
+
+describe("movedSince", () => {
+  it.each([
+    ["never touched", "2026-11-16", null, false],
+    ["ticked the same day", "2026-11-16", doneOn("2026-11-09"), false],
+    ["skipped the day after", "2026-11-17", skippedOn("2026-11-10"), true],
+    ["done the day after", "2026-11-17", doneOn("2026-11-10"), true],
+    ["done the day after, then set back to that day", "2026-11-10", doneOn("2026-11-10"), false],
+  ])("one %s", (_name, dueOn, last, moved) => {
+    expect(movedSince(chore({ dueOn: date(dueOn), last }), today)).toBe(moved);
+  });
+});
+
+describe("unseenOn", () => {
+  const next = date("2026-11-16");
+  const [before, now] = [date("2026-11-02"), date("2026-11-09")];
+  it.each([
+    ["done today, which the app showed", doneOn("2026-11-09"), next, now, false],
+    ["done today, after the app showed an earlier time", doneOn("2026-11-09"), next, before, true],
+    ["skipped today, after the app showed none", skippedOn("2026-11-09"), next, null, true],
+    ["done today, sent by an older app", doneOn("2026-11-09"), next, undefined, false],
+    ["done another day", doneOn("2026-11-02"), next, null, false],
+    ["never done", null, next, null, false],
+    ["done today, then set back to today", doneOn("2026-11-09"), now, before, false],
+  ])("one %s", (_name, last, dueOn, lastOn, unseen) => {
+    expect(unseenOn(chore({ dueOn, last }), today, lastOn)).toBe(unseen);
+  });
+});
+
+describe("changedSince", () => {
+  const seen = { dueOn: "2026-11-09", lastOn: "2026-11-02" };
+  it.each([
+    ["is as it was seen", { last: doneOn("2026-11-02") }, seen, false],
+    ["was never done, then or now", { last: null }, { ...seen, lastOn: null }, false],
+    ["is due another day", { dueOn: date("2026-11-10"), last: doneOn("2026-11-02") }, seen, true],
+    ["has no date any more", { dueOn: null, last: doneOn("2026-11-02") }, seen, true],
+    ["was done since, due the same day", { last: doneOn("2026-11-08") }, seen, true],
+    [
+      "was done for the first time",
+      { last: doneOn("2026-11-08") },
+      { ...seen, lastOn: null },
+      true,
+    ],
+    ["had its last time taken back", { last: null }, seen, true],
+  ])("a chore that %s", (_name, now, was, changed) => {
+    expect(changedSince(chore(now), was)).toBe(changed);
+  });
+});
+
+describe("a chore set back to the day it was done or skipped", () => {
+  it("can be done and skipped again that day", () => {
+    expect(markDone(chore({ last: doneOn("2026-11-09") }), today).kind).toBe("done");
+    expect(skip(chore({ last: skippedOn("2026-11-09") }), today).kind).toBe("moved");
   });
 });
 
@@ -95,7 +153,11 @@ describe("skip", () => {
   });
 
   it("changes nothing when it was skipped already today", () => {
-    expect(skip(chore({ last: skippedOn("2026-11-09") }), today)).toEqual({ kind: "unchanged" });
+    expect(
+      skip(chore({ dueOn: date("2026-11-16"), last: skippedOn("2026-11-09") }), today),
+    ).toEqual({
+      kind: "unchanged",
+    });
   });
 
   it("can skip after it was done earlier the same day", () => {

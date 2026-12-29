@@ -49,7 +49,7 @@ export function ChoreSheet({
   viewer: PersonSummary;
   today: string;
   onComplete: (chore: Chore) => void;
-  onUndo: (choreId: string) => void;
+  onUndo: (choreId: string, entryId: string) => void;
   onClose: () => void;
 }) {
   return (
@@ -87,7 +87,7 @@ function SheetBody({
   viewer: PersonSummary;
   today: string;
   onComplete: (chore: Chore) => void;
-  onUndo: (choreId: string) => void;
+  onUndo: (choreId: string, entryId: string) => void;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -157,7 +157,7 @@ function SheetBody({
           viewer={viewer}
           today={today}
           onComplete={() => onComplete(chore)}
-          onUndo={() => onUndo(chore.id)}
+          onUndo={(entryId) => onUndo(chore.id, entryId)}
           onClose={onClose}
         />
       )}
@@ -177,7 +177,7 @@ function ReadView({
   viewer: PersonSummary;
   today: string;
   onComplete: () => void;
-  onUndo: () => void;
+  onUndo: (entryId: string) => void;
   onClose: () => void;
 }) {
   const { data: detail, isPending } = useQuery(choreQuery(chore.id));
@@ -299,7 +299,7 @@ function ChoreHistory({
 }: {
   history: ChoreSheetView["history"];
   isPending: boolean;
-  onUndo: () => void;
+  onUndo: (entryId: string) => void;
 }) {
   const lines = history ?? [];
   return (
@@ -330,7 +330,7 @@ function ChoreHistory({
                 <span className="block font-[650]">{line.line}</span>
                 <span className="block text-[0.8125rem] text-muted-foreground">{line.when}</span>
               </span>
-              {line.undoable && <UndoButton onClick={onUndo} />}
+              {line.undoable && <UndoButton onClick={() => onUndo(line.id)} />}
             </li>
           ))}
         </ul>
