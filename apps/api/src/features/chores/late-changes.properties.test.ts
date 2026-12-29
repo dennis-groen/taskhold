@@ -188,7 +188,7 @@ describe.concurrent.each([
   it("isn't changed by what waited offline while the other device did or skipped it later", async () => {
     const make = await maker();
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.record({ of: things, before: some, waiting, meanwhile: some, last: steps }),
         async ({ of, before, waiting: queue, meanwhile, last }) => {
           const thing = await make(of.repeat, of.dueOn);
@@ -215,7 +215,7 @@ describe.concurrent.each([
   it("can always be ticked off on a day it's due", async () => {
     const make = await maker();
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.record({ of: things, before: some, waiting, meanwhile: some }),
         async ({ of, before, waiting: queue, meanwhile }) => {
           const thing = await make(of.repeat, of.dueOn);
@@ -240,7 +240,7 @@ describe.concurrent.each([
   it("is as it was after a tick, skip or put-off and its Undo", async () => {
     const make = await maker();
     await fc.assert(
-      fc.asyncProperty(things, some, undoable, async (of, before, action) => {
+      fc.property(things, some, undoable, async (of, before, action) => {
         const thing = await make(of.repeat, of.dueOn);
         await playOnline(thing, before, ago(6), ago(1));
         const was = await thing.read();
@@ -258,7 +258,7 @@ describe.concurrent.each([
     it("keeps a housemate's tick when a tick or skip from the same day, and its Undo, arrive after it", async () => {
       const make = await maker();
       await fc.assert(
-        fc.asyncProperty(things, some, late, async (of, before, step) => {
+        fc.property(things, some, late, async (of, before, step) => {
           const thing = await make(of.repeat, of.dueOn);
           await playOnline(thing, before, ago(6), ago(1));
           const seen = await thing.read();

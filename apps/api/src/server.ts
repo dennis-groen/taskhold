@@ -15,39 +15,37 @@ export function createServer(webRoot: string | undefined) {
   const server = new Hono().route("/", app);
   if (!webRoot) return server;
 
-  return (
-    server
-      // Unknown API paths stay JSON 404s instead of falling through to the web app
-      .all("/api/*", (c) =>
-        c.json(
-          { error: { code: "NOT_FOUND", message: "There's nothing here." } } satisfies ApiErrorBody,
-          404,
-        ),
-      )
-      .use(
-        "*",
-        secureHeaders({
-          // The page's own policy is a <meta> tag from the build; this adds what a tag can't do:
-          // stop other sites from framing the app
-          contentSecurityPolicy: { frameAncestors: ["'none'"] },
-          xFrameOptions: "DENY",
-          referrerPolicy: "strict-origin-when-cross-origin",
-          // Same as the API: HTTPS for this host only
-          strictTransportSecurity: "max-age=15552000",
-        }),
-      )
-      .use("*", async (c, next) => {
-        await next();
-        c.res.headers.set("Cache-Control", cacheControl(c.req.path, c.res.status));
-      })
-      // With the Brotli copies the build makes of its assets (apps/web/compress-assets.ts). A reverse
-      // proxy leaves those as they are, and may compress the rest itself.
-      .get("*", serveStatic({ root: webRoot, precompressed: true }))
-      // A missing asset (e.g. an old file name after a deploy) is a 404, not the app's HTML
-      .get("/assets/*", (c) => c.text("Not found", 404))
-      // Every app route (/lists, /chores, ...) is index.html; the router takes it from there
-      .get("*", serveStatic({ root: webRoot, path: "index.html" }))
-  );
+  return server
+    // Unknown API paths stay JSON 404s instead of falling through to the web app
+    .all("/api/*", (c) =>
+      c.json(
+        { error: { code: "NOT_FOUND", message: "There's nothing here." } } satisfies ApiErrorBody,
+        404,
+      ),
+    )
+    .use(
+      "*",
+      secureHeaders({
+        // The page's own policy is a <meta> tag from the build; this adds what a tag can't do:
+        // stop other sites from framing the app
+        contentSecurityPolicy: { frameAncestors: ["'none'"] },
+        xFrameOptions: "DENY",
+        referrerPolicy: "strict-origin-when-cross-origin",
+        // Same as the API: HTTPS for this host only
+        strictTransportSecurity: "max-age=15552000",
+      }),
+    )
+    .use("*", async (c, next) => {
+      await next();
+      c.res.headers.set("Cache-Control", cacheControl(c.req.path, c.res.status));
+    })
+    // With the Brotli copies the build makes of its assets (apps/web/compress-assets.ts). A reverse
+    // proxy leaves those as they are, and may compress the rest itself.
+    .get("*", serveStatic({ root: webRoot, precompressed: true }))
+    // A missing asset (e.g. an old file name after a deploy) is a 404, not the app's HTML
+    .get("/assets/*", (c) => c.text("Not found", 404))
+    // Every app route (/lists, /chores, ...) is index.html; the router takes it from there
+    .get("*", serveStatic({ root: webRoot, path: "index.html" }));
 }
 
 /**

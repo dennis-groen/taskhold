@@ -63,8 +63,8 @@ function fixedDaysBetween(fixedRule: FixedRule, from: Temporal.PlainDate, to: Te
 const months = (day: Temporal.PlainDate) => day.year * 12 + day.month;
 
 describe("marking a chore done", () => {
-  it("moves a repeating chore to a day after today", () => {
-    fc.assert(
+  it("moves a repeating chore to a day after today", async () => {
+    await fc.assert(
       fc.property(repeatingChores, dates, (chore, today) => {
         const result = markDone(chore, today);
         if (result.kind === "done") expect(result.dueOn && before(today, result.dueOn)).toBe(true);
@@ -72,8 +72,8 @@ describe("marking a chore done", () => {
     );
   });
 
-  it("counts a rolling chore's next due date from today, not from when it was due", () => {
-    fc.assert(
+  it("counts a rolling chore's next due date from today, not from when it was due", async () => {
+    await fc.assert(
       fc.property(rollingRules, dates, dates, (repeat, dueOn, today) => {
         const { every, unit } = repeat;
         expect(markDone({ repeat, dueOn, last: null }, today)).toEqual({
@@ -84,8 +84,8 @@ describe("marking a chore done", () => {
     );
   });
 
-  it("moves a fixed chore to its first fixed day after it was due, or after today when late", () => {
-    fc.assert(
+  it("moves a fixed chore to its first fixed day after it was due, or after today when late", async () => {
+    await fc.assert(
       fc.property(fixedRules, dates, dates, (repeat, dueOn, today) => {
         const result = markDone({ repeat, dueOn, last: null }, today);
         if (result.kind !== "done" || !result.dueOn) throw new Error("expected a due date");
@@ -95,8 +95,8 @@ describe("marking a chore done", () => {
     );
   });
 
-  it("changes nothing the second time the same day, so a double tap counts once", () => {
-    fc.assert(
+  it("changes nothing the second time the same day, so a double tap counts once", async () => {
+    await fc.assert(
       fc.property(chores, dates, (chore, today) => {
         const first = markDone(chore, today);
         if (first.kind !== "done") return;
@@ -106,8 +106,8 @@ describe("marking a chore done", () => {
     );
   });
 
-  it("still counts after a skip earlier the same day", () => {
-    fc.assert(
+  it("still counts after a skip earlier the same day", async () => {
+    await fc.assert(
       fc.property(repeatingChores, dates, (chore, today) => {
         const skipped = { ...chore, last: { on: today, skipped: true } };
         expect(markDone(skipped, today).kind).toBe("done");
@@ -115,8 +115,8 @@ describe("marking a chore done", () => {
     );
   });
 
-  it("leaves a one-off chore's due date as it was", () => {
-    fc.assert(
+  it("leaves a one-off chore's due date as it was", async () => {
+    await fc.assert(
       fc.property(oneOffChores, dates, (chore, today) => {
         const result = markDone(chore, today);
         expect(result).toEqual(
@@ -126,8 +126,8 @@ describe("marking a chore done", () => {
     );
   });
 
-  it("calls only a one-off chore whose last entry isn't a skip done", () => {
-    fc.assert(
+  it("calls only a one-off chore whose last entry isn't a skip done", async () => {
+    await fc.assert(
       fc.property(chores, (chore) => {
         expect(isDone(chore)).toBe(
           chore.repeat === null && chore.last !== null && !chore.last.skipped,
@@ -138,16 +138,16 @@ describe("marking a chore done", () => {
 });
 
 describe("skipping a chore", () => {
-  it("only skips repeating chores", () => {
-    fc.assert(
+  it("only skips repeating chores", async () => {
+    await fc.assert(
       fc.property(oneOffChores, dates, (chore, today) => {
         expect(skip(chore, today)).toEqual({ kind: "not-repeating" });
       }),
     );
   });
 
-  it("moves it past both its due date and today, so it's never overdue straight after", () => {
-    fc.assert(
+  it("moves it past both its due date and today, so it's never overdue straight after", async () => {
+    await fc.assert(
       fc.property(repeatingChores, dates, (chore, today) => {
         const result = skip(chore, today);
         if (result.kind !== "moved") return;
@@ -157,8 +157,8 @@ describe("skipping a chore", () => {
     );
   });
 
-  it("moves a rolling chore one repeat on from its due date, or from today when overdue", () => {
-    fc.assert(
+  it("moves a rolling chore one repeat on from its due date, or from today when overdue", async () => {
+    await fc.assert(
       fc.property(rollingRules, dates, dates, (repeat, dueOn, today) => {
         const { every, unit } = repeat;
         expect(skip({ repeat, dueOn, last: null }, today)).toEqual({
@@ -169,8 +169,8 @@ describe("skipping a chore", () => {
     );
   });
 
-  it("moves a fixed chore to its next fixed day", () => {
-    fc.assert(
+  it("moves a fixed chore to its next fixed day", async () => {
+    await fc.assert(
       fc.property(fixedRules, dates, dates, (repeat, dueOn, today) => {
         const result = skip({ repeat, dueOn, last: null }, today);
         if (result.kind !== "moved") throw new Error("expected it to move");
@@ -180,8 +180,8 @@ describe("skipping a chore", () => {
     );
   });
 
-  it("changes nothing the second time the same day", () => {
-    fc.assert(
+  it("changes nothing the second time the same day", async () => {
+    await fc.assert(
       fc.property(repeatingChores, dates, (chore, today) => {
         const first = skip(chore, today);
         if (first.kind !== "moved") return;
@@ -193,8 +193,8 @@ describe("skipping a chore", () => {
 });
 
 describe("putting a chore off", () => {
-  it("is offered for a chore that isn't done and is due today or overdue", () => {
-    fc.assert(
+  it("is offered for a chore that isn't done and is due today or overdue", async () => {
+    await fc.assert(
       fc.property(chores, dates, (chore, today) => {
         const due = chore.dueOn !== null && !before(today, chore.dueOn);
         expect(canPutOff(chore, today)).toBe(!isDone(chore) && due);
@@ -202,8 +202,8 @@ describe("putting a chore off", () => {
     );
   });
 
-  it("isn't offered again the same day once it's put off to tomorrow", () => {
-    fc.assert(
+  it("isn't offered again the same day once it's put off to tomorrow", async () => {
+    await fc.assert(
       fc.property(chores, dates, (chore, today) => {
         expect(canPutOff({ ...chore, dueOn: today.add({ days: 1 }) }, today)).toBe(false);
       }),
@@ -212,8 +212,8 @@ describe("putting a chore off", () => {
 });
 
 describe("fixed days", () => {
-  it("finds the first fixed day after a date", () => {
-    fc.assert(
+  it("finds the first fixed day after a date", async () => {
+    await fc.assert(
       fc.property(fixedRules, anyDates, (rule, after) => {
         const next = nextFixedDay(rule, after);
         expect(before(after, next)).toBe(true);
@@ -223,24 +223,24 @@ describe("fixed days", () => {
     );
   });
 
-  it("falls only on the rule's weekdays", () => {
-    fc.assert(
+  it("falls only on the rule's weekdays", async () => {
+    await fc.assert(
       fc.property(weeklyRules, anyDates, (rule, day) => {
         if (isFixedDay(rule, day)) expect(rule.days).toContain(day.dayOfWeek);
       }),
     );
   });
 
-  it("repeats a weekly rule every `every` weeks", () => {
-    fc.assert(
+  it("repeats a weekly rule every `every` weeks", async () => {
+    await fc.assert(
       fc.property(weeklyRules, anyDates, (rule, day) => {
         expect(isFixedDay(rule, day.add({ weeks: rule.every }))).toBe(isFixedDay(rule, day));
       }),
     );
   });
 
-  it("skips the weeks in between when it repeats every few weeks", () => {
-    fc.assert(
+  it("skips the weeks in between when it repeats every few weeks", async () => {
+    await fc.assert(
       fc.property(weeklyRules, anyDates, fc.integer({ min: 1, max: 51 }), (rule, day, weeks) => {
         fc.pre(weeks % rule.every !== 0);
         if (isFixedDay(rule, day)) expect(isFixedDay(rule, day.add({ weeks }))).toBe(false);
@@ -248,8 +248,8 @@ describe("fixed days", () => {
     );
   });
 
-  it("counts the weeks from the anchor's week, so every listed weekday of that week is a fixed day", () => {
-    fc.assert(
+  it("counts the weeks from the anchor's week, so every listed weekday of that week is a fixed day", async () => {
+    await fc.assert(
       fc.property(weeklyRules, (rule) => {
         const monday = rule.anchor.subtract({ days: rule.anchor.dayOfWeek - 1 });
         for (const weekday of rule.days) {
@@ -259,8 +259,8 @@ describe("fixed days", () => {
     );
   });
 
-  it("falls on a monthly rule's day of the month, or the month's last day", () => {
-    fc.assert(
+  it("falls on a monthly rule's day of the month, or the month's last day", async () => {
+    await fc.assert(
       fc.property(monthlyRules, anyDates, (rule, after) => {
         const next = nextFixedDay(rule, after);
         const [wanted] = rule.days;
@@ -269,8 +269,8 @@ describe("fixed days", () => {
     );
   });
 
-  it("falls on a monthly weekday: that weekday, in the first to fourth or the last seven days", () => {
-    fc.assert(
+  it("falls on a monthly weekday: that weekday, in the first to fourth or the last seven days", async () => {
+    await fc.assert(
       fc.property(monthlyWeekdayRules, anyDates, (rule, after) => {
         const next = nextFixedDay(rule, after);
         expect(next.dayOfWeek).toBe(rule.weekday);
@@ -280,8 +280,8 @@ describe("fixed days", () => {
     );
   });
 
-  it("falls once in every `every`th month, counted from the anchor's month", () => {
-    fc.assert(
+  it("falls once in every `every`th month, counted from the anchor's month", async () => {
+    await fc.assert(
       fc.property(fc.oneof(monthlyRules, monthlyWeekdayRules), anyDates, (rule, after) => {
         const next = nextFixedDay(rule, after);
         expect(Math.abs(months(next) - months(rule.anchor)) % rule.every).toBe(0);
@@ -340,8 +340,8 @@ function allAway(people: readonly string[], away: readonly Trip[], day: Temporal
 }
 
 describe("holding chores while people are away", () => {
-  it("holds nothing when nobody is away", () => {
-    fc.assert(
+  it("holds nothing when nobody is away", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, { memberIds, today }) => {
         expect(heldDueOn(chore, { trips: [], memberIds, today })).toEqual({
           dueOn: chore.dueOn,
@@ -352,8 +352,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("never brings a chore due on a day when everyone it waits for is away", () => {
-    fc.assert(
+  it("never brings a chore due on a day when everyone it waits for is away", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const { dueOn } = heldDueOn(chore, home);
         if (!dueOn) return;
@@ -362,8 +362,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("only ever moves a due date later", () => {
-    fc.assert(
+  it("only ever moves a due date later", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const { dueOn } = heldDueOn(chore, home);
         if (!chore.dueOn || !dueOn) expect(dueOn).toBe(chore.dueOn);
@@ -372,8 +372,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("brings a held fixed chore back on one of its fixed days", () => {
-    fc.assert(
+  it("brings a held fixed chore back on one of its fixed days", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const { dueOn } = heldDueOn(chore, home);
         if (chore.repeat?.kind === "fixed" && dueOn && chore.dueOn && !dueOn.equals(chore.dueOn)) {
@@ -383,8 +383,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("brings a held chore that isn't fixed back on the first day someone it waits for is home", () => {
-    fc.assert(
+  it("brings a held chore that isn't fixed back on the first day someone it waits for is home", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const { dueOn } = heldDueOn(chore, home);
         if (chore.repeat?.kind === "fixed" || !dueOn || !chore.dueOn || dueOn.equals(chore.dueOn)) {
@@ -396,8 +396,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("says it's held, and since when, only while the time away that holds it hasn't ended", () => {
-    fc.assert(
+  it("says it's held, and since when, only while the time away that holds it hasn't ended", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const { dueOn, held, heldFrom } = heldDueOn(chore, home);
         expect(heldFrom !== null).toBe(held);
@@ -408,8 +408,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("doesn't depend on the order the trips come in", () => {
-    fc.assert(
+  it("doesn't depend on the order the trips come in", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const reversed = { ...home, trips: home.trips.toReversed() };
         expect(heldDueOn(chore, reversed)).toEqual(heldDueOn(chore, home));
@@ -417,8 +417,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("waits only for the assignee: other people's trips don't hold an assigned chore", () => {
-    fc.assert(
+  it("waits only for the assignee: other people's trips don't hold an assigned chore", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         const { assigneeId } = chore;
         fc.pre(assigneeId !== null && home.memberIds.includes(assigneeId));
@@ -430,8 +430,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("waits for everyone when the assignee has left the household", () => {
-    fc.assert(
+  it("waits for everyone when the assignee has left the household", async () => {
+    await fc.assert(
       fc.property(heldChores, households, (chore, home) => {
         expect(heldDueOn({ ...chore, assigneeId: "dee" }, home)).toEqual(
           heldDueOn({ ...chore, assigneeId: null }, home),
@@ -440,8 +440,8 @@ describe("holding chores while people are away", () => {
     );
   });
 
-  it("holds a next due date again only while it's before the day home the chore shows", () => {
-    fc.assert(
+  it("holds a next due date again only while it's before the day home the chore shows", async () => {
+    await fc.assert(
       fc.property(heldChores, households, dates, (chore, home, next) => {
         const shown = heldDueOn(chore, home);
         const again = heldAgain(shown, next, home.today);

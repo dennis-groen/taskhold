@@ -34,30 +34,28 @@ const repeatColumns = {
 };
 
 function selectChores(executor: Executor) {
-  return (
-    executor
-      .select({
-        id: chore.id,
-        householdId: chore.householdId,
-        name: chore.name,
-        ...repeatColumns,
-        dueOn: chore.dueOn,
-        assigneeId: householdMember.userId,
-        assigneeName: user.name,
-        assigneeImage: user.image,
-        createdAt: chore.createdAt,
-      })
-      .from(chore)
-      // Only while they're still in this household: someone who left isn't anyone's assignee
-      .leftJoin(
-        householdMember,
-        and(
-          eq(householdMember.userId, chore.assigneeId),
-          eq(householdMember.householdId, chore.householdId),
-        ),
-      )
-      .leftJoin(user, eq(user.id, householdMember.userId))
-  );
+  return executor
+    .select({
+      id: chore.id,
+      householdId: chore.householdId,
+      name: chore.name,
+      ...repeatColumns,
+      dueOn: chore.dueOn,
+      assigneeId: householdMember.userId,
+      assigneeName: user.name,
+      assigneeImage: user.image,
+      createdAt: chore.createdAt,
+    })
+    .from(chore)
+    // Only while they're still in this household: someone who left isn't anyone's assignee
+    .leftJoin(
+      householdMember,
+      and(
+        eq(householdMember.userId, chore.assigneeId),
+        eq(householdMember.householdId, chore.householdId),
+      ),
+    )
+    .leftJoin(user, eq(user.id, householdMember.userId));
 }
 
 type ChoreRow = Awaited<ReturnType<ReturnType<typeof selectChores>["where"]>>[number];

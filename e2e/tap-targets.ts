@@ -109,6 +109,8 @@ async function measure(control: HTMLElement, target: number): Promise<Miss | nul
   control.scrollIntoView({ block: "center", inline: "center" });
   await nextFrame();
   await nextFrame();
+  // Gone while waiting, as a card that shows for a few seconds can be: it has no place to measure
+  if (!control.isConnected) return null;
   const box = control.getBoundingClientRect();
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;

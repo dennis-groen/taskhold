@@ -2,6 +2,12 @@ packages:
   - apps/*
 allowBuilds:
   esbuild: false
-# A security fix workbox-build hasn't picked up yet: it pins glob ^11. Drop this once it allows the fix.
+# Security fixes that a dependency's own range or pin doesn't allow yet. Drop each one once the
+# package named beside it does.
 overrides:
+  # workbox-build: glob ^11
   glob@>=9.0.0 <14.0.2: ^14.0.2
+  # @stryker-mutator/core: minimatch ~10.2
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8
+  # typed-rest-client (from @stryker-mutator/core): qs 6.15.1
+  qs@<6.16.1: ^6.16.1
