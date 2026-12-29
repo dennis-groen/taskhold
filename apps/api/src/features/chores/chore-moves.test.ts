@@ -121,8 +121,8 @@ describe("tick", () => {
     expect(tick(state, today)).toMatchObject({ shownDueOn: date("2026-12-07") });
   });
 
-  it("without lastOn, gives markDone's answer unless the chore moved on since", () => {
-    fc.assert(
+  it("without lastOn, gives markDone's answer unless the chore moved on since", async () => {
+    await fc.assert(
       fc.property(
         rules,
         fc.option(dates, { nil: null }),
@@ -140,8 +140,8 @@ describe("tick", () => {
     );
   });
 
-  it("never shows a held chore due before its stored next date", () => {
-    fc.assert(
+  it("never shows a held chore due before its stored next date", async () => {
+    await fc.assert(
       fc.property(
         rules,
         dates,
