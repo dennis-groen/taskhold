@@ -22,7 +22,7 @@ import { listQuery } from "./shopping.queries.ts";
 export type Shopper = ShoppingTrip["shoppers"][number];
 
 /** A trip as the cache may hold it: saved by an app from before several people could be on one */
-type SavedTrip = Omit<ShoppingTrip, "shoppers"> & { shoppers?: ShoppingTrip["shoppers"] };
+export type SavedTrip = Omit<ShoppingTrip, "shoppers"> & { shoppers?: ShoppingTrip["shoppers"] };
 
 /** Who's out on the trip, first to join first */
 export function shoppersOn(trip: SavedTrip | null | undefined): readonly Shopper[] {
@@ -63,39 +63,9 @@ export function withoutShopper(trip: SavedTrip, shopperId: string): ShoppingTrip
   return { ...trip, shopper: { id: first.id, name: first.name }, shoppers };
 }
 
-/** The list's trip once this person clears what's ticked: over when that's everything */
-export function tripAfterClear(
-  { trip, items }: { trip?: SavedTrip | null; items: readonly Pick<ShoppingItem, "checked">[] },
-  shopperId: string,
-): ShoppingTrip | null {
-  if (!trip) return null;
-  const onIt = shoppersOn(trip).some((shopper) => shopper.id === shopperId);
-  if (onIt && items.every((item) => item.checked)) return null;
-  return withoutShopper(trip, shopperId);
-}
-
 /** "Join Noor", "Join Noor and Sam", "Join 3 people" */
 export function joinLabel(others: readonly Shopper[]): string {
   return others.length > 2 ? `Join ${others.length} people` : `Join ${firstNames(others)}`;
-}
-
-/** What clearing the ticked items does besides, said under the button (the API decides it) */
-export function clearHint({
-  shopping,
-  allTicked,
-  others,
-}: {
-  shopping: boolean;
-  allTicked: boolean;
-  others: readonly Shopper[];
-}): string {
-  const cleared = "Clears them for everyone";
-  if (!shopping) return cleared;
-  if (others.length === 0) return `${cleared} and ends your trip`;
-  if (allTicked) {
-    return `${cleared} and ends the trip for ${others.length === 1 ? "you both" : "all of you"}`;
-  }
-  return `${cleared} and takes you off the trip. ${stillOut(others)}`;
 }
 
 /** "Noor's still out", "Noor and Sam are still out" */

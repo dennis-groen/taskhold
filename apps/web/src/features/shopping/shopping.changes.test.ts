@@ -172,6 +172,25 @@ describe("shopping changes", () => {
     expect(offerUndo).not.toHaveBeenCalled();
   });
 
+  it("leaves the viewer on a trip they rejoined after a clear for their earlier stay waited", async () => {
+    const queryClient = new QueryClient();
+    registerChanges(queryClient, shoppingChanges);
+    const sam = { id: "sam", name: "Sam", joinedAt: "2026-11-01T12:00:00Z" };
+    const rejoined = { ...me, joinedAt: "2026-11-01T12:40:00Z" };
+    const trip = { id: "trip", shopper: sam, startedAt: sam.joinedAt, shoppers: [sam, rejoined] };
+    queryClient.setQueryData(listQuery("list").queryKey, { ...list, trip });
+
+    await runChange(queryClient, shoppingChanges.clearChecked, {
+      listId: "list",
+      shopperId: me.id,
+      joinedAt: "2026-11-01T12:10:00Z",
+    });
+    expect(queryClient.getQueryData(listQuery("list").queryKey)?.trip?.shoppers).toEqual([
+      sam,
+      rejoined,
+    ]);
+  });
+
   it("shows a new list straight away, made with the app's id, before the items added to it", async () => {
     const queryClient = appClient();
     const made = runChange(queryClient, shoppingChanges.createList, { id: "new", name: "Market" });

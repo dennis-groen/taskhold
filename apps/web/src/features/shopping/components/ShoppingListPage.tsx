@@ -45,7 +45,7 @@ import { nextToShop } from "../list-preview.ts";
 import { useShoppingCard } from "../shopping-card.hooks.ts";
 import { listsQuery } from "../shopping.queries.ts";
 import { useCompany, useFinish } from "../shopping-trip.hooks.ts";
-import { clearHint, showsAddedBy } from "../shopping-trip.ts";
+import { showsAddedBy } from "../shopping-trip.ts";
 import { namesOf } from "../shopping-items.ts";
 import { AisleGroup } from "./AisleGroup.tsx";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
@@ -253,12 +253,8 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
                         ticked={ticked}
                         allTicked={board.allTicked}
                         shopping={shopping}
-                        hint={clearHint({
-                          shopping,
-                          allTicked: board.allTicked,
-                          others: board.trip.others,
-                        })}
-                        finishesTrip={board.clearFinishesTrip}
+                        hint={board.clear.hint}
+                        finishesTrip={board.clear.finishesTrip}
                         listName={list.name}
                         onClear={() => {
                           clearChecked();
@@ -443,7 +439,7 @@ function ClearTicked({
   allTicked: boolean;
   /** The viewer is out shopping for this list */
   shopping: boolean;
-  /** What clearing does, said under the button (clearHint) */
+  /** What clearing does, said under the button (clearTicked) */
   hint: string;
   /** Clearing now ends the viewer's trip with everything ticked: "Done shopping" */
   finishesTrip: boolean;

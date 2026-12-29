@@ -10,6 +10,7 @@ import {
   waitingByAisle,
 } from "./list-board.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
+import { clearTicked } from "./clear-ticked.ts";
 
 const sam = { id: "sam", name: "Sam" };
 const kim = { id: "kim", name: "Kim Jansen" };
@@ -232,13 +233,10 @@ describe("a trip", () => {
     expect([...shown.newIds]).toEqual(["kims"]);
   });
 
-  it("finishes with Clear ticked only on your own trip with everything ticked", () => {
-    const done = [item("Milk", { checkedAt: "2026-11-01T13:05:00Z" })];
-    const notDone = [...done, item("Bread")];
-    expect(board(list(done, trip(sam))).clearFinishesTrip).toBe(true);
-    expect(board(list(notDone, trip(sam))).clearFinishesTrip).toBe(false);
-    expect(board(list(done, trip(kim))).clearFinishesTrip).toBe(false);
-    expect(board(list(done)).clearFinishesTrip).toBe(false);
+  it("says what Clear ticked does, by clearTicked", () => {
+    const done = list([item("Milk", { checkedAt: "2026-11-01T13:05:00Z" })], trip(sam));
+    expect(board(done).clear).toEqual(clearTicked(done, sam.id));
+    expect(board(done).clear.finishesTrip).toBe(true);
   });
 });
 

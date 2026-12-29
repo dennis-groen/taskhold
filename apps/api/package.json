@@ -17,7 +17,8 @@
     "./photo-limits": "./src/features/shopping/photo-limits.ts",
     "./reminder-summary": "./src/features/reminders/reminder-summary.ts",
     "./shopping-aisles": "./src/features/shopping/shopping-aisles.ts",
-    "./todo-moves": "./src/features/todos/todo-moves.ts"
+    "./todo-moves": "./src/features/todos/todo-moves.ts",
+    "./trip-leaving": "./src/features/shopping/trip-leaving.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env --import ./src/instrument.ts src/index.ts",

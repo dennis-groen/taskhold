@@ -18,13 +18,8 @@ import { shoppingChanges, type ItemChanges } from "./shopping.changes.ts";
 import { aislesQuery, listQuery } from "./shopping.queries.ts";
 import { aisleChoiceFor } from "./plain-lists.ts";
 import { namesOf } from "./shopping-items.ts";
-import {
-  closeTripNews,
-  rememberTripHere,
-  stillOut,
-  tripOf,
-  type Shopper,
-} from "./shopping-trip.ts";
+import { clearTicked } from "./clear-ticked.ts";
+import { closeTripNews, rememberTripHere, tripOf } from "./shopping-trip.ts";
 
 /** An item's fields as the edit sheet has them, and the aisle picked for it, if one was */
 export type ItemInput = { name: string; quantity: string | null; aisle?: Category };
@@ -102,25 +97,22 @@ export function listCommands(
       );
     },
     clearChecked: () => {
-      const ticked = items().filter((item) => item.checked);
+      const list = queryClient.getQueryData(listQuery(listId).queryKey);
+      if (!list) return;
+      const { ticked, message } = clearTicked(list, viewer.id);
       if (ticked.length === 0) return;
       // Clearing ends the viewer's part of the trip (the API does both), and Undo puts back only
       // the items
-      const list = queryClient.getQueryData(listQuery(listId).queryKey);
-      const { trip, me, others } = tripOf(list ?? {}, viewer.id);
+      const { trip, me } = tripOf(list, viewer.id);
       if (trip && me) {
         rememberTripHere(Temporal.Now.instant());
         void closeTripNews(trip.id);
       }
-      const finished = ticked.length === items().length;
       startChange(
         queryClient,
         shoppingChanges.clearChecked,
         { listId, shopperId: viewer.id, ...(me && { joinedAt: me.joinedAt }) },
-        {
-          message: clearedMessage(ticked.length, { onTrip: me !== null, finished, others }),
-          detail: namesOf(ticked.map((item) => item.name)),
-        },
+        { message, detail: namesOf(ticked.map((item) => item.name)) },
       );
     },
     addPhoto: async (itemId, picked, shrink = shrinkImage) => {
@@ -199,17 +191,6 @@ function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
     ...(input.name !== item.name && { name: input.name }),
     ...(input.quantity !== item.quantity && { quantity: input.quantity }),
   };
-}
-
-/** "Cleared 2 ticked items", and on the viewer's trip "Done shopping", or what became of it */
-function clearedMessage(
-  count: number,
-  { onTrip, finished, others }: { onTrip: boolean; finished: boolean; others: readonly Shopper[] },
-): string {
-  const cleared = count === 1 ? "Cleared 1 ticked item" : `Cleared ${count} ticked items`;
-  if (!onTrip) return cleared;
-  if (finished) return `Done shopping · ${cleared.toLowerCase()}`;
-  return `${cleared} · ${others.length > 0 ? stillOut(others) : "trip ended"}`;
 }
 
 export type ManageListCommands = {
