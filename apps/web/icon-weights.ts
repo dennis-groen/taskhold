@@ -32,7 +32,7 @@ const DRAWS_PASSED: Record<string, Weight> = {
 const PASSED_FROM: Record<string, Weight> = {
   "components/layout/nav-items.ts": "fill",
   "components/RootError.tsx": "duotone",
-  "features/house-info/entry-kinds.ts": "duotone",
+  "features/house-info/entry-icons.ts": "duotone",
   "features/shopping/components/PhotoViewer.tsx": "duotone",
 };
 

@@ -12,7 +12,8 @@ import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
 
 import { departureNotice, type DepartureNotice } from "../departure-notice.ts";
 import { groupEntries, type EntryGroup } from "../entry-groups.ts";
-import { ENTRY_KINDS, kindOf, OTHER_KIND } from "../entry-kinds.ts";
+import { ENTRY_ICONS, OTHER_ICON } from "../entry-icons.ts";
+import { ENTRY_KINDS, kindOf } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { useHouseInfo } from "../house-info.hooks.ts";
 import { EntryCard } from "./EntryCard.tsx";
@@ -104,8 +105,8 @@ export function HouseInfoPage() {
 
 /** A kind's name with its icon, once over all its entries */
 function Heading({ group }: { group: EntryGroup }) {
-  const kind = group.entries[0]?.kind ?? "";
-  const KindIcon = kindOf(kind)?.icon ?? OTHER_KIND.icon;
+  const known = kindOf(group.entries[0]?.kind ?? "");
+  const KindIcon = known ? ENTRY_ICONS[known.kind] : OTHER_ICON;
   return (
     <GroupHeading>
       <KindIcon aria-hidden weight="duotone" className="size-5 text-area-fg" />
@@ -168,10 +169,10 @@ function Empty({ onAdd }: { onAdd: (kind: Entry["kind"]) => void }) {
         everyone.
       </EmptyState>
       <Group>
-        {ENTRY_KINDS.map(({ kind, add, hint, icon }) => (
+        {ENTRY_KINDS.map(({ kind, add, hint }) => (
           <SettingButton
             key={kind}
-            icon={icon}
+            icon={ENTRY_ICONS[kind]}
             title={add}
             sub={hint}
             onClick={() => onAdd(kind)}
