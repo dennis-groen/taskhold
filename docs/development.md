@@ -56,6 +56,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every
 
 To save waiting, each job starts Postgres (`.github/ci/postgres.sh`) and the image job starts `docker build` in the background, before Node, pnpm and Chromium are set up (`.github/actions/`); Playwright's Chromium is cached by Playwright version. A pull request that changes only docs (`*.md`, `docs/`, `.claude/`, the agent workflows) skips the last four jobs' work, which GitHub counts as passing; `.github/ci/scope.sh` decides. Pushes to `main` always run everything.
 
+A sixth job, **All checks passed**, waits for the five and fails unless each one passed. It's the only check the `main` ruleset needs to require, so a new job counts without changing the ruleset.
+
+`test/workflows.test.ts` (part of `pnpm check`) keeps that job's list complete. It also fails if a job that runs the repo's code, its packages or Claude could write to the repository, or is given a secret that can push or deploy: what such a job makes is handed to a job of its own, as the publish job and `agent-implement.yml` do.
+
 On a push to `main`, a deploy job runs once all five pass (see [Deploying](operations.md#deploying)), so a red build never reaches production. Actions are pinned to commit SHAs, with the tag in a comment; update both together.
 
 ## Scripts
