@@ -9,6 +9,7 @@
   "type": "module",
   "exports": {
     "./client": "./src/rpc-client.ts",
+    "./chore-moves": "./src/features/chores/chore-moves.ts",
     "./chore-schedule": "./src/features/chores/chore-schedule.ts",
     "./entry-lines": "./src/features/house-info/entry-lines.ts",
     "./invite-code": "./src/features/households/invite-code.ts",
