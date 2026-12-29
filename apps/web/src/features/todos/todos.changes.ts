@@ -1,11 +1,10 @@
 // Every change to the viewer's to-dos (see lib/offline-changes.ts). Everything a change needs
 // travels in its variables, which are saved with it on the device; their shape is part of what a
 // phone may still have waiting, so change it only with care.
-import { today } from "@/lib/dates.ts";
 import { defineChange } from "@/lib/offline-changes.ts";
 import { anchored } from "@/lib/repeat-rules.ts";
 
-import { completed, skippedOver, takenBack } from "./todo-actions.ts";
+import { completed, edited, skippedOver, takenBack, type TodoEdit } from "./todo-actions.ts";
 import {
   clearDoneTodos,
   completeTodo,
@@ -17,16 +16,11 @@ import {
   updateTodo,
   type NewTodo,
   type Todo,
-  type TodoInput,
 } from "./todos.api.ts";
 import { todosQuery } from "./todos.queries.ts";
 
 /** `ifDueOn`: only while that's its due date, for a date moved from there */
-export type TodoChanges = Partial<TodoInput> & {
-  id: string;
-  done?: boolean;
-  ifDueOn?: string;
-};
+export type TodoChanges = TodoEdit & { id: string };
 
 /** A tick or skip of a repeating to-do, `on` the day it was made on this device */
 export type MoveTodo = { id: string; on: string };
@@ -53,38 +47,6 @@ const update = {
     list.map((todo) => (todo.id === id ? edited(todo, changes) : todo)),
 };
 
-/** The to-do after an edit, by the API's own rules: one that stops repeating forgets its past */
-function edited(todo: Todo, { repeat, done, ifDueOn, ...fields }: Omit<TodoChanges, "id">): Todo {
-  if (ifDueOn && overtaken(todo, ifDueOn, fields.dueOn)) return todo;
-  const next: Todo = {
-    ...todo,
-    ...fields,
-    // A fixed rule is anchored on the due date it's set with, as the API does
-    ...(repeat !== undefined && { repeat: anchored(repeat, fields.dueOn ?? todo.dueOn) }),
-    // A tick's Undo would bring back a date from before this one
-    ...((repeat !== undefined || fields.dueOn !== undefined) && { lastMove: null }),
-  };
-  if (next.repeat) {
-    // Never done itself: ticked here before it was made to repeat on another device, it moves on
-    if (done !== undefined) return done ? completed(next, today()) : takenBack(next);
-    return { ...next, done: false, doneAt: null };
-  }
-  return {
-    ...next,
-    ...(todo.repeat && { lastDoneOn: null, lastMove: null }),
-    ...(done !== undefined && { done, doneAt: done ? Temporal.Now.instant().toString() : null }),
-  };
-}
-
-/**
- * Whether a put-off from `ifDueOn`, or its Undo, comes after a tick or skip on another device, as
- * the API decides it
- */
-function overtaken(todo: Todo, ifDueOn: string, to: string | null | undefined): boolean {
-  if (todo.dueOn !== ifDueOn) return true;
-  return Boolean(to && to < ifDueOn && todo.lastMove);
-}
-
 const changeTodo = defineChange("todos", "update", update);
 
 /** What a waiting change calls the to-do it's about */
@@ -105,9 +67,7 @@ const takeBack = defineChange("todos", "take-back", {
   target: theTodos,
   describe: ({ id }, todos) => `Took back ${nameOf(todos, id)}`,
   apply: (list, { id, on, skipped }) =>
-    replaced(list, id, (todo) =>
-      todo.lastMove?.on === on && todo.lastMove.skipped === skipped ? takenBack(todo) : todo,
-    ),
+    replaced(list, id, (todo) => takenBack(todo, { on, skipped })),
   failure: "Couldn't undo that. Try again.",
 });
 

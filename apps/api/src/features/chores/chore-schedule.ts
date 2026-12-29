@@ -1,4 +1,4 @@
-// The schedule rules for chores, which repeating to-dos follow too: what marking one done, skipping
+// The schedule rules for chores, which repeating to-dos follow too (through todos/todo-moves.ts): what marking one done, skipping
 // it or putting it off does to its due date. The API applies them when it saves; the web app shows the result before the API
 // answers. Both import this one file (the web app as @taskhold/api/chore-schedule), so the rule
 // can't differ between them.
@@ -56,33 +56,6 @@ export type ChoreSchedule = {
 /** Only a one-off chore is ever done; a repeating one moves on to its next due date instead */
 export function isDone(chore: ChoreSchedule): boolean {
   return chore.repeat === null && chore.last !== null && !chore.last.skipped;
-}
-
-/**
- * The newest thing that happened to a to-do, as `last` above. It has no history: it remembers the
- * last tick or skip while that can be taken back, and the day it was last done. A tick or skip moves
- * it past that day, so one due by then had its date set back since: it's to do again, and there's
- * nothing that stands in the way.
- */
-export function lastOfTodo(todo: {
-  dueOn: Temporal.PlainDate | null;
-  lastMove: { on: Temporal.PlainDate; skipped: boolean } | null;
-  lastDoneOn: Temporal.PlainDate | null;
-}): ChoreSchedule["last"] {
-  const { dueOn, lastMove, lastDoneOn } = todo;
-  const last = lastMove
-    ? { on: lastMove.on, skipped: lastMove.skipped }
-    : lastDoneOn && { on: lastDoneOn, skipped: false };
-  const setBack = last && dueOn && Temporal.PlainDate.compare(dueOn, last.on) <= 0;
-  return setBack ? null : last;
-}
-
-/**
- * Whether a to-do was ticked or skipped on a day after `today`: a tick or skip made then waited
- * offline, or comes from another time zone, and moving it on again would miss a time.
- */
-export function movedSince(last: ChoreSchedule["last"], today: Temporal.PlainDate): boolean {
-  return last !== null && Temporal.PlainDate.compare(last.on, today) > 0;
 }
 
 export type MarkDone =
