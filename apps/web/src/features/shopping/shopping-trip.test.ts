@@ -9,13 +9,11 @@ import { changeFailed } from "@/lib/feedback.ts";
 import type { ShoppingList, ShoppingTrip } from "./shopping.api.ts";
 import {
   asksToTell,
-  clearHint,
   joinLabel,
   newSinceTrip,
   shoppingWith,
   showsAddedBy,
   timeOut,
-  tripAfterClear,
   tripCommands,
   tripOf,
   whoIsOut,
@@ -126,38 +124,6 @@ describe("who's on a list's trip", () => {
     expect(shoppingWith({ trip: tripBy(sam, kim) }, "sam")).toBe("You're out shopping with Kim");
     expect(shoppingWith({ trip: tripBy(sam, kim) }, "noor")).toBe("Sam and Kim are out shopping");
     expect(shoppingWith({ trip: null }, "noor")).toBeNull();
-  });
-});
-
-const hint = (shopping: boolean, allTicked: boolean, others = [out(kim)]) =>
-  clearHint({ shopping, allTicked, others });
-
-describe("clearing what's ticked", () => {
-  const ticked = { checked: true };
-  const waiting = { checked: false };
-
-  it("ends the trip for everyone only when everything is ticked", () => {
-    const both = tripBy(sam, kim);
-    expect(tripAfterClear({ trip: both, items: [ticked, ticked] }, "sam")).toBeNull();
-    expect(tripAfterClear({ trip: both, items: [ticked, waiting] }, "sam")).toMatchObject({
-      shopper: kim,
-      shoppers: [out(kim)],
-    });
-    expect(tripAfterClear({ trip: tripBy(sam), items: [ticked, waiting] }, "sam")).toBeNull();
-    // Saved by an app from before several people could be out
-    const { shoppers: _shoppers, ...saved } = tripBy(sam);
-    expect(tripAfterClear({ trip: saved, items: [ticked, waiting] }, "sam")).toBeNull();
-    // Someone at home clearing ends nothing
-    expect(tripAfterClear({ trip: both, items: [ticked] }, "noor")).toEqual(both);
-  });
-
-  it("says beforehand what it does to the trip", () => {
-    expect(hint(false, true)).toBe("Clears them for everyone");
-    expect(hint(true, true, [])).toBe("Clears them for everyone and ends your trip");
-    expect(hint(true, true)).toBe("Clears them for everyone and ends the trip for you both");
-    expect(hint(true, false)).toBe(
-      "Clears them for everyone and takes you off the trip. Kim's still out",
-    );
   });
 });
 

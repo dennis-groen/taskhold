@@ -26,7 +26,7 @@ import {
   type ShoppingListSummary,
 } from "./shopping.api.ts";
 import { aislesQuery, historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
-import { tripAfterClear } from "./shopping-trip.ts";
+import { tripAfterClear } from "./clear-ticked.ts";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
 /** `photoId` only links a photo the household keeps (Undo of Remove photo); older apps never send it */
@@ -326,10 +326,10 @@ export const shoppingChanges = {
       clearCheckedItems(listId, joinedAt),
     target: onList,
     describe: () => "Cleared ticked items",
-    apply: (list, { shopperId }) => ({
+    apply: (list, { shopperId, joinedAt }) => ({
       ...list,
       items: list.items.filter((item) => !item.checked),
-      ...(shopperId !== undefined && { trip: tripAfterClear(list, shopperId) }),
+      ...(shopperId !== undefined && { trip: tripAfterClear(list, { shopperId, joinedAt }) }),
     }),
     also: (update) => [update(theLists, withListCounts())],
     undo: {

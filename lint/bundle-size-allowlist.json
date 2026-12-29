@@ -1,8 +1,8 @@
 [
   {
     "measure": "first-load-js",
-    "max": 155,
-    "reason": "React DOM (66 kB gzipped) and TanStack Router and Query (36 kB) are needed for the first paint; the rest is the app shell. Shrink by splitting the shell or replacing React DOM."
+    "max": 156,
+    "reason": "React DOM (66 kB gzipped) and TanStack Router and Query (36 kB) are needed for the first paint; the rest is the app shell. Raised from 155 to 156 for the shared trip-leaving rule: the shopping changes registered at start (router.tsx) predict what a clear does to the trip with it, and word its hint and toast in the same module (clear-ticked.ts). Shrink by splitting the shell or replacing React DOM."
   },
   {
     "measure": "precache",

@@ -3,6 +3,7 @@
 import { inAisles, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
+import { clearTicked, type ClearTicked } from "./clear-ticked.ts";
 import { firstNames, newSinceTrip, tripOf, type TripView } from "./shopping-trip.ts";
 
 export type ListSection = {
@@ -31,8 +32,8 @@ export type ListBoard = {
   trip: TripView;
   /** Housemates' additions since the viewer left, only on their own trip */
   newIds: ReadonlySet<string>;
-  /** Clear ticked on your own trip with everything ticked is "Done shopping" */
-  clearFinishesTrip: boolean;
+  /** What Clear ticked does: its hint, and whether it's "Done shopping" */
+  clear: ClearTicked;
 };
 
 const NONE: ReadonlySet<string> = new Set();
@@ -72,8 +73,7 @@ export function listBoard(
     shopping,
     trip,
     newIds: trip.me ? newSinceTrip(list.items, trip.me) : NONE,
-    // Clearing ends your own trip too (the API does both), so then it's the step that finishes it
-    clearFinishesTrip: shopping && allTicked,
+    clear: clearTicked(list, viewerId),
   };
 }
 

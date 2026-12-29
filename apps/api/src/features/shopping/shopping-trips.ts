@@ -11,7 +11,7 @@
 // 5. "End trip" takes the caller off, and so does clearing ticked items with things still to get.
 //    Clearing with everything ticked ends the trip for everyone. It also ends when the last person
 //    leaves. From someone who isn't on it, neither ends anything: a request sent twice mustn't end
-//    the trip for the others.
+//    the trip for the others. The rule is tripLeaving (trip-leaving.ts), which the web app shares.
 // 6. When a trip ends (not by rule 3), and it notified when it started, everyone but the person who
 //    ended it hears how it went, also those who were on it. "Got" counts what people ticked while
 //    they were on the trip, cleared or not. The list is read as leave() runs, so the caller calls it
@@ -36,6 +36,7 @@ import * as tripsRepo from "./shopping-trips.repo.ts";
 import * as shoppingRepo from "./shopping.repo.ts";
 import { tripFull, tripIdTaken } from "./shopping.errors.ts";
 import type { ShoppingTrip } from "./shopping.schema.ts";
+import { tripLeaving } from "./trip-leaving.ts";
 import { doneShopping, firstName, newOnList } from "./trip-news.ts";
 
 // A trip nobody ends stops showing after this long
@@ -180,16 +181,18 @@ export async function leave(
   const stays = await tripsRepo.findStays(running.id, tx);
   const got = gotOnTrip(items, stays, running.clearedItemIds);
   if (clearing) await tripsRepo.setClearedItems(running.id, got, tx);
-  const mine = running.shoppers.find((shopper) => shopper.id === userId);
-  const meant =
-    joinedAt === undefined ||
-    mine?.joinedAt.equals(Temporal.Instant.from(joinedAt).round("microsecond"));
-  if (!mine || !meant) return { left: false, news: null };
+  const waiting = items.filter((item) => item.checkedAt === null);
+  const outcome = tripLeaving({
+    stay: running.shoppers.find((shopper) => shopper.id === userId) ?? null,
+    meant: joinedAt,
+    others: running.shoppers.length - 1,
+    clearing,
+    stillToGet: waiting.length,
+  });
+  if (outcome === "not-on-trip") return { left: false, news: null };
 
   scope.changed();
-  const waiting = items.filter((item) => item.checkedAt === null);
-  const finished = clearing && waiting.length === 0;
-  if (!finished && running.shoppers.length > 1) {
+  if (outcome === "left") {
     await tripsRepo.endStays(running.id, now, { userId }, tx);
     return { left: true, news: null };
   }
