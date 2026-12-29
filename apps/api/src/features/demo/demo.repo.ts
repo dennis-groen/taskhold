@@ -36,13 +36,16 @@ export async function insertHousemates(names: string[], tx: Transaction): Promis
   return rows.map((row) => row.id);
 }
 
-/** Fills a new demo household with its lists, history, chores, the visitor's to-dos and lunches */
+/**
+ * Fills a new demo household with its lists, history, chores, the visitor's to-dos and lunches.
+ * `memberIds` is everyone in it, in the order they joined.
+ */
 export async function insertSeed(
-  target: { householdId: string; visitorId: string },
+  target: { householdId: string; visitorId: string; memberIds: string[] },
   seed: DemoSeed,
   tx: Transaction,
 ): Promise<void> {
-  const { householdId, visitorId } = target;
+  const { householdId, visitorId, memberIds } = target;
   await tx.insert(shoppingList).values(seed.lists.map((list) => ({ ...list, householdId })));
   await tx.insert(shoppingItem).values(seed.items);
   await tx
@@ -51,11 +54,16 @@ export async function insertSeed(
   // Already announced, so nobody gets a push for it
   const tripId = crypto.randomUUID();
   await tx.insert(shoppingTrip).values({ id: tripId, householdId, notified: true, ...seed.trip });
-  // They were all in the household before anyone went out, or the trip wouldn't count them
-  await tx
-    .update(householdMember)
-    .set({ joinedAt: sql`${householdMember.joinedAt} - interval '1 day'` })
-    .where(eq(householdMember.householdId, householdId));
+  // They were all in the household before anyone went out, or the trip wouldn't count them. A minute
+  // apart, as members are listed by when they joined and these were all added at the same moment.
+  for (const [index, userId] of memberIds.toReversed().entries()) {
+    await tx
+      .update(householdMember)
+      .set({
+        joinedAt: sql`${householdMember.joinedAt} - interval '1 day' - interval '1 minute' * ${index}::int`,
+      })
+      .where(and(eq(householdMember.householdId, householdId), eq(householdMember.userId, userId)));
+  }
   await tx.insert(shoppingTripStay).values({
     id: tripId,
     tripId,

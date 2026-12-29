@@ -57,6 +57,8 @@ describe("starting the demo", () => {
       household: { members },
     } = await json(await api.households.current.$get(), 200);
     expect(members.map((member) => member.name)).toEqual(["Alex", "Noor", "Sam"]);
+    // At different times, or the database could list them in any order
+    expect(new Set(members.map((member) => member.joinedAt)).size).toBe(3);
 
     const { lists } = await json(await api.shopping.lists.$get(), 200);
     // Oldest first, so the everyday list leads
