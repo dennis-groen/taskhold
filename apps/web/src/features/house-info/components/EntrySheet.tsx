@@ -29,6 +29,7 @@ import {
   type EntryDraft,
   type WifiSecurity,
 } from "../entry-draft.ts";
+import { ENTRY_ICONS } from "../entry-icons.ts";
 import { ENTRY_KINDS, kindInfo } from "../entry-kinds.ts";
 import type { Entry, EntryContent, EntryKind } from "../house-info.api.ts";
 
@@ -165,27 +166,30 @@ function ChooseKind({ onKind }: { onKind: (kind: EntryKind) => void }) {
           Everyone in the household can see it.
         </DrawerDescription>
         <div className="-mx-2 mt-3 divide-y divide-border">
-          {ENTRY_KINDS.map(({ kind, name, hint, icon: KindIcon }) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => onKind(kind)}
-              className="flex min-h-15 w-full items-center gap-3.5 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted"
-            >
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center">
-                <KindIcon className="size-[22px] text-area-fg" weight="duotone" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-[650]">{name}</span>
-                <span className="block text-sm text-pretty text-muted-foreground">{hint}</span>
-              </span>
-              <CaretRightIcon
-                aria-hidden
-                weight="bold"
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-            </button>
-          ))}
+          {ENTRY_KINDS.map(({ kind, name, hint }) => {
+            const KindIcon = ENTRY_ICONS[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => onKind(kind)}
+                className="flex min-h-15 w-full items-center gap-3.5 rounded-lg px-2 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:bg-muted"
+              >
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center">
+                  <KindIcon className="size-[22px] text-area-fg" weight="duotone" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-[650]">{name}</span>
+                  <span className="block text-sm text-pretty text-muted-foreground">{hint}</span>
+                </span>
+                <CaretRightIcon
+                  aria-hidden
+                  weight="bold"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </button>
+            );
+          })}
         </div>
       </div>
     </>
@@ -234,7 +238,7 @@ function EntryForm({
 
   return (
     <>
-      <SheetEyebrow icon={meta.icon} back={stacked}>
+      <SheetEyebrow icon={ENTRY_ICONS[kind]} back={stacked}>
         {entry ? `Change ${meta.noun}` : "House info"}
       </SheetEyebrow>
       <form

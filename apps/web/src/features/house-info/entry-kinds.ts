@@ -1,15 +1,7 @@
-// Everything the web app knows about each kind of House info entry, one record per kind. The API
-// owns each kind's fields and lines (ADR 0004) and may add kinds: a kind it adds fails typecheck
-// here until it has a full record, and older apps meet it through `kindOf` returning null.
-import {
-  AddressBookIcon,
-  InfoIcon,
-  NoteIcon,
-  PasswordIcon,
-  WifiHighIcon,
-  type Icon,
-} from "@/components/icons.ts";
-
+// Everything the web app knows about each kind of House info entry, one record per kind, except its
+// icon (entry-icons.ts). The API owns each kind's fields and lines (ADR 0004) and may add kinds: a
+// kind it adds fails typecheck here until it has a full record, and older apps meet it through
+// `kindOf` returning null.
 import type { EntryKind } from "./house-info.api.ts";
 
 export type KindInfo = {
@@ -21,7 +13,6 @@ export type KindInfo = {
   add: string;
   /** What it's for, under its name when choosing one */
   hint: string;
-  icon: Icon;
   /** The group heading on House info: "Codes" */
   heading: string;
   /** Whether a new entry starts shown as dots: the ones with a password or a code in them */
@@ -39,7 +30,6 @@ const KINDS = {
     noun: "Wi-Fi",
     add: "Add Wi-Fi",
     hint: "Guests can join from its QR code.",
-    icon: WifiHighIcon,
     heading: "Wi-Fi",
     hiddenAtFirst: true,
     hides: "the password",
@@ -51,7 +41,6 @@ const KINDS = {
     noun: "code",
     add: "Add a code",
     hint: "Door, alarm, bike shed: anything with a code.",
-    icon: PasswordIcon,
     heading: "Codes",
     hiddenAtFirst: true,
     hides: "the code",
@@ -62,7 +51,6 @@ const KINDS = {
     noun: "contact",
     add: "Add a contact",
     hint: "The landlord, the plumber, a neighbour with a key.",
-    icon: AddressBookIcon,
     heading: "Contacts",
     hiddenAtFirst: false,
     hides: null,
@@ -73,7 +61,6 @@ const KINDS = {
     noun: "note",
     add: "Add a note",
     hint: "How to top up the boiler, where the fuse box is.",
-    icon: NoteIcon,
     heading: "Notes",
     hiddenAtFirst: false,
     hides: "the note",
@@ -99,4 +86,4 @@ export function kindOf(kind: string): KindInfo | null {
 }
 
 /** How a kind this build doesn't know is shown: read-only, under Other */
-export const OTHER_KIND: { heading: "Other"; icon: Icon } = { heading: "Other", icon: InfoIcon };
+export const OTHER_KIND = { heading: "Other" } as const;
