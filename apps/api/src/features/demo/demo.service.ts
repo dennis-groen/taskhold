@@ -116,7 +116,7 @@ async function seed(visitorId: string, ip: string): Promise<void> {
       await demoRepo.recordDemoIp(id, ip, tx);
       const people = { you: visitorId, noor, sam };
       await demoRepo.insertSeed(
-        { householdId: id, visitorId },
+        { householdId: id, visitorId, memberIds: [visitorId, noor, sam] },
         buildDemoSeed(people, now, today),
         tx,
       );
