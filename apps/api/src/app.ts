@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 
+import { env } from "./env.ts";
 import { authRoutes } from "./features/auth/auth.routes.ts";
 import { awayRoutes } from "./features/away/away.routes.ts";
 import { demoRoutes } from "./features/demo/demo.routes.ts";
@@ -59,7 +60,7 @@ export const app = new Hono()
     }),
   )
   .use((c, next) => (sendsPhoto(c.req) ? next() : limitBodies(c, next)))
-  .get("/health", (c) => c.json({ status: "ok" }, 200))
+  .get("/health", (c) => c.json({ status: "ok", commit: env.APP_COMMIT ?? null }, 200))
   .route("/auth", authRoutes)
   .route("/viewer", viewerRoutes)
   .route("/households", householdRoutes)

@@ -65,6 +65,9 @@ const envSchema = z
     SENTRY_DSN: optionalString(),
     SENTRY_ENVIRONMENT: optionalString(),
     SENTRY_RELEASE: optionalString(),
+    // The commit the Docker image was built from, set in the image itself. /api/health reports it,
+    // so CI can tell when the live site runs what it deployed.
+    APP_COMMIT: optionalString(),
   })
   // Production runs the bundle, which leaves pino-pretty out (apps/api/rolldown.config.ts)
   .refine((value) => !(value.NODE_ENV === "production" && value.LOG_FORMAT === "pretty"), {

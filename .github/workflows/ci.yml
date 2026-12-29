@@ -1,6 +1,7 @@
 # Runs the same checks as `pnpm check` and `pnpm test` on every pull request and on main, checks the
 # app in a browser, builds the Docker image and drives it in one, then deploys main to production
-# through Coolify once all five pass. The `passed` job says whether they did.
+# through Coolify once all five pass (the `passed` job says whether they did) and waits until the
+# live site runs the new commit.
 # Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
 # image it tested to GHCR, and Coolify pulls that image (Dockerfile.prebuilt) instead of building
 # the app again (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
@@ -189,6 +190,7 @@ jobs:
             docker build -t taskhold:ci \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --build-arg APP_COMMIT="$GITHUB_SHA" \
               --build-arg VITE_SENTRY_DSN --build-arg VITE_SENTRY_ENVIRONMENT \
               --build-arg VITE_SENTRY_RELEASE="$release" "${secret[@]}" \
               . > "$RUNNER_TEMP/image.log" 2>&1 || status=$?
@@ -231,7 +233,13 @@ jobs:
             --env DEMO_MODE=true \
             taskhold:ci
           for _ in $(seq 1 60); do
-            if curl --silent --fail http://localhost:3000/api/health > /dev/null; then exit 0; fi
+            if health=$(curl --silent --fail http://localhost:3000/api/health); then
+              # The deploy job waits for the live site to report its commit, so a build that
+              # doesn't would fail every deploy
+              if jq -e '.commit == env.GITHUB_SHA' <<< "$health" > /dev/null; then exit 0; fi
+              echo "::error::/api/health should report commit $GITHUB_SHA, but answered: $health"
+              exit 1
+            fi
             sleep 1
           done
           echo "::error::The image didn't become healthy within a minute."
@@ -403,4 +411,25 @@ jobs:
             esac
           done
           echo "::error::Coolify deployment $deployment didn't finish within 25 minutes."
+          exit 1
+
+      # Coolify's word covers its own container. This asks what people reach, through DNS,
+      # Cloudflare and the proxy, and only the image built from this commit gives the right answer.
+      # In this job, so its concurrency group keeps a newer deploy from replacing the commit first.
+      - name: Wait for the live site to run this commit
+        if: steps.head.outputs.current == 'true'
+        env:
+          LIVE_URL: https://taskhold.lunexa.dev
+        run: |
+          for _ in $(seq 1 24); do
+            answer=$(curl --silent --show-error --max-time 10 --write-out ' (HTTP %{http_code})' \
+              "$LIVE_URL/api/health" 2>&1) || true
+            if [[ "$answer" == *"\"commit\":\"$GITHUB_SHA\""* ]]; then
+              echo "$LIVE_URL runs $GITHUB_SHA"
+              exit 0
+            fi
+            echo "Not yet: ${answer:0:300}"
+            sleep 5
+          done
+          echo "::error::Coolify finished, but $LIVE_URL doesn't report commit $GITHUB_SHA. Its last answer is above."
           exit 1

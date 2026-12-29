@@ -45,6 +45,9 @@ COPY --from=build /repo/apps/web/dist ./web
 # Without DATABASE_URL each file stops at its settings check, after it's been compiled; one that
 # didn't would start the API, so that fails the build.
 RUN node --input-type=module -e "for (const file of ['./dist/db/migrate.js', './dist/index.js']) await import(file).then(() => process.exit(1), () => {})"
+# Which commit this is, for /api/health. Last, since it changes with every build.
+ARG APP_COMMIT=""
+ENV APP_COMMIT=$APP_COMMIT
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
