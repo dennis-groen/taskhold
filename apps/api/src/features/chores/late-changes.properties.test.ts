@@ -179,7 +179,9 @@ const numRuns = Math.ceil(propertyRuns / 20);
 const some = fc.array(steps, { maxLength: 3 });
 const waiting = fc.array(steps, { minLength: 1, maxLength: 2 });
 
-describe.each([
+// Side by side, as each property mostly waits on the database and makes its own people and things.
+// One after another, this file alone set how long the API's tests took.
+describe.concurrent.each([
   ["chore", choreMaker],
   ["to-do", todoMaker],
 ])("a %s two devices change", (kind, maker) => {
