@@ -98,5 +98,10 @@
     "file": "test/repo-invariants.test.ts",
     "directive": "oxlint-disable-next-line typescript/no-unsafe-type-assertion -- package.json exports map",
     "reason": "Parses apps/api/package.json exports map to verify types-only overrides."
+  },
+  {
+    "file": "e2e/notifications.test.ts",
+    "directive": "oxlint-disable-next-line local/no-fixed-wait -- how slow the stand-in is, not a wait for something",
+    "reason": "The test checks that a switch turns before a slow push service and API answer, so its stand-ins have to take real time."
   }
 ]

@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 const SLOW_MS = 1500;
 // The page compares it with the subscription's key; any 65 bytes do
 const PUBLIC_KEY = Buffer.from(new Uint8Array(65).fill(4)).toString("base64url");
+// oxlint-disable-next-line local/no-fixed-wait -- how slow the stand-in is, not a wait for something
 const later = () => new Promise((resolve) => setTimeout(resolve, SLOW_MS));
 
 type Settings = {
@@ -33,6 +34,7 @@ test("the notification switches turn the moment they're tapped", async ({ page }
       pushManager: {
         getSubscription: async () => (subscribed ? subscription : null),
         subscribe: async () => {
+          // oxlint-disable-next-line local/no-fixed-wait -- how slow the stand-in is, not a wait for something
           await new Promise((resolve) => setTimeout(resolve, slowMs));
           subscribed = true;
           return subscription;

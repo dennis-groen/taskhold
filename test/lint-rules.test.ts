@@ -317,6 +317,34 @@ const PROBES: Probe[] = [
       "Docks mount in the household shell before or after their route matches. Use useSearch({ strict: false }) or useParams({ strict: false }) instead of getRouteApi().",
   },
 
+  // Fixed waits in tests (local/no-fixed-wait)
+  ...[
+    `await new Promise((resolve) => setTimeout(resolve, 100));`,
+    `const settle = (ms: number) => new Promise((resolve) => globalThis.setTimeout(resolve, ms));`,
+    `import { setTimeout as sleep } from "node:timers/promises";`,
+    `await page.waitForTimeout(300);`,
+  ].map((line) => ({
+    file: `${API}/features/todos/wait-probe.test.ts`,
+    line,
+    expect: "Don't wait a set time in a test: it fails at random on a busy machine.",
+  })),
+  {
+    // Lets queued work run, however long that takes
+    file: `${API}/features/todos/wait-probe.test.ts`,
+    line: `await new Promise((resolve) => setTimeout(resolve, 0));`,
+    expect: null,
+  },
+  {
+    file: `${API}/lib/wait-probe.ts`,
+    line: `export const later = () => new Promise((resolve) => setTimeout(resolve, 100));`,
+    expect: null,
+  },
+  {
+    file: "apps/api/test/wait-probe.ts",
+    line: `export const later = () => new Promise((resolve) => setTimeout(resolve, 100));`,
+    expect: "Don't wait a set time in a test: it fails at random on a busy machine.",
+  },
+
   // Frontend state ceiling (local/frontend-state)
   {
     file: `${WEB}/components/TooManyStatesProbe.tsx`,
@@ -467,8 +495,8 @@ describe("lint rules", () => {
   });
 
   it.each(PROBES.filter((probe) => probe.expect === null))("allows $file: $line", (probe) => {
-    const restricted = diagnosticsAt(probe).filter(
-      (d) => d.code.includes("no-restricted") || d.code.includes("frontend-state"),
+    const restricted = diagnosticsAt(probe).filter((d) =>
+      /no-restricted|frontend-state|no-fixed-wait/.test(d.code),
     );
     expect(restricted.map((d) => d.help ?? d.message)).toEqual([]);
   });

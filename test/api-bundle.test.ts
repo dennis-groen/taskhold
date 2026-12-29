@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const MAX_DEPLOY_MB = 15;
@@ -221,11 +221,12 @@ async function until<T>(
   check: () => T | Promise<T>,
   timeoutMs = 20_000,
 ): Promise<NonNullable<T>> {
-  const deadline = performance.now() + timeoutMs;
-  for (;;) {
-    const result = await check();
-    if (result) return result;
-    if (performance.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
+  return vi.waitFor(
+    async () => {
+      const result = await check();
+      if (!result) throw new Error(`timed out waiting for ${what}`);
+      return result;
+    },
+    { timeout: timeoutMs, interval: 50 },
+  );
 }
