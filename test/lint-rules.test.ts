@@ -185,6 +185,22 @@ const PROBES: Probe[] = [
     expect: null,
   },
   {
+    file: `${API}/features/chores/chore-moves.ts`,
+    line: `import { markDone } from "../chores/chore-schedule.ts";`,
+    expect: null,
+  },
+  {
+    file: `${API}/features/chores/chore-moves.ts`,
+    line: `import { readChore } from "./shown-chores.ts";`,
+    expect:
+      "The web app bundles this file (see exports in apps/api/package.json). Import types, or the schedule rules in ../chores/chore-schedule.ts, so no server code reaches the browser.",
+  },
+  {
+    file: `${API}/features/chores/chore-moves.ts`,
+    line: `import type { ShownChore } from "./shown-chores.ts";`,
+    expect: null,
+  },
+  {
     file: `${API}/features/todos/todo-moves.ts`,
     line: `import { markDone } from "../chores/chore-schedule.ts";`,
     expect: null,

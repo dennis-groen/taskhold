@@ -5,13 +5,14 @@
 // waiting from before fixed repeats has no `kind`; `anchored` reads it as rolling, as the API does.)
 //
 // All of them are ordered, so an undo can't reach the API before what it undoes.
-import { changedSince, isDone } from "@taskhold/api/chore-schedule";
+import { lateMove } from "@taskhold/api/chore-moves";
+import { isDone } from "@taskhold/api/chore-schedule";
 
 import { defineChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 import { anchored } from "@/lib/repeat-rules.ts";
 
-import { choreActions } from "./chore-actions.ts";
+import { choreActions, choreStateOf } from "./chore-actions.ts";
 import { scheduleOf } from "./chore-dates.ts";
 import {
   clearDoneChores,
@@ -81,17 +82,15 @@ function withDetail(list: Chore[], detail: ChoreDetail): Chore[] {
   return replaced(list, chore.id, () => chore);
 }
 
-function withDueOn(list: Chore[], { choreId, dueOn, ...seen }: MoveChore): Chore[] {
-  return replaced(list, choreId, (item) => (overtaken(item, seen) ? item : { ...item, dueOn }));
-}
-
-/** Whether the chore moved on since a put-off or its Undo was made, as the API decides it */
-function overtaken(
-  chore: Chore,
-  { ifDueOn, ifLastOn = null }: Pick<MoveChore, "ifDueOn" | "ifLastOn">,
-): boolean {
-  if (!ifDueOn) return false;
-  return changedSince(scheduleOf(chore), { dueOn: ifDueOn, lastOn: ifLastOn });
+/** The chore with its date moved, unless it moved on since the put-off or its Undo was made */
+function withDueOn(list: Chore[], { choreId, dueOn, ifDueOn, ifLastOn }: MoveChore): Chore[] {
+  const seen = {
+    ifDueOn: ifDueOn === undefined ? undefined : Temporal.PlainDate.from(ifDueOn),
+    ifLastOn: ifLastOn ? Temporal.PlainDate.from(ifLastOn) : null,
+  };
+  return replaced(list, choreId, (item) =>
+    lateMove(choreStateOf(item), seen) ? item : { ...item, dueOn },
+  );
 }
 
 // Not shown before it's saved: only the API knows the due date to go back to (it's in the history
