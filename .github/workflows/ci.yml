@@ -1,6 +1,6 @@
 # Runs the same checks as `pnpm check` and `pnpm test` on every pull request and on main, checks the
 # app in a browser, builds the Docker image and drives it in one, then deploys main to production
-# through Coolify once all five pass.
+# through Coolify once all five pass. The `passed` job says whether they did.
 # Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
 # image it tested to GHCR, and Coolify pulls that image (Dockerfile.prebuilt) instead of building
 # the app again (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
@@ -27,8 +27,7 @@ permissions:
 
 jobs:
   check:
-    # The name is a required check in the main ruleset; rename both together. The build itself now
-    # runs in the image job, as production builds it.
+    # The build itself runs in the image job, as production builds it.
     name: Format, lint, typecheck, build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -269,6 +268,27 @@ jobs:
           path: e2e/test-results
           retention-days: 7
 
+  # The one check the main ruleset requires, so a job added here is required without changing the
+  # ruleset. Its name is what the ruleset knows it by; rename both together. test/workflows.test.ts
+  # fails if a job is missing from `needs`.
+  passed:
+    name: All checks passed
+    needs: [check, test, browser, tap-targets, image]
+    # Without this, a failed job would skip this one, and GitHub counts a skipped check as passed
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          if ! jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null; then
+            echo "::error::Not every job passed; the list is above."
+            exit 1
+          fi
+
   # Pushes the image the image job tested to GHCR under its commit. Coolify's Dockerfile.prebuilt
   # pulls it by that commit, so the server never builds and runs exactly what was tested. Its own
   # job, so that only main's code ever holds a token that can write the image.
@@ -303,7 +323,7 @@ jobs:
 
   deploy:
     name: Deploy to production
-    needs: [check, test, browser, tap-targets, image, publish]
+    needs: [passed, publish]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
