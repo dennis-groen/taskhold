@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 
-import { sql } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,24 +10,30 @@ import {
   signUp,
   type TestUser,
 } from "../../../test/harness.ts";
-import { db, transaction, type Transaction } from "../../db/db.ts";
-import { stopFeed, watch, type LiveChange } from "../live/live-changes.ts";
+import { deferred } from "../../../test/deferred.ts";
+import { connectionOf, someoneWaitsFor } from "../../../test/lock-waits.ts";
+import { transaction, type Transaction } from "../../db/db.ts";
+import { announce, stopFeed, watch, type LiveChange } from "../live/live-changes.ts";
 import * as householdsRepo from "./households.repo.ts";
 import { householdUpkeep, householdWrites, regenerateInviteCode } from "./households.service.ts";
 
 afterAll(() => stopFeed());
 
-/** Collects every change announced from now on, until `stop` */
+/** Collects every change announced until `stop`, which waits for those already on their way */
 async function listen() {
   const heard: LiveChange[] = [];
-  const stop = await watch((event) => {
+  const unwatch = await watch((event) => {
     if (event.type === "change") heard.push(event.change);
   });
+  const stop = async () => {
+    // Announcements arrive in the order they're committed, so this one comes after the rest
+    const last: LiveChange = { userId: randomUUID(), topic: "todos" };
+    await announce(last);
+    await vi.waitFor(() => expect(heard).toContainEqual(last));
+    unwatch();
+  };
   return { heard, stop };
 }
-
-/** Gives an announcement a moment to arrive */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 /** Makes `change` with the household locked, and commits it once `act` is waiting for that lock */
 async function whileWaiting<T>(
@@ -39,17 +44,9 @@ async function whileWaiting<T>(
   const acting = await transaction(async (tx) => {
     await householdsRepo.lockHousehold(householdId, tx);
     await change(tx);
-    const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    const connection = await connectionOf(tx);
     const outcome = Promise.allSettled([act()]);
-    await vi.waitFor(
-      async () => {
-        const waiting = await db.execute<{ pid: number }>(
-          sql`select pid from pg_stat_activity where ${rows[0]?.pid}::int = any(pg_blocking_pids(pid))`,
-        );
-        expect(waiting.rows).toHaveLength(1);
-      },
-      { timeout: 4_000, interval: 5 },
-    );
+    await someoneWaitsFor(connection);
     // In an object, so the transaction commits without waiting for it
     return { outcome };
   });
@@ -286,6 +283,22 @@ describe("managing members", () => {
 describe("household writes", () => {
   const write = householdWrites("chores");
 
+  /** A write by this person that has begun, and holds the household until `finish` */
+  async function writeInProgress(userId: string) {
+    const begun = deferred<number>();
+    const held = deferred();
+    const writing = write(userId, async ({ tx }) => {
+      begun.resolve(await connectionOf(tx));
+      await held.promise;
+    });
+    const connection = await Promise.race([begun.promise, writing.then(() => begun.promise)]);
+    const finish = () => {
+      held.resolve();
+      return writing;
+    };
+    return { connection, finish };
+  }
+
   it("refuses someone who isn't a member", async () => {
     const loner = await signUp();
     await expect(write(loner.id, async () => {})).rejects.toMatchObject({
@@ -298,11 +311,7 @@ describe("household writes", () => {
     const member = await signUp();
     await householdWith(owner, member);
 
-    let release: (() => void) | undefined;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const writing = write(member.id, () => held);
-    // Let the write take hold of the household before the removal starts
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const { connection, finish } = await writeInProgress(member.id);
 
     let removed = false;
     const removing = owner.api.households.current.members[":userId"]
@@ -311,11 +320,10 @@ describe("household writes", () => {
         removed = true;
         return response;
       });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await someoneWaitsFor(connection);
     expect(removed).toBe(false);
 
-    release?.();
-    await writing;
+    await finish();
     expect((await removing).status).toBe(200);
 
     await expect(write(member.id, async () => {})).rejects.toMatchObject({
@@ -328,21 +336,17 @@ describe("household writes", () => {
     const member = await signUp();
     await householdWith(owner, member);
 
-    let release: (() => void) | undefined;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const writing = write(member.id, () => held);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const { connection, finish } = await writeInProgress(member.id);
 
     let left = false;
     const leaving = member.api.households.current.leave.$post().then((response) => {
       left = true;
       return response;
     });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await someoneWaitsFor(connection);
     expect(left).toBe(false);
 
-    release?.();
-    await writing;
+    await finish();
     expect((await leaving).status).toBe(200);
 
     await expect(write(member.id, async () => {})).rejects.toMatchObject({
@@ -486,8 +490,7 @@ describe("membership announcements", () => {
       param: { userId: member.id },
     });
     await json(removed, 200);
-    await settle();
-    stop();
+    await stop();
 
     expect(heard).toContainEqual({ householdId: household.id, topic: "household" });
     expect(heard).toContainEqual({ userId: member.id, topic: "household" });
@@ -506,8 +509,7 @@ describe("household upkeep", () => {
       changed();
       return householdId;
     });
-    await settle();
-    stop();
+    await stop();
 
     expect(result).toBe(household.id);
     expect(
@@ -530,8 +532,7 @@ describe("household upkeep", () => {
         throw new Error("Rolled back");
       }),
     ).rejects.toThrow("Rolled back");
-    await settle();
-    stop();
+    await stop();
 
     expect(
       heard.filter((change) => "householdId" in change && change.householdId === household.id),

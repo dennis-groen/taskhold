@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
 
+import { deferred } from "../../test/deferred.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
 describe("oneAtATime", () => {
   it("runs work for one key in order, and other keys alongside it", async () => {
     const log: string[] = [];
-    const step = (name: string, ms: number) => async () => {
+    const otherKeyDone = deferred();
+    const step = (name: string, until?: Promise<void>) => async () => {
       log.push(`start ${name}`);
-      await new Promise((resolve) => setTimeout(resolve, ms));
+      await until;
       log.push(`end ${name}`);
       return name;
     };
 
     const results = await Promise.all([
-      oneAtATime("a", step("a1", 20)),
-      oneAtATime("a", step("a2", 1)),
-      oneAtATime("b", step("b1", 1)),
+      // Ends only once b1 has, so this would never finish if other keys waited for it
+      oneAtATime("a", step("a1", otherKeyDone.promise)),
+      oneAtATime("a", step("a2")),
+      oneAtATime("b", step("b1")).finally(otherKeyDone.resolve),
     ]);
 
     expect(results).toEqual(["a1", "a2", "b1"]);

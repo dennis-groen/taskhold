@@ -35,6 +35,17 @@ Every test should be able to fail when a real user-visible bug is introduced, an
   - Every check-then-write under `householdWrites`: a `Promise.all` concurrency test.
   - Every DOM wiring test: real focus, keyboard, or ARIA behaviour without mocking DOM primitives.
 
+## Wait for the thing, not for a time
+
+A test that sleeps 150 ms fails at random on a busy machine and wastes the time on a fast one. `local/no-fixed-wait` refuses it in `*.test.ts(x)` and `apps/api/test/`. A delay of 0 is allowed: it only lets queued work run.
+
+- **Something should happen:** `vi.waitFor` or `vi.waitUntil`, or Playwright's `expect(locator)`.
+- **Nothing should arrive:** send something afterwards that does arrive, wait for that, and check nothing came before it. Make it one the test can tell from what shouldn't come. Live updates arrive in the order they're committed (`receivedByNow` in `live.test.ts`).
+- **One write should wait for another:** `someoneWaitsFor` in `apps/api/test/lock-waits.ts` asks Postgres who is waiting for whose lock.
+- **Something slow:** a promise the test resolves itself (`deferred()` in `apps/api/test/deferred.ts`).
+
+A stand-in that has to take real time says so in a disable comment, listed in `lint/allowed-directives.json`. The screenshot scenes (`e2e/scenes/`) aren't covered: they wait for animations to finish before a shot.
+
 ## Vertical-slice workflow
 
 1. Start from the behaviour change or bug report and pick the lowest layer in the table above that genuinely exercises it.

@@ -1,7 +1,6 @@
 // Several people on one shopping trip: joining, leaving, clearing and what each is told
 // (shopping-trips.ts), and what an app from before it sees.
 import { randomUUID } from "node:crypto";
-import { setTimeout } from "node:timers/promises";
 
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -13,6 +12,7 @@ import * as householdsService from "../households/households.service.ts";
 import * as shoppingService from "./shopping.service.ts";
 import { shoppingItem, shoppingPurchase, shoppingTripStay } from "./shopping.table.ts";
 import { errorCode, json, type TestUser } from "../../../test/harness.ts";
+import { connectionOf, someoneWaitsFor } from "../../../test/lock-waits.ts";
 import {
   add,
   currentTrip,
@@ -225,9 +225,10 @@ describe("shopping together", () => {
     const clearing = await transaction(async (tx) => {
       // A tick, in the order it writes: the item, then the purchase, which refers to the list
       await tx.update(shoppingItem).set({ quantity: "2" }).where(eq(shoppingItem.id, milk.id));
+      const connection = await connectionOf(tx);
       const cleared = shoppingService.clearCheckedItems(sam.id, list.id);
-      // Long enough for the clear to hold the trip and wait for the item
-      await setTimeout(300);
+      // By now the clear holds the trip, and waits for the item
+      await someoneWaitsFor(connection);
       await tx.insert(shoppingPurchase).values({
         id: randomUUID(),
         householdId: (await householdsService.getMembershipOf(sam.id))?.id ?? "",

@@ -1,6 +1,6 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { stopFeed } from "./live-changes.ts";
+import { announce, stopFeed } from "./live-changes.ts";
 import { MAX_STREAMS_PER_USER } from "./live.service.ts";
 import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
 
@@ -42,16 +42,20 @@ async function openStream(person: TestUser) {
   };
 }
 
-async function until(condition: () => boolean, timeout = 2_000) {
-  const started = performance.now();
-  while (!condition()) {
-    if (performance.now() - started > timeout) throw new Error("Timed out waiting");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+async function until(condition: () => boolean) {
+  await vi.waitUntil(condition, { timeout: 2_000, interval: 10 });
 }
 
-/** Gives a message that shouldn't come a moment to show up anyway */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+/**
+ * What this person's stream has received, once a last message of their own reached it. Messages
+ * arrive in the order they were announced, so any that shouldn't have come are there before it.
+ * Its topic is one nothing here changes, or a stray message could pass for the last one.
+ */
+async function receivedByNow(person: TestUser, stream: Awaited<ReturnType<typeof openStream>>) {
+  await announce({ userId: person.id, topic: "away" });
+  await until(() => stream.received().includes("away"));
+  return stream.received().filter((topic) => topic !== "away");
+}
 
 async function listOf(person: TestUser) {
   const { list } = await json(
@@ -98,8 +102,7 @@ describe("live updates", () => {
     );
     await until(() => ownerStream.received().includes("house-info"));
 
-    await settle();
-    expect(outsiderStream.received()).toEqual([]);
+    expect(await receivedByNow(outsider, outsiderStream)).toEqual([]);
     // Topics only: what changed has to be fetched through the API
     expect(ownerStream.received().join()).not.toContain("Secret");
     await Promise.all([ownerStream.close(), outsiderStream.close()]);
@@ -115,8 +118,7 @@ describe("live updates", () => {
 
     await json(await owner.api.todos.$post({ json: { name: "Private" } }), 201);
     await until(() => phone.received().includes("todos") && laptop.received().includes("todos"));
-    await settle();
-    expect(housemateStream.received()).toEqual([]);
+    expect(await receivedByNow(housemate, housemateStream)).toEqual([]);
     await Promise.all([phone.close(), laptop.close(), housemateStream.close()]);
   });
 
@@ -145,15 +147,14 @@ describe("live updates", () => {
     );
     // Once as a member of the household, once as the person who left it
     await until(() => newcomerStream.received().filter((m) => m === "household").length === 3);
-    const before = newcomerStream.received().length;
+    const before = newcomerStream.received();
     const renamed = await owner.api.shopping.lists[":listId"].$patch({
       param: { listId: list.id },
       json: { name: "After they left" },
     });
     expect(renamed.ok).toBe(true);
     await until(() => ownerStream.received().filter((m) => m === "shopping").length === 2);
-    await settle();
-    expect(newcomerStream.received()).toHaveLength(before);
+    expect(await receivedByNow(newcomer, newcomerStream)).toEqual(before);
     await Promise.all([ownerStream.close(), newcomerStream.close()]);
   });
 

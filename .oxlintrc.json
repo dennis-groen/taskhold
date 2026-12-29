@@ -540,6 +540,14 @@
       }
     },
 
+    {
+      // Tests, and what the API's share, wait for what they're about (docs/TESTING_STANDARDS.md)
+      "files": ["**/*.test.ts", "**/*.test.tsx", "apps/api/test/**"],
+      "rules": {
+        "local/no-fixed-wait": "error"
+      }
+    },
+
     // Icons come from one module, so the icon library can be swapped in one file.
     // Repeated in the layering overrides below, because a later override replaces the rule's options.
     {
