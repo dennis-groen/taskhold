@@ -80,7 +80,7 @@ const origin = new URL(env.BETTER_AUTH_URL).origin;
 const inMinutes = (minutes: number) => Temporal.Now.instant().add({ minutes });
 
 describe("item photos", () => {
-  it("go on the item for the whole household, and come back byte for byte, kept for good", async () => {
+  it("go on the item for the whole household, and come back byte for byte, for no browser to cache", async () => {
     const owner = await signUp();
     const member = await signUp();
     await householdWith(owner, member);
@@ -95,7 +95,7 @@ describe("item photos", () => {
     const response = await photoOf(member, photoId);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/jpeg");
-    expect(response.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
   });
 
