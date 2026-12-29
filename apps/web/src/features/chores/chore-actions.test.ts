@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { actionToast, choreActions } from "./chore-actions.ts";
 import type { Chore } from "./chores.api.ts";
 
-// Monday 9 November 2026. The schedule rules themselves are the API's (chore-schedule.ts) and
+// Monday 9 November 2026. The rules themselves are the API's (chore-moves.ts, chore-schedule.ts) and
 // tested there; these check what the web app offers and says from them.
 const today = "2026-11-09";
 

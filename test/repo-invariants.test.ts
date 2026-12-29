@@ -163,16 +163,19 @@ describe("repository invariants", () => {
         (pattern) => pattern.regex === ".*" && pattern.allowTypeImports === true,
       ),
     );
-    // The to-do moves may import the schedule rules, themselves shared, and nothing else
-    const todoMoves = "apps/api/src/features/todos/todo-moves.ts";
-    const todoMovesOverride = oxlint.overrides?.find((override) =>
-      override.files?.includes(todoMoves),
-    );
-    expect(restrictedImportPatterns(todoMovesOverride ?? {})).toEqual([
-      { group: ["*", "!../chores/chore-schedule.ts"], allowTypeImports: true },
-    ]);
+    // The chore and to-do moves may import the schedule rules, themselves shared, and nothing else
+    const moves = [
+      "apps/api/src/features/chores/chore-moves.ts",
+      "apps/api/src/features/todos/todo-moves.ts",
+    ];
+    for (const file of moves) {
+      const movesOverride = oxlint.overrides?.find((override) => override.files?.includes(file));
+      expect(restrictedImportPatterns(movesOverride ?? {}), file).toEqual([
+        { group: ["*", "!../chores/chore-schedule.ts"], allowTypeImports: true },
+      ]);
+    }
 
-    expect([...(typesOnlyOverride?.files ?? []), todoMoves].toSorted()).toEqual(sharedFiles);
+    expect([...(typesOnlyOverride?.files ?? []), ...moves].toSorted()).toEqual(sharedFiles);
   });
 
   // A later override replaces no-restricted-imports instead of adding to it, so each narrower

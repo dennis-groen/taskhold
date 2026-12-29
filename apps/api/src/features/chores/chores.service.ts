@@ -1,9 +1,9 @@
 // Business rules for chores. Every member of a household can see, change and do all of its chores;
 // nobody else can, and a chore from another household looks the same as one that doesn't exist.
 //
-// What marking done, skipping and putting off do to a due date is chore-schedule.ts's, shared with
-// the web app, and reading a chore as it's sent, held by time away, is shown-chores.ts's. This
-// file decides who may do it, locks, and writes.
+// What marking done, skipping, putting off and taking back do to a chore once they arrive, late
+// ones included, is chore-moves.ts's, shared with the web app, and reading a chore as it's sent,
+// held by time away, is shown-chores.ts's. This file decides who may do it, locks, and writes.
 import type { Executor, Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -12,16 +12,8 @@ import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
 import { remindsAbout, type DueThing } from "../reminders/reminder-summary.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
-import {
-  changedSince,
-  heldDueOn,
-  isDone,
-  isFixedDay,
-  markDone,
-  movedSince,
-  skip,
-  unseenOn,
-} from "./chore-schedule.ts";
+import { heldDueOn, isDone, isFixedDay } from "./chore-schedule.ts";
+import { lateMove, skipTime, takeBack, tick, type ChoreState } from "./chore-moves.ts";
 import { logger } from "../../lib/logger.ts";
 import * as choresRepo from "./chores.repo.ts";
 import {
@@ -185,8 +177,12 @@ async function overtaken(
   if (!ifDueOn) return false;
   const read = await readChore(householdId, choreId, { executor: tx });
   if (!read) return true;
-  const seen = { dueOn: ifDueOn.toString(), lastOn: ifLastOn?.toString() ?? null };
-  return changedSince(read.chore.stored, seen) && changedSince(read.chore.shown, seen);
+  return lateMove(read.chore, { ifDueOn, ifLastOn });
+}
+
+/** The chore as chore-moves.ts takes it */
+function stateOf({ stored, shown, heldFrom, latest }: ShownChore): ChoreState {
+  return { stored, shown, heldFrom, lastFrom: latest?.previousDueOn ?? null };
 }
 
 /** Deleting a chore that's already gone, or isn't the household's, does nothing, like for to-dos */
@@ -221,18 +217,14 @@ export async function completeChore(
     const read = await readChore(householdId, choreId, { today, executor: tx, lock: true });
     if (!read) throw choreNotFound();
 
-    const { shown, record, latest } = read.chore;
-    const late = movedSince(shown, today);
-    const skippedFrom =
-      latest?.skipped && unseenOn(shown, today, lastOn) ? latest.previousDueOn : null;
-    const done = markDone(skippedFrom ? { ...shown, dueOn: skippedFrom } : shown, today);
+    const { shown, record } = read.chore;
+    const done = tick(stateOf(read.chore), today, lastOn);
     annotate("chores", {
       repeats: shown.repeat !== null,
       already_done: done.kind === "unchanged",
-      overtaken: late,
+      overtaken: done.kind === "overtaken",
     });
-    if (late) return loadDetail(householdId, choreId, tx);
-    if (done.kind === "unchanged") return loadDetail(householdId, choreId, tx);
+    if (done.kind !== "done") return loadDetail(householdId, choreId, tx);
 
     const inserted = await choresRepo.insertCompletion(
       {
@@ -271,13 +263,14 @@ export async function skipChore(
     const ref = { householdId, choreId };
     const read = await readChore(householdId, choreId, { today, executor: tx, lock: true });
     if (!read) throw choreNotFound();
-    const { shown, record } = read.chore;
-    const skipped = skip(shown, today);
+    const { record } = read.chore;
+    const skipped = skipTime(stateOf(read.chore), today, lastOn);
     if (skipped.kind === "not-repeating") throw notRepeating();
-    const late = movedSince(shown, today) || unseenOn(shown, today, lastOn);
-    annotate("chores", { already_skipped: skipped.kind === "unchanged", overtaken: late });
-    if (late) return loadDetail(householdId, choreId, tx);
-    if (skipped.kind === "unchanged") return loadDetail(householdId, choreId, tx);
+    annotate("chores", {
+      already_skipped: skipped.kind === "unchanged",
+      overtaken: skipped.kind === "overtaken",
+    });
+    if (skipped.kind !== "moved") return loadDetail(householdId, choreId, tx);
 
     const inserted = await choresRepo.insertCompletion(
       {
@@ -314,21 +307,17 @@ export async function undoLastCompletion(
     const ref = { householdId, choreId };
     const current = await choresRepo.lockChore(ref, tx);
     if (!current) throw choreNotFound();
-    const [latest] = await choresRepo.findCompletions(choreId, 1, tx);
-    if (entryId && latest?.id !== entryId) {
+    const [latest = null] = await choresRepo.findCompletions(choreId, 1, tx);
+    const repeats = current.repeatEvery !== null;
+    const taken = takeBack({ repeats, dueOn: current.dueOn, latest }, entryId);
+    if (taken.kind === "overtaken") {
       annotate("chores", { overtaken: true });
       return loadDetail(householdId, choreId, tx);
     }
-    if (!latest) throw nothingToUndo();
+    if (taken.kind === "nothing-to-undo") throw nothingToUndo();
 
-    await choresRepo.deleteCompletion(latest.id, tx);
-    // A repeating chore must keep a due date. previousDueOn can be empty when the chore was a
-    // one-off without a date at the time, and has been made to repeat since.
-    const repeats = current.repeatEvery !== null;
-    const changedByHand = latest.nextDueOn && !current.dueOn?.equals(latest.nextDueOn);
-    if (repeats && latest.previousDueOn !== null && !changedByHand) {
-      await choresRepo.updateChore(ref, { dueOn: latest.previousDueOn }, tx);
-    }
+    await choresRepo.deleteCompletion(taken.entryId, tx);
+    if (taken.dueOn) await choresRepo.updateChore(ref, { dueOn: taken.dueOn }, tx);
     scope.changed();
     return loadDetail(householdId, choreId, tx);
   });

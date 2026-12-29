@@ -5,6 +5,7 @@
     "configFile": "vitest.mutation.config.ts"
   },
   "mutate": [
+    "src/features/chores/chore-moves.ts",
     "src/features/chores/chore-schedule.ts",
     "src/features/chores/repeat-columns.ts",
     "src/features/chores/shown-chores.ts:125-134",

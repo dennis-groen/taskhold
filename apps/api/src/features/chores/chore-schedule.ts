@@ -1,4 +1,5 @@
-// The schedule rules for chores, which repeating to-dos follow too (through todos/todo-moves.ts): what marking one done, skipping
+// The schedule rules for chores, which chore-moves.ts builds on for a change that arrives late, and
+// repeating to-dos follow too (through todos/todo-moves.ts): what marking one done, skipping
 // it or putting it off does to its due date. The API applies them when it saves; the web app shows the result before the API
 // answers. Both import this one file (the web app as @taskhold/api/chore-schedule), so the rule
 // can't differ between them.

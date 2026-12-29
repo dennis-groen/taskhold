@@ -1,7 +1,12 @@
 // What a person can do to a chore right now, what each would do, and what the toast says after.
-// The schedule rules themselves come from the API (@taskhold/api/chore-schedule); this module is
-// the one place the web app asks them, so the sheet, the page, the hooks and the changes agree.
-import { canPutOff, heldAgain, markDone, movedSince, skip } from "@taskhold/api/chore-schedule";
+// The rules come from the API (@taskhold/api/chore-moves), which applies the same ones when it
+// saves, so what shows before it answers is what it will answer with. This file only turns a
+// `Chore` into what they take and their answers into strings; the sheet, the page, the hooks and
+// the changes all ask here, so they agree. The app sees only the chore as shown, so the stored and
+// shown schedules are the same, and it knows neither the day of the newest tick or skip it showed
+// when the change was made nor the date that moved from: those late cases are the API's alone.
+import { canPutOff } from "@taskhold/api/chore-schedule";
+import { skipTime, tick, type ChoreState } from "@taskhold/api/chore-moves";
 
 import { nextDue } from "@/lib/dates.ts";
 
@@ -25,30 +30,26 @@ export type ChoreAction = keyof ChoreActions;
 
 /** What marking `chore` done, skipping it or putting it off on `today` would do */
 export function choreActions(chore: Chore, today: string): ChoreActions {
-  const schedule = scheduleOf(chore);
+  const state = choreStateOf(chore);
   const day = Temporal.PlainDate.from(today);
-  // Done or skipped on a later day already: a tap that waited, or from another time zone
-  const late = movedSince(schedule, day);
-  const done = markDone(schedule, day);
-  const skipped = skip(schedule, day);
+  const done = tick(state, day);
+  const skipped = skipTime(state, day);
   return {
-    markDone:
-      done.kind === "done" && !late
-        ? { dueOn: done.dueOn && heldTill(chore, done.dueOn, day) }
-        : null,
-    skip: skipped.kind === "moved" && !late ? { dueOn: heldTill(chore, skipped.dueOn, day) } : null,
-    putOff: canPutOff(schedule, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
+    markDone: done.kind === "done" ? { dueOn: done.shownDueOn?.toString() ?? null } : null,
+    skip: skipped.kind === "moved" ? { dueOn: skipped.shownDueOn.toString() } : null,
+    putOff: canPutOff(state.shown, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
   };
 }
 
-/** `dueOn`, or the held chore's day home when the time away would hold that date too */
-function heldTill(chore: Chore, dueOn: Temporal.PlainDate, today: Temporal.PlainDate): string {
-  const shown = {
-    dueOn: scheduleOf(chore).dueOn,
+/** The chore as @taskhold/api/chore-moves takes it */
+export function choreStateOf(chore: Chore): ChoreState {
+  const schedule = scheduleOf(chore);
+  return {
+    stored: schedule,
+    shown: schedule,
     heldFrom: chore.held && chore.heldFrom ? Temporal.PlainDate.from(chore.heldFrom) : null,
+    lastFrom: null,
   };
-  const again = heldAgain(shown, dueOn, today);
-  return again && chore.dueOn ? chore.dueOn : dueOn.toString();
 }
 
 /** What the toast after `action` on `chore` says, or null when the action changes nothing */
