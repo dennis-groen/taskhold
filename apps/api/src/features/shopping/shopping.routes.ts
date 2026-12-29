@@ -33,14 +33,12 @@ export function sendsPhoto(request: { method: string; path: string }): boolean {
   return request.method === "PUT" && PHOTO_UPLOAD.test(request.path);
 }
 
-// Kept photos never change (replacing one makes a new id), so a phone may keep them for good
-const PHOTO_CACHE = "private, max-age=31536000, immutable";
-
 export const shoppingRoutes = protectedRouter()
-  // A photo of an item on one of the household's lists
+  // A photo of an item on one of the household's lists. Not for the browser to cache, as nothing the
+  // API answers is (app.ts): the app keeps its own copy, which signing out empties
   .get("/photos/:photoId", validate("param", photoParam), async (c) => {
     const photo = await shoppingService.getPhoto(c.get("user").id, c.req.valid("param").photoId);
-    return c.body(photo.bytes, 200, { "Content-Type": photo.type, "Cache-Control": PHOTO_CACHE });
+    return c.body(photo.bytes, 200, { "Content-Type": photo.type });
   })
   // What the household has bought, for "buy again" suggestions
   .get("/history", async (c) => {
