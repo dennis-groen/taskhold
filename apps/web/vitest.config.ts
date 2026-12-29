@@ -10,6 +10,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Faster to start than the default forks, and nothing here needs a process of its own. Files
+    // stay isolated: they mock modules, and fail when they share them
+    pool: "threads",
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["src/**/*.browser.test.{ts,tsx}"],
   },
