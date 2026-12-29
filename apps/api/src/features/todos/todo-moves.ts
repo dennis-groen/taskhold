@@ -10,6 +10,7 @@
 import {
   canPutOff,
   markDone,
+  movedSince,
   skip,
   type ChoreSchedule,
   type RepeatRule,
@@ -70,7 +71,7 @@ export function tick(
 ): TodoState | null {
   // Made a one-off on another device meanwhile, it's simply done
   if (!todo.repeat) return todo.doneAt ? null : { ...todo, doneAt: now };
-  if (movedSince(scheduleOf(todo, today).last, today)) return null;
+  if (movedSince(scheduleOf(todo, today), today)) return null;
   return ticked(todo, today, now);
 }
 
@@ -98,7 +99,7 @@ export function skipTime(
   now: Temporal.Instant,
 ): SkipTime {
   const schedule = scheduleOf(todo, today);
-  if (movedSince(schedule.last, today)) return { kind: "unchanged" };
+  if (movedSince(schedule, today)) return { kind: "unchanged" };
   const skipped = skip(schedule, today);
   if (skipped.kind !== "moved") return skipped;
   return { kind: "moved", todo: { ...moved(todo, today, now, true), dueOn: skipped.dueOn } };
@@ -167,8 +168,8 @@ function doneByOlderApp(
   now: Temporal.Instant,
 ): TodoState {
   if (!done) return todo.lastMove?.skipped === false ? takenBack(todo, todo.lastMove) : todo;
-  const { last } = scheduleOf(todo, today);
-  if (!last?.skipped && movedSince(last, today)) return todo;
+  const schedule = scheduleOf(todo, today);
+  if (!schedule.last?.skipped && movedSince(schedule, today)) return todo;
   return ticked(todo, today, now) ?? todo;
 }
 
@@ -211,22 +212,9 @@ function scheduleOf(todo: TodoState, today: Temporal.PlainDate): ChoreSchedule {
 
 /**
  * The newest thing that happened to a repeating to-do, as a chore's newest history entry: its latest
- * tick or skip while that can be taken back, or else the day it was last done. A tick or skip moves
- * it past that day, so one due by then had its date set back since: it's to do again, and there's
- * nothing that stands in the way.
+ * tick or skip while that can be taken back, or else the day it was last done.
  */
-function lastOf({ dueOn, lastMove, lastDoneOn }: TodoState): ChoreSchedule["last"] {
-  const last = lastMove
-    ? { on: lastMove.on, skipped: lastMove.skipped }
-    : lastDoneOn && { on: lastDoneOn, skipped: false };
-  const setBack = last && dueOn && Temporal.PlainDate.compare(dueOn, last.on) <= 0;
-  return setBack ? null : last;
-}
-
-/**
- * Whether it was ticked or skipped on a day after `today`: a tick or skip made then waited offline,
- * or comes from another time zone, and moving it on again would miss a time.
- */
-function movedSince(last: ChoreSchedule["last"], today: Temporal.PlainDate): boolean {
-  return last !== null && Temporal.PlainDate.compare(last.on, today) > 0;
+function lastOf({ lastMove, lastDoneOn }: TodoState): ChoreSchedule["last"] {
+  if (lastMove) return { on: lastMove.on, skipped: lastMove.skipped };
+  return lastDoneOn && { on: lastDoneOn, skipped: false };
 }

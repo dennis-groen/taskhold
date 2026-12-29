@@ -29,6 +29,9 @@ export type RestoreDay = { day: string; clearId: string | null; was: PlanDay | n
 
 const theMeals = () => mealsQuery().queryKey;
 
+/** For a change that does the same when it's sent twice, so it's kept across a restart */
+const repeatable = { idempotent: true, ordered: true, target: theMeals };
+
 const nameOf = (data: MealsData | undefined, mealId: string) =>
   data?.meals.find((meal) => meal.id === mealId)?.name ?? "a meal";
 
@@ -71,13 +74,11 @@ const send = ({ cook: _cook, ...input }: PlanDay) => planMeal(input);
 
 // Ordered, so an undo can't reach the API before what it undoes
 const restoreDay = defineChange("meals", "restore-day", {
-  idempotent: true,
-  ordered: true,
+  ...repeatable,
   send: async ({ clearId, was }: RestoreDay) => {
     if (was) await send({ ...was, replaces: clearId });
     else if (clearId) await deletePlannedMeal(clearId);
   },
-  target: theMeals,
   apply: (data, { day, clearId, was }) =>
     was
       ? // A housemate's plan made meanwhile stays; the API says so (DAY_TAKEN)
@@ -93,10 +94,8 @@ const restoreDay = defineChange("meals", "restore-day", {
 });
 
 const remember = defineChange("meals", "remember", {
-  idempotent: true,
-  ordered: true,
+  ...repeatable,
   send: (mealId: string) => updateMeal(mealId, { forgotten: false }),
-  target: theMeals,
   apply: (data, mealId) => ({
     ...data,
     meals: data.meals.map((meal) => (meal.id === mealId ? { ...meal, forgotten: false } : meal)),
@@ -105,10 +104,8 @@ const remember = defineChange("meals", "remember", {
 
 /** Moving a planned meal to another day, swapping with whatever is planned there */
 const moveSpec = {
-  idempotent: true,
-  ordered: true,
+  ...repeatable,
   send: ({ id, day }: MoveMeal) => updatePlannedMeal(id, { day }),
-  target: theMeals,
   describe: ({ id }: MoveMeal, data: MealsData | undefined) =>
     `Moved ${nameOf(data, data?.plannedMeals.find((planned) => planned.id === id)?.mealId ?? "")}`,
   apply: (data: MealsData, { id, day }: MoveMeal): MealsData => {
@@ -134,10 +131,8 @@ const moveBack = defineChange("meals", "move-back", moveSpec);
 export const mealChanges = {
   // The planned meal's id comes from the app, so the API answers a retry with what it made
   plan: defineChange("meals", "plan", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send,
-    target: theMeals,
     describe: ({ meal }) => `Planned ${meal.name}`,
     apply: withPlan,
     undo: {
@@ -162,10 +157,8 @@ export const mealChanges = {
   }),
 
   setCook: defineChange("meals", "set-cook", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ id, cook }: SetCook) => updatePlannedMeal(id, { cookId: cook?.id ?? null }),
-    target: theMeals,
     describe: ({ cook }) => (cook ? `Made ${cook.name} the cook` : "Took off the cook"),
     apply: (data, { id, cook }) => ({
       ...data,
@@ -177,10 +170,8 @@ export const mealChanges = {
 
   // A second clear does nothing, as the day is empty already
   clear: defineChange("meals", "clear", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: (id: string) => deletePlannedMeal(id),
-    target: theMeals,
     describe: () => "Cleared a day",
     apply: (data, id) => ({
       ...data,
@@ -197,10 +188,8 @@ export const mealChanges = {
 
   // Sends only what changed. A name another meal has is refused, and the API's message says so.
   edit: defineChange("meals", "edit", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ id, ...changes }: EditMeal) => updateMeal(id, changes),
-    target: theMeals,
     describe: ({ id }, data) => `Changed ${nameOf(data, id)}`,
     apply: (data, { id, ...changes }) => ({
       ...data,
@@ -209,10 +198,8 @@ export const mealChanges = {
   }),
 
   forget: defineChange("meals", "forget", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: (mealId: string) => updateMeal(mealId, { forgotten: true }),
-    target: theMeals,
     describe: (mealId, data) => `Forgot ${nameOf(data, mealId)}`,
     apply: (data, mealId) => ({
       ...data,

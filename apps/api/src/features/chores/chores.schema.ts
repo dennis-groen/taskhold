@@ -16,6 +16,7 @@ const choreColumns = createSelectSchema(chore, {
 const completionColumns = createSelectSchema(choreCompletion, {
   completedOn: (schema) => schema.pipe(plainDateSchema),
   previousDueOn: (schema) => schema.pipe(plainDateSchema),
+  nextDueOn: (schema) => schema.pipe(plainDateSchema),
   createdAt: (schema) => schema.pipe(instantSchema),
 });
 
@@ -129,6 +130,7 @@ export const completionRecordSchema = completionColumns
     choreId: true,
     completedOn: true,
     previousDueOn: true,
+    nextDueOn: true,
     skipped: true,
     createdAt: true,
   })
@@ -201,18 +203,47 @@ export const updateChoreBody = z
     createUpdateSchema(chore, choreFields).pick({ name: true, dueOn: true, assigneeId: true })
       .shape,
   )
-  .extend({ repeat: repeatInputSchema.optional() })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Nothing to change.",
+  .extend({
+    repeat: repeatInputSchema.optional(),
+    /**
+     * Only change it while this is its due date, and `ifLastOn` the day of its newest tick or skip.
+     * Putting it off and its Undo send both, as one that waited offline would otherwise pull a chore
+     * a housemate did meanwhile back. Older apps send neither.
+     */
+    ifDueOn: plainDateInputSchema.optional(),
+    ifLastOn: plainDateInputSchema.nullable().optional(),
+  })
+  .refine(
+    ({ ifDueOn: _ifDueOn, ifLastOn: _ifLastOn, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
+    { message: "Nothing to change." },
+  )
+  .refine(({ ifDueOn, ifLastOn }) => ifLastOn === undefined || ifDueOn !== undefined, {
+    message: "Say which due date it had too.",
+    path: ["ifDueOn"],
   });
 
 export const completeChoreBody = z.object({
   /** What day it is where the person is */
   today: plainDateInputSchema,
+  /** The app's own id for the history entry this makes, so Undo can name it. Older apps send none. */
+  entryId: z.uuid().optional(),
+  /**
+   * The day of the newest tick or skip the app showed, null for none, so one a housemate made the
+   * same day isn't moved on from twice. Older apps don't say.
+   */
+  lastOn: plainDateInputSchema.nullable().optional(),
 });
 
 /** Skipping says what day it is too: an overdue chore's next date counts on from today */
 export const skipChoreBody = completeChoreBody;
 
+/**
+ * Taking back a tick or skip: which history entry is meant, so a housemate's later one stays. Older
+ * apps send no body, which takes back the newest.
+ */
+export const undoChoreBody = z.object({ entryId: z.string().min(1).max(64).optional() });
+
+export type MoveOnInput = z.output<typeof completeChoreBody>;
 export type CreateChoreInput = z.output<typeof createChoreBody>;
 export type UpdateChoreInput = z.output<typeof updateChoreBody>;

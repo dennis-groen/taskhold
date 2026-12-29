@@ -5,7 +5,7 @@
 // waiting from before fixed repeats has no `kind`; `anchored` reads it as rolling, as the API does.)
 //
 // All of them are ordered, so an undo can't reach the API before what it undoes.
-import { isDone } from "@taskhold/api/chore-schedule";
+import { changedSince, isDone } from "@taskhold/api/chore-schedule";
 
 import { defineChange } from "@/lib/offline-changes.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
@@ -27,10 +27,26 @@ import {
 } from "./chores.api.ts";
 import { choresQuery } from "./chores.queries.ts";
 
-export type CompleteChore = { choreId: string; on: string; by: PersonSummary };
+/**
+ * The id the app gives the history entry a tick or skip makes, for Undo to name, and the day of the
+ * newest one it showed then. Changes saved before these lack them.
+ */
+type NewEntry = { entryId?: string; lastOn?: string | null };
+export type CompleteChore = NewEntry & { choreId: string; on: string; by: PersonSummary };
 /** `by` is only for showing the skip before the API answers; changes saved before it lack it */
-export type SkipChore = { choreId: string; today: string; by: PersonSummary };
-export type MoveChore = { choreId: string; dueOn: string | null };
+export type SkipChore = NewEntry & { choreId: string; today: string; by: PersonSummary };
+/**
+ * Moving its due date, only while the chore is as it was seen: due on `ifDueOn`, and last done or
+ * skipped on `ifLastOn`. Changes saved before these lack them, and always move it.
+ */
+export type MoveChore = {
+  choreId: string;
+  dueOn: string | null;
+  ifDueOn?: string;
+  ifLastOn?: string | null;
+};
+/** Taking back one completion or skip */
+export type TakeBackChore = { choreId: string; entryId: string };
 
 type Assignee = NonNullable<Chore["assignee"]>;
 
@@ -45,94 +61,115 @@ export type EditChore = {
 
 const theChores = () => choresQuery().queryKey;
 
+/** For a change that does the same when it's sent twice, so it's kept across a restart */
+const repeatable = { idempotent: true, ordered: true, target: theChores };
+
 const MOVE_FAILED = "Couldn't move that. Check your connection and try again.";
 const UNDO_FAILED = "Couldn't undo that. Try again.";
+
+const find = (chores: Chore[] | undefined, id: string) => chores?.find((chore) => chore.id === id);
+
+/** What a waiting change calls the chore it's about */
+const nameOf = (chores: Chore[] | undefined, id: string) => find(chores, id)?.name ?? "a chore";
+
+const replaced = (list: Chore[], id: string, by: (chore: Chore) => Chore) =>
+  list.map((chore) => (chore.id === id ? by(chore) : chore));
 
 /** Puts a chore as the API returned it in the list, without its history */
 function withDetail(list: Chore[], detail: ChoreDetail): Chore[] {
   const { history: _history, ...chore } = detail;
-  return list.map((item) => (item.id === chore.id ? chore : item));
+  return replaced(list, chore.id, () => chore);
 }
 
-function withDueOn(list: Chore[], { choreId, dueOn }: MoveChore): Chore[] {
-  return list.map((item) => (item.id === choreId ? { ...item, dueOn } : item));
+function withDueOn(list: Chore[], { choreId, dueOn, ...seen }: MoveChore): Chore[] {
+  return replaced(list, choreId, (item) => (overtaken(item, seen) ? item : { ...item, dueOn }));
+}
+
+/** Whether the chore moved on since a put-off or its Undo was made, as the API decides it */
+function overtaken(
+  chore: Chore,
+  { ifDueOn, ifLastOn = null }: Pick<MoveChore, "ifDueOn" | "ifLastOn">,
+): boolean {
+  if (!ifDueOn) return false;
+  return changedSince(scheduleOf(chore), { dueOn: ifDueOn, lastOn: ifLastOn });
 }
 
 // Not shown before it's saved: only the API knows the due date to go back to (it's in the history
-// entry the undo removes). A second undo would take back an earlier one too.
-const undo = defineChange("chores", "undo", {
-  idempotent: false,
-  ordered: true,
-  send: (choreId: string) => undoCompletion(choreId),
-  target: theChores,
-  settle: withDetail,
-  failure: UNDO_FAILED,
+// entry the undo removes). It names the entry, so a housemate's later one stays, and a second does
+// nothing.
+const undoing = { ...repeatable, settle: withDetail, failure: UNDO_FAILED };
+const takeBack = defineChange("chores", "take-back", {
+  ...undoing,
+  send: ({ choreId, entryId }: TakeBackChore) => undoCompletion(choreId, entryId),
+  describe: ({ choreId }, chores) => `Took back ${nameOf(chores, choreId)}`,
 });
 
-// Puts back the due date a chore had before it was put off. Not kept in its history.
-const moveDueDate = defineChange("chores", "due-date", {
-  idempotent: true,
-  ordered: true,
-  send: ({ choreId, dueOn }: MoveChore) => updateChore(choreId, { dueOn }),
-  target: theChores,
+/** Moving the date and nothing else, which its history doesn't keep */
+const moving = {
+  ...repeatable,
+  send: ({ choreId, ...move }: MoveChore) => updateChore(choreId, move),
   apply: withDueOn,
-  failure: UNDO_FAILED,
-});
+};
+
+// Puts back the due date a chore had before it was put off
+const moveDueDate = defineChange("chores", "due-date", { ...moving, failure: UNDO_FAILED });
 
 export const choreChanges = {
   // The API ignores a second completion on the same day
   complete: defineChange("chores", "complete", {
-    idempotent: true,
-    ordered: true,
-    send: ({ choreId, on }: CompleteChore) => completeChore(choreId, on),
-    target: theChores,
-    describe: ({ choreId }, chores) =>
-      `Marked ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"} done`,
-    apply: (list, { choreId, on, by }) =>
-      list.map((item) => (item.id === choreId ? markedDone(item, by, on) : item)),
+    ...repeatable,
+    send: ({ choreId, on, entryId, lastOn }: CompleteChore) =>
+      completeChore(choreId, { today: on, entryId, lastOn }),
+    describe: ({ choreId }, chores) => `Marked ${nameOf(chores, choreId)} done`,
+    apply: (list, { choreId, on, by, entryId }) =>
+      replaced(list, choreId, (item) => markedDone(item, by, on, entryId)),
     failure: "Couldn't mark that done. Check your connection and try again.",
     undo: {
-      by: undo,
+      by: takeBack,
       // Already done: the tap changed nothing, so Undo would take back the earlier time
-      vars: ({ choreId, on, by }, before) => {
-        const chore = before?.find((item) => item.id === choreId);
-        return chore && markedDone(chore, by, on) !== chore ? choreId : null;
+      vars: ({ choreId, on, entryId }, before) => {
+        const chore = find(before, choreId);
+        return entryId && chore && choreActions(chore, on).markDone ? { choreId, entryId } : null;
       },
     },
   }),
 
-  undo,
+  takeBack,
+
+  // No longer run: Undo now says which entry it takes back (takeBack). Kept registered so one still
+  // waiting on someone's phone from an older version replays. A second would take back an earlier one.
+  undo: defineChange("chores", "undo", {
+    ...undoing,
+    idempotent: false,
+    send: (choreId: string) => undoCompletion(choreId),
+  }),
 
   // The API ignores a second skip on the same day
   skip: defineChange("chores", "skip", {
-    idempotent: true,
-    ordered: true,
-    send: ({ choreId, today }: SkipChore) => skipChore(choreId, today),
-    target: theChores,
-    describe: ({ choreId }, chores) =>
-      `Skipped ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"}`,
-    apply: (list, { choreId, today, by }) =>
-      list.map((item) => (item.id === choreId ? skipped(item, by, today) : item)),
+    ...repeatable,
+    send: ({ choreId, today, entryId, lastOn }: SkipChore) =>
+      skipChore(choreId, { today, entryId, lastOn }),
+    describe: ({ choreId }, chores) => `Skipped ${nameOf(chores, choreId)}`,
+    apply: (list, { choreId, today, by, entryId }) =>
+      replaced(list, choreId, (item) => skipped(item, by, today, entryId)),
     settle: withDetail,
     failure: MOVE_FAILED,
-    undo: { by: undo, vars: ({ choreId }) => choreId },
+    undo: {
+      by: takeBack,
+      vars: ({ choreId, entryId }) => (entryId ? { choreId, entryId } : null),
+    },
   }),
 
-  // Moves the date and nothing else
+  // One that waited offline while someone did the chore does nothing
   putOff: defineChange("chores", "put-off", {
-    idempotent: true,
-    ordered: true,
-    send: ({ choreId, dueOn }: MoveChore) => updateChore(choreId, { dueOn }),
-    target: theChores,
-    describe: ({ choreId }, chores) =>
-      `Put off ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"}`,
-    apply: withDueOn,
+    ...moving,
+    describe: ({ choreId }, chores) => `Put off ${nameOf(chores, choreId)}`,
     failure: MOVE_FAILED,
     undo: {
       by: moveDueDate,
-      vars: ({ choreId }, before) => {
-        const chore = before?.find((item) => item.id === choreId);
-        return chore ? { choreId, dueOn: chore.dueOn } : null;
+      vars: ({ choreId, dueOn, ifLastOn }, before) => {
+        const chore = find(before, choreId);
+        return chore && dueOn ? { choreId, dueOn: chore.dueOn, ifDueOn: dueOn, ifLastOn } : null;
       },
     },
   }),
@@ -141,11 +178,9 @@ export const choreChanges = {
 
   // The id comes from the app, so the API ignores a second copy
   add: defineChange("chores", "add", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ id, name, repeat, dueOn, assigneeId }: NewChore) =>
       createChore({ id, name, repeat, dueOn, assigneeId }),
-    target: theChores,
     describe: ({ name }) => `Added ${name}`,
     apply: (list, { id, name, repeat, dueOn, assignee }) => [
       ...list,
@@ -167,24 +202,18 @@ export const choreChanges = {
   // Sends only the fields that changed, so a housemate's edit to another one stays. The sheet
   // closes straight away, so a failure rolls back with a notice.
   edit: defineChange("chores", "edit", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: ({ choreId, changes }: EditChore) => updateChore(choreId, changes),
-    target: theChores,
-    describe: ({ choreId }, chores) =>
-      `Changed ${chores?.find((chore) => chore.id === choreId)?.name ?? "a chore"}`,
-    apply: (list, edit) =>
-      list.map((item) => (item.id === edit.choreId ? edited(item, edit) : item)),
+    describe: ({ choreId }, chores) => `Changed ${nameOf(chores, choreId)}`,
+    apply: (list, edit) => replaced(list, edit.choreId, (item) => edited(item, edit)),
     settle: withDetail,
     failure: "Couldn't save the chore. Check your connection and try again.",
   }),
 
   // A second delete does the same as the first, so this is kept across a restart
   remove: defineChange("chores", "remove", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: (choreId: string) => deleteChore(choreId),
-    target: theChores,
     describe: () => "Deleted a chore",
     apply: (list, choreId) => list.filter((item) => item.id !== choreId),
   }),
@@ -192,36 +221,39 @@ export const choreChanges = {
   // No longer run: Clear done now deletes each chore it shows (chore-commands.ts). Kept registered
   // so a Clear done still waiting on someone's phone from an older version replays.
   clearDone: defineChange("chores", "clear-done", {
-    idempotent: true,
-    ordered: true,
+    ...repeatable,
     send: (_vars: null) => clearDoneChores(),
-    target: theChores,
     describe: () => "Cleared done chores",
     apply: (list) => list.filter((item) => !item.done),
   }),
 };
 
 /** The chore after `person` marks it done on `on`, by the API's own rules */
-export function markedDone(chore: Chore, person: PersonSummary, on: string): Chore {
+export function markedDone(
+  chore: Chore,
+  person: PersonSummary,
+  on: string,
+  entryId?: string,
+): Chore {
   const done = choreActions(chore, on).markDone;
   if (!done) return chore;
   return {
     ...chore,
     dueOn: done.dueOn,
     done: chore.repeat === null,
-    lastCompletion: shownEntry(person, on, false),
+    lastCompletion: shownEntry(person, on, false, entryId),
     ...stillHeld(chore, done.dueOn),
   };
 }
 
 /** The chore after `person` skips it on `on`, by the API's own rules */
-function skipped(chore: Chore, person: PersonSummary, on: string): Chore {
+function skipped(chore: Chore, person: PersonSummary, on: string, entryId?: string): Chore {
   const moved = choreActions(chore, on).skip;
   if (!moved) return chore;
   return {
     ...chore,
     dueOn: moved.dueOn,
-    lastCompletion: shownEntry(person, on, true),
+    lastCompletion: shownEntry(person, on, true, entryId),
     ...stillHeld(chore, moved.dueOn),
   };
 }
@@ -253,9 +285,10 @@ function shownEntry(
   person: PersonSummary,
   on: string,
   wasSkipped: boolean,
+  id: string = crypto.randomUUID(),
 ): Chore["lastCompletion"] {
   return {
-    id: crypto.randomUUID(),
+    id,
     completedBy: person,
     completedOn: on,
     skipped: wasSkipped,

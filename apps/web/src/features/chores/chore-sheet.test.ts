@@ -154,6 +154,20 @@ describe("Mark done, or what stands in for it", () => {
   });
 });
 
+describe("a chore done where it's already tomorrow", () => {
+  it.each([
+    [false, "Done already"],
+    [true, "Skipped already"],
+  ])("isn't said to be done today (skipped: %s)", (skipped, title) => {
+    const ahead = { ...weekly, dueOn: "2026-11-17", lastCompletion: entry("2026-11-10", skipped) };
+    expect(sheet(ahead).primary).toEqual({
+      kind: "done",
+      title,
+      detail: "On Tue 10 Nov, where it's a day ahead",
+    });
+  });
+});
+
 describe("Skip this time and Put off", () => {
   it("offers both for a repeating chore due today, explaining each", () => {
     const view = sheet(weekly);

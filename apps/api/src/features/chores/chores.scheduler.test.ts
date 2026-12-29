@@ -10,7 +10,7 @@ import { db } from "../../db/db.ts";
 import { awayMember, awayTrip } from "../away/away.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import { settleEndedTrips } from "./chores.service.ts";
-import { chore as choreTable } from "./chores.table.ts";
+import { chore as choreTable, choreCompletion } from "./chores.table.ts";
 
 const inDays = (days: number) => utcToday().add({ days });
 
@@ -68,6 +68,28 @@ describe("settling time away that's over", () => {
     expect(await db.select().from(awayTrip).where(eq(awayTrip.id, tripId))).toEqual([]);
     const [stored] = await db.select().from(choreTable).where(eq(choreTable.id, held.id));
     expect(stored?.dueOn).toEqual(inDays(-2));
+  });
+
+  it("still lets Undo take back a tick whose next date a trip held", async () => {
+    const owner = await signUp("Owner");
+    await householdWith(owner);
+    const { id } = await choreOf(owner, { dueOn: inDays(-6).toString(), assigneeId: owner.id });
+    // Ticked before a trip that has held its next date since
+    await db.insert(choreCompletion).values({
+      choreId: id,
+      completedById: owner.id,
+      completedOn: inDays(-6),
+      previousDueOn: inDays(-13),
+      nextDueOn: inDays(-6),
+    });
+    await pastTrip([owner], -10, -3);
+    await settleEndedTrips(utcToday());
+
+    const undone = await owner.api.chores[":choreId"].undo.$post({
+      param: { choreId: id },
+      json: {},
+    });
+    expect((await json(undone, 200)).chore.dueOn).toBe(inDays(-13).toString());
   });
 
   it("keeps a date two trips held together once one of them is over", async () => {

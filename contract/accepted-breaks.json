@@ -28,5 +28,30 @@
     "break": "offline change shopping/clear-checked: its variables were {\"listId\":\"string\"}, are {\"joinedAt\":\"string\",\"listId\":\"string\",\"shopperId\":\"string\"}",
     "reason": "A clear gains an optional joinedAt, sent on only when it's there. shopperId was already sent, and is now in the example too.",
     "test": "clears and leaves the trip for an app that doesn't say which stay it ends"
+  },
+  {
+    "break": "request POST /api/chores/:choreId/undo json: older apps send \"anything\", the API now takes \"object\"",
+    "reason": "The route read no body before, and older apps send none. A missing one names no entry, so it takes back the newest, as before.",
+    "test": "takes back the newest entry for an app from before Undo named one, which sends no body"
+  },
+  {
+    "break": "offline change chores/put-off: its variables were {\"choreId\":\"string\",\"dueOn\":\"string\"}, are {\"choreId\":\"string\",\"dueOn\":\"string\",\"ifDueOn\":\"string\",\"ifLastOn\":\"null\"}",
+    "reason": "A put-off gains the due date and last time it was made against, both optional. Missing ones are read as always moving the date, as before.",
+    "test": "still moves the date for a put-off, or its Undo, waiting from an older app, sent without what it saw"
+  },
+  {
+    "break": "offline change chores/due-date: its variables were {\"choreId\":\"string\",\"dueOn\":\"string\"}, are {\"choreId\":\"string\",\"dueOn\":\"string\",\"ifDueOn\":\"string\",\"ifLastOn\":\"null\"}",
+    "reason": "A put-off's Undo gains the due date and last time it was made against, both optional. Missing ones are read as always moving the date, as before.",
+    "test": "still moves the date for a put-off, or its Undo, waiting from an older app, sent without what it saw"
+  },
+  {
+    "break": "offline change chores/complete: its variables were {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"on\":\"string\"}, are {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"entryId\":\"string\",\"lastOn\":\"null\",\"on\":\"string\"}",
+    "reason": "A tick or skip gains the app's own id for its history entry and the last time it showed, both optional. Missing ones are read as before.",
+    "test": "sends a tick or skip waiting from an older app, which has no entry id or last day"
+  },
+  {
+    "break": "offline change chores/skip: its variables were {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"today\":\"string\"}, are {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"entryId\":\"string\",\"lastOn\":\"null\",\"today\":\"string\"}",
+    "reason": "A tick or skip gains the app's own id for its history entry and the last time it showed, both optional. Missing ones are read as before.",
+    "test": "sends a tick or skip waiting from an older app, which has no entry id or last day"
   }
 ]

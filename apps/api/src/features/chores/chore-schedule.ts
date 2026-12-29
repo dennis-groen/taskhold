@@ -58,6 +58,48 @@ export function isDone(chore: ChoreSchedule): boolean {
   return chore.repeat === null && chore.last !== null && !chore.last.skipped;
 }
 
+/**
+ * The chore's newest tick or skip, unless someone set its date back since: that moves a repeating
+ * chore past its own day, so one due by then is to do again, and nothing stands in the way.
+ */
+function standing({ dueOn, last }: ChoreSchedule): ChoreSchedule["last"] {
+  return last && dueOn && before(dueOn, last.on, true) ? null : last;
+}
+
+/**
+ * Whether a repeating chore or to-do was ticked or skipped on a day after `today`: a tick or skip
+ * made then waited offline, or comes from another time zone, and following it would pull the due
+ * date back or miss a time.
+ */
+export function movedSince(chore: ChoreSchedule, today: Temporal.PlainDate): boolean {
+  const last = standing(chore);
+  return last !== null && before(today, last.on);
+}
+
+/**
+ * Whether the chore was ticked or skipped on `today` without the device knowing: the newest tick or
+ * skip it showed was on `lastOn`, or there was none. Older apps don't say (undefined).
+ */
+export function unseenOn(
+  chore: ChoreSchedule,
+  today: Temporal.PlainDate,
+  lastOn: Temporal.PlainDate | null | undefined,
+): boolean {
+  if (lastOn === undefined || lastOn?.equals(today)) return false;
+  return standing(chore)?.on.equals(today) ?? false;
+}
+
+/** The chore as a device showed it when someone put it off, or took that back: days as YYYY-MM-DD */
+export type Seen = { dueOn: string; lastOn: string | null };
+
+/**
+ * Whether the chore has moved on since a device saw it: another due date, or a tick or skip on
+ * another day, which can lead to the same date
+ */
+export function changedSince({ dueOn, last }: ChoreSchedule, seen: Seen): boolean {
+  return dueOn?.toString() !== seen.dueOn || (last && last.on.toString()) !== seen.lastOn;
+}
+
 export type MarkDone =
   /** Done already: today, for a repeating chore, or at all, for a one-off one */
   | { kind: "unchanged" }
@@ -69,15 +111,16 @@ export type MarkDone =
  * next due on its first fixed day after its due date, or after today when it's late: doing it early
  * counts for the day it was due, and days missed while it was overdue are dropped (see
  * docs/adr/0002-fixed-repeats-are-anchored.md). Doing it again the same day changes nothing, so a
- * double tap or two people at once count once. A skip earlier the same day doesn't count: someone
- * may do it after all.
+ * double tap or two people at once count once, unless its date was set back since. A skip earlier the
+ * same day doesn't count: someone may do it after all.
  */
 export function markDone(chore: ChoreSchedule, today: Temporal.PlainDate): MarkDone {
-  const { repeat, last } = chore;
-  if (!repeat) return isDone(chore) ? UNCHANGED : { kind: "done", dueOn: chore.dueOn };
+  const { repeat, dueOn } = chore;
+  if (!repeat) return isDone(chore) ? UNCHANGED : { kind: "done", dueOn };
+  const last = standing(chore);
   if (last && !last.skipped && last.on.equals(today)) return UNCHANGED;
   if (repeat.kind === "fixed") {
-    return { kind: "done", dueOn: nextFixedDay(repeat, later(chore.dueOn, today)) };
+    return { kind: "done", dueOn: nextFixedDay(repeat, later(dueOn, today)) };
   }
   return { kind: "done", dueOn: addRepeat(today, repeat) };
 }
@@ -93,12 +136,13 @@ export type Skip =
 /**
  * Skipping the chore this time: it moves one repeat on from its due date, or from today when it's
  * overdue, so skipping never leaves it overdue straight away. A fixed chore moves to its next fixed
- * day after that. Skipping twice the same day changes nothing.
+ * day after that. Skipping twice the same day changes nothing, unless its date was set back since.
  */
 export function skip(chore: ChoreSchedule, today: Temporal.PlainDate): Skip {
-  const { repeat, dueOn, last } = chore;
+  const { repeat, dueOn } = chore;
   if (!repeat || !dueOn) return { kind: "not-repeating" };
-  if (last && last.skipped && last.on.equals(today)) return UNCHANGED;
+  const last = standing(chore);
+  if (last?.skipped && last.on.equals(today)) return UNCHANGED;
   const from = later(dueOn, today);
   if (repeat.kind === "fixed") return { kind: "moved", dueOn: nextFixedDay(repeat, from) };
   return { kind: "moved", dueOn: addRepeat(from, repeat) };
@@ -106,9 +150,7 @@ export function skip(chore: ChoreSchedule, today: Temporal.PlainDate): Skip {
 
 /** Whether the chore can be put off to tomorrow: it isn't done, and it's due today or overdue */
 export function canPutOff(chore: ChoreSchedule, today: Temporal.PlainDate): boolean {
-  return (
-    !isDone(chore) && chore.dueOn !== null && Temporal.PlainDate.compare(chore.dueOn, today) <= 0
-  );
+  return !isDone(chore) && chore.dueOn !== null && before(chore.dueOn, today, true);
 }
 
 const UNCHANGED = { kind: "unchanged" } as const;
@@ -182,7 +224,7 @@ function mondayOf(day: Temporal.PlainDate): Temporal.PlainDate {
 }
 
 function later(a: Temporal.PlainDate | null, b: Temporal.PlainDate): Temporal.PlainDate {
-  return a && Temporal.PlainDate.compare(a, b) > 0 ? a : b;
+  return a && before(b, a) ? a : b;
 }
 
 function addRepeat(date: Temporal.PlainDate, { every, unit }: RollingRule): Temporal.PlainDate {

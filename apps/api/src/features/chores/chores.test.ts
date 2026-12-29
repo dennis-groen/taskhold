@@ -142,7 +142,8 @@ describe("completing chores", () => {
     await json(await complete(owner, chore.id), 200);
 
     // Anyone in the household can undo
-    const undo = () => member.api.chores[":choreId"].undo.$post({ param: { choreId: chore.id } });
+    const undo = () =>
+      member.api.chores[":choreId"].undo.$post({ param: { choreId: chore.id }, json: {} });
     const { chore: undone } = await json(await undo(), 200);
     expect(undone).toMatchObject({ dueOn: due, lastCompletion: null, history: [] });
     expect(await errorCode(await undo(), 409)).toBe("NOTHING_TO_UNDO");
@@ -315,7 +316,7 @@ describe("chore rules", () => {
       chores.$patch({ param, json: { name: "Mine now" } }),
       complete(outsider, chore.id),
       skip(outsider, chore.id),
-      chores.undo.$post({ param }),
+      chores.undo.$post({ param, json: {} }),
     ];
     for (const attempt of await Promise.all(attempts)) {
       expect(await errorCode(attempt, 404)).toBe("CHORE_NOT_FOUND");

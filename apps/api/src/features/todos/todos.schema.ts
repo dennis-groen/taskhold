@@ -56,7 +56,7 @@ export const updateTodoBody = z
   });
 
 /** Ticking off or skipping one that repeats: what day it is where the person is */
-export const moveTodoBody = completeChoreBody;
+export const moveTodoBody = completeChoreBody.pick({ today: true });
 
 /** Taking back the latest tick or skip: which one is meant, so a later one stays */
 export const undoMoveBody = z.object({ on: plainDateInputSchema, skipped: z.boolean() });

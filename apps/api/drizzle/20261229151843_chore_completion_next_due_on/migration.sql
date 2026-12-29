@@ -1,0 +1,1 @@
+ALTER TABLE "chore_completion" ADD COLUMN "next_due_on" date;

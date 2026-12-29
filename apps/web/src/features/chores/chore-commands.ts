@@ -28,8 +28,8 @@ export type ChoreActionCommands = {
   skip: (chore: Chore, on: string) => void;
   /** Moves the chore to tomorrow when it's due; nothing goes in its history */
   putOff: (chore: Chore, on: string) => void;
-  /** Takes back the newest entry in the chore's history */
-  undo: (choreId: string) => void;
+  /** Takes back the entry with this id, the newest in the chore's history as shown here */
+  undo: (choreId: string, entryId: string) => void;
 };
 
 /**
@@ -44,19 +44,20 @@ export function choreActionCommands(
 
   return {
     markDone: (chore, on, onUndo) => {
+      const entry = newEntry(chore);
       startChange(
         queryClient,
         choreChanges.complete,
-        { choreId: chore.id, on, by },
+        { on, by, ...entry },
         offer(chore, "markDone", on, onUndo),
       );
-      return markedDone(chore, by, on);
+      return markedDone(chore, by, on, entry.entryId);
     },
     skip: (chore, on) =>
       startChange(
         queryClient,
         choreChanges.skip,
-        { choreId: chore.id, today: on, by },
+        { today: on, by, ...newEntry(chore) },
         offer(chore, "skip", on),
       ),
     putOff: (chore, on) => {
@@ -65,13 +66,29 @@ export function choreActionCommands(
       startChange(
         queryClient,
         choreChanges.putOff,
-        { choreId: chore.id, dueOn: moved.dueOn },
+        {
+          choreId: chore.id,
+          dueOn: moved.dueOn,
+          ifDueOn: chore.dueOn ?? undefined,
+          ifLastOn: lastOn(chore),
+        },
         offer(chore, "putOff", on),
       );
     },
-    undo: (choreId) => startChange(queryClient, choreChanges.undo, choreId),
+    undo: (choreId, entryId) =>
+      startChange(queryClient, choreChanges.takeBack, { choreId, entryId }),
   };
 }
+
+/** The day of the newest tick or skip shown for the chore */
+const lastOn = (chore: Chore) => chore.lastCompletion?.completedOn ?? null;
+
+/** What a tick or skip of the chore says about the history entry it makes */
+const newEntry = (chore: Chore) => ({
+  choreId: chore.id,
+  entryId: crypto.randomUUID(),
+  lastOn: lastOn(chore),
+});
 
 /** The Undo toast for `action`, with `onUndo` run first when it's taken back */
 function offer(

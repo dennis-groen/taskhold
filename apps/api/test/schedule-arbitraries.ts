@@ -20,7 +20,10 @@ declare module "vitest" {
   }
 }
 
-fc.configureGlobal({ seed: 20_261_216, numRuns: inject("propertyRuns") });
+/** How many cases each property tries, for one whose cases are slow to scale down */
+export const propertyRuns = inject("propertyRuns");
+
+fc.configureGlobal({ seed: 20_261_216, numRuns: propertyRuns });
 
 // Dates in a few months around one point, so due dates, today and trips overlap often
 export const START = Temporal.PlainDate.from("2026-01-01");

@@ -3,8 +3,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { PushDevice } from "@/lib/push-device.ts";
-
+import type { PushDevice } from "./browser-push-device.ts";
 import { deviceState, saveChoice, turnOn } from "./device-notifications.ts";
 import type { ReminderStatus } from "./reminders.api.ts";
 import { reminderKeys } from "./reminders.queries.ts";

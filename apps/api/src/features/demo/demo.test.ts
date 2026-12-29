@@ -132,6 +132,7 @@ describe("starting the demo", () => {
     const { chore } = await json(
       await api.chores[":choreId"].undo.$post({
         param: { choreId: plants?.id ?? "" },
+        json: {},
       }),
       200,
     );

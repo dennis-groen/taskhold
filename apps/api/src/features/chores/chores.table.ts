@@ -98,6 +98,9 @@ export const choreCompletion = pgTable(
     skipped: boolean("skipped").default(false).notNull(),
     // The chore's due date before this completion moved it, so undoing can restore it
     previousDueOn: plainDate("previous_due_on"),
+    // The due date it moved the chore to. Undo leaves the chore's date alone when it's another one by
+    // then, as someone changed it since. Null in entries from before this was kept.
+    nextDueOn: plainDate("next_due_on"),
     createdAt: instant("created_at").default(now).notNull(),
   },
   (table) => [index("chore_completion_choreId_createdAt_idx").on(table.choreId, table.createdAt)],

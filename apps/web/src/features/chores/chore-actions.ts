@@ -1,7 +1,7 @@
 // What a person can do to a chore right now, what each would do, and what the toast says after.
 // The schedule rules themselves come from the API (@taskhold/api/chore-schedule); this module is
 // the one place the web app asks them, so the sheet, the page, the hooks and the changes agree.
-import { canPutOff, heldAgain, markDone, skip } from "@taskhold/api/chore-schedule";
+import { canPutOff, heldAgain, markDone, movedSince, skip } from "@taskhold/api/chore-schedule";
 
 import { nextDue } from "@/lib/dates.ts";
 
@@ -27,27 +27,28 @@ export type ChoreAction = keyof ChoreActions;
 export function choreActions(chore: Chore, today: string): ChoreActions {
   const schedule = scheduleOf(chore);
   const day = Temporal.PlainDate.from(today);
+  // Done or skipped on a later day already: a tap that waited, or from another time zone
+  const late = movedSince(schedule, day);
   const done = markDone(schedule, day);
   const skipped = skip(schedule, day);
   return {
     markDone:
-      done.kind === "done"
-        ? { dueOn: done.dueOn ? heldTill(chore, done.dueOn.toString(), today) : null }
+      done.kind === "done" && !late
+        ? { dueOn: done.dueOn && heldTill(chore, done.dueOn, day) }
         : null,
-    skip:
-      skipped.kind === "moved" ? { dueOn: heldTill(chore, skipped.dueOn.toString(), today) } : null,
+    skip: skipped.kind === "moved" && !late ? { dueOn: heldTill(chore, skipped.dueOn, day) } : null,
     putOff: canPutOff(schedule, day) ? { dueOn: day.add({ days: 1 }).toString() } : null,
   };
 }
 
 /** `dueOn`, or the held chore's day home when the time away would hold that date too */
-function heldTill(chore: Chore, dueOn: string, today: string): string {
+function heldTill(chore: Chore, dueOn: Temporal.PlainDate, today: Temporal.PlainDate): string {
   const shown = {
-    dueOn: chore.dueOn ? Temporal.PlainDate.from(chore.dueOn) : null,
+    dueOn: scheduleOf(chore).dueOn,
     heldFrom: chore.held && chore.heldFrom ? Temporal.PlainDate.from(chore.heldFrom) : null,
   };
-  const again = heldAgain(shown, Temporal.PlainDate.from(dueOn), Temporal.PlainDate.from(today));
-  return again && chore.dueOn ? chore.dueOn : dueOn;
+  const again = heldAgain(shown, dueOn, today);
+  return again && chore.dueOn ? chore.dueOn : dueOn.toString();
 }
 
 /** What the toast after `action` on `chore` says, or null when the action changes nothing */
