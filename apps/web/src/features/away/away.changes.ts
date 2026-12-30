@@ -2,6 +2,8 @@
 // lib/offline-changes.ts). Time away changes when chores come due, so each declares that it changes
 // the chores too, and they're refetched once it's saved, Undo and a restart included. Their
 // variables are saved on the device; change their shape only with care.
+import { comeHome } from "@taskhold/api/trip-days";
+
 import { defineChange } from "@/lib/offline-changes.ts";
 
 import {
@@ -15,6 +17,7 @@ import {
   type TripInput,
 } from "./away.api.ts";
 import { tripsQuery } from "./away.queries.ts";
+import { toTripDays } from "./trip-rules.ts";
 
 export type ChangeTrip = { tripId: string; changes: Partial<TripInput> };
 export type EndTrip = { tripId: string; today: string };
@@ -33,9 +36,22 @@ function inOrder(trips: Trip[]): Trip[] {
   return trips.toSorted((a, b) => a.firstDay.localeCompare(b.firstDay));
 }
 
-/** The day before `day` */
-function dayBefore(day: string): string {
-  return Temporal.PlainDate.from(day).subtract({ days: 1 }).toString();
+/**
+ * What coming home together on `today` leaves of `trip`, as the API's endTripIn does: nothing when
+ * it hadn't started, else the trip ending by yesterday
+ */
+function endedTrip(trip: Trip, today: string): Trip[] {
+  const plan = comeHome(toTripDays(trip), Temporal.PlainDate.from(today));
+  switch (plan.kind) {
+    case "drop":
+      return [];
+    case "shorten":
+      return [{ ...trip, lastDay: plan.lastDay.toString() }];
+    // Coming home together never leaves; the API turns that down, but a change's apply can't
+    case "unchanged":
+    case "leave":
+      return [trip];
+  }
 }
 
 const change = defineChange("away", "change", {
@@ -88,22 +104,28 @@ export const awayChanges = {
     send: ({ tripId, today, ownTripId }: LeaveTrip) => comeHomeAlone(tripId, today, ownTripId),
     ...ofTrips,
     describe: () => "Came home early",
-    // As the API does: off the trip, and the days so far, if any, a trip of their own
+    // As the API does: off the trip, and the days so far, if any, a trip of their own. The last
+    // one on it (a housemate came home while this waited) ends it, as coming home together does.
     apply: (list, { tripId, today, memberId, ownTripId }) => {
       const trip = list.find((each) => each.id === tripId);
       if (!trip?.memberIds.includes(memberId)) return list;
+      const plan = comeHome(toTripDays(trip), Temporal.PlainDate.from(today), {
+        person: memberId,
+      });
+      if (plan.kind !== "leave") {
+        return list.flatMap((each) => (each.id === tripId ? endedTrip(each, today) : [each]));
+      }
       const rest = list.map((each) =>
-        each.id === tripId
-          ? { ...each, memberIds: each.memberIds.filter((id) => id !== memberId) }
-          : each,
+        each.id === tripId ? { ...each, memberIds: plan.others } : each,
       );
-      if (trip.firstDay >= today) return rest;
-      const yesterday = dayBefore(today);
-      const lastDay = yesterday < trip.lastDay ? yesterday : trip.lastDay;
-      return inOrder([
-        ...rest,
-        { id: ownTripId, firstDay: trip.firstDay, lastDay, memberIds: [memberId] },
-      ]);
+      if (!plan.ownDays) return rest;
+      const own: Trip = {
+        id: ownTripId,
+        firstDay: plan.ownDays.firstDay.toString(),
+        lastDay: plan.ownDays.lastDay.toString(),
+        memberIds: [memberId],
+      };
+      return inOrder([...rest, own]);
     },
     failure: "Couldn't end your time away. Check your connection and try again.",
     undo: {
@@ -121,12 +143,7 @@ export const awayChanges = {
     describe: () => "Came home early",
     // A trip that hasn't started goes altogether, as the API does
     apply: (list, { tripId, today }) =>
-      list.flatMap((trip) => {
-        if (trip.id !== tripId) return [trip];
-        if (trip.firstDay >= today) return [];
-        const lastDay = dayBefore(today);
-        return [{ ...trip, lastDay: lastDay < trip.lastDay ? lastDay : trip.lastDay }];
-      }),
+      list.flatMap((trip) => (trip.id === tripId ? endedTrip(trip, today) : [trip])),
     failure: "Couldn't end your time away. Check your connection and try again.",
     undo: {
       by: change,

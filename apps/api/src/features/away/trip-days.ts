@@ -1,7 +1,11 @@
 // What happens to a trip's days (GLOSSARY.md: Away): coming home early, together or alone, taking
 // that back, clashes, and which edits can be made. Plain rules on dates, free of HTTP and the
-// database: away.service.ts reads the trips, carries out what these answer and announces it. Time
-// comes in as an argument, never read here.
+// database: away.service.ts reads the trips, carries out what these answer and announces it. The
+// web app (as @taskhold/api/trip-days) predicts coming home and checks clashes with the same rules,
+// in away.changes.ts and trip-rules.ts, so the phone shows what the API will answer. Time comes in
+// as an argument, never read here.
+//
+// It imports nothing at runtime (lint enforces it), so the web app bundles only this file.
 import type { Trip, UpdateTripInput } from "./away.schema.ts";
 
 /** Long enough for any trip; it keeps one request from holding chores for ever */
