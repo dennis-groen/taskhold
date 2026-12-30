@@ -55,7 +55,13 @@ export function turnOn(
     if ((await device.requestPermission()) !== "granted") {
       return device.permission() === "denied" ? "blocked" : "off";
     }
-    saved(queryClient, await saveDevice(await device.subscribe(publicKey)));
+    const subscription = await device.subscribe(publicKey);
+    try {
+      saved(queryClient, await saveDevice(subscription));
+    } catch (err) {
+      await subscription.unsubscribe().catch(() => false);
+      throw err;
+    }
     return "on";
   });
 }

@@ -190,7 +190,7 @@ describe("the daily summary", () => {
 
     const sentAt = async (time: string, result: PushResult) => {
       const push = recorder(result);
-      await remindersService.sendDueReminders(todayAt(time), push.send);
+      await remindersService.sendDueReminders(todayAt(time), push.send, () => todayAt(time));
       return push.to(phone).length;
     };
 
@@ -225,14 +225,49 @@ describe("the daily summary", () => {
     await householdWith(ann);
     await choreOf(ann, { name: "Bins", dueOn: utcToday() });
     const phone = await turnOn(ann);
-    await remindersService.sendDueReminders(todayAt("09:00"), recorder("failed").send);
+    const nine = todayAt("09:00");
+    await remindersService.sendDueReminders(nine, recorder("failed").send, () => nine);
 
+    const tenPast = todayAt("09:10");
     const push = recorder();
     await Promise.all([
-      remindersService.sendDueReminders(todayAt("09:10"), push.send),
-      remindersService.sendDueReminders(todayAt("09:10"), push.send),
+      remindersService.sendDueReminders(tenPast, push.send, () => tenPast),
+      remindersService.sendDueReminders(tenPast, push.send, () => tenPast),
     ]);
     expect(push.to(phone)).toHaveLength(1);
+  });
+
+  it("doesn't let a push service that hangs hold up the others: retries go last, for half a minute a run", async () => {
+    const [ann, ben, cas] = [await signUp(), await signUp(), await signUp()];
+    const newcomer = await signUp();
+    await householdWith(ann, ben, cas, newcomer);
+    await choreOf(ann, { name: "Bins", dueOn: utcToday() });
+    const unlucky = [await turnOn(ann), await turnOn(ben), await turnOn(cas)];
+
+    const runAt = async (time: string) => {
+      let clock = todayAt(time);
+      const tried: string[] = [];
+      const hang = async ({ endpoint }: PushTarget): Promise<PushResult> => {
+        if (!ours.includes(endpoint)) return "sent";
+        tried.push(endpoint);
+        clock = clock.add({ seconds: 20 });
+        return "failed";
+      };
+      await remindersService.sendDueReminders(todayAt(time), hang, () => clock);
+      return tried;
+    };
+
+    const ours = [...unlucky];
+    expect((await runAt("09:00")).toSorted()).toEqual(unlucky.toSorted());
+
+    const late = await turnOn(newcomer);
+    ours.push(late);
+    const [first, ...retried] = await runAt("09:15");
+    expect(first).toBe(late);
+    expect(retried).toHaveLength(2);
+    const next = await runAt("09:16");
+    expect([...retried, ...next].toSorted()).toEqual(unlucky.toSorted());
+    expect(await runAt("09:25")).toEqual([]);
   });
 
   it("sends everyone in a run their own household's chores and their own to-dos", async () => {

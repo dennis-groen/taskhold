@@ -115,6 +115,18 @@ describe("turnOn", () => {
   });
 });
 
+describe("turnOn when the server can't save the device", () => {
+  it("lets go of the browser's subscription, so the device still reads as off", async () => {
+    api.saveDevice.mockRejectedValue(new TypeError("Failed to fetch"));
+    const made = subscription();
+    const device = fakeDevice({ subscribe: async () => made });
+    await expect(turnOn(device, KEY, appClient())).rejects.toThrow(
+      "Couldn't turn notifications on. Try again.",
+    );
+    expect(made.unsubscribed).toHaveBeenCalledOnce();
+  });
+});
+
 describe("turnOff", () => {
   it("keeps Chores from offering them again on this device", async () => {
     expect(offerDismissed()).toBe(false);

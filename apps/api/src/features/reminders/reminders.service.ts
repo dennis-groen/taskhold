@@ -31,6 +31,7 @@ const DEFAULT_REMIND_AT = Temporal.PlainTime.from("08:00");
 const MAX_DEVICES = 10;
 const TEST_INTERVAL = Temporal.Duration.from({ minutes: 1 });
 const RETRY_AFTER = Temporal.Duration.from({ minutes: 10 });
+const RETRIES_START_WITHIN = Temporal.Duration.from({ seconds: 30 });
 
 export async function getStatus(userId: string) {
   const setting = await remindersRepo.findSetting(userId);
@@ -111,6 +112,7 @@ export async function sendTest(userId: string, send: SendPush = sendPush): Promi
 export async function sendDueReminders(
   now: Temporal.Instant,
   send: SendPush = sendPush,
+  clock: () => Temporal.Instant = () => Temporal.Now.instant(),
 ): Promise<{ people: number; notifications: number; failed: number }> {
   let people = 0;
   let notifications = 0;
@@ -123,25 +125,39 @@ export async function sendDueReminders(
     );
   };
 
-  const due: DuePerson[] = [];
+  const firstTries: DuePerson[] = [];
+  const retries: (DuePerson & { retryAt: Temporal.Instant })[] = [];
   for (const setting of await remindersRepo.findDailySummarySettings()) {
     try {
       const today = dueToday(setting, now);
-      if (today) due.push({ userId: setting.userId, today });
+      if (!today) continue;
+      const { userId, retryAt } = setting;
+      if (retryAt) retries.push({ userId, today, retryAt });
+      else firstTries.push({ userId, today });
     } catch (err) {
       fail(setting, err);
     }
   }
-  await inBatches(due, {
-    read: readReminders,
-    handle: async (person, reminders) => {
-      const sent = await remind(person, now, reminders, send);
-      if (sent === null) return;
-      people += 1;
-      notifications += sent;
+  const handle = async (person: DuePerson, reminders: Reminders) => {
+    const sent = await remind(person, reminders, send, clock);
+    if (sent === null) return;
+    people += 1;
+    notifications += sent;
+  };
+  await inBatches(firstTries, { read: readReminders, handle, failed: fail });
+
+  const stopRetriesAt = clock().add(RETRIES_START_WITHIN);
+  await inBatches(
+    retries.toSorted((a, b) => Temporal.Instant.compare(a.retryAt, b.retryAt)),
+    {
+      read: readReminders,
+      handle: async (person, reminders) => {
+        if (Temporal.Instant.compare(clock(), stopRetriesAt) >= 0) return;
+        await handle(person, reminders);
+      },
+      failed: fail,
     },
-    failed: fail,
-  });
+  );
   return { people, notifications, failed };
 }
 
@@ -169,13 +185,15 @@ async function readReminders(people: readonly DuePerson[]) {
   };
 }
 
+type Reminders = Awaited<ReturnType<typeof readReminders>>;
+
 async function remind(
   { userId, today }: DuePerson,
-  now: Temporal.Instant,
-  { away, chores, todos, devices }: Awaited<ReturnType<typeof readReminders>>,
+  { away, chores, todos, devices }: Reminders,
   send: SendPush,
+  clock: () => Temporal.Instant,
 ): Promise<number | null> {
-  if (!(await remindersRepo.claimDay(userId, today, now))) return null;
+  if (!(await remindersRepo.claimDay(userId, today, clock()))) return null;
   const awayToday = away.has(userId);
   if (awayToday) annotate("reminders", { skipped_away: true });
   const reminder = pickDailyReminder(
@@ -193,7 +211,7 @@ async function remind(
   if (!reminder) return null;
   const { sent, unreachable } = await sendToEach(devices.get(userId) ?? [], reminder, send);
   if (sent === 0 && unreachable > 0) {
-    await remindersRepo.giveBackDay(userId, today, now.add(RETRY_AFTER));
+    await remindersRepo.giveBackDay(userId, today, clock().add(RETRY_AFTER));
   }
   return sent;
 }
