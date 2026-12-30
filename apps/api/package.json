@@ -19,6 +19,7 @@
     "./reminder-summary": "./src/features/reminders/reminder-summary.ts",
     "./shopping-aisles": "./src/features/shopping/shopping-aisles.ts",
     "./todo-moves": "./src/features/todos/todo-moves.ts",
+    "./trip-days": "./src/features/away/trip-days.ts",
     "./trip-leaving": "./src/features/shopping/trip-leaving.ts"
   },
   "scripts": {

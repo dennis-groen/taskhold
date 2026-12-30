@@ -48,6 +48,17 @@ describe("whatsWrong", () => {
     expect(whatsWrong(notGoing, { ...context, trip: coming, trips: [coming] })).toBeNull();
   });
 
+  it("takes time away of up to 366 days, the API's longest", () => {
+    // 1 January 2027 to 1 January 2028, both included, is 366 days
+    const year = { firstDay: "2027-01-01", lastDay: "2028-01-01", memberIds: ["me"] };
+    expect(whatsWrong(year, context)).toBeNull();
+    const longer = { ...year, lastDay: "2028-01-02" };
+    expect(whatsWrong(longer, context)).toEqual({
+      field: "lastDay",
+      message: "Time away can last a year at most.",
+    });
+  });
+
   it("says who is away twice, by the first day or, under way, by the last", () => {
     const clash = { firstDay: "2026-12-18", lastDay: "2026-12-24", memberIds: ["me", "sam"] };
     expect(whatsWrong(clash, context)).toEqual({

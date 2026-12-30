@@ -450,6 +450,7 @@
     // so no server code reaches the browser. Placed after API feature overrides so it always wins.
     {
       "files": [
+        "apps/api/src/features/away/trip-days.ts",
         "apps/api/src/features/chores/chore-schedule.ts",
         "apps/api/src/features/house-info/entry-lines.ts",
         "apps/api/src/features/households/invite-code.ts",

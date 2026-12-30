@@ -1,5 +1,10 @@
-// Whether time away can be saved as picked: the API's rules, checked on the phone so a message
-// sits with its field rather than arriving as a notice after the sheet has closed.
+// Whether time away can be saved as picked, checked on the phone so a message sits with its field
+// rather than arriving as a notice after the sheet has closed. Clashes and the longest time away
+// are the API's own rules (@taskhold/api/trip-days, through toTripDays). The "from today on" and
+// who's-going checks use this device's day on purpose: the API, not knowing the time zone, allows
+// a day's margin before its UTC date, and the phone, knowing it, is rightly stricter.
+import { clashingTrip, MAX_TRIP_DAYS } from "@taskhold/api/trip-days";
+
 import { daysBetween } from "@/lib/dates.ts";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import type { FieldProblem } from "@/lib/use-field-errors.ts";
@@ -9,8 +14,23 @@ import type { Trip, TripInput } from "./away.api.ts";
 
 export type TripField = "firstDay" | "lastDay" | "who";
 
-/** The longest time away the API takes */
-const MAX_DAYS = 366;
+/** The id a trip still being planned is checked under: no stored trip's id is empty */
+const NEW_TRIP = "";
+
+/** A trip as the API's rules on its days take it: dates as Temporal.PlainDate */
+type TripDays = Parameters<typeof clashingTrip>[0];
+
+/** A web `Trip` as @taskhold/api/trip-days takes it */
+export function toTripDays(
+  trip: Pick<Trip, "id" | "firstDay" | "lastDay" | "memberIds">,
+): TripDays {
+  return {
+    id: trip.id,
+    firstDay: Temporal.PlainDate.from(trip.firstDay),
+    lastDay: Temporal.PlainDate.from(trip.lastDay),
+    memberIds: trip.memberIds,
+  };
+}
 
 type Context = {
   /** The trip being changed; null while planning one */
@@ -38,7 +58,7 @@ function daysProblem({ firstDay, lastDay }: TripInput, { trip, today }: Context)
   if (lastDay < firstDay) {
     return { field: "lastDay", message: "The last day can't be before the first." };
   }
-  if (daysBetween(firstDay, lastDay) >= MAX_DAYS) {
+  if (daysBetween(firstDay, lastDay) >= MAX_TRIP_DAYS) {
     return { field: "lastDay", message: "Time away can last a year at most." };
   }
   return null;
@@ -65,17 +85,16 @@ function sameMembers(a: readonly string[], b: readonly string[]): boolean {
 
 /** Someone going is already away on one of the days */
 function clashProblem(
-  { firstDay, lastDay, memberIds }: TripInput,
+  input: TripInput,
   { trip, trips, members, viewerId, today }: Context,
 ): Problem {
-  const clash = trips.find(
-    (other) =>
-      other.id !== trip?.id &&
-      other.firstDay <= lastDay &&
-      firstDay <= other.lastDay &&
-      other.memberIds.some((id) => memberIds.includes(id)),
+  const found = clashingTrip(
+    toTripDays({ ...input, id: trip?.id ?? NEW_TRIP }),
+    trips.map(toTripDays),
   );
+  const clash = found && trips.find((other) => other.id === found.id);
   if (!clash) return null;
+  const { memberIds } = input;
   const who = members.find(
     (member) => clash.memberIds.includes(member.id) && memberIds.includes(member.id),
   );
