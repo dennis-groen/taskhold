@@ -1,3 +1,5 @@
+import { clashingTrip, MAX_TRIP_DAYS } from "@taskhold/api/trip-days";
+
 import { daysBetween } from "@/lib/dates.ts";
 import { firstName, type PersonSummary } from "@/lib/shared-with.ts";
 import type { FieldProblem } from "@/lib/use-field-errors.ts";
@@ -7,7 +9,20 @@ import type { Trip, TripInput } from "./away.api.ts";
 
 export type TripField = "firstDay" | "lastDay" | "who";
 
-const MAX_DAYS = 366;
+const NEW_TRIP = "";
+
+type TripDays = Parameters<typeof clashingTrip>[0];
+
+export function toTripDays(
+  trip: Pick<Trip, "id" | "firstDay" | "lastDay" | "memberIds">,
+): TripDays {
+  return {
+    id: trip.id,
+    firstDay: Temporal.PlainDate.from(trip.firstDay),
+    lastDay: Temporal.PlainDate.from(trip.lastDay),
+    memberIds: trip.memberIds,
+  };
+}
 
 type Context = {
   trip: Trip | null;
@@ -33,7 +48,7 @@ function daysProblem({ firstDay, lastDay }: TripInput, { trip, today }: Context)
   if (lastDay < firstDay) {
     return { field: "lastDay", message: "The last day can't be before the first." };
   }
-  if (daysBetween(firstDay, lastDay) >= MAX_DAYS) {
+  if (daysBetween(firstDay, lastDay) >= MAX_TRIP_DAYS) {
     return { field: "lastDay", message: "Time away can last a year at most." };
   }
   return null;
@@ -58,17 +73,16 @@ function sameMembers(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function clashProblem(
-  { firstDay, lastDay, memberIds }: TripInput,
+  input: TripInput,
   { trip, trips, members, viewerId, today }: Context,
 ): Problem {
-  const clash = trips.find(
-    (other) =>
-      other.id !== trip?.id &&
-      other.firstDay <= lastDay &&
-      firstDay <= other.lastDay &&
-      other.memberIds.some((id) => memberIds.includes(id)),
+  const found = clashingTrip(
+    toTripDays({ ...input, id: trip?.id ?? NEW_TRIP }),
+    trips.map(toTripDays),
   );
+  const clash = found && trips.find((other) => other.id === found.id);
   if (!clash) return null;
+  const { memberIds } = input;
   const who = members.find(
     (member) => clash.memberIds.includes(member.id) && memberIds.includes(member.id),
   );

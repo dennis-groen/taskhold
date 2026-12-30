@@ -1,3 +1,5 @@
+import { comeHome } from "@taskhold/api/trip-days";
+
 import { defineChange } from "@/lib/offline-changes.ts";
 
 import {
@@ -11,6 +13,7 @@ import {
   type TripInput,
 } from "./away.api.ts";
 import { tripsQuery } from "./away.queries.ts";
+import { toTripDays } from "./trip-rules.ts";
 
 export type ChangeTrip = { tripId: string; changes: Partial<TripInput> };
 export type EndTrip = { tripId: string; today: string };
@@ -23,8 +26,17 @@ function inOrder(trips: Trip[]): Trip[] {
   return trips.toSorted((a, b) => a.firstDay.localeCompare(b.firstDay));
 }
 
-function dayBefore(day: string): string {
-  return Temporal.PlainDate.from(day).subtract({ days: 1 }).toString();
+function endedTrip(trip: Trip, today: string): Trip[] {
+  const plan = comeHome(toTripDays(trip), Temporal.PlainDate.from(today));
+  switch (plan.kind) {
+    case "drop":
+      return [];
+    case "shorten":
+      return [{ ...trip, lastDay: plan.lastDay.toString() }];
+    case "unchanged":
+    case "leave":
+      return [trip];
+  }
 }
 
 const change = defineChange("away", "change", {
@@ -77,18 +89,23 @@ export const awayChanges = {
     apply: (list, { tripId, today, memberId, ownTripId }) => {
       const trip = list.find((each) => each.id === tripId);
       if (!trip?.memberIds.includes(memberId)) return list;
+      const plan = comeHome(toTripDays(trip), Temporal.PlainDate.from(today), {
+        person: memberId,
+      });
+      if (plan.kind !== "leave") {
+        return list.flatMap((each) => (each.id === tripId ? endedTrip(each, today) : [each]));
+      }
       const rest = list.map((each) =>
-        each.id === tripId
-          ? { ...each, memberIds: each.memberIds.filter((id) => id !== memberId) }
-          : each,
+        each.id === tripId ? { ...each, memberIds: plan.others } : each,
       );
-      if (trip.firstDay >= today) return rest;
-      const yesterday = dayBefore(today);
-      const lastDay = yesterday < trip.lastDay ? yesterday : trip.lastDay;
-      return inOrder([
-        ...rest,
-        { id: ownTripId, firstDay: trip.firstDay, lastDay, memberIds: [memberId] },
-      ]);
+      if (!plan.ownDays) return rest;
+      const own: Trip = {
+        id: ownTripId,
+        firstDay: plan.ownDays.firstDay.toString(),
+        lastDay: plan.ownDays.lastDay.toString(),
+        memberIds: [memberId],
+      };
+      return inOrder([...rest, own]);
     },
     failure: "Couldn't end your time away. Check your connection and try again.",
     undo: {
@@ -104,12 +121,7 @@ export const awayChanges = {
     ...ofTrips,
     describe: () => "Came home early",
     apply: (list, { tripId, today }) =>
-      list.flatMap((trip) => {
-        if (trip.id !== tripId) return [trip];
-        if (trip.firstDay >= today) return [];
-        const lastDay = dayBefore(today);
-        return [{ ...trip, lastDay: lastDay < trip.lastDay ? lastDay : trip.lastDay }];
-      }),
+      list.flatMap((trip) => (trip.id === tripId ? endedTrip(trip, today) : [trip])),
     failure: "Couldn't end your time away. Check your connection and try again.",
     undo: {
       by: change,
