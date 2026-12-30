@@ -4,7 +4,7 @@ import { DetailedError } from "@taskhold/api/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { changeFailed } from "./feedback.ts";
-import { asWaiting, dehydrateOptions } from "./offline-cache.ts";
+import { asWaiting, dehydrateOptions, forgetOfflineCache } from "./offline-cache.ts";
 import { defineChange, registerChanges, runChange } from "./offline-changes.ts";
 
 vi.mock("./feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
@@ -132,6 +132,46 @@ it("gives up on it over several short visits to the app too, not only a long one
 
   expect(send).toHaveBeenLastCalledWith("bread");
   expect(changeFailed).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["while it waits to try again", 200],
+  ["while its request is on its way", 1_500],
+])("lets go of a change when the person signs out %s", async (_when, signOutAfter) => {
+  const queryClient = appClient();
+  let turnDown: () => void = vi.fn();
+  send.mockRejectedValueOnce(answered(500, "INTERNAL_ERROR")).mockImplementation(
+    () =>
+      new Promise((_resolve, reject) => {
+        turnDown = () => reject(answered(401, "UNAUTHENTICATED"));
+      }),
+  );
+  void runChange(queryClient, add, "milk").catch(() => {});
+  await vi.advanceTimersByTimeAsync(signOutAfter);
+
+  const sentBefore = send.mock.calls.length;
+  forgetOfflineCache(queryClient);
+  turnDown();
+  await vi.advanceTimersByTimeAsync(MINUTE);
+
+  expect(send).toHaveBeenCalledTimes(sentBefore);
+  expect(shown(queryClient)).toBeUndefined();
+  expect(changeFailed).not.toHaveBeenCalled();
+});
+
+it("sends the next person's changes as usual after someone signed out", async () => {
+  const queryClient = appClient();
+  send.mockRejectedValue(answered(500, "INTERNAL_ERROR"));
+  void runChange(queryClient, add, "milk").catch(() => {});
+  await vi.advanceTimersByTimeAsync(200);
+  forgetOfflineCache(queryClient);
+
+  send.mockClear();
+  send.mockResolvedValue({});
+  await runChange(queryClient, add, "bread");
+  await vi.advanceTimersByTimeAsync(MINUTE);
+
+  expect(send).toHaveBeenCalledExactlyOnceWith("bread");
 });
 
 it.each([

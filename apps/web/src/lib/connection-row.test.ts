@@ -20,8 +20,8 @@ import {
   type RowClock,
 } from "./connection-row.ts";
 
-const offline = (waiting = 0) => ({ online: false, waiting });
-const online = (waiting = 0) => ({ online: true, waiting });
+const offline = (waiting = 0) => ({ online: false, waiting, failed: 0 });
+const online = (waiting = 0) => ({ online: true, waiting, failed: 0 });
 
 function shownOffline(waiting: number): ConnectionRow {
   return tickRow(startRow(false, waiting, 0), SHOW_AFTER_MS);
@@ -95,6 +95,26 @@ describe("the connection row", () => {
       expect(isShown(row)).toBe(false);
     }
     expect(nextDeadline(row, 60_000)).toBeNull();
+  });
+
+  it("folds away without saying all synced when a change was given up on", () => {
+    let row = tickRow(startRow(true, 2, 0), STUCK_AFTER_MS);
+    expect(row.phase).toBe("stuck");
+
+    row = updateRow(row, { online: true, waiting: 1, failed: 1 }, 60_000);
+    expect(row.phase).toBe("stuck");
+    row = retryRow(row, 61_000);
+    row = updateRow(row, { online: true, waiting: 0, failed: 1 }, 62_000);
+    expect(row.phase).toBe("hidden");
+  });
+
+  it("says all synced again for the changes after one that was given up on", () => {
+    let row = updateRow(startRow(true, 1, 0), { online: true, waiting: 0, failed: 1 }, 1_000);
+    row = updateRow(row, { online: false, waiting: 1, failed: 1 }, 5_000);
+    row = tickRow(row, 5_000 + SHOW_AFTER_MS);
+    row = updateRow(row, { online: true, waiting: 1, failed: 1 }, 60_000);
+    row = updateRow(row, { online: true, waiting: 0, failed: 1 }, 61_000);
+    expect(row.phase).toBe("synced");
   });
 
   it("stays away while changes keep going through, though another is always behind them", () => {
@@ -177,7 +197,7 @@ describe("the connection row's store", () => {
     let renders = 0;
     store.subscribe(() => renders++);
 
-    store.update(false, 1);
+    store.update(offline(1));
     expect(isShown(store.getSnapshot().row)).toBe(false);
     advance(SHOW_AFTER_MS);
     expect(store.getSnapshot().row.phase).toBe("offline");
@@ -195,8 +215,8 @@ describe("the connection row's store", () => {
     const { clock, advance } = fakeClock();
     const store = createRowStore(false, 2, clock);
     advance(SHOW_AFTER_MS);
-    store.update(true, 2);
-    store.update(true, 0);
+    store.update(online(2));
+    store.update(online(0));
     advance(SYNCED_MS);
     const { row, text } = store.getSnapshot();
     expect(row.phase).toBe("hidden");
@@ -209,10 +229,10 @@ describe("saying the same thing twice", () => {
     const { clock, advance } = fakeClock();
     const store = createRowStore(false, 0, clock);
     function backAndOfflineAgain() {
-      store.update(true, 0);
+      store.update(online(0));
       advance(MIN_SHOWN_MS);
       expect(store.getSnapshot().row.phase).toBe("hidden");
-      store.update(false, 0);
+      store.update(offline(0));
       advance(SHOW_AFTER_MS);
       return store.getSnapshot().said;
     }

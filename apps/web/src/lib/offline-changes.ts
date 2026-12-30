@@ -1,9 +1,11 @@
 import {
+  hashKey,
   useMutationState,
   useQueryClient,
   type DataTag,
   type QueryClient,
   type QueryKey,
+  type QueryPersister,
 } from "@tanstack/react-query";
 
 import type { Topic } from "@taskhold/api/live-topics";
@@ -131,7 +133,7 @@ export function defineChange<Vars, Data, Response = unknown, UndoVars = never>(
     options: (queryClient) => ({
       mutationKey: key,
       meta: { idempotent: spec.idempotent },
-      ...(ordered && { scope: { id: orderedScope(area) } }),
+      ...(ordered && { scope: { id: `${area}-ordered` } }),
       ...(spec.idempotent && {
         retry: (failures: number, error: Error) =>
           shouldSendAgain(error, () => countServerFailure(queryClient, area) ?? failures + 1),
@@ -152,7 +154,7 @@ export function defineChange<Vars, Data, Response = unknown, UndoVars = never>(
         takeOffScreen(
           queryClient,
           snapshotsIn(context, spec.target(vars)),
-          changesAfter(queryClient, context),
+          changesAfter(queryClient, area, context),
         );
         if (spec.failure !== false) changeFailed(err, spec.failure ?? DEFAULT_FAILURE);
       },
@@ -180,7 +182,37 @@ export function registerChanges(
   for (const change of Object.values(changes)) {
     queryClient.setMutationDefaults(change.key, change.options(queryClient));
     registered.set(change.key.join("/"), change);
+    queryClient.setQueryDefaults([change.key[0]], {
+      persister: keepWhileChanging,
+      networkMode: "online",
+    });
   }
+}
+
+const keepWhileChanging: QueryPersister = (fetchData, context, query) => {
+  const area = context.queryKey[0];
+  const held =
+    query.state.data !== undefined &&
+    area !== refetchingArea &&
+    showsWaitingChange(context.client, context.queryKey);
+  return held ? query.state.data : fetchData(context);
+};
+
+function showsWaitingChange(queryClient: QueryClient, queryKey: QueryKey): boolean {
+  const hash = hashKey(queryKey);
+  return waitingIn(queryClient, queryKey[0]).some(({ state: { context } }) => {
+    if (!isContext(context) || !context.snapshots) return true;
+    return context.snapshots.some((snapshot) => hashKey(snapshot.queryKey) === hash);
+  });
+}
+
+let refetchingArea: Area | null = null;
+
+export function forgetEverything(queryClient: QueryClient): void {
+  for (const mutation of queryClient.getMutationCache().getAll()) {
+    mutation.setOptions({ mutationFn: () => new Promise(() => {}) });
+  }
+  queryClient.clear();
 }
 
 const registered = new Map<string, Pick<Change<unknown>, "describe" | "show">>();
@@ -197,30 +229,21 @@ function snapshotsIn(context: unknown, target: QueryKey): readonly Snapshot[] {
 }
 
 function countServerFailure(queryClient: QueryClient, area: Area): number | null {
-  const beingSent = queryClient
-    .getMutationCache()
-    .getAll()
-    .find(
-      ({ state, options }) =>
-        state.status === "pending" && options.scope?.id === orderedScope(area),
-    );
+  const beingSent = waitingIn(queryClient, area).find(({ options }) => options.scope);
   const context = beingSent?.state.context;
   if (!isContext(context)) return null;
   context.serverFailures = (context.serverFailures ?? 0) + 1;
   return context.serverFailures;
 }
 
-function changesAfter(queryClient: QueryClient, context: unknown): LaterChange[] {
-  const all = queryClient.getMutationCache().getAll();
-  const failed = all.findIndex((mutation) => mutation.state.context === context);
+function changesAfter(queryClient: QueryClient, area: Area, context: unknown): LaterChange[] {
+  const waiting = waitingIn(queryClient, area);
+  const failed = waiting.findIndex(({ state }) => state.context === context);
   if (failed === -1) return [];
-  return all
-    .slice(failed + 1)
-    .filter(({ state }) => state.status === "pending")
-    .map(({ state, options }) => ({
-      context: state.context,
-      show: (screen) => registeredChange(options)?.show(screen, state.variables),
-    }));
+  return waiting.slice(failed + 1).map(({ state, options }) => ({
+    context: state.context,
+    show: (screen) => registeredChange(options)?.show(screen, state.variables),
+  }));
 }
 
 const AREA_NAMES: Record<Area, string> = {
@@ -322,18 +345,19 @@ export function startChange<Vars>(
 }
 
 export function refetchArea(queryClient: QueryClient, area: Area): void {
-  if (isChanging(queryClient, area)) return;
+  if (waitingIn(queryClient, area).length > 0) return;
   void queryClient.invalidateQueries({ queryKey: [area] });
 }
 
-function isChanging(queryClient: QueryClient, area: Area): boolean {
-  return queryClient.isMutating({ mutationKey: [area, "change"] }) > 0;
+function waitingIn(queryClient: QueryClient, area: unknown) {
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: [area, "change"], status: "pending" });
 }
 
 export function refetchEverything(queryClient: QueryClient): void {
-  const changing = new Set<unknown>(AREAS.filter((area) => isChanging(queryClient, area)));
   void queryClient.invalidateQueries({
-    predicate: (query) => !changing.has(query.queryKey[0]),
+    predicate: ({ queryKey }) => waitingIn(queryClient, queryKey[0]).length === 0,
   });
 }
 
@@ -345,11 +369,8 @@ function execute<Vars>(queryClient: QueryClient, change: Change<Vars>, vars: Var
 }
 
 function refetchAfterLastChange(queryClient: QueryClient, area: Area) {
-  if (queryClient.isMutating({ mutationKey: [area, "change"] }) === 1) {
-    void queryClient.invalidateQueries({ queryKey: [area] });
-  }
-}
-
-function orderedScope(area: Area): string {
-  return `${area}-ordered`;
+  if (waitingIn(queryClient, area).length !== 1) return;
+  refetchingArea = area;
+  void queryClient.invalidateQueries({ queryKey: [area] });
+  refetchingArea = null;
 }
