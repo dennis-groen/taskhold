@@ -7,9 +7,7 @@ export async function setup(project: TestProject) {
   const url = new URL(String(project.config.env.DATABASE_URL));
   const database = url.pathname.slice(1);
   if (!database.endsWith("_test")) {
-    const reason = `Refusing to run tests against "${database}": its name must end in _test`;
-    console.error(reason);
-    throw new Error(reason);
+    throw new Error(`Refusing to run tests against "${database}": its name must end in _test`);
   }
 
   const admin = new Client({ connectionString: new URL("/postgres", url).toString() });
