@@ -14,7 +14,6 @@ const sam = { id: "sam", name: "Sam", email: "sam@example.com", image: null };
 const atHome: Viewer = { user: sam, household: { id: "home", name: "Home", role: "owner" }, demo };
 const leftHome: Viewer = { user: sam, household: null, demo };
 
-/** localStorage as a browser has it, for Node */
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
   return {
@@ -29,7 +28,6 @@ function memoryStorage(): Storage {
   };
 }
 
-/** The app as freshly opened: nothing asked yet, whatever an earlier visit saved on the device */
 async function openApp() {
   vi.resetModules();
   const check = await import("./viewer-check.ts");
@@ -37,16 +35,13 @@ async function openApp() {
   return { ...check, ...offlineCache, queryClient: new QueryClient() };
 }
 
-/** A visit that asked the API and saved Sam's copy on the device, then closed the app */
 async function visitedEarlier(viewer: Viewer) {
   fetchViewer.mockResolvedValueOnce(viewer);
   const app = await openApp();
   await app.whoIsSignedIn(app.queryClient, { wait: true });
-  // Saving waits a moment after the last change; hiding the app saves at once
   await vi.advanceTimersByTimeAsync(1_000);
 }
 
-/** An answer from the API that arrives only when the test says so */
 function slowAnswer() {
   const answer = { resolve: (_viewer: Viewer): void => undefined };
   fetchViewer.mockReturnValueOnce(
@@ -122,7 +117,6 @@ describe("opening the app", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(reload).toHaveBeenCalledOnce();
-    // Asked again in the background, as offline pages are
     slowAnswer();
     expect(await app.whoIsSignedIn(app.queryClient, { wait: false })).toEqual({
       viewer: atHome,
@@ -156,7 +150,6 @@ describe("opening the app", () => {
   });
 });
 
-/** The app open on a household page, with the API's answer in hand */
 async function signedInAtHome() {
   const app = await openApp();
   fetchViewer.mockResolvedValueOnce(atHome);
@@ -180,13 +173,11 @@ describe("changing pages", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     const answer = slowAnswer();
 
-    // The page opens with what was known before the API answers
     expect((await app.whoIsSignedIn(app.queryClient, { wait: false })).viewer).toEqual(atHome);
     answer.resolve(leftHome);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(app.reload).toHaveBeenCalledOnce();
-    // Without a household, the reloaded page waits for the API before sending them to onboarding
     fetchViewer.mockResolvedValueOnce(leftHome);
     expect((await app.whoIsSignedIn(app.queryClient, { wait: false })).viewer).toEqual(leftHome);
   });
@@ -221,16 +212,13 @@ describe("changing pages", () => {
   it("asks afresh after leaving, not trusting a question that left before", async () => {
     const app = await signedInAtHome();
     await vi.advanceTimersByTimeAsync(10_000);
-    // A check in the background, still on its way over slow Wi-Fi when the person leaves
     const before = slowAnswer();
     await app.whoIsSignedIn(app.queryClient, { wait: false });
 
-    // Leaving sends them to onboarding, which waits for the API
     fetchViewer.mockResolvedValueOnce(leftHome);
     const signedIn = await app.whoIsSignedIn(app.queryClient, { wait: true });
     expect(signedIn.viewer).toEqual(leftHome);
 
-    // The older answer arriving late doesn't put them back in the household
     before.resolve(atHome);
     await vi.advanceTimersByTimeAsync(0);
     expect(app.keptForOffline(app.queryClient, "viewer")).toEqual(leftHome);

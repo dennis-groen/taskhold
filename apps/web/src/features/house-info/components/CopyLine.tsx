@@ -12,17 +12,8 @@ import { useShown } from "../use-shown.ts";
 
 type Line = Entry["lines"][number];
 
-// Longer than this, or on more than one line, a value is read rather than copied whole: it stays
-// selectable text with a copy button beside it, so tapping to read it doesn't copy it. Dots have
-// nothing to read, so a hidden line copies when tapped however long it is (a long password).
 const SHORT = 60;
 
-/**
- * One line of an entry: a heading over its value, and buttons beside them. A short line copies when
- * it's tapped anywhere left of its buttons, and says "Copied" beside its heading, without a toast;
- * a long one (a note) is text to read and select, with a copy button. A sensitive line shows as
- * dots until its Show button is tapped, and copies without being shown.
- */
 export function CopyLine({
   line,
   name = line.label,
@@ -32,15 +23,10 @@ export function CopyLine({
   children,
 }: {
   line: Line;
-  /** What its buttons call it, clear without the card around it: "Front door code" */
   name?: string;
-  /** Over the value in place of the line's label: the card's title */
   heading?: ReactNode;
-  /** The heading says the value already, so it's shown once: a network's name */
   headingIsValue?: boolean;
-  /** Quiet words after the heading */
   aside?: string | null;
-  /** Buttons after the line's own: Call, the pencil */
   children?: ReactNode;
 }) {
   const [shown, setShown] = useShown();
@@ -68,7 +54,6 @@ export function CopyLine({
             {status}
           </div>
           {!long && (
-            // Reaches over the heading too, so the whole left of the row takes the tap
             <button
               type="button"
               onClick={() => void copy()}
@@ -92,9 +77,7 @@ export function CopyLine({
         )}
         {children}
       </div>
-      {/* A long line reads across the whole card, under its buttons */}
       {long && <div className="pr-2 pb-1.5 text-base">{value}</div>}
-      {/* Said once after a copy; "Copied" going away again isn't news */}
       <span className="sr-only" aria-live="polite">
         {copied && COPY_STATUS[copied].said(name)}
       </span>
@@ -102,7 +85,6 @@ export function CopyLine({
   );
 }
 
-/** The value, or dots in its place */
 function Value({ hidden, children }: { hidden: boolean; children: string }) {
   if (!hidden) return <span className="block break-words whitespace-pre-wrap">{children}</span>;
   return (
@@ -115,7 +97,6 @@ function Value({ hidden, children }: { hidden: boolean; children: string }) {
   );
 }
 
-/** Shows a hidden value and hides it again: an eye with its word, so it reads as the way in */
 export function RevealButton({
   name,
   shown,
@@ -135,7 +116,6 @@ export function RevealButton({
   );
 }
 
-/** What a line says beside its heading after a copy, and to a screen reader */
 const COPY_STATUS = {
   copied: { shown: "Copied", tone: "text-area-fg", said: (name: string) => `${name} copied` },
   failed: {

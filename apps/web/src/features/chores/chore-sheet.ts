@@ -1,6 +1,3 @@
-// What a chore's sheet says and offers: its four facts, the held line, Mark done or what stands in
-// for it, Skip this time and Put off, and the history. Pure, with the moment passed in, so every
-// rule the sheet reads by lives here and is tested here. What can be done comes from choreActions.
 import { momentLabel, pastDateLabel, shortDate } from "@/lib/dates.ts";
 import {
   capitalised,
@@ -21,51 +18,35 @@ type Completion = ChoreDetail["history"][number];
 
 export type ChoreSheetView = {
   facts: {
-    /** "Done", "Today", "Tomorrow", "3 days late", "No date"; late when it's past its date */
     due: { text: string; late: boolean };
-    /** How it repeats, or "Once" */
     repeat: string;
-    /** "Anyone", "You", a first name, or "Someone who left" */
     assignee: string;
     lastDone: string;
   };
-  /** "Waits until Sam's back. Anyone at home can still do it.", or null */
   held: string | null;
-  /** Mark done with its sub ("Next due Tue 29 Dec, when you're back"), or what stands in for it */
   primary:
     | { kind: "markDone"; sub: string | null }
     | { kind: "done"; title: string; detail?: string };
-  /** Skip this time and Put off, in that order, only those offered */
   others: OtherAction[];
-  /** The explainer under them, or null when neither is offered */
   explainer: string | null;
-  /** Newest first; null while the history loads */
   history: ChoreHistoryLine[] | null;
 };
 
 export type ChoreHistoryLine = {
   id: string;
-  /** Who did it, for their mark; null for someone who left */
   person: { name: string } | null;
-  /** "You marked it done.", "Someone who left skipped it." */
   line: string;
-  /** "Today, 08:14" */
   when: string;
   undoable: boolean;
 };
 
-/** Everything `chore`'s sheet shows on `at.today`, with its history (newest first) */
 export function choreSheet(
   chore: Chore,
   at: {
-    /** Newest first; undefined while loading */
     history: readonly Completion[] | undefined;
     viewerId: string;
-    /** YYYY-MM-DD, the device's date */
     today: string;
-    /** For the undo window */
     now: Temporal.Instant;
-    /** For the history's times */
     timeZone: string;
   },
 ): ChoreSheetView {
@@ -96,19 +77,12 @@ export function choreSheet(
   };
 }
 
-/** "Next due Mon 16 Nov", with whose return it still waits for when it's done now */
 function markDoneSub(chore: Chore, dueOn: string | null, viewerId: string): string | null {
   if (!dueOn) return null;
-  // The same date as now: done now, it still waits for the same return
   const back = chore.held && dueOn === chore.dueOn ? `, when ${whoIsBack(chore, viewerId)}` : "";
   return `Next due ${shortDate(dueOn)}${back}`;
 }
 
-/**
- * What stands in for Mark done when marking it again changes nothing: a one-off chore is done for
- * good, on the day it was done; a repeating one was done today, or done or skipped on a later day
- * by someone whose day started earlier (another time zone)
- */
 function doneNote(chore: Chore, today: string): { title: string; detail?: string } {
   if (chore.done && chore.lastCompletion) {
     return { title: `Done ${pastDateLabel(chore.lastCompletion.completedOn, today)}` };
@@ -123,10 +97,6 @@ function doneNote(chore: Chore, today: string): { title: string; detail?: string
   return { title: "Done today", detail: "Marking it again changes nothing" };
 }
 
-/**
- * When the chore was last done. The newest entry can be a skip, which isn't doing it, so then the
- * history (newest first) has it; undefined while that hasn't loaded.
- */
 function lastDoneLabel(
   chore: Chore,
   history: readonly Completion[] | undefined,
@@ -151,13 +121,11 @@ function historyLines(
       person: person && { name: person.name },
       line: `${who(person, at.viewerId)} ${completion.skipped ? "skipped it." : "marked it done."}`,
       when: momentLabel(made, completion.completedOn, at),
-      // Only the newest, and only for a while
       undoable: index === 0 && canStillUndo(made, at.now),
     };
   });
 }
 
-/** "You", a first name, or "Someone who left" */
 function who(person: PersonSummary | null, viewerId: string): string {
   return person ? youOrFirstName(person, viewerId) : "Someone who left";
 }

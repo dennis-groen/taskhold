@@ -6,7 +6,6 @@ import { cn } from "cn";
 
 import { authClient } from "../auth-client.ts";
 
-/** Starts Google sign-in; after it, the browser lands on `callbackURL` */
 export function GoogleSignInButton({
   callbackURL,
   className,
@@ -20,12 +19,10 @@ export function GoogleSignInButton({
   async function signIn() {
     setPending(true);
     setError(null);
-    // The API turning it down comes back as `error`; no connection at all throws
     const failed = await authClient.signIn
       .social({ provider: "google", callbackURL })
       .then(({ error: refused }) => refused !== null)
       .catch(() => true);
-    // On success the browser is already on its way to Google, so only failures say something
     if (failed) {
       setError("Couldn't reach Google. Check your connection and try again.");
       setPending(false);

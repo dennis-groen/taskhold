@@ -27,17 +27,10 @@ import type { ReminderStatus } from "../reminders.api.ts";
 import { useDeviceReminders, useReminderSettings, type DeviceState } from "../reminders.hooks.ts";
 import { reminderStatusQuery } from "../reminders.queries.ts";
 
-/**
- * The Notifications page's body, with its loading, offline and unavailable states. The rows: the
- * switch for this phone, which notifications, the time, and Send a test. Turning it on the first
- * time explains it with a sample before the phone asks; on an iPhone outside the Home Screen it
- * explains how to install first.
- */
 export function ChoreReminders({ preview }: { preview: ReminderPreview | null }) {
   const { data: status, isError, fetchStatus, refetch } = useQuery(reminderStatusQuery());
 
   if (!status) {
-    // A query made offline waits rather than fails
     if (fetchStatus === "paused") {
       return (
         <OfflineNote className="mt-2">
@@ -86,16 +79,12 @@ function ReminderSettings({
   const writes = useReminderSettings();
   const switchId = useId();
   const [pending, setPending] = useState(false);
-  // Where the phone's switch is headed while that's saved, so a tap shows at once. Turning on can
-  // take a second or two (the push service, then the API), and a switch that sat still read as a
-  // missed tap: the second tap turned it straight off again.
   const [turning, setTurning] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const time = settings?.remindAt ?? "8:00";
 
-  // Each write throws an Error that says what to tell the person
   async function run(action: () => Promise<unknown>) {
     setPending(true);
     setError(null);
@@ -193,7 +182,6 @@ function ReminderSettings({
   );
 }
 
-/** While reminders are off here: what turning them on would bring */
 function SampleBeforeOn({
   state,
   time,
@@ -212,7 +200,6 @@ function SampleBeforeOn({
   );
 }
 
-/** The line under the phone's switch */
 function deviceSub(state: DeviceState, time: string): string | undefined {
   if (state === "blocked") return "Blocked in this device's settings";
   if (state === "on") return undefined;
@@ -233,7 +220,6 @@ function BlockedNote() {
 
 type Settings = NonNullable<ReminderStatus["settings"]>;
 
-/** Once this phone is on: which notifications, the time, and Send a test */
 function ReminderChoices({
   settings,
   pending,
@@ -319,7 +305,6 @@ function ReminderChoices({
 
 const TITLE = "text-[1.75rem] leading-[1.08] font-[850] tracking-[-0.02em] [font-stretch:118%]";
 
-/** iPhone and iPad only notify from the Home Screen: three steps to get there */
 function InstallFirst() {
   return (
     <div className={cn(SHEET_BODY, "pt-1")}>
@@ -334,7 +319,6 @@ function InstallFirst() {
   );
 }
 
-/** Shows what the reminder looks like before the phone's own one-time question */
 function AskFirst({
   time,
   preview,

@@ -5,9 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-// ~5,500 tokens (~22 KB at 4 bytes/token) keeps source and test files small enough to read in full
 const MAX_TOKENS = 5500;
-// Shrink-only ratchet step: once an allowlisted file drops by at least this many tokens, tighten its cap
 const RATCHET_STEP = 500;
 
 const SCAN_ROOTS = ["apps", "test", "e2e", "lint", "scripts"];

@@ -39,22 +39,15 @@ import { useLiveUpdates } from "@/lib/live-updates.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
 
-// Pages for people who belong to a household; loads that household once for all of them
 export const Route = createFileRoute("/_household")({
   beforeLoad: ({ context }) => {
     const { user, household } = context.viewer;
     if (!user) throw redirect({ to: "/" });
     if (!household) throw redirect({ to: "/onboarding" });
-    // When the visitor's demo is deleted; null outside the demo
     return { user, householdId: household.id, demoEndsAt: context.viewer.demo.endsAt };
   },
   loader: async ({ context }): Promise<OpenHousehold> => {
     const { queryClient, offline, unconfirmed, householdId } = context;
-    // Opened without a connection, or from the device while the API is asked who is signed in:
-    // the member names kept on the device are enough for lists, chores and to-dos. Asking the API,
-    // the lists come too, alongside: the sidebar shows them under Shopping, and rows arriving
-    // after the first paint would push the rest of the sidebar down under the pointer. A saved
-    // copy is used as it is; a failure leaves the lists to load as usual.
     const household = await openHousehold(queryClient, { householdId, offline, unconfirmed }, () =>
       queryClient.query({ ...listsQuery(), staleTime: "static" }),
     );
@@ -66,14 +59,8 @@ export const Route = createFileRoute("/_household")({
   pendingComponent: HouseholdOpening,
 });
 
-/**
- * Loads the areas not visited yet in the background, and the first lists' items, so the first tap
- * on Chores, Meals, To-dos, Away or a list opens straight away instead of waiting for the API, and
- * opens without a connection too. What's already loaded is left to refresh when its page opens.
- */
 function fetchOtherAreas(queryClient: QueryClient) {
   const missing = (queryKey: QueryKey) => !queryClient.getQueryState(queryKey);
-  // A failure leaves the page to load it, and to say so, when it's opened
   if (missing(choresQuery().queryKey)) void queryClient.prefetchQuery(choresQuery());
   if (missing(mealsQuery().queryKey)) void queryClient.prefetchQuery(mealsQuery());
   if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
@@ -83,7 +70,6 @@ function fetchOtherAreas(queryClient: QueryClient) {
   followListPhotos(queryClient);
 }
 
-/** While the household itself loads there's no shell yet: the page's skeleton where it will be */
 function HouseholdOpening() {
   "use no memo";
   const area = useShellArea();
@@ -99,7 +85,6 @@ function HouseholdOpening() {
 
 function HouseholdLayout() {
   const router = useRouter();
-  // Refetches whatever another member, or another of the person's devices, just changed
   useLiveUpdates(() => void router.invalidate());
   const { user, demoEndsAt } = Route.useRouteContext();
   const household = Route.useLoaderData();
@@ -108,7 +93,6 @@ function HouseholdLayout() {
   const area = useShellArea();
   const notAPage = useNotAPage();
   const [adding, setAdding] = useState<AddKind | null>(null);
-  // Typed into the add sheet; kept when switching between Chore and To-do
   const [name, setName] = useState("");
   const startAdding = (kind: AddKind) => {
     setName("");
@@ -119,7 +103,6 @@ function HouseholdLayout() {
     <HouseholdShell
       area={area}
       addButton={notAPage ? null : dockAdd(area, user, startAdding)}
-      // With no lists yet, Shopping's field makes the first one
       addLabel={area === "shop" && rail.lists.length > 0 ? "Add an item" : ADD_LABEL[area]}
       badges={{ chores: overdue }}
       rail={rail}
@@ -139,10 +122,6 @@ function HouseholdLayout() {
   );
 }
 
-/**
- * The area colours the app, and the dock's add field adds whatever the page is about: a chore on
- * Chores, a to-do on To-dos, a shopping item everywhere else
- */
 function useShellArea(): ShellArea {
   const matchRoute = useMatchRoute();
   if (matchRoute({ to: "/chores", fuzzy: true })) return "chores";
@@ -154,10 +133,8 @@ function useShellArea(): ShellArea {
   return "shop";
 }
 
-/** At a wrong address, or a list that's gone, there's nothing to add to */
 function useNotAPage(): boolean {
   const { listId } = useParams({ strict: false });
-  // Deleted while it's open: the page finds out as it asks again, this only listens
   const { error } = useQuery({ ...listQuery(listId ?? ""), enabled: false });
   const wrongAddress = useMatches({
     select: (matches) =>
@@ -166,7 +143,6 @@ function useNotAPage(): boolean {
   return wrongAddress || isListGone(error);
 }
 
-/** What the add field adds in each area, for the + it folds into */
 const ADD_LABEL: Record<ShellArea, string | undefined> = {
   shop: "New list",
   chores: "Add a chore",
@@ -175,10 +151,6 @@ const ADD_LABEL: Record<ShellArea, string | undefined> = {
   home: undefined,
 };
 
-/**
- * The dock's add control for the area: a button that opens the add sheet, or the shopping field.
- * Null on Home, which has none: the shell leaves out the dock when it gets nothing.
- */
 function dockAdd(
   area: ShellArea,
   viewer: PersonSummary,
@@ -191,7 +163,6 @@ function dockAdd(
   return null;
 }
 
-/** The sheet for a new chore or to-do, with a switch between the two that keeps the typed name */
 function AddThingSheet({
   adding,
   onAdding,
@@ -208,7 +179,6 @@ function AddThingSheet({
   viewerId: string;
 }) {
   const nameRef = useRef<HTMLInputElement>(null);
-  // The sheet keeps showing what it showed while it slides away
   const [shownKind, setShownKind] = useState<AddKind>("chore");
   if (adding !== null && adding !== shownKind) setShownKind(adding);
   const chore = shownKind === "chore";
@@ -227,7 +197,6 @@ function AddThingSheet({
             nameRef.current?.focus();
           }}
         />
-        {/* Fresh choices each time it opens; the typed name carries across the switch */}
         {adding !== null &&
           (chore ? (
             <NewChoreForm
@@ -251,10 +220,6 @@ function AddThingSheet({
   );
 }
 
-/**
- * What the sidebar shows on wide screens: what's left to buy (and per list), overdue chores, open
- * to-dos. Each fills in once its area has loaded.
- */
 function useRailInfo(
   householdName: string,
   viewer: { name: string; image?: string | null },

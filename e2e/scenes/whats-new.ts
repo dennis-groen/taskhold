@@ -1,4 +1,3 @@
-// What's new with a second entry unfolded, and its Show me
 import type { Scene } from "../scenes.ts";
 
 export const whatsNew: Scene = async (page, { shot }) => {

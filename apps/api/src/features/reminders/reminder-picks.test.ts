@@ -77,7 +77,6 @@ describe("the daily reminder a person gets", () => {
   });
 
   it("goes by the person's own date, not the UTC one", () => {
-    // 20:00 UTC on 1 December is already 2 December in Kiritimati
     const theirToday = Temporal.Instant.from("2026-12-01T20:00Z")
       .toZonedDateTimeISO("Pacific/Kiritimati")
       .toPlainDate();

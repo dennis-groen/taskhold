@@ -4,16 +4,13 @@ import { START, trackScroll, type ScrollFrame, type ScrollTrack } from "./use-sc
 
 const PAGE = { max: 2000, viewport: 700, locked: false };
 
-/** A track at rest at `y` on PAGE, as the hook starts one */
 function at(y: number, collapsed = false): ScrollTrack {
   return { ...START, anchor: y, last: y, max: PAGE.max, viewport: PAGE.viewport, collapsed };
 }
 
-/** Scrolls through `steps`, each a position or a whole frame */
 function scroll(from: ScrollTrack, ...steps: (number | Partial<ScrollFrame>)[]): ScrollTrack {
   return steps.reduce<ScrollTrack>((track, step) => {
     const frame = typeof step === "number" ? { y: step } : step;
-    // The page keeps its last size unless the step changes it
     const page = { ...PAGE, max: track.max, viewport: track.viewport, y: track.last };
     return trackScroll(track, { ...page, ...frame });
   }, from);
@@ -41,7 +38,6 @@ describe("trackScroll", () => {
   it("stays unfolded at the top and the bottom of the page", () => {
     expect(scroll(at(300, true), 100, 5).collapsed).toBe(false);
     expect(scroll(at(300, true), 1000, PAGE.max).collapsed).toBe(false);
-    // Scrolling down onto the bottom doesn't fold it either
     expect(scroll(at(1900), 1950, PAGE.max - 2).collapsed).toBe(false);
   });
 
@@ -58,7 +54,6 @@ describe("trackScroll", () => {
       const folded = at(800, true);
       const settled = scroll(folded, { y: 740, max: 1940 }, { y: 700, max: 1900 });
       expect(settled.collapsed).toBe(true);
-      // and counting starts from where it landed
       expect(scroll(settled, 690).collapsed).toBe(true);
       expect(scroll(settled, 690, 670).collapsed).toBe(false);
     });
@@ -88,7 +83,6 @@ describe("trackScroll", () => {
 
     it("changes nothing behind a sheet, and picks up from where the sheet left the page", () => {
       const folded = at(800, true);
-      // A lock that moves scrolling to <body> reads as the top of the page
       const behind = scroll(folded, { y: 0, locked: true }, { y: 40, locked: true });
       expect(behind.collapsed).toBe(true);
       const after = scroll(behind, { y: 800, locked: true }, 790);

@@ -95,7 +95,6 @@ describe("setting a trip", () => {
     });
     expect(await errorCode(attempt, 409)).toBe("AWAY_OVERLAPS");
 
-    // The day after the other trip ends is fine
     await tripOf(me, { firstDay: inDays(13), lastDay: inDays(15), memberIds: [me.id, partner.id] });
   });
 });
@@ -265,7 +264,6 @@ describe("coming home alone", () => {
       lastDay: inDays(0),
       memberIds: [me.id],
     });
-    // Sent twice, as an offline change can be, it gives the same answer
     expect((await json(await send(), 200)).trip).toMatchObject({ id: ownTripId });
     expect(await tripsOf(partner)).toMatchObject([
       { id: trip.id, lastDay: inDays(10), memberIds: [partner.id] },
@@ -291,7 +289,6 @@ describe("coming home alone", () => {
       [me.id, partner.id].toSorted(),
     );
     expect(await tripsOf(me)).toHaveLength(1);
-    // Twice does the same as once
     expect((await rejoin()).status).toBe(200);
   });
 

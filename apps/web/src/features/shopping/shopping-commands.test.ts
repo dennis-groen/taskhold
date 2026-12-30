@@ -1,5 +1,3 @@
-// What each thing a person does to a shopping list, or to the lists, sends and says. What the
-// changes do to the list is shopping.changes.test.ts's.
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -356,14 +354,12 @@ describe("switching a list's aisles off or on", () => {
       () => expect(api.setSortByAisle).toHaveBeenCalledExactlyOnceWith("list", null),
       { interval: 1 },
     );
-    // Undo puts back the choice there was
     vi.mocked(offerUndo).mock.lastCall?.[1]();
     expect(sortByAisle(queryClient)).toBe(true);
   });
 
   it("reads a list an older app cached, without the field, by its items", async () => {
     const queryClient = appClient(diy);
-    // What an older build saved: the list without the field
     const cached = queryClient.getQueryData(listQuery("list").queryKey);
     if (cached) Reflect.deleteProperty(cached, "sortByAisle");
     listCommands(queryClient, "list", me).switchAisles();
@@ -378,7 +374,6 @@ describe("switching a list's aisles off or on", () => {
 describe("an item's photo", () => {
   const photo = new Blob(["outlet cover"], { type: "image/webp" });
   const picked = new Blob(["a 4 MB photo from the camera"], { type: "image/heic" });
-  // What shrink-image.ts does in a browser
   const shrink = async (blob: Blob) =>
     blob === picked ? photo : Promise.reject(new Error("HEIC"));
 
@@ -460,7 +455,6 @@ describe("an item's photo", () => {
     onlineManager.setOnline(false);
     try {
       listCommands(queryClient, "list", me).remove("bread");
-      // The pass that follows the list changing finds no list with the photo
       await keepPhotosOf(queryClient, []);
 
       vi.mocked(offerUndo).mock.lastCall?.[1]();

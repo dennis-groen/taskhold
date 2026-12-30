@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
 
-/**
- * Whether something hidden is showing. Shown means while you look: putting the phone away hides it
- * again.
- */
 export function useShown(): [shown: boolean, setShown: (shown: boolean) => void] {
   const [shown, setShown] = useState(false);
   useEffect(() => {

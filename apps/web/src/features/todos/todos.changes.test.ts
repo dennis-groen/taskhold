@@ -1,5 +1,3 @@
-// What to-do changes do to the list. Showing, rolling back, ordering and keeping changes on the
-// device are lib/offline-changes.ts's, and tested there.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +20,6 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./todos.api.ts", () => ({ ...api, fetchTodos: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
-// An older app's tick or untick counts for the day it is on this device, as the API's for its own
 vi.mock("@/lib/dates.ts", async (original) => ({
   ...(await original<typeof import("@/lib/dates.ts")>()),
   today: () => "2026-11-09",
@@ -40,7 +37,6 @@ const post: Todo = {
   lastMove: null,
   createdAt: "2026-11-08T10:00:00Z",
 };
-/** Every first Monday, a week late on 9 November 2026 */
 const rent: Todo = {
   ...post,
   id: "rent",
@@ -96,7 +92,6 @@ describe("to-do changes", () => {
   });
 });
 
-/** The one to-do as `change` leaves it on the screen, before the API has answered */
 function shownAfter<Vars>(change: Change<Vars>, vars: Vars, before: Todo): Todo | undefined {
   const queryClient = appClient([before]);
   for (const send of Object.values(api)) send.mockReturnValue(new Promise(() => {}));
@@ -148,7 +143,6 @@ describe("a repeating to-do on the screen", () => {
     }
     const putOff = { id: "rent", dueOn: "2026-11-09", ifDueOn: "2026-11-02" };
     expect(shownAfter(todoChanges.putOff, putOff, ticked)).toEqual(ticked);
-    // The Undo of a put-off to the very date the tick led to
     const undoPutOff = { id: "rent", dueOn: "2026-11-02", ifDueOn: "2026-12-07" };
     expect(shownAfter(todoChanges.update, undoPutOff, ticked)).toEqual(ticked);
   });
@@ -200,7 +194,6 @@ describe("a repeating to-do on the screen", () => {
   });
 });
 
-/** Rent skipped `on` that day, due on `dueOn` after */
 const skippedOn = (on: string, dueOn: string) => ({
   ...rent,
   dueOn,
@@ -213,7 +206,6 @@ const skippedOn = (on: string, dueOn: string) => ({
   },
 });
 
-// Where the screen once showed something the API then corrected: each shows what the API answers
 describe("what the screen shows is what the API answers", () => {
   it("keeps a skip when an older app unticks, as only a tick is taken back", () => {
     const skipped = skippedOn(DAY, "2026-12-07");
@@ -240,7 +232,6 @@ describe("what the screen shows is what the API answers", () => {
 });
 
 describe("changes waiting from an app that didn't know to-dos repeat", () => {
-  /** A to-do as that app saved it */
   const older = structuredClone(post);
   for (const field of ["repeat", "lastDoneOn", "lastMove"]) Reflect.deleteProperty(older, field);
 

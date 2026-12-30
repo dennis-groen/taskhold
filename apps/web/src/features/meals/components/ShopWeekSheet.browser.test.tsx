@@ -1,7 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-// Laid out as in the app: where a tap lands depends on it
 import "@/styles/globals.css";
 
 import { ShopWeekSheet, type ShopItem } from "./ShopWeekSheet.tsx";

@@ -1,6 +1,3 @@
-// Every change to the household's House info (see lib/offline-changes.ts). Everything a change
-// needs travels in its variables, which are saved with it on the device; their shape is part of
-// what a phone may still have waiting, so change it only with care.
 import { entryLines } from "@taskhold/api/entry-lines";
 
 import { defineChange } from "@/lib/offline-changes.ts";
@@ -16,12 +13,10 @@ import {
 } from "./house-info.api.ts";
 import { houseInfoQuery } from "./house-info.queries.ts";
 
-/** An entry as the app writes it: its id, what it says, and who wrote it */
 export type EntryWrite = { id: string; content: EntryContent; by: string };
 
 const theHouseInfo = () => houseInfoQuery().queryKey;
 
-/** The entry as the API will return it, so it shows straight away, offline too */
 function written({ id, content, by }: EntryWrite, createdAt?: string): Entry {
   const now = Temporal.Now.instant().toString();
   return {
@@ -34,7 +29,6 @@ function written({ id, content, by }: EntryWrite, createdAt?: string): Entry {
   };
 }
 
-/** What the entry says, without what the API adds to it */
 export function contentOf(entry: EntryContent): EntryContent {
   switch (entry.kind) {
     case "wifi":
@@ -51,7 +45,6 @@ export function contentOf(entry: EntryContent): EntryContent {
 const titleOf = (id: string, info: HouseInfo | undefined) =>
   info?.entries.find((entry) => entry.id === id)?.title ?? "an entry";
 
-// Brings deleted entries back with the same ids
 const restore = defineChange("house-info", "restore", {
   idempotent: true,
   ordered: true,
@@ -63,7 +56,6 @@ const restore = defineChange("house-info", "restore", {
 });
 
 export const houseInfoChanges = {
-  // The id comes from the app, so the API ignores a second copy
   add: defineChange("house-info", "add", {
     idempotent: true,
     ordered: true,
@@ -73,7 +65,6 @@ export const houseInfoChanges = {
     apply: (info, write) => ({ ...info, entries: [...info.entries, written(write)] }),
   }),
 
-  // Sends the whole entry, so sending it twice leaves the same
   edit: defineChange("house-info", "edit", {
     idempotent: true,
     ordered: true,
@@ -89,7 +80,6 @@ export const houseInfoChanges = {
     failure: "Couldn't save the entry. Check your connection and try again.",
   }),
 
-  // Deleting one that's gone already does nothing, so it's safe to send twice
   remove: defineChange("house-info", "remove", {
     idempotent: true,
     ordered: true,
@@ -106,7 +96,6 @@ export const houseInfoChanges = {
     },
   }),
 
-  // "Leave as is" after someone left: covers everyone who left up to then, not anyone after
   leaveAsIs: defineChange("house-info", "leave-as-is", {
     idempotent: true,
     ordered: true,

@@ -1,4 +1,3 @@
-// Every feature's tables, for drizzle-kit migrations and the relational query definitions
 export * from "../features/auth/auth.table.ts";
 export * from "../features/households/households.table.ts";
 export * from "../features/shopping/shopping.table.ts";

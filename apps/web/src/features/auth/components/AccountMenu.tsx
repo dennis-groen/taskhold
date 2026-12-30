@@ -7,10 +7,6 @@ import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { useSignOut } from "../auth.hooks.ts";
 import { DeleteAccountDialog } from "./DeleteAccountButton.tsx";
 
-/**
- * Who's signed in, for pages outside a household, which have no Account page: a face that opens
- * their name and address, Sign out and Delete account.
- */
 export function AccountMenu({
   user,
 }: {

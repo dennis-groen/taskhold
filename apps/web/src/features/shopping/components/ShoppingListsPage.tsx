@@ -32,7 +32,6 @@ import { PantryScene } from "./PantryScene.tsx";
 
 const householdRoute = getRouteApi("/_household");
 
-/** Lists most households keep, offered while there are none yet */
 const STARTERS = [
   { name: "Groceries", hint: "The weekly shop" },
   { name: "Hardware store", hint: "Screws, bulbs, batteries" },
@@ -42,10 +41,6 @@ const STARTERS = [
   { name: "Party", hint: "For the next birthday" },
 ];
 
-/**
- * What a list has on it, on one line cut off where the row ends: "Avocados, Bananas, Lemons…".
- * How many there are is the ring's to say.
- */
 function Contents({
   itemCount,
   openCount,
@@ -57,7 +52,6 @@ function Contents({
 }) {
   if (itemCount === 0) return <>Nothing on it yet</>;
   if (openCount === 0) return <>All in the cart</>;
-  // Not on this device yet
   if (!preview || preview.next.length === 0) {
     return (
       <>
@@ -73,7 +67,6 @@ function Contents({
   );
 }
 
-/** All of the household's shopping lists, and the regulars to put back on one */
 export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] }) {
   const { data: lists } = useSuspenseQuery(listsQuery());
   const { target } = useAddTarget(lists);
@@ -121,10 +114,6 @@ export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] 
   );
 }
 
-/**
- * A list: its name and what's on it open it, the ring says how much is left, and the ⋯ beside it
- * renames or deletes it. Someone out shopping for it is said in the area's colour.
- */
 function ListRow({ list, index }: { list: ShoppingListSummary; index: number }) {
   const { user } = householdRoute.useRouteContext();
   const preview = useListPreview(list.id, { follow: index < LOAD_AHEAD, viewerId: user.id });
@@ -155,7 +144,6 @@ function ListRow({ list, index }: { list: ShoppingListSummary; index: number }) 
   );
 }
 
-/** The last row: names a new list in a sheet, and opens it */
 function NewListRow() {
   const navigate = useNavigate();
   const { create } = useManageLists();
@@ -188,7 +176,6 @@ function NewListRow() {
             <DrawerTitle>New list</DrawerTitle>
             <DrawerDescription>Everyone in your household sees it.</DrawerDescription>
           </SheetHeader>
-          {/* Mounted only while open, so it starts empty each time */}
           {naming && (
             <ListNameForm
               formRef={formRef}
@@ -203,10 +190,6 @@ function NewListRow() {
   );
 }
 
-/**
- * "Buy again" on the overview: the household's regulars as chips, put back with one tap on the list
- * the dock's field adds to.
- */
 function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
   const { user } = householdRoute.useRouteContext();
   const [restockOpen, setRestockOpen] = useState(false);
@@ -264,7 +247,6 @@ function BuyAgainForList({ target }: { target: ShoppingListSummary }) {
   );
 }
 
-/** No lists yet: one tap starts a common one and opens it */
 function Starters() {
   const navigate = useNavigate();
   const { create } = useManageLists();

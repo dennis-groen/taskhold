@@ -1,4 +1,3 @@
-// HTTP layer for chores: validates input, calls the service, picks status codes.
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as choresService from "./chores.service.ts";
@@ -20,7 +19,6 @@ export const choreRoutes = protectedRouter()
     const chore = await choresService.createChore(c.get("user").id, c.req.valid("json"));
     return c.json({ chore }, 201);
   })
-  // Registered before /:choreId so "clear-done" isn't read as a chore id
   .post("/clear-done", async (c) => {
     const removed = await choresService.clearDoneChores(c.get("user").id);
     return c.json({ removed }, 200);

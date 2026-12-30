@@ -1,6 +1,3 @@
-// Every change to the viewer's to-dos (see lib/offline-changes.ts). Everything a change needs
-// travels in its variables, which are saved with it on the device; their shape is part of what a
-// phone may still have waiting, so change it only with care.
 import { defineChange } from "@/lib/offline-changes.ts";
 import { anchored } from "@/lib/repeat-rules.ts";
 
@@ -19,31 +16,24 @@ import {
 } from "./todos.api.ts";
 import { todosQuery } from "./todos.queries.ts";
 
-/** `ifDueOn`: only while that's its due date, for a date moved from there */
 export type TodoChanges = TodoEdit & { id: string };
 
-/** A tick or skip of a repeating to-do, `on` the day it was made on this device */
 export type MoveTodo = { id: string; on: string };
 
-/** Moving its due date from `ifDueOn` to `dueOn` */
 export type PutOffTodo = { id: string; dueOn: string; ifDueOn: string };
 
-/** Taking back the tick or skip made `on` that day */
 export type TakeBackTodo = MoveTodo & { skipped: boolean };
 
 const theTodos = () => todosQuery().queryKey;
 
-/** For a change that does the same when it's sent twice, so it's kept across a restart */
 const repeatable = { idempotent: true, ordered: true, target: theTodos };
 
-/** What a waiting change calls the to-do it's about */
 const nameOf = (todos: Todo[] | undefined, id: string) =>
   todos?.find((todo) => todo.id === id)?.name ?? "a to-do";
 
 const replaced = (list: Todo[], id: string, by: (todo: Todo) => Todo) =>
   list.map((todo) => (todo.id === id ? by(todo) : todo));
 
-// Ordered, so done and not-done arrive as they were tapped, and never before the to-do's add
 const update = {
   ...repeatable,
   send: ({ id, ...changes }: TodoChanges) => updateTodo(id, changes),
@@ -59,8 +49,6 @@ const changeTodo = defineChange("todos", "update", update);
 
 const MOVE_FAILED = "Couldn't move that. Check your connection and try again.";
 
-// Shown straight away, as the to-do remembers what its latest tick or skip changed. A second one
-// has nothing left to take back.
 const takeBack = defineChange("todos", "take-back", {
   idempotent: false,
   ordered: true,
@@ -72,8 +60,6 @@ const takeBack = defineChange("todos", "take-back", {
   failure: "Couldn't undo that. Try again.",
 });
 
-// Brings deleted to-dos back as they were, with the same ids. Only one-off ones: Clear done never
-// has another, and deleting waits out its Undo instead (todo-commands.ts).
 const restore = defineChange("todos", "restore", {
   ...repeatable,
   send: async (removed: Todo[]) => {
@@ -86,7 +72,6 @@ const restore = defineChange("todos", "restore", {
 });
 
 export const todoChanges = {
-  // The id comes from the app, so the API ignores a second copy
   add: defineChange("todos", "add", {
     ...repeatable,
     send: (input: NewTodo) => createTodo(input),
@@ -107,7 +92,6 @@ export const todoChanges = {
 
   update: changeTodo,
 
-  // Ticks off a repeating to-do. The API ignores a second tick on the same day.
   complete: defineChange("todos", "complete", {
     ...repeatable,
     send: ({ id, on }: MoveTodo) => completeTodo(id, on),
@@ -117,7 +101,6 @@ export const todoChanges = {
     undo: { by: takeBack, vars: ({ id, on }) => ({ id, on, skipped: false }) },
   }),
 
-  // The API ignores a second skip on the same day
   skip: defineChange("todos", "skip", {
     ...repeatable,
     send: ({ id, on }: MoveTodo) => skipTodo(id, on),
@@ -129,8 +112,6 @@ export const todoChanges = {
 
   takeBack,
 
-  // Moves the date and nothing else, so a fixed rule keeps its rhythm. One that waited offline while
-  // another device ticked it does nothing.
   putOff: defineChange("todos", "put-off", {
     ...repeatable,
     send: ({ id, dueOn, ifDueOn }: PutOffTodo) => updateTodo(id, { dueOn, ifDueOn }),
@@ -143,14 +124,11 @@ export const todoChanges = {
     },
   }),
 
-  // Edits from the to-do's sheet, which closes straight away. Its own change, with its own
-  // notice; the key is kept, as phones may still have edits waiting under it.
   edit: defineChange("todos", "edit", {
     ...update,
     failure: "Couldn't save the to-do. Check your connection and try again.",
   }),
 
-  // A second delete fails, as the to-do is gone
   remove: defineChange("todos", "remove", {
     idempotent: false,
     ordered: true,
@@ -160,8 +138,6 @@ export const todoChanges = {
     apply: (list, id) => list.filter((todo) => todo.id !== id),
   }),
 
-  // Makes it a household chore. A second move fails, as the to-do is gone. The chore shows
-  // once the API has it: only the API knows the chore it makes, so the chores are refetched.
   moveToChores: defineChange("todos", "move-to-chores", {
     idempotent: false,
     ordered: true,

@@ -96,7 +96,6 @@ describe("planning lunch", () => {
 
     const { plannedMeals, meals } = await mealsOf(owner);
     expect(plannedMeals.map((p) => p.mealId)).toEqual([curry.meal.id]);
-    // The meal it replaced stays, for Cook again
     expect(meals.map((m) => m.name)).toEqual(["Curry", "Lasagne"]);
   });
 
@@ -326,7 +325,6 @@ describe("cooks", () => {
     );
     expect((await mealsOf(owner)).plannedMeals[0]?.cook).toBeNull();
 
-    // Naming them again makes them the cook
     const { plannedMeal } = await planned(owner, {
       name: "Curry",
       day: today.add({ days: 1 }),
@@ -428,7 +426,6 @@ describe("other households", () => {
     });
     expect(cleared.status).toBe(204);
     expect((await mealsOf(owner)).plannedMeals).toHaveLength(1);
-    // Reusing another household's planned meal id is refused
     expect(await errorCode(await plan(stranger, { id: plannedMeal.id }), 409)).toBe(
       "PLANNED_MEAL_ID_TAKEN",
     );

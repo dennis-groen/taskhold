@@ -1,6 +1,4 @@
 {
-  // Declarations only, for apps/web, which references this project to read the RPC client's types
-  // from them. The API itself is built by rolldown (rolldown.config.ts).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,

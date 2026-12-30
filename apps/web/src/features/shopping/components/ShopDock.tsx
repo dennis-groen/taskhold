@@ -46,15 +46,9 @@ import { ClashCard } from "./ClashCard.tsx";
 import { TypedCard } from "./TypedCard.tsx";
 import { ListPicker } from "./ListPicker.tsx";
 
-/** How long the dock says where something went */
 const ADDED_FOR = 4_000;
-/** Room for a pasted shopping note; each item is kept to the API's limit (splitEntries) */
 const MAX_TYPED = 1_000;
 
-/**
- * Shopping's part of the dock: a field that adds to the open list, or on the overview to the list
- * picked in it. With no lists yet, a field that makes the first one and opens it.
- */
 export function ShopDock({ viewer }: { viewer: PersonSummary }) {
   const listId = useParams({ strict: false }).listId;
   return listId ? (
@@ -64,7 +58,6 @@ export function ShopDock({ viewer }: { viewer: PersonSummary }) {
   );
 }
 
-/** The field's shell: the + that sends it and the input */
 function DockForm({
   onSubmit,
   canSubmit,
@@ -85,7 +78,6 @@ function DockForm({
         type="submit"
         aria-label={submitLabel}
         disabled={!canSubmit}
-        // Keeps the keyboard up for the next one
         onMouseDown={(event) => event.preventDefault()}
         className="relative grid size-10 shrink-0 place-items-center rounded-[14px] bg-primary text-primary-foreground outline-none transition-[scale,opacity] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] disabled:opacity-100 after:absolute after:-inset-0.5 motion-reduce:active:scale-100"
       >
@@ -99,7 +91,6 @@ function DockForm({
 const FIELD =
   "h-full min-w-0 flex-1 bg-transparent pr-1 text-ellipsis text-[1.0625rem] outline-none placeholder:text-muted-foreground";
 
-/** On the overview while there are no lists: type a name, and the list is made and opened */
 function NewListField() {
   const navigate = useNavigate();
   const { create } = useManageLists();
@@ -130,7 +121,6 @@ function NewListField() {
   );
 }
 
-/** On the overview: adds to the list picked in the field, and can open or make a list by name */
 function OverviewField({ viewer }: { viewer: PersonSummary }) {
   const navigate = useNavigate();
   const { data: lists = [] } = useQuery(listsQuery());
@@ -177,19 +167,15 @@ function OverviewField({ viewer }: { viewer: PersonSummary }) {
 
 const SHOW = cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-11 shrink-0 text-area-fg");
 
-/** What the field just added, and where it went */
 type Added = { itemId: string; name: string; to: string | null };
 
-/** On the overview: the household's lists, and what the field does with them */
 type OverviewLists = {
   all: readonly ShoppingListSummary[];
-  /** Adds to this one from now on */
   onPick: (listId: string) => void;
   onOpen: (listId: string) => void;
   onMake: (name: string) => void;
 };
 
-/** What's typed may be a list's name: open that list, or make it */
 function ListAction({
   typed,
   lists: { all, onOpen, onMake },
@@ -221,15 +207,12 @@ function ListAction({
   );
 }
 
-/** On a list: adds to it, saying where an item went when its row is out of sight */
 function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSummary }) {
   const { data: list } = useQuery(listQuery(listId));
   const aisles = useListAisles(list);
   const [restockOpen, setRestockOpen] = useState(false);
   const historyCount = useBuyAgainHistoryCount();
-  // The panel beside the list has the regulars then, so the dock offers only what matches typing
   const beside = useBuyAgainBeside();
-  // Counted afresh when the app comes back to the foreground, unlike the chips
   const foregroundNow = useNowSinceForeground();
   const runningLowCount = useBuyAgainFor(listId, foregroundNow).runningLowToAdd().length;
   const added = useTimedValue<Added>(ADDED_FOR);
@@ -267,7 +250,6 @@ function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSumma
                   onClick={() => {
                     const row = added.value && rowOf(added.value.itemId);
                     if (row) showRow(row);
-                    // This button goes, and focus left on it would be lost
                     row
                       ?.querySelector<HTMLElement>("[role='checkbox']")
                       ?.focus({ preventScroll: true });
@@ -287,7 +269,6 @@ function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSumma
         }
       />
 
-      {/* Rendered outside the dock focus wrapper so portal focus never expands dock chips */}
       <BuyAgainSheet
         open={restockOpen && !beside}
         onOpenChange={setRestockOpen}
@@ -299,12 +280,6 @@ function OpenListField({ listId, viewer }: { listId: string; viewer: PersonSumma
   );
 }
 
-/**
- * Adds what's typed to a list: one item, or several with commas or a pasted note. While typing, a
- * card shows what's on the list already and how it'll be read, and the chips narrow to match.
- * Something the list has already isn't added twice: a card offers to change its amount, untick it,
- * or add a new row anyway.
- */
 function ItemField({
   listId,
   listName,
@@ -322,11 +297,8 @@ function ItemField({
   listName: string;
   viewer: PersonSummary;
   placeholder: string;
-  /** Where the card says a typed item goes: its aisle, or the list */
   goesTo: (name: string) => string | null;
-  /** Buy again's chips show once the field has focus, not only while typing */
   chipsOnFocus?: boolean;
-  /** The card for what was just added, while it's up */
   added: ReactNode;
   onAdded: (item: { itemId: string; name: string }, dockTop: () => number) => void;
   onType: () => void;
@@ -342,15 +314,11 @@ function ItemField({
   const { data: list } = useQuery(listQuery(listId));
   const typed = readTyped(text, list?.items ?? []);
   const isTyping = typed.lines.some((line) => /[\p{L}\p{N}]/u.test(line));
-  // Several items match no past buy between them
   const chipRow = useBuyAgainChips(listId, viewer, { typed: text, onClash: "ask" });
 
-  // The clash card is the visit's (see list-entry.ts), which the overview's chips can keep after
-  // the list closes: it never outlives the field, so it isn't up again on coming back
   const dismissClash = useEffectEvent(() => listEntry.dismissClash());
   useEffect(() => () => dismissClash(), []);
 
-  /** Something the list has already isn't added twice: listEntry opens the clash card */
   function done(outcome: Outcome | null, { focus }: { focus: boolean }) {
     setText("");
     if (outcome?.kind === "added") {
@@ -370,7 +338,6 @@ function ItemField({
     }
   }
 
-  /** A pasted note's lines would run together in a one-line field */
   function paste(event: ClipboardEvent<HTMLInputElement>) {
     const lines = pastedItems(event.clipboardData.getData("text"));
     if (lines === null) return;
@@ -387,8 +354,6 @@ function ItemField({
   }
 
   function tapChip(name: string) {
-    // Idle chips shouldn't pop up the keyboard when the input wasn't focused; BuyAgainChips's
-    // preventDefault on mousedown already keeps it up when it was
     done(chipRow.tap(name), { focus: isTyping });
   }
 
@@ -402,7 +367,6 @@ function ItemField({
     buyAgain?.onOpen();
   }
 
-  // The dock stays slim while ticking items in the aisle
   const chipsOpen = (isTyping || (focused && chipsOnFocus)) && chipRow.chips.length > 0;
   const clash = listEntry.clash();
   return (
@@ -430,7 +394,6 @@ function ItemField({
         added
       )}
 
-      {/* Takes back the chip row's py-1 from the spacing, keeping its rings inside the Fold, which clips */}
       <Fold open={chipsOpen} speed="fast" className={cn(chipsOpen && "-mt-1 mb-0.5")}>
         <BuyAgainChips
           chips={chipRow.chips}
@@ -472,7 +435,6 @@ function ItemField({
   );
 }
 
-/** Opens Buy again, with how many things are running low */
 function BuyAgainButton({
   runningLowCount,
   onOpen,

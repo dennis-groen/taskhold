@@ -1,8 +1,6 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
 
-/** Each drawn from x = 0, standing on y = 76 */
 const GOODS: { x: number; shapes: Shape[] }[] = [
-  // Milk
   {
     x: 22,
     shapes: [
@@ -10,7 +8,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
       ["art-sky", "M6 18h18v6H6zM0 48h30v16H0z"],
     ],
   },
-  // Pear
   {
     x: 62,
     shapes: [
@@ -21,7 +18,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
       ["art-ink", "M15 35c0-5 1-8 4-10", 2.5],
     ],
   },
-  // Loaf
   {
     x: 100,
     shapes: [
@@ -29,7 +25,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
       ["art-paper", "m15 54 4 7m9-7 4 7m9-7 4 7", 3],
     ],
   },
-  // Tomato sauce
   {
     x: 166,
     shapes: [
@@ -38,7 +33,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
       ["art-paper", "M0 48h30v16H0z"],
     ],
   },
-  // Lemons and a lime
   {
     x: 206,
     shapes: [
@@ -49,7 +43,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
       ["art-leaf", "M9 50a13 10 0 0 1 26 0 13 10 0 0 1-26 0z"],
     ],
   },
-  // Bottle
   {
     x: 262,
     shapes: [
@@ -58,7 +51,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
       ["art-paper", "M0 50h24v14H0z"],
     ],
   },
-  // Cheese
   {
     x: 298,
     shapes: [
@@ -69,10 +61,6 @@ const GOODS: { x: number; shapes: Shape[] }[] = [
   },
 ];
 
-/**
- * Shopping's scene: a shelf of groceries still to get. Under seven left, each one bought leaves
- * its place on the shelf empty.
- */
 export function PantryScene({ toGet }: { toGet: number }) {
   "use no memo";
   return (

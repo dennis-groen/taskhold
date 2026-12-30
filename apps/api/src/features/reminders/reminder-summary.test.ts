@@ -63,7 +63,6 @@ describe("whose chores a reminder is about", () => {
     expect(remindsAbout({ done: false, assignee: null }, "me")).toBe(true);
     expect(remindsAbout({ done: false, assignee: { id: "them" } }, "me")).toBe(false);
     expect(remindsAbout({ done: true, assignee: mine }, "me")).toBe(false);
-    // A chore saved on the device in an older shape may have no assignee at all
     expect(remindsAbout({ done: false }, "me")).toBe(true);
   });
 });

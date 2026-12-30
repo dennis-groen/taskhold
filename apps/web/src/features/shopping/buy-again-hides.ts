@@ -1,7 +1,3 @@
-// Hiding past buys in the Buy again sheet's Edit mode: the row says "Hidden · Undo" for a few
-// seconds, folds away, and only then is the past buy forgotten on the server, so Undo never has to
-// bring anything back. Part of one opening of the sheet (buy-again-sheet.ts), which says and
-// focuses what these rows need.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { runChange } from "@/lib/offline-changes.ts";
@@ -10,20 +6,14 @@ import type { BuyAgainCatalogItem } from "./buy-again.ts";
 import { itemKey } from "./item-entry.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 
-/** How long a hidden row's "Hidden · Undo" stays before the past buy is forgotten */
 export const HIDE_UNDO_MS = 5_000;
-/** How long a hidden row takes to fold away; matches the row's grid-rows transition */
 export const FOLD_MS = 200;
 
-/** The rows in each stage, by item key */
 export type HiddenRows = {
-  /** Showing "Hidden · Undo" */
   readonly hidden: Readonly<Record<string, true>>;
-  /** Folding away, about to be forgotten */
   readonly folding: Readonly<Record<string, true>>;
 };
 
-/** What happened to a row, reported before the rows change so focus can leave it first */
 export type HideEvent =
   | { kind: "hidden"; key: string; name: string }
   | { kind: "back"; key: string; name: string }
@@ -31,15 +21,12 @@ export type HideEvent =
 
 export type PastBuyHides = {
   hide: (pastBuy: BuyAgainCatalogItem) => void;
-  /** Undo: the row comes back and nothing is forgotten */
   undo: (key: string) => void;
-  /** Forgets every hidden row now, folding or not */
   commitAll: () => void;
 };
 
 type Timeout = ReturnType<typeof setTimeout>;
 
-/** Hidden rows for one opening of the sheet. `onChange` hears every change to the rows. */
 export function pastBuyHides(
   queryClient: QueryClient,
   onChange: (rows: HiddenRows, event: HideEvent | null) => void,
@@ -54,13 +41,11 @@ export function pastBuyHides(
   }
 
   function forget(variants: string[]) {
-    // Failures roll back and say so themselves
     if (variants.length > 0) {
       runChange(queryClient, shoppingChanges.forgetHistory, { names: variants }).catch(() => {});
     }
   }
 
-  /** Forget a folding row now and drop its fold, so a rolled-back hide comes back visible */
   function finishFold(key: string) {
     const fold = folding.get(key);
     if (!fold) return;
@@ -70,7 +55,6 @@ export function pastBuyHides(
     update({ folding: without(rows.folding, key) });
   }
 
-  /** Commit one hide: fold the row away, then forget the past buy once the fold has played */
   function commit(key: string) {
     const held = hiding.get(key);
     if (!held) return;

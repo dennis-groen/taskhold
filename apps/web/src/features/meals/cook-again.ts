@@ -1,20 +1,11 @@
-// Cook again: meals the household has cooked before, offered for planning a day. Worked out on the
-// device from the planned meals it has (the last year's), so it works offline and follows what's
-// typed. A planned meal counts as cooked once its day has passed; nobody ticks it off.
 import { mealKey } from "@taskhold/api/meal-name";
 
 import type { Meal, PlannedMeal } from "./meals.api.ts";
 
-/** How long a meal rests after it's cooked before it's offered with nothing typed */
 const REST_DAYS = 14;
 
 type Cooked = { meal: Meal; times: number; last: string };
 
-/**
- * The meals to offer, best first. With nothing typed: what's been cooked, most often first, leaving
- * out what was cooked in the last 14 days or is planned in `week` (its Monday). While typing: any
- * cooked meal with a word starting with what's typed, resting or not. Forgotten meals never.
- */
 export function cookAgain({
   meals,
   planned,

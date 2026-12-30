@@ -11,18 +11,11 @@ import { cn } from "cn";
 import { Textarea } from "@/components/ui/textarea";
 
 function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-  // While composing (Japanese, say), Enter picks a word
   if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
   event.preventDefault();
   event.currentTarget.form?.requestSubmit();
 }
 
-/**
- * The name of a chore or to-do: one line of text that wraps, so a long name can be read while it's
- * typed. Enter submits the form, and pasted line breaks become spaces. `big` is the add sheet's
- * title, which steps down a size once it's long; otherwise it looks like the other fields. It says
- * so when a name is as long as it can be, or the end of a longer one would go missing unseen.
- */
 export function NameField({
   value,
   onChange,
@@ -45,7 +38,6 @@ export function NameField({
 
   function change(event: ChangeEvent<HTMLTextAreaElement>) {
     const { nativeEvent, target } = event;
-    // Some phone keyboards put the line break in without an Enter key press
     if ("inputType" in nativeEvent && nativeEvent.inputType === "insertLineBreak") {
       target.form?.requestSubmit();
       return;
@@ -79,7 +71,7 @@ export function NameField({
           text,
         )}
       />
-      {/* The same words underneath set the height, as Safari's fields can't size themselves */}
+      {/* https://bugs.webkit.org/show_bug.cgi?id=269125 */}
       <span
         aria-hidden
         className={cn(
@@ -90,7 +82,6 @@ export function NameField({
       >
         {`${value || placeholder} `}
       </span>
-      {/* Always there, so it's read out when it fills */}
       <span aria-live="polite" className="text-sm text-muted-foreground">
         {maxLength !== undefined && value.length >= maxLength && (
           <span className="block pt-1.5">

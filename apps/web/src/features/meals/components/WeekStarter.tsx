@@ -6,12 +6,6 @@ import { cn } from "cn";
 
 import type { StarterOffer } from "../week-board.ts";
 
-/**
- * Cook again chips that each put a meal on the week's next open day, from today on, without
- * opening its sheet, so the week fills in a few taps. `week-board.ts` says what it offers and
- * when it shows. With nothing cooked before there's nothing to offer: each open day's + and the
- * dock's field say how to plan.
- */
 export function WeekStarter({
   offer: { days, chips },
   today,
@@ -41,8 +35,6 @@ export function WeekStarter({
             key={meal.id}
             variant="chip"
             onClick={({ currentTarget: chip }) => {
-              // The chip goes once planned: focus moves to the one beside it, or, when the card
-              // closes (the week's last day, or no chip left), to the day it planned
               const beside = days[1]
                 ? (chip.nextElementSibling ?? chip.previousElementSibling)
                 : null;

@@ -1,5 +1,3 @@
-// Signing in with Google for real, up to Google itself: its public keys are the test's own, so the
-// test can sign the ID tokens Google would.
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 
 import { eq } from "drizzle-orm";
@@ -16,7 +14,6 @@ const KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-/** Signs in with the ID token Google gives this Google account */
 function signInWithGoogle({ googleId, email }: { googleId: string; email: string }) {
   const now = Math.floor(Temporal.Now.instant().epochMilliseconds / 1000);
   const claims = {

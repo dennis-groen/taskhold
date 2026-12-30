@@ -1,8 +1,3 @@
-// Putting a few lines of text on a list at once, the meals page's Send to list and its week's
-// shop: each line is read as quick add reads it ("2 onions" is onions, 2), lines for the same thing
-// become one with their amounts added up, something already waiting on the list is left as it is
-// (its amount too, and the toast says when that isn't what's needed), something ticked is
-// unticked, and one Undo takes all of it back.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { inform, offerUndo } from "@/lib/feedback.ts";
@@ -21,24 +16,15 @@ export type SendLines = {
   lines: readonly string[];
 };
 
-/** One thing some lines ask for */
 export type NeededItem = {
   key: string;
   name: string;
-  /** All of it that's needed, or null when no line gives an amount */
   needed: string | null;
-  /** The lines that ask for it, as written */
   lines: string[];
-  /** The item on the list that's the same thing, waiting or ticked */
   onList: ShoppingItem | undefined;
-  /**
-   * When the list says, or will say, too little, or an amount that can't be compared with what's
-   * needed: another one already there, or a sum too long for an item
-   */
   mismatch: { listed: string | null; needed: string } | null;
 };
 
-/** What `lines` ask for, one per thing in the order written, held against the list's items */
 export function neededItems(
   lines: readonly string[],
   items: readonly ShoppingItem[],
@@ -49,7 +35,6 @@ export function neededItems(
     if (!name) continue;
     const key = itemKey(name);
     const thing = byKey.get(key) ?? { name, amounts: [], lines: [] };
-    // parseEntry drops a count of one, which matters here: two meals with "1 onion" need 2
     thing.amounts.push(quantity ?? (name === line.trim() ? null : "1"));
     thing.lines.push(line);
     byKey.set(key, thing);
@@ -63,7 +48,6 @@ export function neededItems(
   });
 }
 
-/** "Onion: 1 on the list, 2 needed" */
 function mismatchText({ name, onList, mismatch }: NeededItem): string[] {
   if (!mismatch) return [];
   const listed = mismatch.listed ?? "no amount";
@@ -72,14 +56,8 @@ function mismatchText({ name, onList, mismatch }: NeededItem): string[] {
 
 export type ListWithItems = { id: string; name: string; items: readonly ShoppingItem[] };
 
-/** How much of what's needed is ticked off, in the cart: none of it, some of it, or all */
 export type InCart = "none" | "some" | "all";
 
-/**
- * The first of `lists` with everything `lines` ask for on it, so there's nothing to send, with the
- * amounts on it that fall short. One where it's all still waiting goes before one where some of it
- * is in the cart. Null when there's none.
- */
 export function listHolding(
   lines: readonly string[],
   lists: readonly ListWithItems[],
@@ -94,11 +72,6 @@ export function listHolding(
   return holding.find(({ inCart }) => inCart === "none") ?? holding[0] ?? null;
 }
 
-/**
- * Puts `lines` on the list and says what happened: "Added 4 to Groceries · 2 already there", with
- * Undo. A list that isn't on the device is fetched first; when that fails, the error is the
- * caller's to show.
- */
 export async function sendLines(
   queryClient: QueryClient,
   { listId, listName, viewer, lines }: SendLines,

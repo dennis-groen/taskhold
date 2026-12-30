@@ -6,13 +6,11 @@ const LAMP: Shape[] = [
   ["art-paper", "M326 42v.1", 8],
 ];
 
-/** The box to tick, and two lines of writing */
 const WRITING: Shape[] = [
   ["art-ink", "M8 9h9v9H8z", 1.6],
   ["art-ink", "M8 26h20M8 33h13", 2],
 ];
 
-/** Curled up asleep, from x = 0 */
 const CAT: Shape[] = [
   ["art-coral", "M4 76c-6-18 8-32 28-32 22 0 34 14 32 32z"],
   ["art-coral", "M36 60 38 44l8 6h8l8-6 2 16c0 10-6 16-14 16s-14-6-14-16z"],
@@ -22,10 +20,6 @@ const CAT: Shape[] = [
 
 const TILT = [-4, 3, -2, 5, -3];
 
-/**
- * To-dos' scene: your own desk at night. One note per to-do still open, as many as fit beside the
- * lamp, the late ones in coral. With nothing left the lamp goes out and a cat has the desk.
- */
 export function DeskScene({ open, overdue }: { open: number; overdue: number }) {
   "use no memo";
   return (

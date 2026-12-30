@@ -6,16 +6,11 @@ import { keepFocus } from "../keep-focus.ts";
 import type { Clash, ClashChoice } from "../list-entry.ts";
 import { DockCard } from "./DockCard.tsx";
 
-/**
- * The list has it already. Waiting: change its amount, or add it anyway. Ticked: put it back on
- * the list, or add a new row.
- */
 export function ClashCard({
   clash: { item, nextAmount: nextQuantity },
   viewerId,
   onSettle,
 }: {
-  /** The open clash, with the item as it is now, following housemates' changes */
   clash: Clash;
   viewerId: string;
   onSettle: (choice: ClashChoice) => void;

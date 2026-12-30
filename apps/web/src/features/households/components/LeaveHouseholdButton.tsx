@@ -8,7 +8,6 @@ import { firstName } from "@/lib/shared-with.ts";
 
 import { leaveHousehold, type Household } from "../households.api.ts";
 
-/** The Household page's last row: asks, then takes the person out and back to onboarding */
 export function LeaveHouseholdButton({
   household,
   currentUserId,
@@ -19,7 +18,6 @@ export function LeaveHouseholdButton({
   "use no memo";
   const navigate = useNavigate();
   const me = household.members.find((member) => member.id === currentUserId);
-  // Members come oldest first, the same order the API uses to pick the next owner
   const successor = household.members.find((member) => member.id !== currentUserId);
 
   const copy = !successor

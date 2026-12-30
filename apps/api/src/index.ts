@@ -1,4 +1,3 @@
-// oxlint-disable-next-line import/no-unassigned-import -- Sentry starts first, before what it instruments
 import "./instrument.ts";
 
 import { serve } from "@hono/node-server";
@@ -17,8 +16,6 @@ import {
 } from "./features/shopping/shopping.scheduler.ts";
 import { createServer } from "./server.ts";
 
-// Something escaped every handler, so the process is in an unknown state. Log it the same way as
-// request errors, then exit and let the supervisor restart it.
 process.on("uncaughtException", (err) => {
   logger.fatal({ error: describeError(err) }, "Uncaught exception, exiting");
   process.exit(1);
@@ -38,8 +35,6 @@ const stopSettlingTrips = startSettlingTrips();
 const stopTellingShoppers = startTellingShoppers();
 const stopSweepingPhotos = startSweepingPhotos();
 
-// Stop taking requests, let in-flight ones finish, then release database connections. Live
-// streams never finish by themselves, so they're ended first; browsers reconnect to the new server.
 function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, `${signal} received, shutting down`);
   stopReminders();
@@ -52,7 +47,6 @@ function shutdown(signal: NodeJS.Signals) {
     void pool.end().finally(() => process.exit(0));
   });
   if ("closeIdleConnections" in server) server.closeIdleConnections();
-  // Don't hang forever on a request that never ends
   setTimeout(() => {
     logger.warn("Requests still running after 10 seconds, exiting anyway");
     process.exit(1);

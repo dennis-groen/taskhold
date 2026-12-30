@@ -1,5 +1,3 @@
-// House info's answers: a code shown, the QR code for guests with its password asked for, and the
-// edit sheet, which says who changed the entry last
 import type { Scene } from "../scenes.ts";
 
 export const houseInfo: Scene = async (page, { shot }) => {

@@ -1,5 +1,3 @@
-// The feature's contract: request input and the shapes returned to clients, as zod schemas
-// and their inferred types. Response shapes are inferred from the Drizzle table columns.
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
@@ -25,8 +23,6 @@ const userSummarySchema = userColumns.pick({ id: true, name: true });
 const assigneeSchema = userColumns.pick({ id: true, name: true, image: true });
 
 const rollingRepeatSchema = z.object({
-  // Optional: apps from before fixed repeats send none (chores.service.ts reads that as rolling,
-  // and won't let it overwrite a fixed rule those apps can't show)
   kind: z.literal("rolling").optional(),
   every: choreColumns.shape.repeatEvery
     .unwrap()
@@ -39,7 +35,6 @@ const fixedWeeklySchema = z.object({
   kind: z.literal("fixed"),
   unit: z.literal("week"),
   every: z.int().min(1, "Repeat at least every week.").max(52, "Repeat at most every 52 weeks."),
-  /** ISO weekdays, 1 for Monday to 7 for Sunday */
   days: z
     .array(z.int().min(1).max(7))
     .min(1, "Pick at least one day.")
@@ -56,7 +51,6 @@ const fixedMonthlySchema = z.object({
   kind: z.literal("fixed"),
   unit: z.literal("month"),
   every: everyMonths,
-  /** One day of the month, 1 to 28, or -1 for the last day (see chore-schedule.ts) */
   days: z.tuple([
     z
       .int()
@@ -70,23 +64,16 @@ const monthlyWeekdaySchema = z.object({
   kind: z.literal("fixed"),
   unit: z.literal("month"),
   every: everyMonths,
-  /** The first to fourth of its weekday in the month, or -1 for the last */
   week: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)]),
-  /** ISO weekday, 1 for Monday to 7 for Sunday */
   weekday: z.int().min(1).max(7),
 });
 
-/**
- * A repeat rule as callers send it. A fixed rule's anchor isn't sent: it's the due date the rule
- * is set with, which must be one of its fixed days.
- */
 export const repeatInputSchema = z
   .union([rollingRepeatSchema, fixedWeeklySchema, fixedMonthlySchema, monthlyWeekdaySchema])
   .nullable();
 
 const anchor = { anchor: plainDateSchema };
 
-/** A repeat rule as the API answers with it */
 export const repeatRuleSchema = z
   .union([
     rollingRepeatSchema,
@@ -96,11 +83,6 @@ export const repeatRuleSchema = z
   ])
   .nullable();
 
-/**
- * The rules an app from before monthly weekdays and every few months knows (repeat-columns.ts:
- * olderRepeat). Rolling and fixed both carry `every` and `unit`, so an app from before fixed
- * repeats still shows a fixed chore as repeating.
- */
 export const repeatSchema = z
   .union([
     rollingRepeatSchema,
@@ -147,21 +129,11 @@ export const choreCompletionSchema = completionRecordSchema.pick({
 export const choreSchema = choreRecordSchema
   .pick({ id: true, name: true, dueOn: true, assignee: true })
   .extend({
-    /** For older apps, which read only this one: a stand-in when they don't know the rule */
     repeat: repeatSchema,
-    /** The rule itself */
     repeatRule: repeatRuleSchema,
     lastCompletion: choreCompletionSchema.nullable(),
     done: z.boolean(),
-    /**
-     * Whether time away holds it (chore-schedule.ts: heldDueOn). `dueOn` is then the day it comes
-     * back, which is all an app from before time away shows.
-     */
     held: z.boolean(),
-    /**
-     * While it's held, the first day of the time away holding it, so an app can tell whether a
-     * next due date would be held too (chore-schedule.ts: Held). Null otherwise.
-     */
     heldFrom: plainDateSchema.nullable(),
   });
 
@@ -191,9 +163,7 @@ export const choreParam = z.object({
 });
 
 export const createChoreBody = createInsertSchema(chore, choreFields)
-  // The id is optional: the app may choose it, so a chore it adds keeps its identity
   .pick({ id: true, name: true, dueOn: true, assigneeId: true })
-  // Inserts make nullable columns optional; this API requires callers to send explicit values.
   .required()
   .partial({ id: true })
   .extend({ repeat: repeatInputSchema });
@@ -205,11 +175,6 @@ export const updateChoreBody = z
   )
   .extend({
     repeat: repeatInputSchema.optional(),
-    /**
-     * Only change it while this is its due date, and `ifLastOn` the day of its newest tick or skip.
-     * Putting it off and its Undo send both, as one that waited offline would otherwise pull a chore
-     * a housemate did meanwhile back. Older apps send neither.
-     */
     ifDueOn: plainDateInputSchema.optional(),
     ifLastOn: plainDateInputSchema.nullable().optional(),
   })
@@ -224,24 +189,13 @@ export const updateChoreBody = z
   });
 
 export const completeChoreBody = z.object({
-  /** What day it is where the person is */
   today: plainDateInputSchema,
-  /** The app's own id for the history entry this makes, so Undo can name it. Older apps send none. */
   entryId: z.uuid().optional(),
-  /**
-   * The day of the newest tick or skip the app showed, null for none, so one a housemate made the
-   * same day isn't moved on from twice. Older apps don't say.
-   */
   lastOn: plainDateInputSchema.nullable().optional(),
 });
 
-/** Skipping says what day it is too: an overdue chore's next date counts on from today */
 export const skipChoreBody = completeChoreBody;
 
-/**
- * Taking back a tick or skip: which history entry is meant, so a housemate's later one stays. Older
- * apps send no body, which takes back the newest.
- */
 export const undoChoreBody = z.object({ entryId: z.string().min(1).max(64).optional() });
 
 export type MoveOnInput = z.output<typeof completeChoreBody>;

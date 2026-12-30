@@ -10,7 +10,6 @@ import {
   type SettleClock,
 } from "./settling.ts";
 
-/** Timers the test moves on by hand */
 class FakeClock implements SettleClock {
   private time = 0;
   private timers: { at: number; run: () => void }[] = [];
@@ -42,7 +41,6 @@ class FakeClock implements SettleClock {
   }
 }
 
-/** Folds the test finishes, fails or leaves running */
 class FakeFold {
   started = 0;
   cancelled = 0;
@@ -128,7 +126,6 @@ describe("settling just-ticked rows", () => {
     await fold.finish();
     expect(held()).toEqual(["a", "b"]);
 
-    // The cap of the cancelled fold doesn't clear them either
     clock.advance(SETTLE_AFTER_MS - 1);
     expect(held()).toEqual(["a", "b"]);
     expect(fold.started).toBe(1);

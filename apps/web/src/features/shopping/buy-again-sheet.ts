@@ -1,9 +1,3 @@
-// One opening of the Buy again sheet, from open to close: what a tap, Enter or "Add all" puts on
-// the list, what the sheet says about it, the Undo each of those offers, hiding past buys in Edit
-// mode (buy-again-hides.ts), and the one Undo for everything when the sheet closes. What putting
-// something on the list means is list-entry.ts's; this decides what the sheet shows and says about
-// it. The sheet's component only draws `view()` and turns effects into focus, scrolling and
-// highlights.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { runChange } from "@/lib/offline-changes.ts";
@@ -29,143 +23,86 @@ import { cachedAisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
-/** How long the Undo in place of "Add all", and the "Added x · Undo" bar, stay */
 const UNDO_MS = 6_000;
-/** How long "Add all" waits for undone items to come back before letting go of its Undo */
 export const UNDONE_FALLBACK_MS = 1_000;
 
-/** "Add all N" turned into Undo where it was, so focus and thumb stay put */
 export type BulkUndo = {
   count: number;
   undo: () => void;
-  /** Undo was pressed and the items are on their way back: keep the button (and its focus) */
   undone?: boolean;
 };
 
-/** The bar under the list after adding something new from the filter: what happened, and Undo */
 export type UndoBar = {
   message: string;
   undo: () => void;
 };
 
-/**
- * What the sheet asks of the screen, which this module can't do itself. Focus moves keep keyboard
- * and screen-reader users in place when what they were on changes or goes away.
- */
 export type SheetEffect =
-  /** Say it in the live region */
   | { kind: "announce"; message: string }
-  /** Focus the row's Undo (after hiding it) or its Hide button (after Undo) once it's drawn */
   | { kind: "focus-row"; key: string; control: "undo" | "hide" }
-  /** If focus is inside the row or the Undo bar, which is about to go, park it on the list */
   | { kind: "rescue-focus"; from: { row: string } | "undo-bar" }
-  /** If what had focus went away, put focus back on the list rather than the page */
   | { kind: "rescue-lost-focus" }
-  /** Light up a row that was on the list already, so a tap visibly did nothing */
   | { kind: "flash"; key: string }
-  /** Scroll to the row Enter changed and light it up once */
   | { kind: "reveal"; key: string }
-  /** A short hint by the filter field, while Enter can't tell what was meant */
   | { kind: "typing-hint"; message: string }
-  /** Enter acted: on a phone, close the keyboard so the result shows */
   | { kind: "blur-search" };
 
-/** The quick add card: add exactly what was typed */
 export type AddTyped = {
   name: string;
   quantity: string | null;
-  /** The list's item with that name, waiting or ticked */
   existing: ShoppingItem | undefined;
-  /** Enter would add it */
   enterTarget: boolean;
-  /** The aisle it would go in; null on a plain list, which has none */
   aisle: Category | null;
 };
 
-/** Everything the sheet draws */
 export type SheetView = {
   listName: string;
-  /** The list hasn't loaded yet */
   loadingList: boolean;
-  /** The household has bought something before, so Edit mode has something to hide */
   hasHistory: boolean;
   query: string;
   trimmedQuery: string;
-  /** The filter text the results follow; pass it back to `enter` and `addAll` */
   resultsFor: string;
-  /** The amount in what's typed ("3 milk"), which a tap uses */
   typedQuantity: string | null;
   includeOtherLists: boolean;
   editing: boolean;
   catalog: BuyAgainCatalog;
-  /** Beside a list: nothing to show, as every past buy is waiting on it */
   allOnList: boolean;
-  /** Waiting items by item key */
   openByKey: ReadonlyMap<string, ShoppingItem>;
-  /** Items waiting on the list, as the list page counts them */
   openCount: number;
-  /** What "Add all" adds; the dock counts the same, less rows being hidden */
   toAdd: readonly BuyAgainCatalogItem[];
-  /** Everything running low was waiting already when the sheet opened: fold the card to a line */
   runningLowCollapsed: boolean;
-  /** What Enter would act on right now */
   enter: FilterEnterTarget | null;
-  /** The row Enter would change, to highlight before it's pressed */
   enterKey: string | null;
   addTyped: AddTyped | null;
-  /** Whether this visit to the list added or unticked it (see list-entry.ts) */
   status: (name: string) => "added" | "unticked" | null;
-  /** Rows hidden in Edit mode, showing "Hidden · Undo" */
   hidden: HiddenRows["hidden"];
-  /** Hidden rows folding away */
   folding: HiddenRows["folding"];
   bulkUndo: BulkUndo | null;
   bulkUndoActive: boolean;
   undoBar: UndoBar | null;
-  /** The last Undo bar shown, kept while it folds away */
   lastUndoBar: UndoBar | null;
 };
 
 export type BuyAgainSheetOpening = {
   readonly listId: string;
-  /** When Running low is judged: for the whole opening, or while a panel is in use (`inUse`) */
   readonly now: Temporal.Instant;
-  /** Calls `onChange` whenever `snapshot()` changes; returns the unsubscribe */
   subscribe: (onChange: () => void) => () => void;
-  /** Changes whenever what this opening holds changes (not the list or history: follow those) */
   snapshot: () => { readonly query: string };
-  /** Hears the effects; returns the unsubscribe. Effects with nobody listening are dropped. */
   effects: (listener: (effect: SheetEffect) => void) => () => void;
-  /**
-   * What to draw. `resultsFor` is the filter text the results follow, which may lag what's typed;
-   * what's typed by default.
-   */
   view: (resultsFor?: string) => SheetView;
-  /** The filter field */
   type: (text: string) => void;
   showOtherLists: (on: boolean) => void;
   expandRunningLow: () => void;
-  /** A tap on a past buy's row: puts it on the list, with the typed amount if any, or takes back */
   tap: (pastBuy: BuyAgainCatalogItem) => void;
-  /** Enter in the filter: does what the view for `resultsFor` showed it would */
   enter: (resultsFor?: string) => void;
-  /** Adds exactly what was typed */
   addTyped: () => void;
-  /**
-   * "Add all N" running low, as the view for `resultsFor` showed them; pressed again while it
-   * shows Undo, takes them back
-   */
   addAll: (resultsFor?: string) => void;
   step: (item: ShoppingItem, delta: 1 | -1) => void;
-  /** Edit mode on or off. Off forgets the hidden rows straight away. */
   setEditing: (on: boolean) => void;
   hide: (pastBuy: BuyAgainCatalogItem) => void;
   undoHide: (key: string) => void;
-  /** Forgets every hidden row now, e.g. when the page is hidden or goes away */
   commitHides: () => void;
-  /** The pointer or focus left the panel: its rows catch up with the list, unless still in use */
   leave: () => void;
-  /** The sheet closed: forgets hidden rows, and offers one Undo for what it put on the list */
   close: () => void;
 };
 
@@ -193,13 +130,6 @@ const INITIAL: State = {
 
 type Timeout = ReturnType<typeof setTimeout>;
 
-/**
- * Opens the Buy again sheet on `listId`, as `viewer`. `listName` is said until the list loads;
- * after that, the list's own name. Running low is judged at `now` for the whole opening, so rows
- * never reshuffle while someone is picking. A panel beside the list never closes, so it says when it's
- * `inUse`: only then do its rows hold still, and otherwise it's as if opened anew. It also leaves out
- * what's waiting on the list, which shows right beside it, unless you filter or edit.
- */
 export function openBuyAgainSheet(
   queryClient: QueryClient,
   {
@@ -223,14 +153,8 @@ export function openBuyAgainSheet(
   const effectListeners = new Set<(effect: SheetEffect) => void>();
   const hides = pastBuyHides(queryClient, onHidesChange);
 
-  /**
-   * Which rows are running low, frozen once the list and history have loaded, so tapping never
-   * moves a row (or the rows paired with it) between "Running low" and the aisles
-   */
   let opened: OpeningOrder | null = null;
-  /** What this opening put on the list, for one Undo when it closes */
   let putOnList: Outcome[] = [];
-  /** An undone "Add all" whose items are back, so the button is "Add all N" again for good */
   let settledBulkUndo: BulkUndo | null = null;
   let closed = false;
   let bulkTimer: Timeout | undefined;
@@ -271,8 +195,6 @@ export function openBuyAgainSheet(
     now = Temporal.Now.instant();
     opened = null;
   }
-
-  // --- What's shown -----------------------------------------------------------------------------
 
   function view(resultsFor: string = state.query): SheetView {
     reorderUnlessInUse();
@@ -324,7 +246,6 @@ export function openBuyAgainSheet(
     };
   }
 
-  /** The panel leaves out what's waiting on the list next to it, unless you filter or edit */
   function besideList(
     everything: BuyAgainCatalog,
     resultsFor: string,
@@ -335,31 +256,22 @@ export function openBuyAgainSheet(
     return { catalog, allOnList: catalog.total === 0 && everything.total > 0 };
   }
 
-  /**
-   * When everything running low was already waiting as the sheet opened, the card has nothing to
-   * act on: fold it to one line so the past buys you can still add lead the sheet
-   */
   function runningLowCollapsed(toAdd: readonly BuyAgainCatalogItem[], trimmedQuery: string) {
     if (!opened?.allOnList || toAdd.length > 0) return false;
     return !state.runningLowExpanded && !state.editing && !trimmedQuery;
   }
 
-  /** Once undone items are back, "Add all N" stands on its own again */
   function shownBulkUndo(toAdd: readonly BuyAgainCatalogItem[]): BulkUndo | null {
     if (state.bulkUndo?.undone && toAdd.length >= 2) settledBulkUndo = state.bulkUndo;
     return state.bulkUndo === settledBulkUndo ? null : state.bulkUndo;
   }
 
-  // --- Putting things on the list ---------------------------------------------------------------
-
-  /** Says what happened, and keeps what closing the sheet can offer to take back */
   function report(outcome: Outcome) {
     const message = announcementFor(outcome, name());
     if (message) announce(message);
     if (outcome.kind === "added" || outcome.kind === "unticked") putOnList.push(outcome);
   }
 
-  /** The row was on the list before this visit: light it up and say so, rather than delete it */
   function alreadyThere(key: string, itemName: string) {
     emit({ kind: "flash", key });
     announce(`${itemName} is already on ${name()}`);
@@ -368,15 +280,11 @@ export function openBuyAgainSheet(
   function tapWith(pastBuy: BuyAgainCatalogItem, typedQuantity: string | null) {
     if (!list()) return;
     dismissBulkUndo();
-    // A typed amount ("3 milk") always means "make it 3", never "take it off", except on an item
-    // this visit unticked, where a second tap ticks it back
     const outcome =
       typedQuantity && entry.status(pastBuy.name) !== "unticked"
         ? entry.put({ name: pastBuy.name, quantity: typedQuantity }, { onClash: "settle" })
         : entry.tap(pastBuy.name, pastBuy.quantity);
     if (outcome.kind === "already-there") {
-      // Already on the list before this sheet opened (possibly a housemate's): never delete on a
-      // stray tap
       alreadyThere(itemKey(pastBuy.name), outcome.item.name);
       return;
     }
@@ -389,7 +297,6 @@ export function openBuyAgainSheet(
     const outcome = entry.put(typed, { onClash: "settle" });
     report(outcome);
     if (outcome.kind === "added") {
-      // A new item has no row here yet, so say so where you can see it, with a way back
       showUndoBar({
         message: announcementFor(outcome, name()) ?? "",
         undo: () => {
@@ -451,12 +358,8 @@ export function openBuyAgainSheet(
               ? `Took ${taken} back off ${from}`
               : `Took ${taken} of ${all.count} back off ${from}. Someone changed the others since`,
           );
-          // The items come back a moment later; until then the button stays, showing "Add all N",
-          // so it never unmounts under the focus that pressed it
           clearTimeout(bulkTimer);
           if (state.bulkUndo) set({ bulkUndo: { ...state.bulkUndo, undone: true } });
-          // Fallback if they never come back (e.g. a housemate added them meanwhile); never
-          // clears a newer "Add all N" press
           bulkTimer = setTimeout(() => {
             if (state.bulkUndo?.undone) set({ bulkUndo: null });
             emit({ kind: "rescue-lost-focus" });
@@ -467,7 +370,6 @@ export function openBuyAgainSheet(
     announce(`Added ${all.count} to ${name()}. Press the same button again to undo`);
     bulkTimer = setTimeout(() => {
       set({ bulkUndo: null });
-      // If nothing's left to add, the button goes with it
       emit({ kind: "rescue-lost-focus" });
     }, UNDO_MS);
   }
@@ -492,10 +394,7 @@ export function openBuyAgainSheet(
     set({ undoBar: null });
   }
 
-  // --- Hiding past buys (buy-again-hides.ts) ----------------------------------------------------
-
   function onHidesChange(rows: HiddenRows, event: HideEvent | null) {
-    // Before the row changes, so focus can leave what's about to go
     if (event?.kind === "folding") emit({ kind: "rescue-focus", from: { row: event.key } });
     set(rows);
     if (event?.kind === "hidden") {
@@ -532,7 +431,6 @@ export function openBuyAgainSheet(
     step: (item, delta) => {
       const next = stepQuantity(item.quantity ?? "", delta);
       if (next === null) return;
-      // Failures roll back and say so themselves
       runChange(queryClient, shoppingChanges.edit, {
         listId,
         itemId: item.id,
@@ -553,7 +451,6 @@ export function openBuyAgainSheet(
       hides.commitAll();
       clearTimeout(bulkTimer);
       clearTimeout(undoBarTimer);
-      // Closing the sheet hides what it did, so offer to take back what's still there
       offerUndoAll(entry, putOnList, name());
       putOnList = [];
     },

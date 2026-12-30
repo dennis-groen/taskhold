@@ -11,7 +11,6 @@ import { sweepPhotos } from "./shopping.service.ts";
 import { shoppingPhoto } from "./shopping.table.ts";
 import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
 
-/** A JPEG as far as the API can tell: SOI, JFIF, an EXIF segment with a location, scan data, EOI */
 function jpeg(scanBytes = 2_000, { withExif = false } = {}): Uint8Array<ArrayBuffer> {
   const exif = [...Buffer.from("Exif\0\0GPS 52.37N")];
   const parts = [
@@ -45,7 +44,6 @@ type ItemRef = Awaited<ReturnType<typeof itemOn>>;
 function upload(person: TestUser, ref: ItemRef, photoId: string, bytes: Uint8Array<ArrayBuffer>) {
   return person.api.shopping.lists[":listId"].items[":itemId"].photo[":photoId"].$put(
     { param: { ...ref, photoId } },
-    // init replaces the client's headers, so the app's origin goes in again
     {
       init: {
         body: bytes,
@@ -115,7 +113,6 @@ describe("item photos", () => {
     expect(await errorCode(await edit(outsider, ref, { photoId: null }), 404)).toBe(
       "LIST_NOT_FOUND",
     );
-    // Their own item can't take this household's photo, by link or by upload
     const theirs = await itemOn(outsider);
     expect(await errorCode(await edit(outsider, theirs, { photoId }), 404)).toBe("PHOTO_NOT_FOUND");
     expect(await errorCode(await upload(outsider, theirs, photoId, jpeg()), 409)).toBe(
@@ -144,7 +141,6 @@ describe("item photos", () => {
     const second = randomUUID();
     expect((await json(await upload(owner, ref, second, jpeg()), 200)).item.photoId).toBe(second);
     expect((await photoRow(first))?.unlinkedAt).not.toBeNull();
-    // The same photo can't go on a second item
     const other = await itemOn(owner, "Bin bags");
     expect(await errorCode(await upload(owner, other, second, jpeg()), 409)).toBe("PHOTO_ID_TAKEN");
   });
@@ -188,7 +184,6 @@ describe("item photos", () => {
 
     const row = await photoRow(photoId);
     expect(row?.sealed.includes(Buffer.from(bytes.subarray(-200)))).toBe(false);
-    // The same sealed bytes under another id don't open
     const copy = randomUUID();
     await db.insert(shoppingPhoto).values({ ...row, id: copy, sealed: row?.sealed ?? Buffer.of() });
     await expect(readPhoto({ householdId: household.id, photoId: copy })).rejects.toThrow();
@@ -315,7 +310,6 @@ describe("item photos", () => {
 
     const kept = randomUUID();
     await json(await upload(owner, await itemOn(owner), kept, jpeg()), 200);
-    // The last member leaving deletes the household
     expect((await owner.api.households.current.leave.$post()).ok).toBe(true);
     expect(
       await db.select().from(shoppingPhoto).where(eq(shoppingPhoto.householdId, household.id)),
@@ -371,7 +365,6 @@ describe("item photos", () => {
   });
 });
 
-/** Photos the household already keeps, `bytes` in all, without uploading them */
 async function fillPhotos(householdId: string, bytes: number) {
   const id = randomUUID();
   await db.insert(shoppingPhoto).values({

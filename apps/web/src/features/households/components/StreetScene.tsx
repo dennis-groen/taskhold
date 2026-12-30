@@ -6,7 +6,6 @@ const TREE: Shape[] = [
   ["art-ink", "M0 50v25", 3],
 ];
 const BUSH: Shape[] = [["shop-slab", "M-11 76V58a11 11 0 0 1 21-4 10 10 0 0 1 12 10v12z"]];
-/** From the house's right-hand corner */
 const DOOR: Shape[] = [
   ["meal-slab", "M-38 76V50a11 11 0 0 1 22 0v26z"],
   ["art-paper", "M-22 60v.1", 3.5],
@@ -16,16 +15,11 @@ const PANES: Shape[] = [
   ["art-ink", "M-1 25h24", 2.5],
 ];
 
-/** How many windows the house has room for */
 const WINDOWS = 6;
 
-/**
- * Household's scene: your house on its street, with a window lit for each person, in their colour.
- */
 export function StreetScene({ people }: { people: { id: string; name: string }[] }) {
   "use no memo";
   const home = people.slice(0, WINDOWS);
-  // The windows, then the door on the right
   const width = 58 + home.length * 30;
   const left = 180 - width / 2;
   const house: Shape[] = [

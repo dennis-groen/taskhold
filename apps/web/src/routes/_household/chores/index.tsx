@@ -10,7 +10,6 @@ const householdRoute = getRouteApi("/_household");
 
 export const Route = createFileRoute("/_household/chores/")({
   loader: ({ context }) => {
-    // Time away shows over the list once it's here; the chores don't wait for it
     void context.queryClient.prefetchQuery(tripsQuery());
     return context.queryClient.ensureQueryData(choresQuery());
   },

@@ -1,5 +1,3 @@
-// What each thing a person does to their to-dos sends and says. What the changes do to the list
-// is todos.changes.test.ts's.
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +25,6 @@ vi.mock("@/lib/feedback.ts", () => ({
   offerUndo: vi.fn(),
 }));
 
-// Sonner without a screen: like the real one, dismissing calls each open toast's onDismiss
 vi.mock("sonner", () => {
   let open: (() => void)[] = [];
   const toast = (_message: string, { onDismiss }: { onDismiss: () => void }) =>
@@ -52,7 +49,6 @@ const post: Todo = {
   lastMove: null,
   createdAt: "2026-11-08T10:00:00Z",
 };
-/** Every first Monday, due on Monday 7 December 2026 */
 const rent: Todo = {
   ...post,
   id: "rent",
@@ -72,7 +68,6 @@ function appClient(todos: Todo[] = [post, call]) {
   return queryClient;
 }
 
-/** Lets the change's send and what follows it run */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -90,12 +85,10 @@ describe("clearing done to-dos", () => {
   });
 });
 
-/** The to-dos as the page shows them: those on the device, without the ones on their way to Chores */
 const onScreen = (queryClient: QueryClient) =>
   leavingTodos.onScreen(queryClient, queryClient.getQueryData(todosQuery().queryKey) ?? []);
 const idsOnScreen = (queryClient: QueryClient) => onScreen(queryClient).map((todo) => todo.id);
 
-/** An Undo toast that was offered: Undo, and closing without it (timed out, swiped or replaced) */
 function offer(index = -1) {
   const offered = vi.mocked(offerUndo).mock.calls.at(index);
   if (!offered) throw new Error("No Undo was offered");
@@ -116,7 +109,6 @@ describe("moving a to-do to chores", () => {
       message: "Moved to Chores",
       detail: "Everyone sees it once this closes. Its notes are deleted then.",
     });
-    // Closing the app now loses nothing: no change is saved to send, and the to-do is still kept
     expect(api.moveToChores).not.toHaveBeenCalled();
     expect(queryClient.getMutationCache().getAll()).toEqual([]);
     expect(queryClient.getQueryData(todosQuery().queryKey)).toEqual([post, call]);
@@ -158,7 +150,6 @@ describe("moving a to-do to chores", () => {
   });
 
   it("moves it when another toast takes its place, and can still undo that one", async () => {
-    // The real toasts, on a stand-in for Sonner
     const { offerUndo: realOffer, loadToasts } =
       await vi.importActual<typeof import("@/lib/feedback.ts")>("@/lib/feedback.ts");
     await loadToasts();
@@ -207,7 +198,6 @@ describe("moving a to-do to chores", () => {
     const { moveToChores, clearDone } = todoCommands(queryClient);
     moveToChores("post");
     clearDone();
-    // Clear done's toast closes the move's
     offer(0).close();
     await settled();
 

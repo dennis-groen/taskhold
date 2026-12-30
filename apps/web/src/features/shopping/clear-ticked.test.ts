@@ -1,6 +1,3 @@
-// What clearing a list's ticked items does, as the screen says and shows it: the hint under the
-// button, whether it's Done shopping, the toast, and the trip afterwards. Which outcome it is, is
-// trip-leaving.ts's (the API's) rule, tested there.
 import { describe, expect, it } from "vitest";
 
 import type { ShoppingItem, ShoppingList, ShoppingTrip } from "./shopping.api.ts";
@@ -14,7 +11,6 @@ type Person = typeof sam;
 const startedAt = "2026-11-01T12:00:00Z";
 const out = (person: Person, joinedAt = startedAt) => ({ ...person, joinedAt });
 
-/** A trip these people are on, as the API sends it to the first of them */
 function tripBy(shopper: Person, ...others: Person[]): ShoppingTrip {
   return {
     id: `trip-${shopper.id}`,
@@ -141,7 +137,6 @@ describe("tripAfterClear", () => {
   });
 
   it("leaves the trip as it is for a clear meant for an earlier stay", () => {
-    // Sam cleared on an earlier stay, offline, and has joined again since
     const rejoined = { ...both, shoppers: [out(kim), out(sam, "2026-11-01T12:40:00Z")] };
     const late = { shopperId: "sam", joinedAt: startedAt };
     expect(tripAfterClear({ trip: rejoined, items: [ticked, waiting] }, late)).toEqual(rejoined);

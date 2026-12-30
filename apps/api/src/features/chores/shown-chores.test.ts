@@ -1,6 +1,3 @@
-// Every route that sends a chore reads it through shown-chores.ts, held by time away
-// (docs/adr/0007). One test per reader proves it's wired; the held rules themselves are tested in
-// chore-schedule.test.ts.
 import { describe, expect, it } from "vitest";
 
 import { householdWith, json, signUp, utcToday, type TestUser } from "../../../test/harness.ts";
@@ -70,7 +67,6 @@ describe("while members are away", () => {
       ]),
     );
 
-    // Coming home today gives it back its own date
     const ended = await owner.api.away[":tripId"].end.$post({
       param: { tripId: trip.id },
       json: { today: inDays(0).toString() },
@@ -129,7 +125,6 @@ describe("while members are away", () => {
     const owner = await signUp("Owner");
     const partner = await signUp("Partner");
     await householdWith(owner, partner);
-    // Done early, a fixed chore counts for the day it's due: here the first fixed day home
     const held = await choreOf(owner, {
       repeat: { kind: "fixed", unit: "week", every: 1, days: [inDays(2).dayOfWeek] },
       dueOn: inDays(2).toString(),
@@ -168,7 +163,6 @@ describe("while members are away", () => {
     await householdWith(owner);
     const held = await choreOf(owner, { dueOn: inDays(2).toString(), assigneeId: owner.id });
     const trip = await awayFor(owner, [owner.id], 0, 5);
-    // Such an app sends only what was changed, so the day home it shows isn't saved
     await json(
       await owner.api.chores[":choreId"].$patch({
         param: { choreId: held.id },

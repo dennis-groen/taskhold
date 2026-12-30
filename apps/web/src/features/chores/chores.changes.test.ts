@@ -1,5 +1,3 @@
-// What chore changes do to the list. Showing, rolling back, ordering and keeping changes on the
-// device are lib/offline-changes.ts's, and tested there.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -196,7 +194,6 @@ describe("putting a chore off", () => {
       entryId: "mine",
       lastOn: null,
     });
-    // Overdue, so it moves a week on from today, not from its due date
     await vi.waitFor(() => expect(shown(queryClient)?.dueOn).toBe("2026-11-16"), { interval: 1 });
     expect(shown(queryClient)?.lastCompletion).toMatchObject({ skipped: true, completedBy: me });
     expect(shown(queryClient)?.done).toBe(false);
@@ -234,7 +231,6 @@ describe("editing a chore", () => {
     const queryClient = appClient();
     api.updateChore.mockResolvedValue({});
     api.completeChore.mockResolvedValue({});
-    // 2026-11-09 is a Monday: Mondays and Thursdays from then on
     const rule: RepeatInput = { kind: "fixed", unit: "week", every: 1, days: [1, 4] };
 
     await runChange(queryClient, choreChanges.edit, {
@@ -277,7 +273,6 @@ describe("deleting chores", () => {
   });
 });
 
-/** A request that answers when the test says so */
 function deferred() {
   const answer = { resolve: (_value: unknown) => {} };
   const promise = new Promise<unknown>((resolve) => {

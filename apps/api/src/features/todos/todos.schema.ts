@@ -1,5 +1,3 @@
-// The feature's contract: request input and the shapes returned to clients, as zod schemas
-// and their inferred types. Response shapes are inferred from the Drizzle table columns.
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
@@ -29,15 +27,12 @@ export const todoParam = z.object({
 
 export const createTodoBody = createInsertSchema(todo, todoFields)
   .pick({
-    // Optional client-chosen id, so an optimistically added to-do keeps its identity
     id: true,
     name: true,
     notes: true,
     dueOn: true,
   })
-  // Drizzle makes nullable/defaulted insert fields optional at runtime; mirror that in API types.
   .partial({ id: true, notes: true, dueOn: true })
-  // Apps from before to-dos repeated send none
   .extend({ repeat: repeatInputSchema.optional() });
 
 export const updateTodoBody = z
@@ -45,20 +40,14 @@ export const updateTodoBody = z
   .extend({
     repeat: repeatInputSchema.optional(),
     done: z.boolean().optional(),
-    /**
-     * Only change it while this is its due date. Putting it off and its Undo send it, as one that
-     * waited offline would otherwise pull a to-do ticked meanwhile back.
-     */
     ifDueOn: plainDateInputSchema.optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: "Nothing to change.",
   });
 
-/** Ticking off or skipping one that repeats: what day it is where the person is */
 export const moveTodoBody = completeChoreBody.pick({ today: true });
 
-/** Taking back the latest tick or skip: which one is meant, so a later one stays */
 export const undoMoveBody = z.object({ on: plainDateInputSchema, skipped: z.boolean() });
 
 export type UndoMoveInput = z.output<typeof undoMoveBody>;
@@ -86,10 +75,6 @@ export const todoSchema = todoColumns
   .extend({
     done: z.boolean(),
     repeat: repeatRuleSchema,
-    /**
-     * The latest tick or skip of one that repeats, with the due date and last-done day it takes
-     * back. Null when there's none.
-     */
     lastMove: z
       .object({
         on: plainDateSchema,

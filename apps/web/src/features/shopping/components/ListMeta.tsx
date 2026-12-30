@@ -9,11 +9,6 @@ import type { ListBoard } from "../list-board.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { timeOut, whoIsOut, type Shopper } from "../shopping-trip.ts";
 
-/**
- * The words in an open list's bar, before the meter: how many are left, then how many are ticked.
- * The meter shows that too, so who's out takes its place, and on your own trip where the others
- * were last seen, once the lines about it have scrolled away.
- */
 export function ListMeta({
   board,
   items,
@@ -24,7 +19,6 @@ export function ListMeta({
   board: ListBoard;
   items: readonly ShoppingItem[];
   aisles: Aisles;
-  /** Who just left the trip, in words */
   leftNote: string | null;
   barScrolledAway: boolean;
 }) {
@@ -65,7 +59,6 @@ function Ticked({ count }: { count: number }) {
   );
 }
 
-/** In the list's bar while housemates are out for it, leaving room for the meter: "Noor's out · 12 min" */
 function HousematesOut({ others }: { others: readonly Shopper[] }) {
   const [first] = others;
   if (!first) return null;
@@ -87,11 +80,6 @@ function HousematesOut({ others }: { others: readonly Shopper[] }) {
   );
 }
 
-/**
- * The most recent of those lines in the list's bar, once they've scrolled away under it: "(N) Dairy
- * & Eggs · 2 min". It takes the place of how many are ticked, which the meter shows too; screen
- * readers still hear the count, and have the full lines on the page.
- */
 function LastSeenInHeader({
   others,
   items,

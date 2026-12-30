@@ -1,6 +1,3 @@
-// Every change to the household's meals (see lib/offline-changes.ts). Everything a change needs
-// travels in its variables, which are saved with it on the device; their shape is part of what a
-// phone may still have waiting, so change it only with care.
 import { mealKey } from "@taskhold/api/meal-name";
 
 import { defineChange } from "@/lib/offline-changes.ts";
@@ -19,23 +16,19 @@ import {
 } from "./meals.api.ts";
 import { mealsQuery } from "./meals.queries.ts";
 
-/** Planning a day, with the cook as the screen shows them */
 export type PlanDay = PlanInput & { cook: Cook | null };
 export type MoveMeal = { id: string; day: string };
 export type SetCook = { id: string; cook: Cook | null };
 export type EditMeal = MealChanges & { id: string };
-/** Puts a day back as it was: the planned meal it had, or nothing (clearing `clearId`) */
 export type RestoreDay = { day: string; clearId: string | null; was: PlanDay | null };
 
 const theMeals = () => mealsQuery().queryKey;
 
-/** For a change that does the same when it's sent twice, so it's kept across a restart */
 const repeatable = { idempotent: true, ordered: true, target: theMeals };
 
 const nameOf = (data: MealsData | undefined, mealId: string) =>
   data?.meals.find((meal) => meal.id === mealId)?.name ?? "a meal";
 
-/** What the data looks like with `plan` on its day, and its meal brought back to Cook again */
 function withPlan(data: MealsData, { id, day, meal, cook }: PlanDay): MealsData {
   const named = data.meals.find((candidate) => mealKey(candidate.name) === mealKey(meal.name));
   const mealId = named?.id ?? meal.id;
@@ -54,12 +47,10 @@ function withPlan(data: MealsData, { id, day, meal, cook }: PlanDay): MealsData 
   return { meals, plannedMeals };
 }
 
-/** Whether `day` has a planned meal other than the ones with these ids */
 function dayHasOther(data: MealsData, day: string, ids: readonly (string | null)[]): boolean {
   return data.plannedMeals.some((planned) => planned.day === day && !ids.includes(planned.id));
 }
 
-/** The planned meal `planned` as a plan, so it can be put back */
 export function asPlan(planned: PlannedMeal, data: MealsData | undefined): PlanDay {
   return {
     id: planned.id,
@@ -72,7 +63,6 @@ export function asPlan(planned: PlannedMeal, data: MealsData | undefined): PlanD
 
 const send = ({ cook: _cook, ...input }: PlanDay) => planMeal(input);
 
-// Ordered, so an undo can't reach the API before what it undoes
 const restoreDay = defineChange("meals", "restore-day", {
   ...repeatable,
   send: async ({ clearId, was }: RestoreDay) => {
@@ -81,8 +71,7 @@ const restoreDay = defineChange("meals", "restore-day", {
   },
   apply: (data, { day, clearId, was }) =>
     was
-      ? // A housemate's plan made meanwhile stays; the API says so (DAY_TAKEN)
-        dayHasOther(data, day, [clearId, was.id])
+      ? dayHasOther(data, day, [clearId, was.id])
         ? data
         : withPlan(data, was)
       : {
@@ -102,7 +91,6 @@ const remember = defineChange("meals", "remember", {
   }),
 });
 
-/** Moving a planned meal to another day, swapping with whatever is planned there */
 const moveSpec = {
   ...repeatable,
   send: ({ id, day }: MoveMeal) => updatePlannedMeal(id, { day }),
@@ -116,7 +104,6 @@ const moveSpec = {
       plannedMeals: data.plannedMeals
         .map((planned) => {
           if (planned.id === id) return { ...planned, day };
-          // Whatever was on that day swaps places with it
           if (planned.day === day) return { ...planned, day: moving.day };
           return planned;
         })
@@ -125,11 +112,9 @@ const moveSpec = {
   },
 };
 
-// Undo of a move: the same move, back to the day it came from
 const moveBack = defineChange("meals", "move-back", moveSpec);
 
 export const mealChanges = {
-  // The planned meal's id comes from the app, so the API answers a retry with what it made
   plan: defineChange("meals", "plan", {
     ...repeatable,
     send,
@@ -137,7 +122,6 @@ export const mealChanges = {
     apply: withPlan,
     undo: {
       by: restoreDay,
-      // Only a plan that replaced another can be taken back: an empty day is cleared with a tap
       vars: ({ id, day }, before) => {
         const was = before?.plannedMeals.find((planned) => planned.day === day);
         return was && was.id !== id ? { day, clearId: id, was: asPlan(was, before) } : null;
@@ -168,7 +152,6 @@ export const mealChanges = {
     }),
   }),
 
-  // A second clear does nothing, as the day is empty already
   clear: defineChange("meals", "clear", {
     ...repeatable,
     send: (id: string) => deletePlannedMeal(id),
@@ -186,7 +169,6 @@ export const mealChanges = {
     },
   }),
 
-  // Sends only what changed. A name another meal has is refused, and the API's message says so.
   edit: defineChange("meals", "edit", {
     ...repeatable,
     send: ({ id, ...changes }: EditMeal) => updateMeal(id, changes),

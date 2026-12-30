@@ -14,11 +14,6 @@ import { useManageChores } from "../chores.hooks.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
 import { choreDraftOf } from "../chore-draft.ts";
 
-/**
- * Adding a chore, made for the keyboard being up: the name typed big, then Who, Due and Repeat as
- * tiles (ChoreFields, as when changing one). Due starts on Today, which is how people use the +
- * button. The line by the button says who else will see it.
- */
 export function NewChoreForm({
   members,
   viewerId,
@@ -29,7 +24,6 @@ export function NewChoreForm({
 }: {
   members: Member[];
   viewerId: string;
-  /** Kept by the sheet, so switching to To-do keeps what's typed */
   name: string;
   onNameChange: (name: string) => void;
   nameRef: RefObject<HTMLElement | null>;
@@ -49,7 +43,6 @@ export function NewChoreForm({
       return;
     }
     const { assigneeId, when } = draft;
-    // Shows in the list straight away; a failure shows as a notice
     add({ name: name.trim(), repeat: when.repeat, dueOn: when.dueOn, assigneeId });
     onAdded();
   }
@@ -92,7 +85,6 @@ export function NewChoreForm({
   );
 }
 
-/** Who else will see the chore, by face and name */
 function WhoSeesIt({ others }: { others: Member[] }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-[600] text-muted-foreground">

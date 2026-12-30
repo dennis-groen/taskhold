@@ -1,10 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
-// Better Auth's CLI writes relations into the generated auth schema. The app keeps every
-// relation in src/db/relations.ts instead, so this strips them back out. It understands
-// both shapes the CLI has produced: legacy `relations(...)` and Drizzle v1
-// `defineRelationsPart(...)`. Anything else fails loudly rather than guessing.
-
 const path = process.argv[2];
 if (!path) throw new Error("Pass the generated auth schema path");
 
@@ -12,7 +7,6 @@ const RELATION_HELPERS = ["relations", "defineRelationsPart"];
 
 let output = readFileSync(path, "utf8");
 
-// 1. The drizzle-orm import must hold relation helpers only.
 const importPattern = /^import\s*\{([^}]*)\}\s*from\s*"drizzle-orm";\n/m;
 const importMatch = output.match(importPattern);
 if (!importMatch) {
@@ -29,7 +23,6 @@ if (!imported.every((name) => RELATION_HELPERS.includes(name))) {
 }
 output = output.replace(importPattern, "");
 
-// 2. Remove every `export const <x>Relations = <helper>(...);` statement.
 const declarationPattern = new RegExp(
   `^export const \\w+Relations = (?:${RELATION_HELPERS.join("|")})\\(`,
   "gm",
@@ -61,5 +54,7 @@ for (const { start, end } of edits.toReversed()) {
 if (new RegExp(`\\b(?:${RELATION_HELPERS.join("|")})\\s*\\(`).test(output)) {
   throw new Error("Relations remain in the generated auth schema");
 }
+
+output = output.replaceAll("/* @__PURE__ */ ", "");
 
 writeFileSync(path, `${output.trimEnd()}\n`);

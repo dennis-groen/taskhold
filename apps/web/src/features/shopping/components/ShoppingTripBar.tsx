@@ -13,12 +13,6 @@ import type { ShoppingItem } from "../shopping.api.ts";
 import { joinLabel } from "../shopping-trip.ts";
 import { LastSeenLines } from "./LastSeenLines.tsx";
 
-/**
- * Under the list's header: the button that lets the household know you're off to the shop, or that
- * joins whoever is out already. Both stand out once you start ticking, and need a connection (see
- * useShoppingTrip). While you're out the screen stays on, what housemates added since you left is a
- * tap away, and it says where the others on the trip were last seen.
- */
 export function ShoppingTripBar({
   listId,
   viewer,
@@ -32,18 +26,12 @@ export function ShoppingTripBar({
 }: {
   listId: string;
   viewer: PersonSummary;
-  /** Someone else is in the household, so there's somebody to tell */
   hasHousemates: boolean;
-  /** Everything on the list; with nothing on it there's nothing to go shopping for */
   items: readonly ShoppingItem[];
   aisles: Aisles;
-  /** Items still to get that others added after you left (newSinceTrip), marked New on the list */
   newCount: number;
-  /** Everything on the list is ticked, so "Done shopping" below finishes the trip */
   allTicked: boolean;
-  /** Who just left the trip, in words */
   leftNote: string | null;
-  /** The bar, so the page can tell when it has scrolled away */
   barRef: RefObject<HTMLDivElement | null>;
 }) {
   const { mine, others, asks, start, end, starting, online } = useShoppingTrip(
@@ -62,7 +50,6 @@ export function ShoppingTripBar({
 
   const leave = async () => {
     tapped(true);
-    // Back on the trip when it fails, so the bar takes the focus back too
     if (!(await end())) tapped(true);
   };
 
@@ -87,14 +74,10 @@ export function ShoppingTripBar({
   const says = joining ? joinLabel(others) : "I'm going shopping";
   return (
     <div ref={barRef} className="px-1 pt-3">
-      {/* Ticking without being on a trip usually means you're in the shop and forgot to say: the
-          button asks, in the area's soft tint so it doesn't read as a second header */}
       <Button
         variant={asks ? "soft" : "secondary"}
         size="lg"
-        // From three people up it counts them, but two long names can still need a second line
         className="h-auto min-h-11 w-full py-1.5 whitespace-normal transition-colors duration-300 aria-disabled:opacity-50 motion-reduce:transition-none"
-        // Not `disabled`, which couldn't take focus when you leave without a connection
         aria-disabled={starting || !online || undefined}
         data-trip-focus="home"
         onClick={() => void goOut()}
@@ -102,7 +85,6 @@ export function ShoppingTripBar({
         <BasketIcon aria-hidden weight={asks ? "bold" : "regular"} />
         {asks && !joining ? "Out shopping? Let everyone know" : says}
       </Button>
-      {/* The label changing isn't read out by itself */}
       <output className="sr-only">{asks ? askedAloud(joining, says) : ""}</output>
       {!online && (
         <p className="pt-1.5 text-center text-[0.8125rem] text-muted-foreground">
@@ -119,16 +101,11 @@ function askedAloud(joining: boolean, says: string): string {
     : "Out shopping? You can let everyone know at the top.";
 }
 
-/**
- * Going out and leaving swap the button for the bar and back, which would drop focus: after your
- * own tap it goes to what took the place of the control you tapped
- */
 function useFocusAcrossTap(mine: boolean, barRef: RefObject<HTMLDivElement | null>) {
   const wasTapped = useRef(false);
   useEffect(() => {
     if (!wasTapped.current) return;
     wasTapped.current = false;
-    // Gone on to something else while it was on its way
     if (document.activeElement !== document.body) return;
     const target = mine ? "out" : "home";
     barRef.current
@@ -140,11 +117,6 @@ function useFocusAcrossTap(mine: boolean, barRef: RefObject<HTMLDivElement | nul
   };
 }
 
-/**
- * Your own trip: what's new since you left (a tap brings each into view in turn), and "End trip"
- * for leaving the shop with things still on the list. The screen stays on until everything's ticked.
- * With others out, their lines take the place of the hint about it, so the list keeps its room.
- */
 function MyTrip({
   newCount,
   allTicked,
@@ -155,24 +127,18 @@ function MyTrip({
 }: {
   newCount: number;
   allTicked: boolean;
-  /** Someone else is on the trip */
   accompanied: boolean;
-  /** Who just left the trip, in words */
   leftNote: string | null;
   onEnd: () => void;
-  /** Where the others were last seen */
   children: ReactNode;
 }) {
   const screenOn = useWakeLock(!allTicked);
-  // What screen readers hear as it changes. Not the screen lock: the browser lets it go each time
-  // the phone locks and it's taken again on return, which would be read out on every unlock.
   const news = newCount > 0 ? `${newCount} new since you left` : allTicked ? "All ticked" : "";
 
   const hint = screenOn ? "Screen stays on while you shop" : "Tick things off as you go";
 
   return (
     <div className="px-1 pt-3">
-      {/* With large text the button goes under the words */}
       <div className="flex flex-wrap items-center gap-x-3">
         <span
           aria-hidden
@@ -190,7 +156,6 @@ function MyTrip({
           </p>
           <output className="sr-only">{news}</output>
           {newCount > 0 ? (
-            // Not inside an overflow box, which would clip its 44px of tap height to the line's
             <button
               type="button"
               aria-label={
@@ -214,7 +179,6 @@ function MyTrip({
             </p>
           )}
         </div>
-        {/* Its words end where the times below do. With others out it's only you who goes. */}
         <Button
           variant="ghost"
           size="sm"
@@ -229,13 +193,8 @@ function MyTrip({
   );
 }
 
-/** The New row the link brought into view last, so the next tap moves on from it */
 let lastShown: HTMLElement | null = null;
 
-/**
- * Brings the next item marked New into view, in list order, back to the first after the last. It
- * glows for a moment, so the eye finds it.
- */
 function showNextNew() {
   const rows = [...document.querySelectorAll<HTMLElement>("li[data-new]")];
   const after = lastShown ? rows.indexOf(lastShown) : -1;

@@ -7,7 +7,6 @@ import type { DeviceState, FirstTap } from "./device-notifications.ts";
 
 export type { DeviceState } from "./device-notifications.ts";
 
-/** This phone's notifications: its state, what tapping on does, and turning them on or off */
 export function useDeviceReminders(publicKey: string | null) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<DeviceState>("loading");
@@ -31,7 +30,6 @@ export function useDeviceReminders(publicKey: string | null) {
   };
 }
 
-/** The reminder settings' writes. Each throws an Error saying what to tell the person. */
 export function useReminderSettings() {
   const queryClient = useQueryClient();
   return {

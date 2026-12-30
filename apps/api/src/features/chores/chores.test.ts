@@ -55,7 +55,6 @@ function skip(person: TestUser, choreId: string, today = utcToday()) {
   });
 }
 
-// What marking done and skipping do to a due date is tested in chore-schedule.test.ts
 describe("today from the client", () => {
   it("accepts dates within a day of the UTC date", () => {
     const utc = Temporal.PlainDate.from("2026-11-10");
@@ -114,7 +113,6 @@ describe("completing chores", () => {
     const owner = await signUp();
     await householdWith(owner);
     const chore = await choreOf(owner);
-    // Newest first. Written to the table, as the API takes a completion at most a week late
     const days = Array.from({ length: 12 }, (_, ago) => utcToday().subtract({ days: ago }));
     await db.insert(choreCompletion).values(
       days.map((day) => ({
@@ -141,7 +139,6 @@ describe("completing chores", () => {
     const chore = await choreOf(owner, { dueOn: due });
     await json(await complete(owner, chore.id), 200);
 
-    // Anyone in the household can undo
     const undo = () =>
       member.api.chores[":choreId"].undo.$post({ param: { choreId: chore.id }, json: {} });
     const { chore: undone } = await json(await undo(), 200);
@@ -251,7 +248,6 @@ describe("chore rules", () => {
     );
     expect(oneOff).toMatchObject({ repeat: null, done: false, lastCompletion: null, history: [] });
 
-    // Not done, so "Clear done" leaves it
     expect(await json(await owner.api.chores["clear-done"].$post(), 200)).toEqual({ removed: 0 });
     const { chores } = await json(await owner.api.chores.$get(), 200);
     expect(chores.map((item) => item.name)).toEqual(["Windows"]);
@@ -321,7 +317,6 @@ describe("chore rules", () => {
     for (const attempt of await Promise.all(attempts)) {
       expect(await errorCode(attempt, 404)).toBe("CHORE_NOT_FOUND");
     }
-    // Deleting another household's chore does nothing, like deleting one that's already gone
     expect((await chores.$delete({ param })).status).toBe(204);
     expect((await json(await outsider.api.chores.$get(), 200)).chores).toEqual([]);
     expect((await json(await owner.api.chores.$get(), 200)).chores).toHaveLength(1);
@@ -390,7 +385,6 @@ describe("fixed repeats", () => {
       dueOn: endOfMonth.toString(),
     });
 
-    // An older app reads a monthly rule as weekly, so a rename from it sends a repeat without a kind
     const { chore: renamed } = await json(
       await owner.api.chores[":choreId"].$patch({
         param: { choreId: chore.id },
@@ -417,7 +411,6 @@ describe("fixed repeats", () => {
       repeatRule: rule,
     });
 
-    // It sends only what was changed: the name, or a date picked freely as for a rolling chore
     const edit = async (json_: { name?: string; dueOn?: string }) =>
       (
         await json(
@@ -428,7 +421,6 @@ describe("fixed repeats", () => {
     expect((await edit({ name: "Filter" })).repeatRule).toEqual(rule);
     const moved = await edit({ dueOn: monday.add({ days: 1 }).toString() });
     expect(moved.repeatRule).toEqual(rule);
-    // Its next time is back on the rule's days
     const { chore: done } = await json(await complete(owner, chore.id), 200);
     expect(done.dueOn).toBe(nextFixedDay(firstMonday(3, monday), monday).toString());
   });

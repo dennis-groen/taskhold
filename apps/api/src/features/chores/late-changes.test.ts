@@ -1,5 +1,3 @@
-// Changes to a chore that arrive late: they waited offline while a housemate did or skipped it. Made-up
-// sequences of them are in late-changes.properties.test.ts.
 import { describe, expect, it } from "vitest";
 
 import { app } from "../../app.ts";
@@ -25,7 +23,6 @@ describe("a change that waited offline while a housemate did the chore", () => {
   const today = utcToday();
   const daysAgo = (days: number) => today.subtract({ days });
 
-  /** Sam's chore, due two days ago, in a household with Noor */
   async function shared() {
     const sam = await signUp("Sam");
     const noor = await signUp("Noor");
@@ -81,7 +78,6 @@ describe("a change that waited offline while a housemate did the chore", () => {
     const { sam, id, undo, move } = await shared();
     const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
     await json(await complete(sam, id, today, { entryId: first }), 200);
-    // Set back to today, so it can be done again
     await move({ dueOn: today.toString() });
     await json(await complete(sam, id, today, { entryId: second }), 200);
 
@@ -106,7 +102,6 @@ describe("a change that waited offline while a housemate did the chore", () => {
 
   it("counts a tick for the time a housemate skipped the same day", async () => {
     const { sam, noor, id } = await shared();
-    // On fixed days, a tick for the next time would move it on once more
     const days = [today.dayOfWeek];
     const param = { choreId: id };
     const repeat = { kind: "fixed" as const, unit: "week" as const, every: 1, days };
@@ -133,7 +128,6 @@ describe("a change that waited offline while a housemate did the chore", () => {
     const { chore: done } = await json(await complete(noor, id), 200);
 
     expect(await move(putOff)).toEqual(done);
-    // Its Undo, even when the housemate's tick led to the very date it was put off to
     const back = { dueOn: due, ifDueOn: done.dueOn ?? "", ifLastOn: null };
     expect(await move(back)).toEqual(done);
   });

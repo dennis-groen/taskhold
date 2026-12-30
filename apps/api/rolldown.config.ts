@@ -1,13 +1,8 @@
-// `pnpm build`: the API as two self-contained ESM files, so the Docker image needs no node_modules
-// (docs/operations.md). dist/index.js is the server, dist/db/migrate.js the migrations the image
-// runs before it. Every package is bundled; pino-pretty is left out, as only development uses it.
 import { decode, encode, type SourceMapSegment } from "@jridgewell/sourcemap-codec";
 import { sentryRollupPlugin } from "@sentry/node/rollup";
 import { defineConfig, type Plugin, type RolldownOptions } from "rolldown";
 
-// Sentry's build-time instrumentation adds `require("@sentry/server-utils")` to the CommonJS
-// packages it instruments (pg). Resolved as a require, that's Sentry's CommonJS build: a second
-// copy of Sentry next to the ESM one the app imports. Both import the same one instead.
+// https://github.com/getsentry/sentry-javascript/pull/25359
 const requireSentryEsm: Plugin = {
   name: "require-sentry-esm",
   resolveId(source, importer, extra) {
@@ -18,8 +13,7 @@ const requireSentryEsm: Plugin = {
   },
 };
 
-// drizzle-orm/zod uses zod's `z` as a value, which keeps every export of it, and with them all 64 of
-// zod's message translations (a third of zod). The app only uses English, zod's default.
+// https://github.com/colinhacks/zod/issues/6050
 const zodWithoutLocales: Plugin = {
   name: "zod-without-locales",
   transform: {
@@ -28,16 +22,11 @@ const zodWithoutLocales: Plugin = {
       const reexport = 'export * as locales from "../locales/index.js";';
       if (!code.includes(reexport))
         throw new Error("zod no longer re-exports its locales this way");
-      // Same lines and columns before the change, so the source map can stay as it is
       return { code: code.replace(reexport, "export const locales = {};"), map: null };
     },
   },
 };
 
-// With --enable-source-maps, Node parses the source map at startup (pino asks for its caller's file
-// as it's created). The whole bundle's map takes about 80 ms to parse; the app's own code's, about
-// 20. So the map covers src/ only: stack frames in the app point to src/*.ts, frames inside a
-// package point to the bundle.
 const appOnlySourceMap: Plugin = {
   name: "app-only-source-map",
   generateBundle(_options, output) {
@@ -57,7 +46,6 @@ function withAppMappingsOnly<Map extends SourceMap>(map: Map): Map {
     const kept: SourceMapSegment[] = [];
     for (const segment of line) {
       if (segment.length === 1 || (map.sources[segment[1]] ?? "").includes("node_modules")) {
-        // A package's code stays in the map as unmapped, or it would read as the app line before it
         if (kept.at(-1)?.length !== 1) kept.push([segment[0]]);
         continue;
       }
@@ -73,7 +61,6 @@ function withAppMappingsOnly<Map extends SourceMap>(map: Map): Map {
   return { ...map, sources: sources.kept, names: names.kept, mappings: encode(mappings) };
 }
 
-/** The entries of a list that are still used, renumbered in the order they're kept */
 function keptEntries(all: string[]) {
   const kept: string[] = [];
   const newIndex = new Map<number, number>();
@@ -97,25 +84,27 @@ function bundle(input: string, file: string, plugins: Plugin[]): RolldownOptions
     output: {
       file,
       format: "esm",
-      // One file: dynamic imports are inlined rather than split into chunks
       codeSplitting: false,
       minify: true,
       sourcemap: true,
-      // Stack traces need the mappings, not the source text
       sourcemapExcludeSources: true,
     },
   };
 }
 
+type SentryPlugin = ReturnType<typeof sentryRollupPlugin>[number];
+
+function asRolldownPlugin(plugin: SentryPlugin): Plugin;
+function asRolldownPlugin(plugin: unknown): unknown {
+  return plugin;
+}
+
 export default defineConfig([
   bundle("src/index.ts", "dist/index.js", [
     requireSentryEsm,
-    // Instruments Hono, Pino and pg at build time, as Sentry's runtime hook does in development.
-    // `disable` turns off only its release and source map upload part: Node applies the source
-    // maps (--enable-source-maps). Rolldown runs Rollup plugins; only their types differ.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Rollup plugin, run by rolldown
-    ...(sentryRollupPlugin({ disable: true, telemetry: false }) as unknown as Plugin[]),
+    ...sentryRollupPlugin({ disable: true, telemetry: false }).map((plugin) =>
+      asRolldownPlugin(plugin),
+    ),
   ]),
-  // Runs before the server starts, without Sentry
   bundle("src/db/migrate.ts", "dist/db/migrate.js", []),
 ]);

@@ -7,7 +7,6 @@ import { errorMessage } from "@/lib/api.ts";
 
 import { startDemo } from "../demo.api.ts";
 
-/** For the sign-in page: opens a demo household of the visitor's own, no account needed */
 export function TryDemoButton() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -18,7 +17,6 @@ export function TryDemoButton() {
     setError(null);
     try {
       await startDemo();
-      // Asks again who is signed in, which takes the visitor on to their lists
       await router.invalidate();
     } catch (err) {
       setError(errorMessage(err, "Couldn't start the demo. Check your connection and try again."));

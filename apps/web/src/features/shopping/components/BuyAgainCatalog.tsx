@@ -17,27 +17,12 @@ import { itemKey } from "../item-entry.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { BuyAgainCatalogRow } from "./BuyAgainCatalogRow.tsx";
 
-/**
- * A card in the sheet. Its border is drawn inside it, over the rows (`after:`), so it lines up to the
- * pixel with the border of a pinned header, which has to sit inside the card's clipping.
- */
 const SHEET_CARD =
   "relative overflow-clip rounded-[20px] bg-card after:pointer-events-none after:absolute after:inset-0 after:z-[5] after:rounded-[inherit] after:border after:border-border";
 
-/** The card-coloured part of a pinned header: the card's rounded top, with the card's border */
 const STICKY_CARD_HEAD_INNER =
   "flex min-h-12 items-center justify-between rounded-t-[20px] border border-b-0 border-border bg-card px-4 py-2";
 
-/**
- * A card's header that pins to the top of the sheet's scroll area, so you always know which aisle
- * you're in. It keeps the card's rounded top while pinned: this outer layer is the sheet's colour, so
- * the corners outside the rounding show the sheet and never the rows sliding underneath. At rest
- * that layer's corners fall outside the card's rounded clipping and don't show.
- *
- * Its `before:` cap reaches a little above it: when the sheet sits at a fractional pixel, the pinned
- * header and the scroll area's edge round differently and a sliver of the row above would peek
- * out. A hairline under it shows only while it's pinned (`sticky-card-head` in globals.css).
- */
 function StickyCardHead({ children }: { children: ReactNode }) {
   return (
     <div className="sticky-card-head sticky top-0 z-10 bg-canvas before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-3 before:bg-canvas">
@@ -50,10 +35,6 @@ function StickyCardHead({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Scrollable catalog body of the Buy again sheet: loading skeleton, empty states, the collapsible
- * "Running low" card with bulk add/undo, and supermarket aisle cards with pinned headers.
- */
 export function BuyAgainCatalog({
   loadingList,
   catalog,
@@ -101,7 +82,6 @@ export function BuyAgainCatalog({
   now: Temporal.Instant;
   viewerId: string;
   openByKey: ReadonlyMap<string, ShoppingItem>;
-  /** Whether this visit added or unticked it (see list-entry.ts) */
   statusOf: (name: string) => "added" | "unticked" | null;
   hintedKey: string | null;
   freshKey: string | null;
@@ -221,10 +201,6 @@ function CatalogSkeleton() {
   );
 }
 
-/**
- * Nothing to show: nothing matches what's typed (with the card to add it anyway), or nothing has
- * been bought from this list yet (with a way to look across all lists).
- */
 function CatalogEmpty({
   trimmedQuery,
   listName,
@@ -274,7 +250,6 @@ function CatalogEmpty({
   );
 }
 
-/** "Running low" folded away, because everything in it is already on the list */
 function RunningLowFolded({
   count,
   listName,
@@ -320,7 +295,6 @@ function RunningLowFolded({
   );
 }
 
-/** "Running low" open: its rows, with an action in the pinned header */
 function RunningLowCard({ action, children }: { action: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby="buy-again-running-low-heading" className={SHEET_CARD}>
@@ -346,10 +320,6 @@ function RunningLowCard({ action, children }: { action: ReactNode; children: Rea
   );
 }
 
-/**
- * "Add all 3" while two or more running-low items aren't on the list yet, then "Undo" for a
- * moment after adding them.
- */
 function AddAllRunningLow({
   toAdd,
   bulkUndo,
@@ -387,10 +357,6 @@ function AddAllRunningLow({
   );
 }
 
-/**
- * One supermarket aisle: its icon, name and count pinned at the top, then its rows. On a plain
- * list, the one card of everything bought before, without an aisle.
- */
 function AisleCard({
   category,
   count,
@@ -400,7 +366,6 @@ function AisleCard({
   count: number;
   children: ReactNode;
 }) {
-  // A plain list's card has no icon, like the list's own card
   const CategoryIcon = category && CATEGORY_ICONS[category];
   return (
     <section className={SHEET_CARD}>
@@ -419,7 +384,6 @@ function AisleCard({
               {category ?? "Bought before"}
             </span>
           </span>
-          {/* Like Running low, the one card on a plain list needs no count */}
           {category && (
             <span className="shrink-0 text-[0.8125rem] font-semibold text-muted-foreground tabular-nums">
               {count}

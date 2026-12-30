@@ -127,7 +127,6 @@ describe("house info", () => {
     await householdWith(owner);
     const entry = await entryOf(owner);
 
-    // An older app sends the password it had along with the change to No password
     const opened = await owner.api["house-info"][":entryId"].$put({
       param: { entryId: entry.id },
       json: { ...wifi, fields: { ...wifi.fields, security: "nopass" } },

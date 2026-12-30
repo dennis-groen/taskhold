@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { qrModules } from "./qr-code.ts";
 
-// The 15 format bits for error correction level M with masks 0 to 7, from the QR code standard's
-// table (ISO/IEC 18004, annex C)
 const FORMAT_M = [
   "101010000010010",
   "101000100100101",
@@ -15,14 +13,12 @@ const FORMAT_M = [
   "100101010100000",
 ];
 
-/** The format bits as drawn beside the top-left finder, most significant first */
 function formatBits(modules: boolean[][]): string {
   const at = (x: number, y: number) => (modules[y]?.[x] ? "1" : "0");
   const bits = [
     ...[0, 1, 2, 3, 4, 5, 7, 8].map((y) => at(8, y)),
     ...[7, 5, 4, 3, 2, 1, 0].map((x) => at(x, 8)),
   ];
-  // Bit 0 is drawn first, so the string reads least significant first: reverse it
   return bits.toReversed().join("");
 }
 

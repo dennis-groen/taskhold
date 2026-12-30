@@ -1,6 +1,3 @@
-// One opening of the Buy again sheet, driven through openBuyAgainSheet with a seeded query client
-// and the API mocked, as list-entry.test.ts does: what taps, Enter and "Add all" put on the list,
-// what the sheet says and asks of the screen, hiding past buys, and the Undo when it closes.
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,7 +38,6 @@ const me = { id: "me", name: "Me" };
 const now = Temporal.Instant.from("2026-11-05T12:00:00Z");
 const daysAgo = (days: number) => now.subtract({ hours: 24 * days }).toString();
 
-/** Bought `trips` times, every `every` days, the last time `last` days ago */
 function bought(name: string, trips: number, every: number, last: number, quantity?: string) {
   return {
     name,
@@ -54,8 +50,6 @@ function bought(name: string, trips: number, every: number, last: number, quanti
   } satisfies BoughtItem;
 }
 
-// Milk and Butter are running low; Bread is too, but it's waiting on the list already. Coffee was
-// bought recently, and Cookies and Cocoa once, so they're in the aisles.
 const history = [
   bought("Milk", 10, 4, 5, "2"),
   bought("Butter", 5, 7, 7),
@@ -126,7 +120,6 @@ function row(sheet: ReturnType<typeof setup>["sheet"], name: string): BuyAgainCa
   return found;
 }
 
-/** The changes reach the cache a moment after they're run */
 async function settled(queryClient: QueryClient) {
   await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0), { interval: 1 });
 }
@@ -174,7 +167,6 @@ describe("tapping a past buy", () => {
   it("shows what waited already after the rest, and moves no row when more is added", async () => {
     const { queryClient, sheet } = setup([
       item({ id: "cookies", name: "Cookies" }),
-      // Enough food that the list has aisles from the start
       item({ id: "apples", name: "Apples" }),
     ]);
     const names = () =>
@@ -192,7 +184,6 @@ describe("tapping a past buy", () => {
     let inUse = true;
     const { queryClient, sheet } = setup([bread], () => inUse);
     const runningLow = () => sheet.view().catalog.runningLow.map(({ name }) => name);
-    // Bread is waiting on the list right beside it
     expect(runningLow()).not.toContain("Bread");
     const [first = ""] = runningLow();
 
@@ -268,7 +259,6 @@ describe("Enter in the filter", () => {
   it("acts on the results on screen, even while they lag what's typed", async () => {
     const { queryClient, sheet } = setup();
 
-    // "cof" is typed, but the results still show "mil", where no past buy fits "cof"
     sheet.type("cof");
     expect(sheet.view("mil").enter).toEqual({ kind: "add" });
     sheet.enter("mil");
@@ -306,7 +296,6 @@ describe("Add all", () => {
     sheet.addAll();
     await settled(queryClient);
 
-    // Undo puts them back on screen straight away, so the button is "Add all 2" again
     sheet.addAll();
     await settled(queryClient);
     expect(sheet.view()).toMatchObject({
@@ -314,7 +303,6 @@ describe("Add all", () => {
       toAdd: [{ name: "Milk" }, { name: "Butter" }],
     });
 
-    // One fewer to add doesn't bring the old Undo back
     sheet.tap(row(sheet, "Milk"));
     await settled(queryClient);
     expect(sheet.view().bulkUndo).toBeNull();

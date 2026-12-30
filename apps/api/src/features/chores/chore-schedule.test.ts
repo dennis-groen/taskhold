@@ -1,5 +1,3 @@
-// The schedule rules on their own, without the database. chores.test.ts covers the routes that
-// apply them; the web app shows the same results before the API answers.
 import { describe, expect, it } from "vitest";
 
 import {
@@ -22,7 +20,6 @@ const date = (text: string) => Temporal.PlainDate.from(text);
 const today = date("2026-11-09");
 const weekly = { every: 1, unit: "week" } as const;
 
-/** A chore as the rules see it; the defaults are a weekly chore due today, never done */
 function chore(overrides: Partial<ChoreSchedule> = {}): ChoreSchedule {
   return { repeat: weekly, dueOn: today, last: null, ...overrides };
 }
@@ -34,7 +31,6 @@ describe("isDone", () => {
   it.each([
     ["a one-off chore marked done", chore({ repeat: null, last: doneOn("2026-11-01") }), true],
     ["a one-off chore never done", chore({ repeat: null }), false],
-    // It stopped repeating after a skip: the skip doesn't make it done
     [
       "a one-off chore whose last entry is a skip",
       chore({ repeat: null, last: skippedOn("2026-11-01") }),
@@ -142,7 +138,6 @@ describe("markDone", () => {
 describe("skip", () => {
   it.each([
     ["due today", "2026-11-09", "2026-11-16"],
-    // Overdue: from today, so it isn't overdue again straight away
     ["overdue", "2026-11-05", "2026-11-16"],
     ["due later", "2026-11-10", "2026-11-17"],
   ])("moves a chore %s one repeat on", (_name, dueOn, next) => {
@@ -182,7 +177,6 @@ describe("canPutOff", () => {
 });
 
 describe("fixed repeats", () => {
-  // 2026-11-09 is a Monday. Bins every Monday, anchored on the first Monday they were due.
   const mondays = {
     kind: "fixed",
     unit: "week",
@@ -200,7 +194,6 @@ describe("fixed repeats", () => {
   });
 
   it("counts doing it early for the day it was due", () => {
-    // Done on Saturday, due Monday: next due the Monday after
     const early = chore({ repeat: mondays, dueOn: date("2026-11-16") });
     expect(markDone(early, date("2026-11-14"))).toEqual({
       kind: "done",
@@ -210,8 +203,6 @@ describe("fixed repeats", () => {
 
   it("keeps an every-other-week rhythm on its anchor's weeks, whatever day it was done", () => {
     const fortnightly = { ...mondays, every: 2 };
-    // Anchored on Monday 2nd, so the 16th and 30th are on. Put off from the 16th to Tuesday 17th
-    // and done then: the 23rd is an off week
     const putOff = chore({ repeat: fortnightly, dueOn: date("2026-11-17") });
     expect(markDone(putOff, date("2026-11-17"))).toEqual({
       kind: "done",
@@ -310,7 +301,6 @@ describe("heldDueOn", () => {
   const me = "me";
   const sam = "sam";
   const members = [me, sam];
-  /** Away 20 Dec to 3 Jan: home again on 4 Jan */
   const christmas = { firstDay: date("2026-12-20"), lastDay: date("2027-01-03"), memberIds: [me] };
   const held = (overrides: Partial<HeldChore>, trips: readonly Trip[], on = "2026-12-15") =>
     heldDueOn(
@@ -396,7 +386,6 @@ describe("heldDueOn", () => {
   });
 
   it("brings a fixed chore back on its first fixed day from the first day home", () => {
-    // Tuesdays; home on Monday 4 Jan
     const tuesdays = {
       kind: "fixed",
       unit: "week",
@@ -470,7 +459,6 @@ describe("heldDueOn", () => {
       for (let chores = 0; chores < 200; chores++) {
         expect(heldDueOn(full, { trips, memberIds: members, today }).dueOn).toEqual(home);
       }
-      // About a tenth of a second; going through the days one by one took 10 to 30 seconds
       expect(performance.now() - started).toBeLessThan(3_000);
     },
   );
@@ -486,7 +474,6 @@ describe("heldDueOn", () => {
 });
 
 describe("heldAgain", () => {
-  // Away from Sat 14 Nov until Sun 22 Nov: the chore is shown due Mon 23 Nov
   const shown = { dueOn: date("2026-11-23"), heldFrom: date("2026-11-14") };
 
   it("holds a next date from the first day away until the day home", () => {

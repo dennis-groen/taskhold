@@ -1,5 +1,3 @@
-// What counts as breaking an older app, on a small app of its own: app.contract.test.ts applies
-// it to the real API and main's contract.
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -7,7 +5,6 @@ import { z } from "zod";
 import { apiContract, breakingChanges } from "./contract.ts";
 import { validate } from "./validation.ts";
 
-/** A contract for one POST route taking `body`, answering with `answer` */
 function contractOf(body: z.ZodType, answer: z.ZodType) {
   const app = new Hono().post("/things", validate("json", body), (c) => c.body(null, 204));
   return apiContract(app, { "things.thingSchema": answer });

@@ -1,8 +1,3 @@
-/**
- * Every icon the app uses, in one place. Import icons from here, never from the icon library,
- * so switching libraries means changing this file (lint enforces it outside components/ui).
- * Keep the list alphabetical and add icons as you need them.
- */
 export {
   AddressBookIcon,
   ArrowClockwiseIcon,
@@ -86,5 +81,4 @@ export {
   XIcon,
 } from "@phosphor-icons/react";
 
-/** The type of any icon component above, for props that take an icon */
 export type { Icon } from "@phosphor-icons/react";

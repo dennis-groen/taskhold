@@ -1,5 +1,3 @@
-// The rules about a trip's days on their own, without the database. away.test.ts covers the routes
-// that carry them out.
 import { describe, expect, it } from "vitest";
 
 import type { Trip } from "./away.schema.ts";
@@ -15,7 +13,6 @@ import {
 const date = (text: string) => Temporal.PlainDate.from(text);
 const today = date("2026-11-09");
 
-/** A trip; the defaults are a trip "me" is on, from the 5th to the 15th */
 function trip(
   overrides: { id?: string; firstDay?: string; lastDay?: string; memberIds?: string[] } = {},
 ): Trip {

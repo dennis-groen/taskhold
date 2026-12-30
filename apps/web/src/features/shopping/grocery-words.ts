@@ -1,7 +1,3 @@
-// Which category common grocery words belong to, in English (British and American spellings).
-// Singular or plural both work: the matcher compares words with and without plural endings.
-// A longer phrase beats a shorter one inside it, so "coconut milk" isn't dairy and "peanut
-// butter" isn't either. To fix a wrong category, add the more specific phrase.
 import type { Category } from "./categories.ts";
 
 export const GROCERY_WORDS: Record<Exclude<Category, "Other">, string[]> = {

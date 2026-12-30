@@ -3,10 +3,6 @@ import { useId } from "react";
 import { DateField } from "@/components/DateField.tsx";
 import { Choices } from "@/components/layout/AddSheet.tsx";
 
-/**
- * When something is due: Today, Tomorrow or (when it can go without) No date in one tap, or any
- * other day from the device's picker. The same for chores and to-dos, adding and changing.
- */
 export function DuePicker({
   value,
   today,
@@ -16,10 +12,8 @@ export function DuePicker({
 }: {
   value: string | null;
   today: string;
-  /** Whether it can have no date */
   optional: boolean;
   onChange: (dueOn: string | null) => void;
-  /** After one of the taps, which are the whole answer; picking a date can go on */
   onChosen?: () => void;
 }) {
   const dateId = useId();

@@ -1,5 +1,3 @@
-// The feature's contract: request input and the shapes returned to clients, as zod schemas
-// and their inferred types. Response shapes are inferred from the Drizzle table columns.
 import { createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
@@ -7,7 +5,6 @@ import { plainDateInputSchema, plainDateSchema } from "../../db/zod.ts";
 import { user } from "../auth/auth.table.ts";
 import { meal, plannedMeal } from "./meals.table.ts";
 
-/** Most ingredient lines a meal can have, and the longest line */
 export const MAX_INGREDIENTS = 40;
 const MAX_INGREDIENT_LENGTH = 100;
 
@@ -37,13 +34,6 @@ const cookId = z.string().min(1).max(64).nullable();
 export const mealParam = z.object({ mealId: z.string().min(1).max(64) });
 export const plannedMealParam = z.object({ plannedMealId: z.string().min(1).max(64) });
 
-/**
- * Plans a day's lunch. The meal is the household's meal `meal.id` if it has one, else its meal
- * with that name, else a new meal made with `meal.id`. A day that already has a planned meal gets
- * this one instead, unless `replaces` is sent: then only the planned meal with that id, or with
- * `replaces: null` only an empty day (an Undo putting a day back, which mustn't overwrite a
- * housemate's plan made meanwhile).
- */
 export const planMealBody = z.object({
   id: z.uuid(),
   day: plainDateInputSchema,

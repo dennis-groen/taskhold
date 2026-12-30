@@ -21,13 +21,6 @@ import type { ShoppingItem } from "../shopping.api.ts";
 import { useItemPhoto, usePendingPhotoIds } from "../shopping.hooks.ts";
 import { PhotoViewer } from "./PhotoViewer.tsx";
 
-/**
- * The edit sheet's Photo: "Take photo" opens the camera on a phone (the file picker on a computer),
- * and the link under it the photo library. A photo saves as soon as it's taken, unlike the sheet's
- * other fields, since it's effort to take again. With one, its thumbnail opens it full screen, and
- * it can be retaken or removed. Undo for either is in the line under the photo, not a toast, which
- * would cover the sheet's Save. What it's doing and says is item-photo-field.ts's.
- */
 export function ItemPhotoField({
   item,
   onAdd,
@@ -35,7 +28,6 @@ export function ItemPhotoField({
   onPutBack,
 }: {
   item: ShoppingItem;
-  /** Shrinks and adds the photo picked */
   onAdd: (photo: Blob) => Promise<PhotoAdded>;
   onRemove: () => void;
   onPutBack: (photoId: string) => void;
@@ -52,7 +44,6 @@ export function ItemPhotoField({
 
   async function picked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    // The same photo can be picked again after this
     event.target.value = "";
     if (!file) return;
     const before = item.photoId;
@@ -60,7 +51,6 @@ export function ItemPhotoField({
     const outcome = await onAdd(file);
     setField((current) => pickedOut(current, outcome, before));
     const added = outcome === "added";
-    // The button was disabled meanwhile, which drops focus: give it to the new photo
     if (added && (document.activeElement === null || document.activeElement === document.body)) {
       requestAnimationFrame(() => thumbnail.current?.focus());
     }
@@ -115,7 +105,6 @@ export function ItemPhotoField({
               onClick={() => {
                 setField(removed(item.photoId));
                 onRemove();
-                // This button goes with the photo: focus moves to the way back
                 requestAnimationFrame(() => undo.current?.focus());
               }}
               className="text-muted-foreground"
@@ -135,11 +124,9 @@ export function ItemPhotoField({
           if (!field.undoable) return;
           onPutBack(field.undoable.photoId);
           setField(undone());
-          // The Undo goes; the photo it brought back takes focus
           requestAnimationFrame(() => thumbnail.current?.focus());
         }}
       />
-      {/* What a screen reader hears as a photo goes on: the button's words change silently */}
       <output className="sr-only">{statusOf(field, waiting)}</output>
       <PhotoViewer item={viewing ? item : null} onClose={() => setViewing(false)} />
     </fieldset>
@@ -176,14 +163,11 @@ function Thumbnail({
   );
 }
 
-// The note's links: the area's colour, underlined, with a 44px tap area around the words
 const LINK =
   "relative font-semibold text-area-fg underline decoration-area-fg/40 underline-offset-2 outline-none after:absolute after:-inset-x-2 after:-inset-y-3.5 focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/80";
 
-// Room above the line, so the link's 44px tap area stays clear of the button over it
 const NOTE = "mt-1.5 text-[0.8125rem] text-muted-foreground";
 
-/** The line under the photo: where it is, what went wrong, Undo, and the way to the library */
 function PhotoNote({
   note,
   onChoose,

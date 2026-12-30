@@ -23,12 +23,6 @@ import { useAisles } from "../shopping.hooks.ts";
 import { AislePicker } from "./AislePicker.tsx";
 import { ItemPhotoField } from "./ItemPhotoField.tsx";
 
-/**
- * Fix an item after adding it: its name, its quantity (− and + count it without the keyboard), the
- * aisle it goes in (for that name on every list; not on a plain list), its photo, or take it off the list. Saving closes
- * the sheet straight away; the change shows on the list at once and is sent like a tick, so it works
- * without signal too. A photo saves as it's taken, without Save.
- */
 export function EditItemSheet({
   item,
   listName,
@@ -39,37 +33,28 @@ export function EditItemSheet({
   onClose,
   photo,
 }: {
-  /** The item to change; null keeps the sheet closed */
   item: ShoppingItem | null;
-  /** Shown above the item: "Groceries" */
   listName: string;
-  /** False on a plain list, which has no Aisle field */
   sortsIntoAisles: boolean;
   viewerId: string;
-  /** Gets the item's fields as typed in; what changed is worked out from them */
   onSave: (input: ItemInput) => void;
   onRemove: () => void;
   onClose: () => void;
-  /** Adding and removing the item's photo, which happen at once */
   photo: PhotoActions;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  // Keeps showing the last item while the sheet slides away, instead of collapsing as it goes
   const [shown, setShown] = useState(item);
   if (item !== null && item !== shown) setShown(item);
 
   return (
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
-        // On a phone the keyboard would cover the − and +, which are what you came for most of
-        // the time, so nothing pops up until you tap a field
         initialFocus={(openedBy) =>
           formFocusTarget(formRef.current, { forTyping: false, openedBy })
         }
       >
         {shown && (
           <EditItemForm
-            // Fresh fields for each item
             key={shown.id}
             item={shown}
             listName={listName}
@@ -118,7 +103,6 @@ function EditItemForm({
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const fewer = stepQuantity(quantity, -1);
   const more = stepQuantity(quantity, 1);
-  // Where the name, as typed, puts it, until an aisle is picked
   const aisles = useAisles();
   const [picked, setPicked] = useState<Category | null>(null);
   const typedName = name.trim() || item.name;
@@ -257,9 +241,7 @@ type PhotoActions = {
   putBack: (itemId: string, photoId: string) => void;
 };
 
-/** What a picked aisle will do once saved, or that the household already moved the item */
 function aisleNote(name: string, picked: Category | null, current: Category): string | null {
-  // Aisle names stay on one line: "Dairy & Eggs" never breaks after "Dairy"
   const [usual, now, chosen] = [categorize(name), current, picked].map(
     (aisle) => aisle?.replaceAll(" ", "\u00a0") ?? null,
   );

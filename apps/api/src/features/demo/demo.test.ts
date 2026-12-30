@@ -17,7 +17,6 @@ import { db } from "../../db/db.ts";
 import { household as householdTable } from "../households/households.table.ts";
 import { DEMO_WRITE_BUDGET, removeExpiredDemos } from "./demo.service.ts";
 
-/** Starts a demo from `ip`, and returns the API as that visitor */
 async function startDemo(ip = randomIp()) {
   const started = await clientFor({ "x-forwarded-for": ip }).demo.$post();
   expect(started.status).toBe(204);
@@ -57,11 +56,9 @@ describe("starting the demo", () => {
       household: { members },
     } = await json(await api.households.current.$get(), 200);
     expect(members.map((member) => member.name)).toEqual(["Alex", "Noor", "Sam"]);
-    // At different times, or the database could list them in any order
     expect(new Set(members.map((member) => member.joinedAt)).size).toBe(3);
 
     const { lists } = await json(await api.shopping.lists.$get(), 200);
-    // Oldest first, so the everyday list leads
     expect(lists.map((list) => list.name)).toEqual([
       "Groceries",
       "Drugstore",
@@ -91,7 +88,6 @@ describe("starting the demo", () => {
       "wifi",
     ]);
 
-    // Six weeks of lunches: this week partly planned, some with a cook, and weeks of them before
     const { meals, plannedMeals } = await json(await api.meals.$get(), 200);
     expect(meals.length).toBe(10);
     const monday = utcToday().subtract({ days: utcToday().dayOfWeek - 1 });
@@ -99,7 +95,6 @@ describe("starting the demo", () => {
     expect(thisWeek.length).toBe(4);
     expect(thisWeek.some((planned) => planned.cook?.name === "Noor")).toBe(true);
     expect(plannedMeals.length).toBe(23);
-    // Cooked more than two weeks before this week, and not since: what Cook again offers any day
     const restFrom = monday.subtract({ days: 14 }).toString();
     const lastCooked = new Map<string, string>();
     for (const { mealId, day } of plannedMeals) lastCooked.set(mealId, day);
@@ -119,7 +114,6 @@ describe("starting the demo", () => {
       const days = chore.history.map((entry) => entry.completedOn);
       expect(days, name).toEqual(days.toSorted().toReversed());
       expect(lastCompletion?.completedOn, name).toBe(days[0]);
-      // Marked on the day it says, so none is recent enough for the app to offer Undo
       expect(
         chore.history.map((entry) => entry.createdAt.slice(0, 10)),
         name,
@@ -159,11 +153,8 @@ describe("starting the demo", () => {
     for (let i = 0; i < 5; i++) running.push(await startDemo(ip));
     const sixth = await clientFor({ "x-forwarded-for": ip }).demo.$post();
     expect(await errorCode(sixth, 429)).toBe("TOO_MANY_DEMOS");
-    // Nothing is left of the refused one: no session cookie
     expect(sixth.headers.getSetCookie()).toEqual([]);
-    // Another address can still start one
     await startDemo();
-    // Ending one makes room again
     expect((await running[0]?.api.demo.$delete())?.status).toBe(204);
     await startDemo(ip);
   });
@@ -195,7 +186,6 @@ describe("starting the demo", () => {
     );
     const statuses = responses.map((response) => response.status).toSorted((a, b) => a - b);
     expect(statuses).toEqual([204, 204, 204, 204, 204, 429, 429, 429]);
-    // The refused ones left no account behind
     const refused = responses.filter((response) => response.status !== 204);
     for (const response of refused) expect(response.headers.getSetCookie()).toEqual([]);
   });

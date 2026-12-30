@@ -12,10 +12,6 @@ const KINDS: { kind: AddKind; label: string; icon: Icon }[] = [
   { kind: "todo", label: "To-do", icon: LockIcon },
 ];
 
-/**
- * The top of the add sheet: Chore or To-do, which keeps what's typed, and ✕ to close without
- * dragging. Without `onKind` it's only the ✕.
- */
 export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: AddKind) => void }) {
   return (
     <div className="flex items-center gap-2 pt-3 pr-3 pl-5">
@@ -54,10 +50,6 @@ export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: A
   );
 }
 
-/**
- * One of the tiles under the title (Who, Due, Repeat): its name small, its value big. Tapping it
- * opens its choices under the row. `wide` takes a row of its own, with the value beside the name.
- */
 export function Tile({
   ref,
   icon,
@@ -75,7 +67,6 @@ export function Tile({
   open: boolean;
   wide?: boolean;
   onClick: () => void;
-  /** The id of the choices it opens */
   controls: string;
 }) {
   return (
@@ -107,7 +98,6 @@ export function Tile({
   );
 }
 
-/** What a tile opens, under the tiles: its choices, or a field */
 export function TilePanel({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div
@@ -119,7 +109,6 @@ export function TilePanel({ id, children }: { id: string; children: ReactNode })
   );
 }
 
-/** Choices in a row, one picked: Once or Every…, days or weeks */
 export function Choices<T extends string>({
   label,
   value,
@@ -143,7 +132,6 @@ export function Choices<T extends string>({
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            // Its hit area takes in the row's padding, to 48px
             "relative flex min-h-10 flex-1 items-center justify-center gap-1.5 after:absolute after:-inset-y-1 after:inset-x-0 rounded-[10px] px-2 text-[0.9375rem] font-[650] whitespace-nowrap outline-none transition-[background-color,color] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
             value === option.value
               ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/15"

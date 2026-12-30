@@ -1,6 +1,3 @@
-// What marking a chore done, skipping it, putting it off and taking a tick or skip back do when the
-// change arrives, late ones included, without the database. late-changes.test.ts plays the same
-// cases through the API; the web app shows the same results before the API answers.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -19,7 +16,6 @@ const schedule = (overrides: Partial<ChoreSchedule> = {}): ChoreSchedule => ({
   ...overrides,
 });
 
-/** The defaults are a weekly chore due today, never done, not held */
 function chore(
   overrides: Partial<ChoreSchedule> = {},
   state: Partial<ChoreState> = {},
@@ -29,17 +25,14 @@ function chore(
 }
 
 const doneOn = (on: string) => ({ on: date(on), skipped: false });
-/** Moved on by a tick or skip on `on`: due a week later, so the entry stands */
 const movedOn = (last: { on: Temporal.PlainDate; skipped: boolean }) => ({
   last,
   dueOn: last.on.add({ weeks: 1 }),
 });
 
 const skippedOn = (on: string) => ({ on: date(on), skipped: true });
-/** Every Monday: today is one */
 const mondays = { kind: "fixed", unit: "week", every: 1, days: [1], anchor: today } as const;
 
-/** Held by time away from 5 November, home on the 20th, due on the 7th as stored */
 const held = (): ChoreState => ({
   stored: schedule({ dueOn: date("2026-11-07") }),
   shown: schedule({ dueOn: date("2026-11-20") }),
@@ -47,7 +40,6 @@ const held = (): ChoreState => ({
   lastFrom: null,
 });
 
-/** Skipped today by a housemate: from today to next Monday */
 const skippedToday = (lastFrom: Temporal.PlainDate | null) =>
   chore(
     { repeat: mondays, dueOn: date("2026-11-16"), last: skippedOn("2026-11-09") },
@@ -86,7 +78,6 @@ describe("tick", () => {
       dueOn: date("2026-11-16"),
       shownDueOn: date("2026-11-16"),
     });
-    // Nothing on the device at all is unseen too
     expect(tick(skippedToday(today), today, null)).toMatchObject({ dueOn: date("2026-11-16") });
   });
 
@@ -174,7 +165,6 @@ describe("skipTime", () => {
 
   it.each([
     ["a one-off chore", chore({ repeat: null }), today, "not-repeating"],
-    // Not repeating comes first, whatever else happened
     [
       "a one-off ticked on a later day",
       chore({ repeat: null, last: doneOn("2026-11-10") }),
@@ -212,7 +202,6 @@ describe("skipTime", () => {
   it("shows a held chore on its day home when the same time away holds its next date", () => {
     expect(skipTime(held(), today)).toEqual({
       kind: "moved",
-      // Skipped from its day home, as shown
       dueOn: date("2026-11-27"),
       shownDueOn: date("2026-11-27"),
     });
@@ -265,7 +254,6 @@ describe("takeBack", () => {
       entryId: "newest",
       dueOn: date("2026-11-02"),
     });
-    // An older app names no entry, and takes back the newest
     expect(takeBack(repeating)).toEqual(takeBack(repeating, "newest"));
   });
 

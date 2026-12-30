@@ -7,11 +7,6 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { choresBanner } from "../away-text.ts";
 import { useTrips } from "../away.hooks.ts";
 
-/**
- * Over the Chores list while time away is under way or starting soon: who's away, until when, and
- * how many chores wait for them. Tapping it opens Away, where the people on it change it or come
- * home early.
- */
 export function AwayBanner({
   viewerId,
   members,
@@ -19,7 +14,6 @@ export function AwayBanner({
 }: {
   viewerId: string;
   members: PersonSummary[];
-  /** How many chores are held now */
   waiting: number;
 }) {
   const banner = choresBanner(useTrips(), { members, viewerId, today: todayOnDevice(), waiting });

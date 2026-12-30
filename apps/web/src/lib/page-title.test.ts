@@ -18,7 +18,6 @@ describe("pageTitle", () => {
   it("has a name for every page in a household, so a new one can't be missed", () => {
     const pages = Object.keys(import.meta.glob("../routes/_household/**/*.tsx"))
       .map((file) => file.replace("../routes/_household", "").replace(/(\/index)?\.tsx$/, ""))
-      // An open list is named after itself, and /dashboard only redirects
       .filter((page) => !page.includes("$") && page !== "/dashboard");
     expect(pages.length).toBeGreaterThan(10);
     expect(pages.filter((page) => pageTitle(page, []) === "taskhold")).toEqual([]);

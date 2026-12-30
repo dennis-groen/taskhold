@@ -1,4 +1,3 @@
-// Runs the daily reminder summaries: checks once a minute whose reminder time has come.
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured } from "../../lib/push.ts";
 import { describeError } from "../../lib/wide-event.ts";
@@ -8,7 +7,6 @@ const INTERVAL = Temporal.Duration.from({ minutes: 1 });
 
 const remindersLogger = logger.child({ component: "reminders" });
 
-/** Starts checking for reminders to send. Returns the function that stops it. */
 export function startReminders(): () => void {
   if (!pushConfigured) {
     remindersLogger.info("VAPID keys aren't set, so chore reminders are off");
@@ -17,7 +15,6 @@ export function startReminders(): () => void {
 
   let running = false;
   const run = async () => {
-    // A slow run (many people, slow push services) mustn't overlap the next
     if (running) return;
     running = true;
     const started = performance.now();

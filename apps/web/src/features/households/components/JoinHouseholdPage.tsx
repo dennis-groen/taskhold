@@ -20,10 +20,6 @@ const routeApi = getRouteApi("/onboarding/join");
 const QUIET_LINK =
   "flex min-h-11 w-full items-center justify-center rounded-xl text-[0.9375rem] font-[650] text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:opacity-60";
 
-/**
- * Joining with an invite. A link that works opens on the household and one button; without one,
- * the code's cells come first, and the household shows under them once a code matches.
- */
 export function JoinHouseholdPage({ account }: { account: ReactNode }) {
   const lookedUp = routeApi.useLoaderData();
   const { code: linkCode = "" } = routeApi.useSearch();
@@ -31,7 +27,6 @@ export function JoinHouseholdPage({ account }: { account: ReactNode }) {
 
   const { code, lookup, entering } = entry;
   const invite = lookup.status === "found" ? lookup.invite : null;
-  // A link's household heads the page; a typed code's shows under the cells, so they stay put
   const heading = entering ? null : invite;
 
   function changeCode(next: string) {
@@ -45,7 +40,6 @@ export function JoinHouseholdPage({ account }: { account: ReactNode }) {
     <>
       <SetupSlab
         title={heading ? `Join ${heading.householdName}` : "Join a household"}
-        // Each window is someone's who lives there; dark until the code says whose
         people={(invite?.members ?? []).map(({ name }, index) => ({ id: `${index}`, name }))}
         back="/onboarding"
         account={account}
@@ -119,7 +113,6 @@ function JoinButton({ code, invite }: { code: string; invite: InvitePreview | nu
   );
 }
 
-/** The eight cells, what's wrong with the code in them, and ways to fix it */
 function CodeField({
   code,
   lookup,
@@ -130,7 +123,6 @@ function CodeField({
   onChange: (code: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  // Nothing filled in yet: the page is for typing a code, so start there
   const startEmpty = useRef(code === "");
   useEffect(() => {
     if (startEmpty.current) inputRef.current?.focus();
@@ -139,7 +131,6 @@ function CodeField({
   const problem = wrong || lookup.status === "failed" ? lookup.message : null;
 
   async function paste() {
-    // Refused, or nothing like a code: the field still takes a paste
     const pasted = extractInviteCode(await navigator.clipboard.readText().catch(() => ""));
     if (pasted) onChange(pasted);
   }
@@ -184,7 +175,6 @@ function CodeField({
             </Button>
           )}
           {wrong && (
-            // The code stays: most are one letter off, and a tap on a cell picks it
             <Button variant="secondary" size="lg" onClick={() => inputRef.current?.focus()}>
               <PencilSimpleIcon />
               Edit code
@@ -200,7 +190,6 @@ function CodeField({
   );
 }
 
-/** Who lives there; with the household's name when the slab doesn't have it */
 function Faces({ invite, named }: { invite: InvitePreview; named: boolean }) {
   return (
     <section className="mt-5 flex items-center gap-3.5 rounded-[20px] bg-card p-4 shadow-card">

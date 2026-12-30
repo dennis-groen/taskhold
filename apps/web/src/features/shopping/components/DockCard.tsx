@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
-/** The card over the dock's field: what's typed, what's there already, or what was just added */
 export function DockCard({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div
@@ -17,7 +16,6 @@ export function DockCard({ className, children }: { className?: string; children
   );
 }
 
-/** At a page's foot, room to scroll it clear of the card while that's up */
 export function DockCardRoom() {
   return <div aria-hidden className="hidden h-28 [:root:has([data-dock-card])_&]:block" />;
 }

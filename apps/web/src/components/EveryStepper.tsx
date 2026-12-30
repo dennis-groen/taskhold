@@ -3,11 +3,9 @@ import { useState } from "react";
 import { MinusIcon, PlusIcon } from "@/components/icons.ts";
 import { everyFrom } from "@/lib/repeat-and-due.ts";
 
-// At its limit a button keeps focus and does nothing: a disabled one would drop focus behind the sheet
 const STEP =
   "grid size-11 place-items-center rounded-[12px] outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] aria-disabled:opacity-40 motion-reduce:active:scale-100";
 
-/** "[−] 2 [+]": tapped a step at a time, or typed for a number that's far off */
 export function EveryStepper({
   value,
   max,
@@ -16,11 +14,9 @@ export function EveryStepper({
 }: {
   value: number;
   max: number;
-  /** For screen readers: "Every how many weeks", "Fewer weeks" */
   unit: "day" | "week" | "month";
   onChange: (value: number) => void;
 }) {
-  // What's being typed, which may be empty or too many on the way to a number that counts
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <span className="flex h-12 shrink-0 items-center rounded-[14px] bg-muted px-0.5 text-foreground">

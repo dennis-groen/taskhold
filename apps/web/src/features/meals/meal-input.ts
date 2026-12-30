@@ -1,11 +1,7 @@
-// A meal's fields as its form has them, and what's wrong with them, checked before the sheet
-// closes so the problem shows next to its field instead of as a notice after the change fails.
-// The limits are the API's (meals.schema.ts); the name check is the one the API makes.
 import { mealKey } from "@taskhold/api/meal-name";
 
 import type { FieldProblem } from "@/lib/use-field-errors.ts";
 
-/** A meal's fields as its form has them: ingredients one per line */
 export type MealInput = { name: string; ingredients: string; note: string };
 
 export type MealField = keyof MealInput;
@@ -15,7 +11,6 @@ const MAX_INGREDIENTS = 40;
 const MAX_INGREDIENT_LENGTH = 100;
 const MAX_NOTE = 500;
 
-/** One ingredient per line, blank lines left out */
 export function ingredientLines(text: string): string[] {
   return text
     .split("\n")
@@ -23,7 +18,6 @@ export function ingredientLines(text: string): string[] {
     .filter(Boolean);
 }
 
-/** The first thing to fix before saving meal `mealId`, or null when it can be saved */
 export function mealInputProblem(
   input: MealInput,
   { mealId, meals }: { mealId: string; meals: readonly { id: string; name: string }[] },

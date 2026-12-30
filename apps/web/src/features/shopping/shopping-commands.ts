@@ -1,7 +1,3 @@
-// What each thing a person does to a shopping list, or to the household's lists, sends, and what
-// the toast after it says. Each reads the list on the device, does nothing when there's nothing to
-// act on, sends only what changed, and runs the change (shopping.changes.ts). Putting things on a
-// list is list-entry.ts's. The hooks only hand this the QueryClient; components show the outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { notify } from "@/lib/feedback.ts";
@@ -21,48 +17,26 @@ import { namesOf } from "./shopping-items.ts";
 import { clearTicked } from "./clear-ticked.ts";
 import { closeTripNews, rememberTripHere, tripOf } from "./shopping-trip.ts";
 
-/** An item's fields as the edit sheet has them, and the aisle picked for it, if one was */
 export type ItemInput = { name: string; quantity: string | null; aisle?: Category };
 
-/** Whether a picked photo went on the item, or couldn't be read (shrink-image.ts) */
 export type PhotoAdded = "added" | "unreadable";
 
 export type ListCommands = {
-  /** Ticks or unticks it, as the viewer */
   toggle: (itemId: string, checked: boolean) => void;
-  /** Sends only the fields that differ from `item`, and nothing when none do */
   edit: (item: ShoppingItem, input: ItemInput) => void;
-  /** Removes it, with Undo */
   remove: (itemId: string) => void;
-  /** Takes the ticked items off the list, with Undo, and the viewer off its trip */
   clearChecked: () => void;
-  /** Puts the list's aisles in this order, with Undo; nothing when it's the order they're in */
   sortAisles: (order: readonly Category[]) => void;
-  /**
-   * Turns aisles off on a list that has them, or on on a plain list, for everyone, with Undo.
-   * Stores no choice when the items say the same, so the list follows them again.
-   */
   switchAisles: () => void;
-  /**
-   * Shrinks a picked photo and puts it on the item, in place of any it had. It shows at once and is
-   * kept on this device, and uploads now or once there's a connection. Nothing changes when the
-   * photo can't be read.
-   */
   addPhoto: (
     itemId: string,
     picked: Blob,
     shrink?: (photo: Blob) => Promise<Blob>,
   ) => Promise<PhotoAdded>;
-  /**
-   * Takes the item's photo off. The sheet it's done from offers Undo itself (putPhotoBack), as a
-   * toast would cover its Save.
-   */
   removePhoto: (itemId: string) => void;
-  /** Puts a photo the item had back on it (Undo of Remove photo or Retake), while the API keeps it */
   putPhotoBack: (itemId: string, photoId: string) => void;
 };
 
-/** Changing what's on the list `listId`, as `viewer` */
 export function listCommands(
   queryClient: QueryClient,
   listId: string,
@@ -101,8 +75,6 @@ export function listCommands(
       if (!list) return;
       const { ticked, message } = clearTicked(list, viewer.id);
       if (ticked.length === 0) return;
-      // Clearing ends the viewer's part of the trip (the API does both), and Undo puts back only
-      // the items
       const { trip, me } = tripOf(list, viewer.id);
       if (trip && me) {
         rememberTripHere(Temporal.Now.instant());
@@ -119,11 +91,8 @@ export function listCommands(
       const photo = await shrink(picked).catch(() => null);
       if (!photo) return "unreadable";
       const item = items().find((candidate) => candidate.id === itemId);
-      // Removed by a housemate meanwhile: the sheet it was taken from has closed
       if (!item) return "added";
-      // Kept before the change runs: its upload reads the photo from the phone, after a restart too
       const photoId = await keepTakenPhoto(queryClient, photo);
-      // Undo, for a retake, is the sheet's own (putPhotoBack): a toast would cover its Save
       startChange(queryClient, shoppingChanges.addPhoto, { listId, itemId, photoId });
       return "added";
     },
@@ -169,12 +138,7 @@ export function listCommands(
   };
 }
 
-/**
- * Keeps everything called `name` in `aisle` on every list, with Undo. Nothing when it's there
- * already; the aisle its name points to is saved as no choice at all, so the name decides again.
- */
 function moveToAisle(queryClient: QueryClient, name: string, aisle: Category): void {
-  // Without the household's choices on the device it can't tell where the item is, so it sends
   const choices = queryClient.getQueryData(aislesQuery().queryKey);
   if (choices && aislesFor(choices, null).of(name) === aisle) return;
   startChange(
@@ -185,7 +149,6 @@ function moveToAisle(queryClient: QueryClient, name: string, aisle: Category): v
   );
 }
 
-/** Only what's different from the item, so an edit doesn't undo a housemate's change to the rest */
 function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
   return {
     ...(input.name !== item.name && { name: input.name }),
@@ -194,21 +157,11 @@ function changedFields(item: ShoppingItem, input: ItemInput): ItemChanges {
 }
 
 export type ManageListCommands = {
-  /** Returns the new list's id, so it can be opened straight away */
   create: (name: string) => string;
   rename: (listId: string, name: string) => void;
-  /**
-   * Deletes the list for everyone. Call it once the list's page has been left, so the page doesn't
-   * look for a list that's gone; `leftItsPage` says so, and they're told it went, since they no
-   * longer see it go.
-   */
   remove: (list: { id: string; name: string }, options: { leftItsPage: boolean }) => void;
 };
 
-/**
- * Making, renaming and deleting lists. They show straight away, wait for a connection and survive
- * a restart; a failure rolls back with a notice.
- */
 export function manageListCommands(queryClient: QueryClient): ManageListCommands {
   return {
     create: (name) => {

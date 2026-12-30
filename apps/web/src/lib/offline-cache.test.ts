@@ -3,15 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
 
-// React Query keeps everything forever on a server, which Node looks like without a window. The app
-// runs in a browser, where unused queries are dropped after a while.
 vi.hoisted(() => {
   Object.assign(globalThis, { window: globalThis });
 });
 
 const STORAGE_KEY = "taskhold:offline-cache";
 
-/** localStorage as a browser has it, for Node */
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
   return {
@@ -26,7 +23,6 @@ function memoryStorage(): Storage {
   };
 }
 
-/** The module as a freshly opened app loads it, with nothing restored yet */
 async function openApp() {
   vi.resetModules();
   const offlineCache = await import("./offline-cache.ts");
@@ -36,18 +32,15 @@ async function openApp() {
 const viewer = { user: { id: "sam", name: "Sam" }, household: { id: "home", name: "Home" } };
 const lists = [{ id: "groceries", name: "Groceries" }];
 
-/** Uses the app while online as Sam, then closes it with everything saved */
 async function useOnlineAsSam() {
   const app = await openApp();
   await app.openOfflineCache(app.queryClient, "sam");
   app.keepForOffline(app.queryClient, "viewer", viewer);
   app.queryClient.setQueryData(["shopping", "lists"], lists);
-  // Saving waits a moment after the last change
   await vi.advanceTimersByTimeAsync(1_000);
   return app;
 }
 
-/** Refreshes the lists, failing with `error` */
 async function failRefresh(queryClient: QueryClient, error: Error) {
   await queryClient.prefetchQuery({
     queryKey: ["shopping", "lists"],
@@ -57,29 +50,27 @@ async function failRefresh(queryClient: QueryClient, error: Error) {
   await vi.advanceTimersByTimeAsync(1_000);
 }
 
-/** What the app does on `window` events, recorded so tests can fire them */
-const windowListeners = new Map<string, EventListener>();
+type WindowListener = (event: Event | Pick<StorageEvent, "key" | "newValue">) => void;
+const windowListeners = new Map<string, WindowListener>();
 const reload = vi.fn();
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("localStorage", memoryStorage());
   windowListeners.clear();
-  vi.stubGlobal("addEventListener", (type: string, listener: EventListener) => {
+  vi.stubGlobal("addEventListener", (type: string, listener: WindowListener) => {
     windowListeners.set(type, listener);
   });
   reload.mockClear();
   vi.stubGlobal("location", { reload });
 });
 
-/** Another tab of the app changing the saved copy, as this tab hears of it */
 function otherTabStores(newValue: string | null) {
   if (newValue === null) removeStorage(STORAGE_KEY);
   else writeStorage(STORAGE_KEY, newValue);
   const listener = windowListeners.get("storage");
   if (!listener) throw new Error("The app doesn't follow other tabs");
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the app reads
-  listener({ key: STORAGE_KEY, newValue } as unknown as StorageEvent);
+  listener({ key: STORAGE_KEY, newValue });
 }
 
 afterEach(() => {
@@ -87,7 +78,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A browser whose notifications are on; `unsubscribe` is how it stops them */
 function notificationsOn() {
   const unsubscribe = vi.fn(() => Promise.resolve(true));
   const subscription = { endpoint: "https://push.example/this-device", unsubscribe };
@@ -154,13 +144,11 @@ describe("opening the app without a connection", () => {
   it("holds waiting changes back while the server can't be reached, and sends them once it can", async () => {
     await useOnlineAsSam();
 
-    // Opened again with no answer from the server: from the saved copy
     const app = await openApp();
     const resume = vi.spyOn(app.queryClient, "resumePausedMutations");
     await app.openSavedCopy(app.queryClient);
     expect(resume).not.toHaveBeenCalled();
 
-    // The next check gets through, as the same person
     await app.openOfflineCache(app.queryClient, "sam");
     await vi.advanceTimersByTimeAsync(0);
     expect(resume).toHaveBeenCalledOnce();
@@ -266,7 +254,6 @@ describe("another tab of the app", () => {
     ["signs in as someone else", JSON.stringify({ buster: "2:bo", timestamp: 0 })],
   ])("when it %s, stops this tab saving the last person's data", async (_, newValue) => {
     const app = await useOnlineAsSam();
-    // A change that is still waiting to be saved when the other tab signs out
     app.queryClient.setQueryData(["shopping", "lists"], [...lists, { id: "diy", name: "DIY" }]);
 
     otherTabStores(newValue);
@@ -294,7 +281,6 @@ describe("another tab of the app", () => {
   });
 });
 
-/** The photo store of the app openApp just loaded */
 async function storeOf() {
   return (await import("./photo-store.ts")).photoStore;
 }
@@ -318,7 +304,6 @@ describe("photos kept with the copy", () => {
     const expired = await openApp();
     const kept = await storeOf();
     await kept.put("bulbs", photo);
-    // The session ran out: the app opens signed out, without anyone tapping Sign out
     await expired.openOfflineCache(expired.queryClient, null);
     expect(await kept.ids()).toEqual([]);
 

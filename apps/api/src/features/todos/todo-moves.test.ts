@@ -1,5 +1,3 @@
-// What ticking, skipping, taking back and editing do to a to-do, without the database. todos.test.ts
-// covers the routes that apply them; the web app shows the same results before the API answers.
 import { describe, expect, it } from "vitest";
 
 import {
@@ -17,7 +15,6 @@ const today = date("2026-11-09");
 const now = Temporal.Instant.from("2026-11-09T10:00:00Z");
 const weekly = { kind: "rolling", every: 1, unit: "week" } as const;
 
-/** The defaults are a weekly to-do due today, never done */
 function todo(overrides: Partial<TodoState> = {}): TodoState {
   return {
     repeat: weekly,
@@ -216,10 +213,8 @@ describe("edit", () => {
   it("takes back a put-off, unless a tick came between", () => {
     const putOff = todo({ dueOn: tomorrow });
     expect(edit(putOff, { dueOn: today, ifDueOn: tomorrow }, today, now)).toEqual(todo());
-    // The tick led to the very date the put-off did
     const tickedTo = todo({ dueOn: tomorrow, lastMove: ticked("2026-11-09", { dueOn: today }) });
     expect(edit(tickedTo, { dueOn: today, ifDueOn: tomorrow }, today, now)).toBeNull();
-    // Forward from there is no Undo, so it goes through
     expect(
       edit(tickedTo, { dueOn: date("2026-11-11"), ifDueOn: tomorrow }, today, now),
     ).toMatchObject({

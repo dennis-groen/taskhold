@@ -1,5 +1,3 @@
-// Settling time away (chores.scheduler.ts): once a trip is over everywhere, the dates it held are
-// written into the chores and the trip goes, with nothing on screen changing.
 import { randomUUID } from "node:crypto";
 
 import { eq, inArray } from "drizzle-orm";
@@ -25,10 +23,6 @@ async function choresOf(person: TestUser) {
   return (await json(await person.api.chores.$get(), 200)).chores;
 }
 
-/**
- * A trip set straight in the database, as if from days ago: the API won't take one starting in
- * the past. Days count from today.
- */
 async function pastTrip(people: TestUser[], firstDay: number, lastDay: number): Promise<string> {
   const memberships = await db
     .select({ id: householdMember.id, householdId: householdMember.householdId })
@@ -74,7 +68,6 @@ describe("settling time away that's over", () => {
     const owner = await signUp("Owner");
     await householdWith(owner);
     const { id } = await choreOf(owner, { dueOn: inDays(-6).toString(), assigneeId: owner.id });
-    // Ticked before a trip that has held its next date since
     await db.insert(choreCompletion).values({
       choreId: id,
       completedById: owner.id,
@@ -99,7 +92,6 @@ describe("settling time away that's over", () => {
     const anyones = await choreOf(owner, { dueOn: inDays(-5).toString(), assigneeId: null });
     await pastTrip([owner], -10, -3);
     await pastTrip([partner], -10, 5);
-    // Both were away from 10 days ago until 3 days ago
     expect(await choresOf(owner)).toMatchObject([{ id: anyones.id, dueOn: inDays(-2).toString() }]);
 
     await settleEndedTrips(utcToday());

@@ -1,5 +1,3 @@
-// What the browser's tab, history and a screen reader call each page (HouseholdShell.tsx)
-
 const APP = "taskhold";
 
 const TITLES: Record<string, string> = {
@@ -17,7 +15,6 @@ const TITLES: Record<string, string> = {
   "/invite": "Invite someone",
 };
 
-/** The page first, as a narrow tab cuts off the end: "Groceries · Shopping · taskhold" */
 export function pageTitle(pathname: string, lists: { id: string; name: string }[]): string {
   const path = pathname.replace(/\/+$/, "");
   const page = TITLES[path];

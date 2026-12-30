@@ -11,7 +11,6 @@ import {
   pickedDate,
 } from "./dates.ts";
 
-// Browsers without Temporal (Safari) run these helpers on the polyfill, so check both
 describe.each([
   ["native Temporal", globalThis.Temporal],
   ["temporal-polyfill", PolyfilledTemporal],
@@ -19,7 +18,7 @@ describe.each([
   beforeAll(() => vi.stubGlobal("Temporal", implementation));
   afterAll(() => vi.unstubAllGlobals());
 
-  const today = "2026-11-01"; // a Sunday
+  const today = "2026-11-01";
 
   it("says when something past happened, to follow a verb", () => {
     expect(pastDayPhrase(today, today)).toBe("today");

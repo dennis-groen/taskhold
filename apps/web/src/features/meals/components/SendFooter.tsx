@@ -6,31 +6,22 @@ import { Button } from "@/components/ui/button";
 
 import { alreadyText, type LunchSend } from "../meal-send.ts";
 
-/** Most short amounts spelled out, so the foot stays small under the meal */
 const MAX_SHORT = 2;
 
-/** A sheet's foot under a scrolling body: always in reach, clear of the phone's home indicator */
 export const SHEET_FOOT =
   "shrink-0 border-t border-border px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]";
 
-/**
- * Sends a meal's ingredients to the list this device sent to last, in one tap, with Change for
- * another list. The first time, with several lists, it asks which. When a list has them all
- * already it says so instead, with the other lists a tap away.
- */
 export function SendFooter({
   lunch: { already, target, choices, send },
   past,
 }: {
   lunch: LunchSend;
-  /** A lunch gone by: sending is still there, but quieter */
   past: boolean;
 }) {
   const [choosing, setChoosing] = useState(false);
   const listsRef = useRef<HTMLDivElement>(null);
 
   function choose() {
-    // The button goes away, so focus moves to the first list
     flushSync(() => setChoosing(true));
     listsRef.current?.querySelector("button")?.focus();
   }

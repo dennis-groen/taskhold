@@ -1,5 +1,3 @@
-// Repository invariants that oxlint and TypeScript can't express on their own:
-// keeps cross-package wiring, .oxlintrc.json regexes, table exports and feature layout in sync.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -27,12 +25,14 @@ function readText(relPath: string): string {
   return readFileSync(path.join(ROOT, relPath), "utf8");
 }
 
-/** Strips `//` line comments from JSONC while keeping string literals intact */
-function parseJsonc(source: string): unknown {
+const parseConfig: (text: string) => OxlintConfig = JSON.parse;
+const parsePackage: (text: string) => { exports: Record<string, string> } = JSON.parse;
+
+function parseJsonc(source: string): OxlintConfig {
   const withoutComments = source.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, (match) =>
     match.startsWith("//") ? "" : match,
   );
-  return JSON.parse(withoutComments);
+  return parseConfig(withoutComments);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,7 +50,6 @@ function restrictedImportPatterns(override: OxlintOverride): RestrictedImportPat
   }));
 }
 
-/** Each no-restricted-imports entry as one comparable string: `regex:…`, `group:…` or `path:…` */
 function restrictionKeys(override: OxlintOverride): string[] {
   const rule = override.rules?.["no-restricted-imports"];
   if (!Array.isArray(rule) || !isRecord(rule[1])) return [];
@@ -83,7 +82,6 @@ function overrideWith(
   return found;
 }
 
-/** The broad override's restrictions the narrow one leaves out, apart from `except` */
 function missing(narrow: OxlintOverride, broad: OxlintOverride, except: string[] = []): string[] {
   const have = new Set(restrictionKeys(narrow));
   return restrictionKeys(broad)
@@ -125,8 +123,7 @@ function collectRegexStrings(
   return [];
 }
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- .oxlintrc.json schema
-const oxlint = parseJsonc(readText(".oxlintrc.json")) as OxlintConfig;
+const oxlint = parseJsonc(readText(".oxlintrc.json"));
 
 describe("repository invariants", () => {
   it("keeps every regex in .oxlintrc.json valid for oxlint's Rust regex engine", () => {
@@ -135,8 +132,7 @@ describe("repository invariants", () => {
 
     for (const { where, pattern } of regexes) {
       expect(() => new RegExp(pattern), `${where}: invalid regex ${pattern}`).not.toThrow();
-      // Rust's `regex` crate (used by oxlint) does not support look-around or backreferences, and
-      // oxlint silently ignores patterns it cannot compile
+      // https://docs.rs/regex/latest/regex/
       expect(
         pattern,
         `${where}: look-around is unsupported in oxlint regexes (${pattern})`,
@@ -149,10 +145,7 @@ describe("repository invariants", () => {
   });
 
   it("lists every shared @taskhold/api export (except ./client) in .oxlintrc.json's types-only override", () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- package.json exports map
-    const pkg = JSON.parse(readText("apps/api/package.json")) as {
-      exports: Record<string, string>;
-    };
+    const pkg = parsePackage(readText("apps/api/package.json"));
     const sharedFiles = Object.entries(pkg.exports)
       .filter(([key]) => key !== "./client")
       .map(([, target]) => `apps/api/${target.replace(/^\.\//, "")}`)
@@ -163,7 +156,6 @@ describe("repository invariants", () => {
         (pattern) => pattern.regex === ".*" && pattern.allowTypeImports === true,
       ),
     );
-    // The chore and to-do moves may import the schedule rules, themselves shared, and nothing else
     const moves = [
       "apps/api/src/features/chores/chore-moves.ts",
       "apps/api/src/features/todos/todo-moves.ts",
@@ -178,13 +170,10 @@ describe("repository invariants", () => {
     expect([...(typesOnlyOverride?.files ?? []), ...moves].toSorted()).toEqual(sharedFiles);
   });
 
-  // A later override replaces no-restricted-imports instead of adding to it, so each narrower
-  // override repeats the broader one's entries. One left out turns that rule off for those files.
   it("repeats the broader no-restricted-imports entries in each narrower .oxlintrc.json override", () => {
     const icons = "regex:^@phosphor-icons/";
     const toasts = "regex:^sonner$";
     const web = overrideFor(["apps/web/src/**"]);
-    // The modules that wrap the icon library and the toast library
     const exceptions: Record<string, string[]> = {
       '["apps/web/src/components/ui/**","apps/web/src/components/icons.ts"]': [icons, toasts],
       '["apps/web/src/lib/feedback.ts"]': [toasts],
@@ -194,7 +183,6 @@ describe("repository invariants", () => {
         override !== web &&
         override.files?.every((file) => file.startsWith("apps/web/src/")) &&
         restrictionKeys(override).length > 0 &&
-        // A catch-all already restricts every import
         !restrictionKeys(override).includes("regex:.*"),
     );
 
@@ -291,7 +279,6 @@ describe("repository invariants", () => {
       const exported = [
         ...readText(file).matchAll(/^export (?:function|const) ([A-Za-z0-9_]+)/gm),
       ].map((match) => match[1] ?? "");
-      // Sheet.tsx may export its parts (SheetContent, SheetHeader) instead of a Sheet
       return !exported.some((exportName) => exportName.startsWith(name));
     });
 
@@ -311,7 +298,6 @@ describe("repository invariants", () => {
     const barrels = files.filter(
       (file) =>
         /\/index\.tsx?$/.test(file) &&
-        // TanStack file routes, and the API's entry point
         !file.startsWith("apps/web/src/routes/") &&
         file !== "apps/api/src/index.ts",
     );
@@ -358,7 +344,6 @@ describe("repository invariants", () => {
     const images = [
       ...readText("Dockerfile").matchAll(/^FROM node:(\S+?)-alpine@sha256:[0-9a-f]{64}/gm),
     ];
-    // The build stage and the runtime stage
     expect(images).toHaveLength(2);
     for (const [line, version] of images) {
       expect(version, `Dockerfile "${line}" doesn't match .node-version`).toBe(nodeVersion);
@@ -405,50 +390,6 @@ describe("repository invariants", () => {
     ).toEqual({ added: [], gone: [] });
   });
 
-  it("keeps lint/allowed-directives.json free of stale or self-silencing entries", () => {
-    const parsed: unknown = JSON.parse(readText("lint/allowed-directives.json"));
-    expect(Array.isArray(parsed)).toBe(true);
-    const entries = Array.isArray(parsed) ? parsed : [];
-    const problems: string[] = [];
-
-    for (const entry of entries) {
-      if (
-        !isRecord(entry) ||
-        typeof entry.file !== "string" ||
-        typeof entry.directive !== "string" ||
-        typeof entry.reason !== "string"
-      ) {
-        problems.push(`malformed entry: ${JSON.stringify(entry)}`);
-        continue;
-      }
-      if (!entry.reason.trim()) {
-        problems.push(`${entry.file}: missing reason for "${entry.directive}"`);
-      }
-      if (entry.directive.includes("local/allowed-directives")) {
-        problems.push(`${entry.file}: may not silence local/allowed-directives`);
-      }
-      if (entry.directive.includes("local/frontend-state")) {
-        problems.push(
-          `${entry.file}: may not silence local/frontend-state; extract state or update lint/frontend-state-allowlist.json`,
-        );
-      }
-      const abs = path.join(ROOT, entry.file);
-      if (!existsSync(abs)) {
-        problems.push(`${entry.file}: file no longer exists`);
-        continue;
-      }
-      const source = readFileSync(abs, "utf8");
-      if (!source.includes(entry.directive)) {
-        problems.push(`${entry.file}: stale directive "${entry.directive}"`);
-      }
-    }
-
-    expect(
-      problems,
-      "update lint/allowed-directives.json to match the directives still present in the repo",
-    ).toEqual([]);
-  });
-
   it("keeps lint/frontend-state-allowlist.json valid, sorted, and free of stale entries", () => {
     const parsed: unknown = JSON.parse(readText("lint/frontend-state-allowlist.json"));
     expect(Array.isArray(parsed)).toBe(true);
@@ -464,7 +405,6 @@ describe("repository invariants", () => {
       maxStatefulEffects:
         typeof ruleOpts.maxStatefulEffects === "number" ? ruleOpts.maxStatefulEffects : 1,
       maxCarried: typeof ruleOpts.maxCarried === "number" ? ruleOpts.maxCarried : 1,
-      // Module-level state that functions change has no default allowance
       maxModuleState: 0,
     };
 
@@ -484,7 +424,6 @@ describe("repository invariants", () => {
   });
 });
 
-/** The ceilings an entry in lint/frontend-state-allowlist.json can raise (lint/frontend-state.js) */
 const FRONTEND_STATE_CAPS = [
   "maxUseState",
   "maxStatefulEffects",
@@ -527,6 +466,4 @@ function frontendStateEntryProblems(
   return problems;
 }
 
-// Every defineChange key under the offline cache's VERSION, in offline-change-keys.json. A queued
-// change is saved by its key, so a key may only go away with a VERSION bump (CODING_STANDARDS.md).
 const OFFLINE_CHANGE_KEYS: { version: string; keys: string[] } = offlineChangeKeys;

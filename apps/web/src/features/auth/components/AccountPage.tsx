@@ -9,10 +9,6 @@ import { GoogleSignInButton } from "./GoogleSignInButton.tsx";
 import { SignOutButton } from "./SignOutButton.tsx";
 import { SignOutElsewhereButton } from "./SignOutElsewhereButton.tsx";
 
-/**
- * Who's signed in, signing out (here or everywhere else), and deleting the account. Deleting sits
- * on its own at the foot, away from the everyday rows.
- */
 export function AccountPage({
   user,
   household,
@@ -20,11 +16,8 @@ export function AccountPage({
   demo,
 }: {
   user: { id: string; name: string; email: string; image: string | null };
-  /** Null when the person isn't in a household */
   household: HouseholdSummary | null;
-  /** In place of the actions while the app has no connection, since they all need the server */
   offline?: ReactNode;
-  /** In the demo, ending it, in place of signing out and deleting the account */
   demo?: ReactNode;
 }) {
   return (
@@ -65,7 +58,6 @@ export function AccountPage({
               <SignOutElsewhereButton />
             </Group>
 
-            {/* Apart from the everyday rows, so it's never hit on the way to Sign out */}
             <Group className="mt-10">
               <DeleteAccountButton household={household} currentUserId={user.id} />
             </Group>

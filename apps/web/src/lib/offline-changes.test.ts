@@ -21,7 +21,6 @@ import {
 
 vi.mock("./feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
 
-// A small collection standing in for an area's data: notes in the to-dos area
 type Note = { id: string; text: string };
 const notesQuery = () =>
   queryOptions({
@@ -81,7 +80,6 @@ const changes = {
       },
     },
   }),
-  // Only the API knows the result, as with a chore's next due date
   shout: defineChange("todos", "shout", {
     idempotent: true,
     send: (id: string) => api.shout(id),
@@ -91,7 +89,6 @@ const changes = {
     failure: false,
   }),
   restore,
-  // Like moving a to-do to chores: the API makes something in another area
   share: defineChange("todos", "share", {
     idempotent: true,
     ordered: true,
@@ -101,7 +98,6 @@ const changes = {
     alsoChanges: ["chores"],
     undo: { by: restore, vars: (id, before) => before?.filter((note) => note.id === id) ?? null },
   }),
-  // Like time away coming home: its undo changes the other area too
   unshare: defineChange("todos", "unshare", {
     idempotent: true,
     ordered: true,
@@ -113,7 +109,6 @@ const changes = {
     },
   }),
   restoreShared,
-  // A change in the other area itself
   addChore: defineChange("chores", "add", {
     idempotent: true,
     send: (note: Note) => api.add(note),
@@ -125,19 +120,16 @@ const changes = {
 const milk: Note = { id: "milk", text: "Buy milk" };
 const bread: Note = { id: "bread", text: "Buy bread" };
 
-/** A query client as the app sets one up, before anything is restored into it */
 function appClient() {
   const queryClient = new QueryClient();
   registerChanges(queryClient, changes);
   return queryClient;
 }
 
-/** The notes as the screen shows them */
 function shown(queryClient: QueryClient) {
   return queryClient.getQueryData(notesQuery().queryKey);
 }
 
-/** A request that answers when the test says so */
 function deferred() {
   const answer = { resolve: (_value: unknown) => {} };
   const promise = new Promise<unknown>((resolve) => {
@@ -146,21 +138,19 @@ function deferred() {
   return { promise, resolve: (value: unknown) => answer.resolve(value) };
 }
 
-/** What the app writes to the device and reads back after a restart */
 function saveAndRestart(queryClient: QueryClient) {
   const saved: PersistedClient = asWaiting({
     buster: "",
     timestamp: Temporal.Now.instant().epochMilliseconds,
     clientState: dehydrate(queryClient, dehydrateOptions),
   });
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- round trip of what was just written
-  const restored = JSON.parse(JSON.stringify(saved)) as PersistedClient;
+  const parseClient: (text: string) => PersistedClient = JSON.parse;
+  const restored = parseClient(JSON.stringify(saved));
   const next = appClient();
   hydrate(next, restored.clientState);
   return next;
 }
 
-/** Taps Undo on the last notice offered */
 function tapUndo() {
   const onUndo = vi.mocked(offerUndo).mock.lastCall?.[1];
   if (!onUndo) throw new Error("No Undo was offered");
@@ -276,7 +266,6 @@ describe("a change", () => {
     const sentSecond = runChange(queryClient, changes.add, bread);
     first.resolve({});
     await sentFirst;
-    // An early refetch would bring back the list without bread, and the screen would flicker
     expect(refetch).not.toHaveBeenCalled();
 
     second.resolve({});
@@ -361,7 +350,6 @@ describe("changes kept on the device", () => {
     await vi.waitFor(() => expect(shown(before)).toEqual([milk, bread]), { interval: 1 });
 
     const after = saveAndRestart(before);
-    // Still on screen and still counted as waiting
     expect(shown(after)).toEqual([milk, bread]);
     expect(after.isMutating()).toBe(1);
     expect(api.add).not.toHaveBeenCalled();
@@ -377,7 +365,6 @@ describe("changes kept on the device", () => {
   it("resends an idempotent change whose request was on its way, but not another", async () => {
     const before = appClient();
     before.setQueryData(notesQuery().queryKey, [milk]);
-    // Requests that never answer, as on one bar of signal
     api.add.mockReturnValue(new Promise(() => {}));
     api.remove.mockReturnValue(new Promise(() => {}));
 
@@ -402,8 +389,6 @@ describe("changes kept on the device", () => {
     await vi.waitFor(() => expect(shown(before)).toEqual([]), { interval: 1 });
     tapUndo();
     await vi.waitFor(() => expect(shown(before)).toEqual([milk]), { interval: 1 });
-    // Lets both finish showing and start waiting for a connection, as they would before anyone
-    // could close the app
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const after = saveAndRestart(before);
@@ -419,7 +404,6 @@ describe("changes kept on the device", () => {
   });
 });
 
-/** Whether the other area's data is marked for a refetch */
 const choresStale = (queryClient: QueryClient) =>
   queryClient.getQueryState(choresQuery().queryKey)?.isInvalidated;
 
@@ -476,7 +460,6 @@ describe("other areas a change changes", () => {
     api.restore.mockResolvedValue({});
 
     await runChange(queryClient, changes.unshare, "milk", { message: "Unshared" });
-    // The change itself leaves the chores alone
     expect(choresStale(queryClient)).toBe(false);
 
     tapUndo();

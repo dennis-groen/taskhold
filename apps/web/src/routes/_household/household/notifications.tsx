@@ -23,10 +23,6 @@ function NotificationsRoute() {
   );
 }
 
-/**
- * Today's reminder, as the page shows it before reminders are on: the same text the API will send, worked out
- * by the same rule from what this device has. Null when nothing is due, or before it's loaded.
- */
 function useReminderPreview(): ReminderPreview | null {
   const { user } = householdRoute.useRouteContext();
   const chores = useChoreList();

@@ -7,11 +7,6 @@ import { changeFailed, notify } from "@/lib/feedback.ts";
 
 import { askHousemate } from "../demo.api.ts";
 
-/**
- * Across the top of every page in the demo: that it's a demo and when it's deleted, and a button
- * that has a housemate change the shopping list, so the visitor sees someone else's change arrive
- * the way it would from their phone.
- */
 export function DemoBanner({ endsAt }: { endsAt: string }) {
   const [pending, setPending] = useState(false);
 
@@ -47,7 +42,6 @@ export function DemoBanner({ endsAt }: { endsAt: string }) {
   );
 }
 
-/** "Deleted in 23 hours", rounded up, so it never says 0 while there's time left */
 function deletedIn(endsAt: string): string {
   const left = Temporal.Instant.from(endsAt).since(Temporal.Now.instant());
   const hours = Math.ceil(left.total("hours"));

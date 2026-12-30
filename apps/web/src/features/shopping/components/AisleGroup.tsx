@@ -2,23 +2,11 @@ import { useId, type ReactNode } from "react";
 
 import type { Category } from "../categories.ts";
 
-/**
- * One aisle on the list's single card. Its
- * label is a slim band that sticks under the list's header while you scroll through the aisle, so
- * you always know where you are without every aisle spending a card and a 48px header. Only items
- * still to get are here (and ticks still settling): ticked ones fold away to In cart, and an aisle
- * with nothing left folds away with them (`data-settle-group`, see useSettlingItems).
- *
- * The label lines up with the item names (16px in, 55px left-handed) and says how many are left
- * in words beside the name, away from the amounts and ticks. It stops sticking on a short viewport
- * (landscape, large text, zoom), where header, label and dock would leave too little list.
- */
 export function AisleGroup({
   category,
   left,
   children,
 }: {
-  /** Null for a plain list, or one with a single aisle: no label, the header says enough */
   category: Category | null;
   left: number;
   children: ReactNode;
@@ -34,9 +22,6 @@ export function AisleGroup({
   }
 
   return (
-    // overflow-clip, not hidden: it folds the group when it leaves without becoming a scroller,
-    // which would stop the label sticking. A div, not a section: eight aisles shouldn't be eight
-    // landmarks; heading navigation walks them.
     <div data-settle-group className="overflow-clip">
       <h2
         id={labelId}

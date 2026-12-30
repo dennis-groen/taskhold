@@ -8,7 +8,6 @@ describe("often bought together", () => {
     const days = Array.from({ length: 365 }, (_, i) => `day ${i}`);
     const tripDays = days.flatMap((day, i) => [
       ...names.map((item) => ({ item, day })),
-      // Only ever bought together, one week in seven
       ...(i % 7 === 0 ? ["pasta", "pesto"].map((item) => ({ item, day })) : []),
     ]);
     const shown = new Map([...names, "pasta", "pesto"].map((name) => [name, name.toUpperCase()]));
@@ -16,7 +15,6 @@ describe("often bought together", () => {
     const started = performance.now();
     const pairs = buildPurchasePairs(tripDays, shown);
 
-    // About a tenth of a second; counting under a text key per pair took 7 seconds
     expect(performance.now() - started).toBeLessThan(2_000);
     expect(pairs).toEqual(
       new Map([

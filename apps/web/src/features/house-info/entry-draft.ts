@@ -1,6 +1,3 @@
-// What's typed into the entry form, one draft shape for every kind, turned into the entry's content
-// on Save. The API checks the same rules (house-info.schema.ts); these catch them before the sheet
-// closes, since a change the API refuses later rolls back and loses what was typed.
 import { PHONE_CHARACTERS } from "@taskhold/api/entry-lines";
 
 import { kindInfo } from "./entry-kinds.ts";
@@ -35,18 +32,11 @@ const EMPTY = {
   text: "",
 } as const satisfies Omit<EntryDraft, "sensitive">;
 
-/** The form for a new entry of `kind`, or for changing `entry` */
 export function draftFrom(kind: EntryKind, entry?: EntryContent): EntryDraft {
   if (!entry) return { ...EMPTY, sensitive: kindInfo(kind).hiddenAtFirst };
   return { ...EMPTY, ...entry.fields, sensitive: entry.sensitive };
 }
 
-/**
- * "Show as dots" for this draft: what it hides, and how it's set; null when there's nothing to
- * hide. Mirrors what `contentFrom` saves: an open network has no password to hide, and an empty
- * note has no text yet, so its switch stays put, off and disabled, and the Add button doesn't jump
- * as the first letter is typed.
- */
 export function hideSwitch(
   kind: EntryKind,
   draft: EntryDraft,
@@ -57,7 +47,6 @@ export function hideSwitch(
   return { what, checked: draft.sensitive, disabled: false };
 }
 
-/** The draft after picking a network's security: giving an open network a password starts it hidden again, like a new one */
 export function withSecurity(draft: EntryDraft, security: WifiSecurity): EntryDraft {
   if (draft.security === "nopass") return { ...draft, security, sensitive: true };
   return { ...draft, security };
@@ -65,10 +54,8 @@ export function withSecurity(draft: EntryDraft, security: WifiSecurity): EntryDr
 
 const t = (value: string) => value.trim();
 
-/** Whether a phone number has something for its call button to ring */
 export const canRing = (phone: string) => /\d/.test(phone);
 
-/** What's wrong, and the field to fix it in */
 export type DraftError = { error: string; field: keyof EntryDraft };
 
 export function contentFrom(
@@ -78,10 +65,7 @@ export function contentFrom(
   switch (kind) {
     case "wifi": {
       if (!t(draft.network)) return { error: "Write the network's name.", field: "network" };
-      // A network without a password has nothing to keep or hide
       const open = draft.security === "nopass";
-      // Or its QR code would offer to join and fail. Only here: the API still takes one without,
-      // as older apps send it.
       if (!open && draft.password === "") {
         return { error: "Write the password, or pick No password.", field: "password" };
       }
@@ -115,8 +99,6 @@ export function contentFrom(
           field: "phone",
         };
       }
-      // Or its call button rings nothing. Only here, like the Wi-Fi password: older apps may
-      // have sent one without digits
       if (t(draft.phone) && !canRing(draft.phone)) {
         return { error: "Write a phone number with digits in it.", field: "phone" };
       }
@@ -134,7 +116,6 @@ export function contentFrom(
         content: {
           kind,
           fields: { title: t(draft.title), text },
-          // A note with no text has nothing to hide, so text added later starts shown
           sensitive: text ? draft.sensitive : false,
         },
       };

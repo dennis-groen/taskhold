@@ -1,5 +1,3 @@
-// Data access for chores: the only place that queries chore tables.
-// Every chore query is scoped to a household, so a chore id from another household reads as missing.
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
@@ -23,7 +21,6 @@ export type ChoreValues = Pick<
   | "assigneeId"
 >;
 
-/** The columns that hold a chore's repeat rule */
 const repeatColumns = {
   repeatEvery: chore.repeatEvery,
   repeatUnit: chore.repeatUnit,
@@ -47,7 +44,6 @@ function selectChores(executor: Executor) {
       createdAt: chore.createdAt,
     })
     .from(chore)
-    // Only while they're still in this household: someone who left isn't anyone's assignee
     .leftJoin(
       householdMember,
       and(
@@ -79,10 +75,6 @@ function toChoreRecord(row: ChoreRow): ChoreRecord {
   };
 }
 
-/**
- * Each household's chores, by household id: soonest due first, those without a due date last. A
- * household without chores is left out.
- */
 export async function findChoresOfAll(
   householdIds: readonly string[],
   executor: Executor = db,
@@ -105,7 +97,6 @@ export async function findChore(
   return rows[0] ? toChoreRecord(rows[0]) : null;
 }
 
-/** A chore's row as it is once locked */
 type LockedChore = RepeatColumns &
   Pick<ChoreRecord, "id" | "dueOn"> & { assigneeId: string | null };
 
@@ -116,10 +107,6 @@ const lockedFields = {
   assigneeId: chore.assigneeId,
 };
 
-/**
- * Locks the chore until the transaction ends, so completing and undoing it happen one at a time.
- * Returns null when the household has no chore with that id.
- */
 export async function lockChore(
   ref: { householdId: string; choreId: string },
   tx: Transaction,
@@ -132,7 +119,6 @@ export async function lockChore(
   return rows[0] ?? null;
 }
 
-/** Locks all the household's chores until the transaction ends, in one order for every caller */
 export function lockChores(householdId: string, tx: Transaction): Promise<LockedChore[]> {
   return tx
     .select(lockedFields)
@@ -142,7 +128,6 @@ export function lockChores(householdId: string, tx: Transaction): Promise<Locked
     .for("update");
 }
 
-/** Returns false when a chore with that id already exists, e.g. a retried request */
 export async function insertChore(
   values: ChoreValues & Pick<typeof chore.$inferInsert, "householdId" | "id">,
   executor: Executor = db,
@@ -155,7 +140,6 @@ export async function insertChore(
   return rows.length > 0;
 }
 
-/** Returns false when the household has no chore with that id */
 export async function updateChore(
   ref: { householdId: string; choreId: string },
   changes: Partial<ChoreValues>,
@@ -169,10 +153,6 @@ export async function updateChore(
   return rows.length > 0;
 }
 
-/**
- * Gives each of these chores of the household its own new due date. The history entry that led to
- * the old one follows, so Undo doesn't take this for a date someone picked since.
- */
 export async function updateDueDates(
   householdId: string,
   moves: readonly { choreId: string; dueOn: Temporal.PlainDate }[],
@@ -200,7 +180,6 @@ export async function updateDueDates(
   await tx.update(chore).set({ dueOn }).where(moved);
 }
 
-/** Deletes the chore and its history (ON DELETE CASCADE). Returns false when there was no such chore. */
 export async function deleteChore(
   ref: { householdId: string; choreId: string },
   executor: Executor = db,
@@ -212,7 +191,6 @@ export async function deleteChore(
   return rows.length > 0;
 }
 
-/** Deletes these chores of the household. Returns how many went. */
 export async function deleteChores(
   householdId: string,
   choreIds: string[],
@@ -259,10 +237,8 @@ function toCompletionRecord({
   };
 }
 
-// Newest first. createdAt alone can tie within a transaction's clock tick, so id breaks ties.
 const newestFirst = [desc(choreCompletion.createdAt), desc(choreCompletion.id)];
 
-/** The most recent completion of each of these chores, keyed by chore id */
 export async function findLatestCompletions(
   choreIds: string[],
   executor: Executor = db,
@@ -277,7 +253,6 @@ export async function findLatestCompletions(
   return new Map(rows.map((row) => [row.choreId, toCompletionRecord(row)]));
 }
 
-/** Newest first */
 export async function findCompletions(
   choreId: string,
   limit: number,
@@ -290,7 +265,6 @@ export async function findCompletions(
   return rows.map(toCompletionRecord);
 }
 
-/** False when `id`, which the app may choose, is an entry's already: this one, sent twice */
 export async function insertCompletion(
   values: {
     id?: string;
@@ -318,7 +292,6 @@ export async function deleteCompletion(
   await executor.delete(choreCompletion).where(eq(choreCompletion.id, completionId));
 }
 
-/** Forgets the chore's whole history. The caller has checked the chore is its household's. */
 export async function deleteCompletions(choreId: string, tx: Transaction): Promise<void> {
   await tx.delete(choreCompletion).where(eq(choreCompletion.choreId, choreId));
 }

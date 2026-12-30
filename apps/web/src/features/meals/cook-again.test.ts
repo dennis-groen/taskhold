@@ -24,7 +24,6 @@ const meals = [
   meal("tacos", "Tacos"),
   meal("stew", "Crème stew", true),
 ];
-// Thursday 3 December 2026, in the week from Monday 30 November
 const today = "2026-12-03";
 const week = "2026-11-30";
 

@@ -1,8 +1,3 @@
-// Tells open live-update streams (live.service.ts) that something changed, through Postgres
-// LISTEN/NOTIFY, so a change made through any API instance reaches people connected to any other.
-//
-// A change says only which part of the app changed and for whom, never what: apps refetch through
-// the normal endpoints, which check who may see what.
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 
@@ -15,30 +10,20 @@ import { TOPICS, type Topic } from "./live-topics.ts";
 const CHANNEL = "taskhold_changes";
 const RECONNECT_DELAY = Temporal.Duration.from({ seconds: 2 });
 
-/** Who should hear about a change: everyone in a household, or one person on all their devices */
 export type LiveChange =
   | { householdId: string; topic: Topic }
   | { userId: string; topic: Topic }
-  // The account was deleted: its streams close
   | { userId: string; topic: "account" };
 
 export type FeedEvent =
   | { type: "change"; change: LiveChange }
-  // The feed lost its database connection for a while and changes may have been missed
   | { type: "resync" }
-  // The server is shutting down
   | { type: "close" };
 
-/**
- * Announces a change. Given a transaction, Postgres only delivers it if and when the transaction
- * commits, so nobody refetches before the change is visible or hears about one rolled back.
- * Failing to announce doesn't fail the change: apps still refetch on focus and reconnect.
- */
 export function announce(change: LiveChange, executor?: Executor): Promise<void> {
   return announceAll([change], executor);
 }
 
-/** Announces several changes, as announce() does, in one query */
 export async function announceAll(
   changes: readonly LiveChange[],
   executor: Executor = db,
@@ -50,7 +35,6 @@ export async function announceAll(
       sql`select pg_notify(${CHANNEL}, payload) from unnest(${payloads}::text[]) as payload`,
     );
   } catch (err) {
-    // Inside a transaction the error aborts it, so let the caller roll back
     if (executor !== db) throw err;
     logger.warn({ error: describeError(err), changes }, "Couldn't announce a change");
   }
@@ -62,21 +46,15 @@ const listeners = new Set<Listener>();
 let client: Client | null = null;
 let connecting: Promise<void> | null = null;
 let reconnectTimer: NodeJS.Timeout | null = null;
-// Set while the feed isn't listening, so listeners hear that they may have missed changes
 let missedChanges = false;
 let stopped = false;
 
-/**
- * Calls `listener` for every change from now on. Resolves once the feed is listening, so nothing
- * announced after that is missed. Returns the function that stops listening.
- */
 export async function watch(listener: Listener): Promise<() => void> {
   listeners.add(listener);
   await ensureListening();
   return () => listeners.delete(listener);
 }
 
-/** For shutdown and tests: tells every listener to close, and lets go of the connection */
 export async function stopFeed(): Promise<void> {
   stopped = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -134,7 +112,6 @@ function disconnected(candidate: Client) {
 }
 
 function scheduleReconnect() {
-  // Nobody listening: the next watch() connects again
   if (stopped || reconnectTimer || listeners.size === 0) return;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;

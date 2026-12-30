@@ -14,10 +14,6 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/api.ts";
 
-/**
- * Asks before doing something that's hard to undo. Stays open while `onConfirm` runs and
- * shows the API's message if it fails, so people can retry or cancel.
- */
 export function ConfirmDialog({
   trigger,
   title,
@@ -28,7 +24,6 @@ export function ConfirmDialog({
   open: openProp,
   onOpenChange,
 }: {
-  /** The button that opens the dialog; leave it out to open it with `open` (from a menu) */
   trigger?: ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

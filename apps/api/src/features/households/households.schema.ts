@@ -1,5 +1,3 @@
-// The feature's contract: request input and the shapes returned to clients, as zod schemas
-// and their inferred types. Response shapes are inferred from the Drizzle table columns.
 import { createInsertSchema, createSelectSchema } from "drizzle-orm/zod";
 import { z } from "zod";
 
@@ -51,7 +49,6 @@ export const membershipSchema = z.object({
   role: memberColumns.shape.role,
 });
 
-/** What someone holding an invite code may see before joining: no emails, no code */
 export const invitePreviewSchema = z.object({
   householdName: householdColumns.shape.name,
   members: z.array(userDisplaySchema),

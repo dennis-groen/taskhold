@@ -1,10 +1,6 @@
-// After someone leaves or is removed, the app can't make them forget a code. What it can do is
-// say which hidden entries they knew, so the rest can change any that matter. An entry stops
-// counting once it's changed after they left; "Leave as is" ends the notice.
 import { kindOf } from "./entry-kinds.ts";
 import type { Entry, HouseInfo } from "./house-info.api.ts";
 
-/** `count`: how many hidden entries it names */
 export type DepartureNotice = { text: string; count: number; leftAt: string };
 
 export function departureNotice(info: HouseInfo): DepartureNotice | null {
@@ -25,10 +21,8 @@ export function departureNotice(info: HouseInfo): DepartureNotice | null {
 
 const byTitle = new Intl.Collator(undefined, { sensitivity: "base" });
 
-// What's hidden, not whether the entry says to hide it: a network without a password hides nothing
 const hasHiddenLine = (entry: Entry) => entry.lines.some((line) => line.sensitive);
 
-// A kind from a newer version of the app is named by its title, as a contact is
 const secretOf = (entry: Entry) => kindOf(entry.kind)?.secret(entry.title) ?? entry.title;
 
 function changedBefore(entry: Entry, instant: Temporal.Instant): boolean {

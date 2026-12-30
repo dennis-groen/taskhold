@@ -7,34 +7,24 @@ import { cn } from "cn";
 import { CATEGORIES, type Category } from "../categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 
-/**
- * The aisle an item goes in, in the edit sheet. Shows the aisle its name points to (or where the
- * household moved it); tapping opens every aisle to pick from, with the name's own aisle marked
- * Usual, so a move is easy to take back. Picking one closes it again.
- */
 export function AislePicker({
   aisle,
   usual,
   note,
   onPick,
 }: {
-  /** The aisle it's in now, or the one just picked */
   aisle: Category;
-  /** Where its name alone puts it */
   usual: Category;
-  /** A line under the field: what a pick will do, or that the household moved it */
   note: string | null;
   onPick: (aisle: Category) => void;
 }) {
   const ids = { label: useId(), now: useId(), options: useId(), note: useId() };
-  // Arrow keys move the pick along without closing, so the keyboard can keep going; a tap closes
   const byArrow = useRef(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const groupRef = useRef<HTMLFieldSetElement>(null);
   const [open, setOpen] = useState(false);
   const AisleIcon = CATEGORY_ICONS[aisle];
 
-  // Opening brings the choices into view and puts focus on the one picked now
   useLayoutEffect(() => {
     if (!open) return;
     const group = groupRef.current;
@@ -84,7 +74,6 @@ export function AislePicker({
         </span>
       </button>
 
-      {/* Above the choices, so it's in view while deciding; read out when a pick changes it */}
       <p
         id={ids.note}
         aria-live="polite"
@@ -119,8 +108,6 @@ export function AislePicker({
                       byArrow.current = event.key.startsWith("Arrow");
                     }}
                     onChange={() => onPick(option)}
-                    // Every pick ends in a click, the aisle already chosen too ("keep it"): a tap
-                    // or Space closes, an arrow key doesn't
                     onClick={() => {
                       if (!byArrow.current) close();
                       byArrow.current = false;

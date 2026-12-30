@@ -10,19 +10,14 @@ import {
 } from "@/lib/connection-row.ts";
 import { useWaitingChanges, type WaitingChange } from "@/lib/offline-changes.ts";
 
-/** The connection row's state for the shell: whether it shows, what it says, and the sheet's list */
 export type ConnectionStatus = {
   phase: RowPhase;
   shown: boolean;
-  /** The first stretch offline, in the stronger tint */
   fresh: boolean;
   text: RowSnapshot["text"];
-  /** What a screen reader was last told */
   said: string;
-  /** Changes still waiting, for the sheet */
   waiting: WaitingChange[];
   online: boolean;
-  /** "Try now": sends what's waiting now instead of on the next retry */
   retry: () => void;
 };
 
@@ -34,11 +29,6 @@ const CLOCK = {
   },
 };
 
-/**
- * Whether the device is offline and how many changes wait, as the row in the dock shows it
- * (lib/connection-row.ts decides when it shows and what it says). Call it once, in the shell: the
- * dock's row, the sidebar's card and the sheet share it.
- */
 export function useConnectionStatus(): ConnectionStatus {
   const queryClient = useQueryClient();
   const waiting = useWaitingChanges();
@@ -46,7 +36,6 @@ export function useConnectionStatus(): ConnectionStatus {
     createRowStore(onlineManager.isOnline(), pendingChanges(queryClient), CLOCK),
   );
 
-  // Follows the connection and the changes waiting, outside React's renders
   useEffect(() => {
     const sync = () => store.update(onlineManager.isOnline(), pendingChanges(queryClient));
     sync();
@@ -75,7 +64,6 @@ export function useConnectionStatus(): ConnectionStatus {
   };
 }
 
-/** Changes waiting to reach the server: the same ones the sheet lists (useWaitingChanges) */
 function pendingChanges(queryClient: ReturnType<typeof useQueryClient>): number {
   return queryClient.getMutationCache().findAll({ status: "pending" }).length;
 }

@@ -1,11 +1,7 @@
-// From a week's lunches to the shopping list: a lunch's sheet with sending at its foot, its ⋯ menu
-// and Move, the first send asking which list, the toast clear of the next lunch's sheet, and the
-// whole week's shop with what the list has already set apart. Then the days gone by, unfolded.
 import type { Scene } from "../scenes.ts";
 
 export const weekShop: Scene = async (page, { shot }) => {
   await page.getByRole("link", { name: "Meals" }).first().click();
-  // Next week, whatever day it is: two lunches cooked before, planned from the week's chips
   await page.getByRole("button", { name: "Week after" }).click();
   const starter = page.getByRole("region", { name: "Plan the week" });
   for (let tap = 0; tap < 3; tap += 1) {
@@ -47,15 +43,12 @@ export const weekShop: Scene = async (page, { shot }) => {
   await sheet.waitFor({ state: "hidden" });
 
   await page.getByRole("button", { name: "Shop for next week" }).click();
-  // A tap on the words leaves a thing out too
   await sheet.getByRole("list", { name: "To add" }).getByRole("listitem").first().click();
   await page.waitForTimeout(400);
   await shot("review");
   await sheet.getByRole("button", { name: /^Add \d+ to Groceries$/ }).click();
   await sheet.waitFor({ state: "hidden" });
   await shot("week-sent");
-  // With the last thing added too, the row says it's all there, and so does each lunch's sheet, with
-  // the other lists a tap away
   await page.getByRole("button", { name: "Shop for next week" }).click();
   await sheet.getByRole("button", { name: "Add 1 to Groceries" }).click();
   await sheet.waitFor({ state: "hidden" });
@@ -72,7 +65,6 @@ export const weekShop: Scene = async (page, { shot }) => {
 
   await page.getByRole("button", { name: "Week before" }).click();
   await shot("this-week");
-  // From Wednesday on, the days gone by are folded
   const earlier = page.getByRole("button", { name: /^Earlier this week/ });
   if (await earlier.isVisible()) {
     await earlier.click();

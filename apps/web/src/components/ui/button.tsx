@@ -2,14 +2,6 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-/**
- * shadcn's button, extended for taskhold:
- * - `soft`: a tinted primary for secondary actions that still belong to the accent
- * - `chip`: a rounded toggle for filters and pickers; set aria-pressed to select it
- * - `destructive-ghost`: quiet red text for taking something away; a confirmation or an Undo carries
- *   the weight (delete list, delete account, remove an item)
- * Sizes step up to `xl` (48px), the height of a sheet's main action.
- */
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-(--ease-out) outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/80 active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 motion-reduce:active:not-aria-[haspopup]:scale-100 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -26,7 +18,6 @@ const buttonVariants = cva(
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/70",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/16 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/18 dark:hover:bg-destructive/26 dark:focus-visible:ring-destructive/40",
-        // A quiet way in to something destructive; the confirm dialog carries the loud button
         "destructive-ghost":
           "text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/12 focus-visible:border-destructive/40 focus-visible:ring-destructive/30",
         link: "text-primary underline-offset-4 hover:underline",
@@ -45,11 +36,9 @@ const buttonVariants = cva(
         "icon-sm":
           "relative size-8 after:absolute after:-inset-1.5 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-11 [&_svg:not([class*='size-'])]:size-5",
-        // Sits beside a sheet's 48px fields, e.g. the − and + by a quantity
         "icon-xl": "size-12 rounded-xl [&_svg:not([class*='size-'])]:size-5",
       },
     },
-    // Chips are tapped on the move, so they get the full 44px
     compoundVariants: [{ variant: "chip", size: "default", className: "h-11 px-4" }],
     defaultVariants: {
       variant: "default",

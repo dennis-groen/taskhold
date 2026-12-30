@@ -10,26 +10,16 @@ import { cn } from "cn";
 import type { ListChoice } from "../meal-send.ts";
 import { SHEET_FOOT } from "./SendFooter.tsx";
 
-/** One thing the lunches ask for, as the review shows it */
 export type ShopItem = {
   key: string;
   name: string;
-  /** All of it the lunches need, or null when none says how much */
   amount: string | null;
-  /** The lunches that ask for it: "Lasagne, Pumpkin soup" */
   meals: string;
-  /** It's waiting on the list already, so there's nothing to add */
   there: boolean;
-  /** In the cart, so it starts left out: adding it puts it back to buy, with the amount it has */
   tickedOff: { amount: string | null } | null;
-  /** When the list says, or will say, too little, or an amount that can't be compared */
   mismatch: { listed: string | null; needed: string } | null;
 };
 
-/**
- * What a week's lunches need, before it goes on a list: which list, each thing once with a tick to
- * leave it out, and apart from those, what the list has already.
- */
 export function ShopWeekSheet({
   open,
   visit,
@@ -38,7 +28,6 @@ export function ShopWeekSheet({
   ...review
 }: ReviewProps & {
   open: boolean;
-  /** Changes each time it opens, so it opens with everything ticked but the cart */
   visit: number;
   title: string;
   onClose: () => void;
@@ -64,12 +53,10 @@ type ReviewProps = {
   list: ListChoice;
   onList: (list: ListChoice) => void;
   items: readonly ShopItem[];
-  /** With the keys of what to add */
   onSend: (keys: ReadonlySet<string>) => void;
 };
 
 function Review({ lists, list, onList, items, onSend }: ReviewProps) {
-  // What was tapped here; the rest follows the list, where a housemate may be ticking things off
   const [picks, setPicks] = useState<ReadonlyMap<string, boolean>>(new Map());
   const isChosen = (item: ShopItem) => picks.get(item.key) ?? !item.tickedOff;
   const toAdd = items.filter((item) => !item.there);
@@ -156,7 +143,6 @@ function AddRow({
   const nameId = useId();
   return (
     <li>
-      {/* The whole row takes the tap */}
       <label
         htmlFor={`${nameId}-tick`}
         className="flex items-center gap-2 py-1 ticks-left:flex-row-reverse"
@@ -171,7 +157,7 @@ function AddRow({
           <Checkbox
             id={`${nameId}-tick`}
             variant="tick"
-            // Base UI's checkbox is a span, which the label around it doesn't name
+            // https://base-ui.com/react/components/checkbox
             aria-labelledby={nameId}
             checked={checked}
             onCheckedChange={onToggle}
@@ -182,13 +168,11 @@ function AddRow({
   );
 }
 
-/** The thing and how much, which lunches it's for, and both amounts when the list says another */
 function ItemWords({
   item: { name, amount, meals, mismatch, tickedOff },
   goesBack = false,
 }: {
   item: ShopItem;
-  /** It's in the cart and picked, so it goes back on the list */
   goesBack?: boolean;
 }) {
   return (

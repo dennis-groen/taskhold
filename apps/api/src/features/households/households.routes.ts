@@ -1,4 +1,3 @@
-// HTTP layer for households: validates input, calls the service, picks status codes.
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as householdsService from "./households.service.ts";
@@ -27,8 +26,6 @@ export const householdRoutes = protectedRouter()
     const household = await householdsService.createHousehold(c.get("user").id, name);
     return c.json({ household }, 201);
   })
-  // A POST, though it changes nothing the visitor sees: each miss spends the person's guess budget,
-  // so another site must not be able to make their browser look codes up (requireSameOrigin).
   .post("/invites/:code/preview", validate("param", inviteCodeParam), async (c) => {
     const invite = await householdsService.previewInvite(
       c.get("user").id,

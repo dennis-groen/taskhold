@@ -3,16 +3,10 @@ import { useLocation } from "@tanstack/react-router";
 import { pageShape, type PageShape } from "@/lib/page-shape.ts";
 import { cn } from "cn";
 
-/**
- * Shown while a page's data loads (the router's pending component): the page's slab in its area's
- * colour, exactly as tall as the real one so nothing moves when it arrives, and rows breathing
- */
 export function PageSkeleton() {
-  // Compiled memoising would weigh more in the first load than what it saves here
   "use no memo";
   const path = useLocation({ select: (location) => location.pathname });
   return (
-    // Household and its settings are as wide as this on a desktop once they're here
     <output
       aria-label="Loading"
       data-wide-page={path.startsWith("/household") || undefined}
@@ -34,7 +28,6 @@ export function PageSkeleton() {
   );
 }
 
-/** As tall as AreaHeader with its counts and scene, or as CompactHeader (components/layout) */
 export function SkeletonSlab({ shape }: { shape: PageShape }) {
   "use no memo";
   if (shape.slab === "none") return null;

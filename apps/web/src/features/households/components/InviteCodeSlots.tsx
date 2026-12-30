@@ -9,10 +9,6 @@ import {
 import { INVITE_CODE_LENGTH, INVITE_CODE_PATTERN, extractInviteCode } from "../invite-code.ts";
 import { cn } from "cn";
 
-/**
- * The invite code as eight slots, used both to show a code and to type one,
- * so what one person shares looks exactly like what the other fills in.
- */
 export function InviteCodeSlots({
   id,
   value,
@@ -28,10 +24,8 @@ export function InviteCodeSlots({
   onChange?: (value: string) => void;
   readOnly?: boolean;
   invalid?: boolean;
-  /** Plays the slots in one by one, for a freshly created code */
   reveal?: boolean;
   inputRef?: Ref<HTMLInputElement>;
-  /** The id of the line that says what's wrong with the code */
   describedBy?: string;
 }) {
   const slot = (index: number) => (
@@ -40,9 +34,7 @@ export function InviteCodeSlots({
       index={index}
       aria-invalid={invalid || undefined}
       className={cn(
-        // Eight separate cells, in the wide cut, so a code reads across a room
         "h-14 w-auto min-w-0 flex-1 rounded-[10px] border-2 border-transparent bg-muted text-xl font-[800] tabular-nums [font-stretch:125%] first:rounded-l-[10px] first:border-l-2 last:rounded-r-[10px] dark:bg-muted min-[24rem]:text-2xl sm:h-16 sm:text-[1.75rem]",
-        // Cells to type in have the outline every field has
         !readOnly && "border border-input first:border-l",
         reveal &&
           "animate-in duration-500 ease-out fade-in fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none",
@@ -76,10 +68,6 @@ export function InviteCodeSlots({
   );
 }
 
-/**
- * Selects the letter that was tapped, so typing replaces it. The cells are drawn under one
- * invisible input, which by itself always puts the cursor at the end.
- */
 function pickTappedCell(event: MouseEvent<HTMLInputElement>) {
   const input = event.currentTarget;
   const cells = input

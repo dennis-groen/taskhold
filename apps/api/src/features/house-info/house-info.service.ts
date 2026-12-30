@@ -1,8 +1,3 @@
-// Business rules for House info: the practical facts a household needs to know. Every member can
-// see and change every entry; nobody else can, and an entry from another household looks the same
-// as one that doesn't exist.
-//
-// Entries hold codes and passwords, so the wide event only ever gets ids and kinds.
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
@@ -17,10 +12,8 @@ import {
   type EntryContent,
 } from "./house-info.schema.ts";
 
-// Far above what a household writes down; it keeps one account from filling the shared database
 const MAX_ENTRIES = 100;
 
-/** Every write to a household's House info goes through here (see householdWrites) */
 const writeHouseInfo = householdsService.householdWrites("house-info");
 
 export async function getHouseInfo(
@@ -55,10 +48,6 @@ export function createEntry(userId: string, input: CreateEntryInput): Promise<En
   });
 }
 
-/**
- * Replaces what the entry says with `content`, the kind included. Fields the edit didn't send stay,
- * so an app from before a field was added can't wipe it.
- */
 export function updateEntry(
   userId: string,
   entryId: string,
@@ -81,7 +70,6 @@ export function updateEntry(
   });
 }
 
-/** Deleting an entry that's already gone succeeds, so a retried delete doesn't fail */
 export async function deleteEntry(userId: string, entryId: string): Promise<void> {
   annotate("house_info", { entry_id: entryId });
   await writeHouseInfo(userId, async (scope) => {
@@ -90,10 +78,6 @@ export async function deleteEntry(userId: string, entryId: string): Promise<void
   });
 }
 
-/**
- * "Leave as is": the members have dealt with everyone who left up to `leftAt`, so House info stops
- * listing what they knew. Someone who left later still shows.
- */
 export async function acknowledgeDeparture(
   userId: string,
   leftAt: Temporal.Instant,
@@ -118,7 +102,6 @@ function valuesOf(content: EntryContent, userId: string): houseInfoRepo.EntryVal
 }
 
 function toEntry(record: houseInfoRepo.EntryRecord): Entry {
-  // Only this API writes entries, from the same schemas, so a stored entry always parses
   const content = entryContent.parse({
     kind: record.kind,
     fields: record.fields,
@@ -134,7 +117,6 @@ function toEntry(record: houseInfoRepo.EntryRecord): Entry {
   };
 }
 
-/** Everyone who left, latest first, as one departure as of the latest */
 function toDeparture(departures: { name: string; leftAt: Temporal.Instant }[]): Departure | null {
   const [latest] = departures;
   if (!latest) return null;

@@ -19,11 +19,6 @@ import { PlanSheet } from "./PlanSheet.tsx";
 import { PlatesScene } from "./PlatesScene.tsx";
 import { WeekStarter } from "./WeekStarter.tsx";
 
-/**
- * The household's lunches for one week, Monday to Sunday. Tapping an empty day plans it; tapping
- * a planned day opens its meal, and so does planning one. This week's past days fold under one
- * row; they can still be changed. On a wide screen, Cook again and the week's shop sit beside it.
- */
 export function MealsPage({
   week,
   day,
@@ -33,21 +28,12 @@ export function MealsPage({
   renderShopForWeek,
   onSearch,
 }: {
-  /** The Monday of the week shown */
   week: string;
-  /** The day picked, which the dock's field plans */
   day: string;
-  /** Whether the planning sheet is open, for `day` */
   planning: boolean;
   members: Cook[];
   sendLists: SendLists;
-  /** The row under the week that shops for its lunches still to come, given their ingredients */
   renderShopForWeek: (lunches: ShopMeal[], weekName: string) => ReactNode;
-  /**
-   * Shows a week, and opens the planning sheet for a day in it. Without a day, the week's next day
-   * with nothing planned is picked (`shownWeek`), so a day is only in the address while it's
-   * being planned.
-   */
   onSearch: (search: { week: string; day?: string; plan?: true }) => void;
 }) {
   const { meals, plannedMeals, plan, ...commands } = useMeals();
@@ -56,7 +42,6 @@ export function MealsPage({
   const open = plannedMeals.find((planned) => planned.id === openId) ?? null;
   const [starterOn, setStarterOn] = useState<string | null>(null);
   const board = weekBoard(week, today, { meals, plannedMeals }, starterOn);
-  // The board decides where the starter is open; the page only remembers it for the next render
   if (board.starterOn !== starterOn) setStarterOn(board.starterOn);
   const shop = board.lunches.length > 0 && renderShopForWeek(board.lunches, board.name);
 
@@ -111,7 +96,6 @@ export function MealsPage({
               >
                 <CaretLeftIcon weight="bold" className="size-5" />
               </WeekButton>
-              {/* Far from this week, the label takes you back */}
               {board.farFromNow ? (
                 <button
                   type="button"
@@ -128,7 +112,6 @@ export function MealsPage({
                   {board.label}
                 </p>
               )}
-              {/* One region that stays, so each new week is read out */}
               <p aria-live="polite" className="sr-only">
                 {board.label}
               </p>
@@ -137,7 +120,6 @@ export function MealsPage({
               </WeekButton>
             </nav>
 
-            {/* Over the week on a phone, where the rows fill in under it; beside it when wide */}
             {board.offer && board.starterOn && (
               <WeekStarter
                 offer={board.offer}
@@ -201,11 +183,6 @@ export function MealsPage({
   );
 }
 
-/**
- * What goes with the week: Cook again (on a phone it's over the week instead) and the week's shop.
- * Beside the week it's never without something, so the page keeps its width from week to week, and
- * its first card lines up with the week's, under the week's name.
- */
 function WeekSide({
   starter,
   shop,
@@ -235,7 +212,6 @@ function WeekButton({
   children,
 }: {
   label: string;
-  /** At the end of the year of lunches kept */
   disabled: boolean;
   onClick: () => void;
   children: React.ReactNode;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { keyboardTakesRoom, tallestSeen, type WindowSize } from "./keyboard-room.ts";
 
-/** Follows a window through its sizes, and says whether a keyboard has room at the last */
 function after(...sizes: [WindowSize, ...WindowSize[]]): boolean {
   const tallest = sizes.reduce(tallestSeen);
   return keyboardTakesRoom(tallest, sizes.at(-1) ?? sizes[0]);

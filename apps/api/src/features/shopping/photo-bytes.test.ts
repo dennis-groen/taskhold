@@ -9,7 +9,6 @@ const bytes = (...parts: (number[] | string)[]) =>
     ),
   );
 
-/** A JPEG segment: marker, then a two-byte length that counts itself */
 const segment = (marker: number, data: number[] | string) => {
   const body = bytes(data);
   return [0xff, marker, (body.length + 2) >> 8, (body.length + 2) & 0xff, ...body];
@@ -26,7 +25,6 @@ const scan = [...segment(0xda, [1, 2, 3]), 0x12, 0x34, 0xff, 0x00, 0x56, 0xff, 0
 
 const jpeg = (...segments: number[][]) => bytes([0xff, 0xd8], ...segments);
 
-/** A WebP chunk, little-endian size, padded to even */
 const chunk = (fourcc: string, data: number[]) => [
   ...bytes(fourcc),
   data.length & 0xff,

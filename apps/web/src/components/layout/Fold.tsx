@@ -2,11 +2,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
-/**
- * Folds its content away (height and opacity) when closed, and keeps it out of reach. `fast` suits
- * small things beside the thumb; `slow` eases a whole card in and out of a page. `className` adds
- * spacing that should fold with it.
- */
 export function Fold({
   open,
   speed,

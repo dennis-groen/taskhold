@@ -1,20 +1,7 @@
-# Each weekday, Claude runs the architecture-review project skill (.claude/skills/architecture-review)
-# and files one fresh deepening opportunity as an issue labelled source:architecture-review.
-# agent-implement.yml then builds it in the same run and opens a pull request, which is where a
-# person reviews it.
-# Modelled on mattpocock/course-video-manager's architecture review.
-#
-# Claude runs in `review` with a read-only token; `publish` creates the issue from what it reports,
-# and `implement` calls agent-implement.yml with it.
-# Runs skip while ten or more proposals are open.
-#
-# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (`claude setup-token`); agent-implement.yml explains the
-# optional AGENT_PR_TOKEN.
 name: Architecture review
 
 on:
   schedule:
-    # 08:17 UTC, Monday to Friday. Off the hour because GitHub delays or drops runs at :00 under load.
     - cron: "17 8 * * 1-5"
   workflow_dispatch:
 
@@ -45,7 +32,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Only whether the backlog is below 10 matters, so a limit of 10 is enough
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$LABEL" --state open --limit 10 --json number --jq length)
           echo "$open open proposal(s) (counted up to 10)"
           if [ "$open" -lt 10 ]; then
@@ -67,14 +53,11 @@ jobs:
     outputs:
       result: ${{ steps.claude.outputs.structured_output }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
-          # The skill reads the commit history to find hot spots
           fetch-depth: 300
 
-      # Every earlier proposal, so Claude doesn't repeat one. The repo is public: only comments by
-      # people with write access go in, so strangers can't steer the agent through an issue thread.
       - name: Collect prior proposals
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,12 +76,10 @@ jobs:
 
       - name: Run Claude
         id: claude
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # https://github.com/anthropics/claude-code-action/releases/tag/v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Read-only: Claude only reports; the publish job creates the issue
           github_token: ${{ github.token }}
-          # For the codebase-design skill the project skill builds on
           plugin_marketplaces: https://github.com/anthropics/claude-plugins-official.git
           plugins: mattpocock-skills@claude-plugins-official
           prompt: /architecture-review
@@ -146,8 +127,6 @@ jobs:
             --description "Proposed by the architecture review workflow" > /dev/null 2>&1 || true
           gh label create agent:implement --repo "$GITHUB_REPOSITORY" --color 0e8a16 \
             --description "Have Claude build this issue (agent-implement.yml)" > /dev/null 2>&1 || true
-          # agent:implement only shows that it's being built: a label added with GITHUB_TOKEN starts no
-          # workflow, so the implement job below calls agent-implement.yml itself
           url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
             --body-file "$RUNNER_TEMP/body.md" --label "$LABEL" --label agent:implement | tail -n 1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -185,7 +164,6 @@ jobs:
     name: Build the proposal
     needs: publish
     if: needs.publish.outputs.issue != ''
-    # The most any job in agent-implement.yml asks for; each one narrows it to what it needs
     permissions:
       contents: write
       pull-requests: write

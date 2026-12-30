@@ -1,4 +1,3 @@
-// Addresses that aren't pages: each says so inside the household's frame, with a way on
 import type { Scene } from "../scenes.ts";
 
 export const wrongAddress: Scene = async (page, { shot }) => {

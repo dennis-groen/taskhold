@@ -6,7 +6,6 @@ import "@/styles/globals.css";
 
 import { AreaHeader } from "./AreaHeader.tsx";
 
-/** How many lines a title takes, and its size, on a phone 360px wide */
 async function titleOf(title: string, right?: React.ReactNode) {
   await page.viewport(360, 640);
   await document.fonts.load("820 40px 'Archivo Variable'");

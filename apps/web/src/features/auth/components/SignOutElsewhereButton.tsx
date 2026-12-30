@@ -6,7 +6,6 @@ import { pushEndpointHere } from "@/lib/push-device.ts";
 
 import { signOutElsewhere } from "../auth.api.ts";
 
-/** For a lost phone: ends every session of the person except this one */
 export function SignOutElsewhereButton() {
   return (
     <ConfirmDialog

@@ -1,4 +1,3 @@
-# Only source goes into the build; dependencies and output are made inside it
 **/node_modules
 **/dist
 **/*.tsbuildinfo
@@ -8,13 +7,10 @@
 .git
 .claude
 .vscode
-# Not part of the build; leaving them out keeps doc edits from busting the build cache
 .github
 docs
 **/*.md
-# The browser test runs against the image, not in it
 e2e
 test-results
 playwright-report
-# Local dev logs
 .data

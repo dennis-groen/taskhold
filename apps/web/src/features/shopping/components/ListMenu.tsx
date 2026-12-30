@@ -19,11 +19,6 @@ import { ListNameForm } from "./ListNameForm.tsx";
 
 type ListInfo = { id: string; name: string; itemCount: number };
 
-/**
- * A list's ⋯ menu: Rename list opens a sheet, Delete list… asks first. On a list row in the
- * overview, and on the open list's bar, where it can also turn aisles off or on, and Sort aisles
- * is offered while the list has them.
- */
 export function ListMenu({
   list,
   onSlab = false,
@@ -34,15 +29,7 @@ export function ListMenu({
   list: ListInfo;
   onSlab?: boolean;
   className?: string;
-  /**
-   * On the open list: whether it sorts into aisles, switching that, and opening its aisle order
-   * (offered while it has aisles)
-   */
   aisles?: { sorted: boolean; onSwitch: () => void; onSort: () => void };
-  /**
-   * On the list's own page: takes the person off it before it goes, so the page doesn't look for
-   * what's gone. They're told it went, since they no longer see it go.
-   */
   leaveList?: () => Promise<void>;
 }) {
   const { remove, rename } = useManageLists();
@@ -106,7 +93,6 @@ export function ListMenu({
             <DrawerTitle>Rename list</DrawerTitle>
             <DrawerDescription>Everyone in your household sees the new name.</DrawerDescription>
           </SheetHeader>
-          {/* Mounted only while open, so it starts from the current name each time */}
           {renaming && (
             <ListNameForm
               formRef={renameRef}
@@ -114,8 +100,6 @@ export function ListMenu({
               initialName={list.name}
               saveLabel="Save name"
               onSave={(name) => {
-                // Shows straight away and is sent once there is a connection; a failure shows a
-                // notice
                 if (name !== list.name) rename(list.id, name);
                 setRenaming(false);
               }}
@@ -137,7 +121,6 @@ export function ListMenu({
         destructive
         onConfirm={async () => {
           await leaveList?.();
-          // Gone from the overview straight away, and sent once there is a connection
           remove(list, { leftItsPage: leaveList !== undefined });
         }}
       />

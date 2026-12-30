@@ -1,10 +1,6 @@
 import { OfflineNote } from "@/components/layout/OfflineNote.tsx";
 import { SettingsPage } from "@/components/layout/SettingsPage.tsx";
 
-/**
- * In place of a household page that needs the server (members' roles, the invite code)
- * while the app is open from the copy on the device
- */
 export function NeedsConnection({
   title,
   householdName,

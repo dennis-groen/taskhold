@@ -10,7 +10,6 @@ import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { mealInputProblem, type MealField, type MealInput } from "../meal-input.ts";
 import type { Meal } from "../meals.api.ts";
 
-/** Changes a meal itself: its name, ingredients and note, for every day it's planned */
 export function MealForm({
   meal,
   meals,
@@ -19,11 +18,9 @@ export function MealForm({
   onCancel,
 }: {
   meal: Meal;
-  /** Every meal, so a name another one has is caught here */
   meals: readonly Meal[];
   formRef: RefObject<HTMLFormElement | null>;
   onSubmit: (input: MealInput) => void;
-  /** Back to the meal without saving */
   onCancel: () => void;
 }) {
   const ids = { name: useId(), ingredients: useId(), note: useId() };
@@ -40,7 +37,6 @@ export function MealForm({
       errors.show(problem, event.currentTarget.querySelector(`[name="${problem.field}"]`));
       return;
     }
-    // Shows straight away; a failure shows as a notice (see meals.changes.ts)
     onSubmit(input);
   }
 

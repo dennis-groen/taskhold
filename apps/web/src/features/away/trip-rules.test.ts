@@ -30,7 +30,6 @@ describe("whatsWrong", () => {
   it("keeps the planner on their own time away, until they come off one still to come", () => {
     const input = { firstDay: "2026-12-22", lastDay: "2026-12-24", memberIds: ["sam"] };
     expect(whatsWrong(input, context)?.field).toBe("who");
-    // Under way, coming off it is I'm home; before it starts, they're simply not going
     const edited = { ...ours, memberIds: ["sam"] };
     expect(whatsWrong(edited, { ...context, trip: ours })).toEqual({
       field: "who",
@@ -49,7 +48,6 @@ describe("whatsWrong", () => {
   });
 
   it("takes time away of up to 366 days, the API's longest", () => {
-    // 1 January 2027 to 1 January 2028, both included, is 366 days
     const year = { firstDay: "2027-01-01", lastDay: "2028-01-01", memberIds: ["me"] };
     expect(whatsWrong(year, context)).toBeNull();
     const longer = { ...year, lastDay: "2028-01-02" };

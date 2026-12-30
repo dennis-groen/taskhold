@@ -1,6 +1,3 @@
-// The browser's side of switching to a new version: the service worker registration and the page,
-// as `createVersionSwitch` (version-switch.ts) sees them. Thin on purpose: what to do and when is
-// decided there, with tests.
 import {
   rememberMissingPage,
   rememberSwitchByHand,
@@ -13,10 +10,8 @@ import {
   type VersionSwitchPage,
 } from "./version-switch.ts";
 
-/** How often a download in progress is measured */
 const DOWNLOAD_CHECK_INTERVAL = Temporal.Duration.from({ milliseconds: 400 });
 
-/** The service worker behind `registration`, as switching to a new version needs it */
 export function browserNewVersionWorker(registration: ServiceWorkerRegistration): NewVersionWorker {
   return {
     askForNewVersion: () => registration.update().then(() => undefined),
@@ -36,14 +31,11 @@ export function browserNewVersionWorker(registration: ServiceWorkerRegistration)
       waiting.addEventListener("statechange", () => {
         if (waiting.state === "activated") tookOver();
       });
-      // What the plugin's updateServiceWorker sends: the service worker skips waiting on it. (A
-      // service worker's postMessage takes what to transfer second, not a target origin.)
       waiting.postMessage({ type: "SKIP_WAITING" }, []);
     },
   };
 }
 
-/** This page, as switching to a new version needs it */
 export const browserVersionSwitchPage: VersionSwitchPage = {
   now: () => Temporal.Now.instant(),
   after(time, run) {
@@ -56,10 +48,6 @@ export const browserVersionSwitchPage: VersionSwitchPage = {
   takeMissingPage,
 };
 
-/**
- * Switches to the version that has the page being opened. It finds the service worker itself: the
- * error page replaces the layout, and `NewVersionSwitch` with it.
- */
 export async function switchForMissingPage(): Promise<NewVersionCheck> {
   const registration = await navigator.serviceWorker?.getRegistration();
   if (!registration) return "latest";
@@ -67,7 +55,6 @@ export async function switchForMissingPage(): Promise<NewVersionCheck> {
   return createVersionSwitch(worker, browserVersionSwitchPage).switchForMissingPage();
 }
 
-/** A sheet or dialog is open, or someone is typing: a reload would lose what they're doing */
 function somethingInUse(): boolean {
   if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
   const active = document.activeElement;
@@ -79,7 +66,6 @@ function somethingInUse(): boolean {
   );
 }
 
-/** Waits for a downloading service worker to finish: true once it's ready to take over */
 function installs(worker: ServiceWorker): Promise<boolean> {
   return new Promise((resolve) => {
     const settle = () => {
@@ -92,11 +78,6 @@ function installs(worker: ServiceWorker): Promise<boolean> {
   });
 }
 
-/**
- * Reports how much of a downloading new version is on the device, as a percentage, until stopped.
- * Counts the files Workbox has put in Cache Storage against the list the build wrote next to the
- * service worker (vite.config.ts). Without that list (a build from before it), reports nothing.
- */
 function watchDownload(worker: ServiceWorker, onPercent: (percent: number) => void): () => void {
   const stop = new AbortController();
   const { signal } = stop;
@@ -114,12 +95,10 @@ function watchDownload(worker: ServiceWorker, onPercent: (percent: number) => vo
       );
     }
   };
-  // Measuring is extra: the download goes on without it
   void watch().catch(() => {});
   return () => stop.abort();
 }
 
-/** The address of every file Workbox has precached, whichever version it belongs to */
 async function precached(): Promise<Set<string>> {
   const keys = new Set<string>();
   for (const name of await caches.keys()) {
@@ -130,10 +109,8 @@ async function precached(): Promise<Set<string>> {
   return keys;
 }
 
-/** A file the service worker downloads, as the build lists it in sw-files.json */
 type DownloadFile = { url: string; revision: string | null; size: number };
 
-/** sw-files.json as the build wrote it, or null if it isn't that (a list this app can't read) */
 export function readDownloadList(value: unknown): DownloadFile[] | null {
   if (!Array.isArray(value)) return null;
   const files: DownloadFile[] = [];
@@ -148,12 +125,6 @@ export function readDownloadList(value: unknown): DownloadFile[] | null {
   return files;
 }
 
-/**
- * Measures a new version's download from snapshots of what Cache Storage holds, each turned into a
- * whole percentage by size. The first snapshot decides what has to download: Workbox skips the
- * files the device already has, and most of a new version usually hasn't changed. `base` is the
- * service worker's own address, which the files' are relative to.
- */
 export function downloadProgress(
   files: readonly DownloadFile[],
   base: string,
@@ -165,15 +136,10 @@ export function downloadProgress(
     const total = toDownload.reduce((sum, file) => sum + file.size, 0);
     if (total === 0) return 100;
     const done = toDownload.reduce((sum, file) => sum + (cached.has(file.key) ? file.size : 0), 0);
-    // Rounded down, so it says 100% only once everything is there
     return Math.floor((done / total) * 100);
   };
 }
 
-/**
- * The address a file is kept under in Cache Storage, the way Workbox's precaching keys it: files
- * whose name doesn't change with their content carry their revision
- */
 function cacheKey(file: DownloadFile, base: string): string {
   const key = new URL(file.url, base);
   if (file.revision !== null) key.searchParams.set("__WB_REVISION__", file.revision);

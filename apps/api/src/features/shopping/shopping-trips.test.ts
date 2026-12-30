@@ -1,6 +1,3 @@
-// A shopping trip, through the API and the shopping service with a push recorder: starting and
-// ending one, the housemates' pushes and what's new for the shopper (shopping-trips.ts, rules 1-8).
-// Several people on one trip: shopping-together.test.ts.
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
@@ -69,7 +66,6 @@ describe("shopping trips", () => {
     await shoppingService.startTrip(shopper.id, list.id, { id: randomUUID() }, push.send);
     expect(push.sent).toHaveLength(1);
 
-    // An hour on, it's news again
     await shoppingService.endTrip(shopper.id, list.id);
     await db
       .update(shoppingTrip)
@@ -93,7 +89,6 @@ describe("shopping trips", () => {
     const rows = await db.select().from(shoppingTrip).where(eq(shoppingTrip.listId, list.id));
     expect(rows).toHaveLength(1);
 
-    // Another household can't use the id
     const other = await signUp();
     await householdWith(other);
     const otherList = await listOf(other);
@@ -171,8 +166,6 @@ describe("shopping trips", () => {
   });
 });
 
-// The job tells everyone in the database, and test files run at the same moment on one: only this
-// file runs it, or another's run would claim what these expect
 describe("telling the shopper what's new", () => {
   it("tells them what housemates added, not what they added themselves", async () => {
     const { shopper, housemate, list, trip, shopperPhone, housematePhone, push } =
@@ -244,7 +237,6 @@ describe("telling the shopper what's new", () => {
     const { housemate, list, trip, shopperPhone, push } = await outShopping();
     await add(housemate, list.id, "oat milk");
     await shoppingService.tellShoppersWhatsNew(settled(), push.send);
-    // The mark the first run left sits a little ahead of now; the next add lands after it
     await db
       .update(shoppingTripStay)
       .set({ toldUntil: Temporal.Now.instant().subtract({ seconds: 1 }) })
@@ -315,7 +307,6 @@ describe("done shopping, for the housemates", () => {
     const { shopper, housemate, list, housematePhone, push } = await outShopping();
     const bread = await add(housemate, list.id, "Bread");
     const salt = await add(housemate, list.id, "Salt");
-    // Found at home: the housemate's tick isn't something the shopper got
     await tick(housemate, list.id, salt.id);
     await tick(shopper, list.id, bread.id);
 
@@ -341,7 +332,6 @@ describe("done shopping, for the housemates", () => {
   it("tells nobody about a trip that told nobody it started", async () => {
     const { shopper, list, push } = await outShopping();
     await shoppingService.endTrip(shopper.id, list.id, push.send);
-    // Going again within half an hour starts quietly
     await shoppingService.startTrip(shopper.id, list.id, { id: randomUUID() }, push.send);
     push.sent.length = 0;
 
@@ -367,7 +357,6 @@ describe("done shopping, for the housemates", () => {
   });
 });
 
-/** A sender whose push service always fails */
 async function down(): Promise<never> {
   throw new Error("The push service is down");
 }

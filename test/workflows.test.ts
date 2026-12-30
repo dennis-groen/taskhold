@@ -1,5 +1,3 @@
-// Who holds what in the GitHub workflows: a job that runs the repo's code, its packages or Claude
-// never holds a token that can write, and one job answers for all of CI.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -41,13 +39,11 @@ const jobs: Job[] = workflows.flatMap(({ file, fields }) =>
       id: `${file} ${name}`,
       fields: job,
       steps: Array.isArray(job.steps) ? job.steps.filter(isRecord) : [],
-      // A job's own permissions replace the workflow's
       permissions: job.permissions ?? fields.permissions,
     };
   }),
 );
 
-/** The name of each secret a job is given, wherever in the job it's read */
 function secretsOf(job: Job): string[] {
   return [...JSON.stringify(job.fields).matchAll(/\bsecrets\.(\w+)/g)].map(
     (match) => match[1] ?? "",
@@ -56,11 +52,9 @@ function secretsOf(job: Job): string[] {
 
 function canWrite({ permissions }: Job): boolean {
   if (isRecord(permissions)) return Object.values(permissions).includes("write");
-  // Without any, GitHub falls back to the repository's default, which may write
   return permissions !== "read-all";
 }
 
-// Where the shell expects a command, so a message that mentions `pnpm check` doesn't count
 const PROJECT_COMMAND =
   /(?:^|[;&|(!]|\b(?:if|then|else|do|while|until))\s*(?:(?:pnpm|npm|npx|corepack|node|go run|docker (?:build|run|compose))\b|(?:(?:ba)?sh\s+)?\.{1,2}\/|\.github\/)/m;
 
@@ -106,7 +100,6 @@ describe("workflow permissions", () => {
   });
 
   it("keep secrets that can push or deploy away from project code", () => {
-    // What a build or Claude needs itself. Any other secret belongs in a job of its own.
     const allowed = new Set(["CLAUDE_CODE_OAUTH_TOKEN", "SENTRY_AUTH_TOKEN", "VITE_SENTRY_DSN"]);
     const exposed = jobs.filter(runsProjectCode).flatMap((job) =>
       secretsOf(job)

@@ -1,7 +1,6 @@
 import type { Theme, ThemeChoice } from "@/lib/theme.ts";
 import { cn } from "cn";
 
-/** The app's screen, small, in a theme whatever the theme on screen; Auto is half of each */
 export function ThemePicture({ choice }: { choice: ThemeChoice }) {
   if (choice !== "system") return <SmallScreen theme={choice} />;
   return (
@@ -14,7 +13,6 @@ export function ThemePicture({ choice }: { choice: ThemeChoice }) {
   );
 }
 
-/** An open shopping list: the slab, a card with three things on it (one ticked), and the dock */
 function SmallScreen({ theme }: { theme: Theme }) {
   return (
     <span className={cn(theme, "flex h-32 flex-col bg-canvas")}>

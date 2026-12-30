@@ -1,4 +1,3 @@
-// HTTP layer for House info: validates input, calls the service, picks status codes.
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as houseInfoService from "./house-info.service.ts";
@@ -18,7 +17,6 @@ export const houseInfoRoutes = protectedRouter()
     const entry = await houseInfoService.createEntry(c.get("user").id, c.req.valid("json"));
     return c.json({ entry }, 201);
   })
-  // Registered before /:entryId so "departure" isn't read as an entry id
   .post("/departure/acknowledge", validate("json", acknowledgeDepartureBody), async (c) => {
     await houseInfoService.acknowledgeDeparture(c.get("user").id, c.req.valid("json").leftAt);
     return c.body(null, 204);

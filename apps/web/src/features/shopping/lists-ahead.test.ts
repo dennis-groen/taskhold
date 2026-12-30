@@ -10,7 +10,6 @@ vi.mock("./shopping.api.ts", async (importOriginal) => ({
   fetchList,
 }));
 
-/** The overview's lists, as the API sends them: oldest first */
 function lists(count: number) {
   return Array.from({ length: count }, (_, index) => ({
     id: `list-${index + 1}`,
@@ -39,7 +38,6 @@ describe("loading lists before they're opened", () => {
   it("loads again, once, a list the offline copy brought back from before the app started", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(listsQuery().queryKey, lists(1));
-    // Restored from the device, saved an hour before this run
     queryClient.setQueryData(
       listQuery("list-1").queryKey,
       { id: "list-1", name: "List 1", items: [], trip: null, aisleOrder: null, sortByAisle: null },

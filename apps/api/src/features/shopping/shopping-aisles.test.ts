@@ -1,4 +1,3 @@
-// Where a household keeps its items, and the order a list's shop has its aisles in
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -24,7 +23,6 @@ describe("aisles", () => {
     const aisles = owner.api.shopping.aisles;
 
     expect((await aisles.$put({ json: { name: " Oat Milk ", aisle: "Pantry" } })).status).toBe(204);
-    // Sent twice, or moved again, it's still one row
     await aisles.$put({ json: { name: "oat milk", aisle: "Pantry" } });
     await aisles.$put({ json: { name: "oat milk", aisle: "Drinks" } });
     expect((await json(await member.api.shopping.aisles.$get(), 200)).choices).toEqual([
@@ -120,7 +118,6 @@ describe("sorting a list into aisles", () => {
       json: { sortByAisle: false },
     });
 
-    // What an app from before sends: these requests have never carried sortByAisle
     const lists = member.api.shopping.lists[":listId"];
     expect((await lists.$patch({ param, json: { name: "Hardware store" } })).status).toBe(204);
     const order = await lists["aisle-order"].$put({ param, json: { order: ["Household"] } });

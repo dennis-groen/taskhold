@@ -1,4 +1,3 @@
-// What each thing a person does to the household's meals sends and says
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +19,6 @@ vi.mock("./meals.api.ts", () => ({ ...api, fetchMeals: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
 
 const sam = { id: "sam", name: "Sam Lee", image: null };
-// Tuesday 1 and Wednesday 2 December 2026
 const tuesday = "2026-12-01";
 const wednesday = "2026-12-02";
 
@@ -41,7 +39,6 @@ function appClient() {
 
 const mealsIn = (queryClient: QueryClient) => queryClient.getQueryData(mealsQuery().queryKey);
 
-/** Lets the change's send and what follows it run */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -71,7 +68,6 @@ describe("planning a day", () => {
     const plannedId = mealCommands(queryClient).plan(wednesday, "Tacos");
     await settled();
 
-    // The page opens what was just planned, for its cook and ingredients
     expect(mealsIn(queryClient)?.plannedMeals.find((p) => p.id === plannedId)?.day).toBe(wednesday);
 
     expect(mealsIn(queryClient)?.meals.map((meal) => meal.name)).toContain("Tacos");
@@ -91,7 +87,6 @@ describe("planning a day", () => {
     const tacosPlanId = mealsIn(queryClient)?.plannedMeals.find((p) => p.day === tuesday)?.id;
     vi.mocked(offerUndo).mock.calls[0]?.[1]();
     await settled();
-    // It may only take back the Tacos plan it replaced, not one a housemate made meanwhile
     expect(api.planMeal).toHaveBeenLastCalledWith({
       id: "p-lasagne",
       day: tuesday,

@@ -16,10 +16,6 @@ import { AssigneeMark } from "./AssigneeMark.tsx";
 
 export type Member = { id: string; name: string; image: string | null };
 
-/**
- * Who, Due and Repeat as tiles that each open their choices underneath: the same for adding a chore
- * and changing one. Repeat has a row of its own, as "Every other Mon and Thu" needs the room.
- */
 export function ChoreFields({
   value,
   members,
@@ -32,7 +28,6 @@ export function ChoreFields({
   members: Member[];
   viewerId: string;
   today: string;
-  /** What the due date is called: "First due" for a new chore, "Next due" for one there already */
   next: "First due" | "Next due";
   onChange: (value: ChoreDraft) => void;
 }) {
@@ -45,7 +40,6 @@ export function ChoreFields({
   const close = () => setOpen(null);
   const dueTile = useRef<HTMLButtonElement>(null);
   const closeDue = () => {
-    // The panel goes away, so focus goes back to the tile that opened it
     dueTile.current?.focus();
     close();
   };

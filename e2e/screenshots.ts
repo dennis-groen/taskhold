@@ -1,30 +1,3 @@
-// Phone-sized screenshots of the app as it is in this checkout, in light and dark, for UI reviews
-// that can't run a dev server of their own:
-//   pnpm screenshots [path ...] [--out <folder>] [--base-url <url>] [--desktop] [--offline]
-//   pnpm screenshots --scene <name> [--out <folder>] [--base-url <url>] [--desktop]
-//   pnpm screenshots --readme   (retakes docs/screenshots: readme-screenshots.ts)
-//   pnpm screenshots --focus-rings [path ...] [--base-url <url>]
-//   pnpm screenshots --tap-targets [path ...] [--scene <name>] [--base-url <url>]
-//     (with neither paths nor a scene: every page and every scene, several at once)
-//
-// A path can be `/lists/:first`, the demo's first list. --scene plays a scene from e2e/scenes instead
-// of opening paths: a scene sets up what a path alone can't reach (your own trip, a housemate's
-// change arriving) through the app and the demo's API, and captures as it goes. Add one there for
-// a state your change shows, rather than writing a Playwright script of your own.
-//
-// Without --base-url, it builds the web app into a temp folder, starts the API from source on a
-// free port to serve that build (as the Docker image does), against a fresh database of its own,
-// starts the demo, and saves each page. With --base-url (e.g. http://localhost:5173), it reuses
-// an already-running dev server instead. Needs Postgres: `pnpm db:up`, or without Docker (cloud
-// sessions) one on localhost:5432 with the taskhold role.
-//
-// --offline loads every page online first, then cuts the API off and tells the app the device went
-// offline, and captures the pages without reloading: the offline row shows in the dock and the
-// pages come from the offline cache. A reload would need the network for the app itself in dev.
-//
-// --focus-rings saves no screenshots: it checks that no container clips a focus ring, and fails if
-// one does (focus-rings.ts). --tap-targets saves none either: it fails when a tap can't reach a
-// control across 44px on a phone (tap-targets.ts), on each path or at each of a scene's shots.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -106,7 +79,6 @@ function options(): Options {
   };
 }
 
-/** A port nothing is listening on right now */
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
@@ -121,7 +93,6 @@ async function freePort(): Promise<number> {
   });
 }
 
-/** Runs a command to the end, failing with its output if it fails */
 function run(command: string, args: string[], cwd: string, env?: NodeJS.ProcessEnv) {
   const result = spawnSync(command, args, { cwd, env, encoding: "utf8" });
   if (result.status !== 0) {
@@ -129,10 +100,6 @@ function run(command: string, args: string[], cwd: string, env?: NodeJS.ProcessE
   }
 }
 
-/**
- * Runs a Postgres client command (createdb, dropdb) against the Postgres from compose.yaml when
- * `pnpm db:up` started it, or else against one on localhost:5432, as in cloud sessions without Docker
- */
 function postgres([command, ...args]: [string, ...string[]]) {
   const docker = spawnSync("docker", ["compose", "ps", "--quiet", "postgres"], {
     cwd: ROOT,
@@ -150,7 +117,6 @@ function postgres([command, ...args]: [string, ...string[]]) {
   }
 }
 
-/** What the API needs to run, with throwaway values for what the demo doesn't use */
 function apiEnv(port: number, database: string, webRoot: string): NodeJS.ProcessEnv {
   return {
     PATH: process.env.PATH,
@@ -168,7 +134,6 @@ function apiEnv(port: number, database: string, webRoot: string): NodeJS.Process
   };
 }
 
-/** Starts the API and waits until it answers, failing with its output if it stops first */
 async function startApi(port: number, env: NodeJS.ProcessEnv): Promise<ChildProcess> {
   const api = spawn(path.join(API, "node_modules/.bin/tsx"), ["src/index.ts"], { cwd: API, env });
   let output = "";
@@ -185,7 +150,6 @@ async function startApi(port: number, env: NodeJS.ProcessEnv): Promise<ChildProc
   throw new Error(`The API didn't answer within 30s:\n${output}`);
 }
 
-/** Everything the page logs as an error from here on */
 function errorsOn(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -195,7 +159,6 @@ function errorsOn(page: Page): string[] {
   return errors;
 }
 
-/** Signs in to a demo household and returns the first list's path */
 async function startDemo(page: Page): Promise<string | null> {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
@@ -205,11 +168,6 @@ async function startDemo(page: Page): Promise<string | null> {
   return firstList.getAttribute("href");
 }
 
-/**
- * Hides the demo's banner ("Demo household, deleted in 24 hours") on every page from now on, so the
- * screens look as they do in a real household. A constructed stylesheet, since the app's Content
- * Security Policy blocks <style> tags; it applies to a banner that renders after the page loads too.
- */
 async function hideDemoBanner(context: BrowserContext) {
   await context.addInitScript(() => {
     const sheet = new CSSStyleSheet();
@@ -218,22 +176,15 @@ async function hideDemoBanner(context: BrowserContext) {
   });
 }
 
-/**
- * Cuts the app off from the API and tells it the device is offline, as on a flight. The app's own
- * files still load, which Vite's dev server needs; the window's offline event is what the app
- * listens to. Lasts until the page reloads, so capture() moves between pages without reloading.
- */
 async function goOffline(page: Page) {
   await page.route("**/api/**", (route) => route.abort("internetdisconnected"));
   await page.evaluate(() => {
     Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
     window.dispatchEvent(new Event("offline"));
   });
-  // The offline row shows after 2s offline (lib/connection-row.ts)
   await page.waitForTimeout(2500);
 }
 
-/** Moves to a path inside the app without loading a new page, as tapping a link does */
 async function navigateInApp(page: Page, pagePath: string) {
   await page.evaluate((to) => {
     history.pushState(null, "", to);
@@ -241,11 +192,6 @@ async function navigateInApp(page: Page, pagePath: string) {
   }, pagePath);
 }
 
-/**
- * Opens a path, waits for it to settle (content, fonts, entrance animations), and saves the whole
- * page. The window is made as tall as the page first: a full-page screenshot of a phone-height
- * window leaves fixed bars (the nav, the dock) partway down a long page, over its content.
- */
 async function capture(page: Page, pagePath: string, file: string, inApp = false) {
   if (inApp) await navigateInApp(page, pagePath);
   else await page.goto(pagePath);
@@ -253,7 +199,6 @@ async function capture(page: Page, pagePath: string, file: string, inApp = false
   await captureHere(page, file);
 }
 
-/** Saves the whole page as it is now, without moving or reloading it */
 async function captureHere(page: Page, file: string) {
   const phone = page.viewportSize() ?? { width: 412, height: 839 };
   await page.evaluate(() => document.fonts.ready);
@@ -264,7 +209,6 @@ async function captureHere(page: Page, file: string) {
   await page.setViewportSize(phone);
 }
 
-/** The scene of that name in e2e/scenes, listing the scenes there are when there's none */
 function loadScene(name: string): Scene {
   const scene = SCENES[name];
   if (!scene) {
@@ -274,7 +218,6 @@ function loadScene(name: string): Scene {
   return scene;
 }
 
-/** Plays a scene once, handing it what to do at each shot, and the demo's housemate */
 async function playScene(
   page: Page,
   name: string,
@@ -311,7 +254,6 @@ async function screenshots(
   baseURL: string,
   { paths, out, desktop, offline, scene, readme }: Options,
 ): Promise<string[]> {
-  // CHROMIUM_PATH: a Chromium installed outside Playwright, as in cloud sessions
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     const contextOptions = desktop
@@ -361,7 +303,6 @@ async function screenshots(
         files.push(file);
       }
     }
-    // Offline, the app logs each API call it couldn't make
     if (errors.length > 0 && !offline)
       throw new Error(`The page logged errors:\n${errors.join("\n")}`);
     return files;
@@ -370,14 +311,12 @@ async function screenshots(
   }
 }
 
-/** Fails, listing each ring, if a container clips any focus ring */
 async function focusRings(baseURL: string, { paths }: Options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     const clipped = await checkFocusRings(
       browser,
       baseURL,
-      // It checks the first list on every run
       paths.length > 0 ? paths.filter((pagePath) => !pagePath.includes(":first")) : DEFAULT_PATHS,
       startDemo,
     );
@@ -392,10 +331,6 @@ async function focusRings(baseURL: string, { paths }: Options) {
   }
 }
 
-/**
- * Plays a scene and measures the controls at each of its shots, as `<scene> <shot>: <miss>`, with
- * the allowlist entries it needed (`<page>: "<control>"`), which aren't stale for being off the paths
- */
 async function sceneTapTargets(page: Page, scene: string, firstList: string | null) {
   const misses: string[] = [];
   const allowed = new Set<string>();
@@ -409,10 +344,6 @@ async function sceneTapTargets(page: Page, scene: string, firstList: string | nu
   return { misses, allowed };
 }
 
-/**
- * Measures in a demo household of its own, which it ends afterwards: the server allows only a few
- * demos from one address at a time (DEMOS_PER_IP in demo.service.ts)
- */
 async function inFreshDemo<T>(
   browser: Browser,
   baseURL: string,
@@ -431,17 +362,8 @@ async function inFreshDemo<T>(
   }
 }
 
-/**
- * Households measured at once: scenes mostly wait on animations. One below DEMOS_PER_IP, which
- * counts a demo until it ends.
- */
 const HOUSEHOLDS_AT_ONCE = 4;
 
-/**
- * Fails, listing each control, if a tap can't reach any control across 44px on a phone. Measures
- * the given paths, or the given scene. With neither, every page and every scene, several at once,
- * each scene in a household of its own, since a scene changes what's in it.
- */
 async function tapTargets(baseURL: string, { paths, scene }: Options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
@@ -463,7 +385,6 @@ async function tapTargets(baseURL: string, { paths, scene }: Options) {
     );
     const misses = measured.flatMap((each) => each.misses);
     const usedByScenes = measured.flatMap((each) => [...each.allowed]);
-    // An entry names the start of a control's name: `/lists/:id: "Buy again` covers "Buy again, 2…"
     const usedOnScene = (entry: string) =>
       usedByScenes.some((used) => used.startsWith(entry.slice(0, -1)));
     const fixed = measured.flatMap((each) => each.fixed).filter((entry) => !usedOnScene(entry));
@@ -514,7 +435,6 @@ async function main() {
     await shoot(`http://localhost:${port}`, opts);
   } finally {
     api?.kill("SIGTERM");
-    // Waits for the API to let go of the database, so it can be dropped
     if (api && api.exitCode === null) await new Promise((resolve) => api?.once("exit", resolve));
     postgres(["dropdb", "--if-exists", "--force", database]);
     rmSync(temp, { recursive: true, force: true });

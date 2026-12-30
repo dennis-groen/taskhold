@@ -1,7 +1,3 @@
-// Dates, repeat rules and history fast-check makes up for the schedule's property tests
-// (chore-schedule.properties.test.ts, repeat-columns.properties.test.ts). The seed is fixed so a
-// failure is the same on every machine; it prints the smallest case it shrank to. Run more cases
-// with FC_RUNS=100000 pnpm test chore-schedule (vitest.config.ts passes it on).
 import * as fc from "fast-check";
 import { inject } from "vitest";
 
@@ -15,26 +11,21 @@ import {
 
 declare module "vitest" {
   export interface ProvidedContext {
-    /** How many cases each property tries: FC_RUNS, or 1,000 */
     propertyRuns: number;
   }
 }
 
-/** How many cases each property tries, for one whose cases are slow to scale down */
 export const propertyRuns = inject("propertyRuns");
 
 fc.configureGlobal({ seed: 20_261_216, numRuns: propertyRuns });
 
-// Dates in a few months around one point, so due dates, today and trips overlap often
 export const START = Temporal.PlainDate.from("2026-01-01");
 const dateIn = (days: number) =>
   fc.integer({ min: 0, max: days }).map((n) => START.add({ days: n }));
 export const dates = dateIn(150);
-// Further apart for the repeat rules on their own: leap years, month ends, a year's weeks
 export const anyDates = dateIn(4 * 366);
 
 export const rollingRules: fc.Arbitrary<RollingRule> = fc.record({
-  // Rules saved before fixed repeats have no kind
   kind: fc.constantFrom("rolling" as const, undefined),
   every: fc.integer({ min: 1, max: 365 }),
   unit: fc.constantFrom("day" as const, "week" as const),

@@ -1,5 +1,3 @@
-// The Bash guard in .claude/hooks/check-guard.mjs, run as Claude Code runs it: the tool call as JSON
-// on stdin, exit code 2 to refuse. Pushes are judged in a scratch repository with its own stamp.
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

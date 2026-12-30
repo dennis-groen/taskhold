@@ -1,4 +1,3 @@
-// What leaving a trip, or clearing its list's ticked items, does: the rule both apps use
 import { describe, expect, it } from "vitest";
 
 import { tripLeaving, type TripLeaving } from "./trip-leaving.ts";

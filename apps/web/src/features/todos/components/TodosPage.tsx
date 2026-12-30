@@ -19,10 +19,6 @@ import { type TodoSection, todoBoard } from "../todo-board.ts";
 import { usePendingTickIds, useTodos } from "../todos.hooks.ts";
 import type { Todo } from "../todos.api.ts";
 
-/**
- * The viewer's private to-dos, grouped by when they're due. Square ticks and the "Only you" pill
- * say nobody else sees them. Adding happens in the dock's field.
- */
 export function TodosPage() {
   const { todos, save, tick, untick, skip, putOff, takeBack, remove, clearDone, moveToChores } =
     useTodos();
@@ -30,15 +26,11 @@ export function TodosPage() {
   const today = todayOnDevice();
   const unsynced = usePendingTickIds();
 
-  // A repeating to-do is never done: a tick moves its due date on. So a just-ticked one is held in
-  // its old place, looking done, for a moment, or the tick would never be seen.
   const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Todo>();
   const board = todoBoard(todos, today, settling, shown(todos));
-  // The slab cheers when the last to-do due is ticked off
   const { cheer, ticked: cheerOn } = useCheer(todos, dueBy(today));
 
   function tickOff(todo: Todo) {
-    // Ticked today already: its sheet says so, and has the Undo
     if (!tick(todo, today, () => letGo(todo.id))) {
       setOpenId(todo.id);
       return;
@@ -101,14 +93,11 @@ export function TodosPage() {
         scene={<DeskScene open={board.counts.open} overdue={board.counts.overdue} />}
       />
 
-      {/* One list for the folding after a tick, whichever column a to-do is in */}
       <div ref={listRef} className="pt-1">
         <TwoColumns
           main={
             <>
               {board.empty && (
-                // With to-dos further down, a phone goes straight to them; beside them on a wide
-                // screen this column would otherwise be bare
                 <EmptyState
                   className={cn("mt-6", board.later.length > 0 && "max-xl:hidden")}
                   icon={board.empty.anyTodos ? CheckCircleIcon : NotePencilIcon}

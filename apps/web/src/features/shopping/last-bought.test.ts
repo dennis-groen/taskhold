@@ -19,13 +19,11 @@ describe("lastBoughtCue", () => {
   });
 
   it("counts calendar days where you are, not 24-hour blocks", () => {
-    // 23:00 in Amsterdam the evening before, 09:00 the next morning: under 24 hours, but yesterday
     const lastNight = "2026-11-04T22:00:00Z";
     const thisMorning = Temporal.Instant.from("2026-11-05T08:00:00Z");
     expect(lastBoughtCue(lastNight, null, thisMorning, "Europe/Amsterdam")).toBe(
       "Bought yesterday",
     );
-    // Still July in UTC, but already 1 August in Amsterdam
     expect(lastBoughtCue("2026-07-31T23:30:00Z", null, now, "Europe/Amsterdam")).toBe(
       "Last bought in August",
     );

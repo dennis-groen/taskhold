@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { remember } from "./remember.ts";
 
-/** Upper-cases, and keeps what it was asked to work out */
 function counted(limit: number) {
   const worked: string[] = [];
   const shout = remember((text) => {

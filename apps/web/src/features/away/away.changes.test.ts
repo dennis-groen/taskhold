@@ -1,6 +1,3 @@
-// What coming home early shows on the phone before the API answers. The date cases are
-// trip-days.test.ts's (the API's rules, shared as @taskhold/api/trip-days); these check only that
-// each answer lands on the list as the web app's trips.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +18,6 @@ const api = vi.hoisted(() => ({
 vi.mock("./away.api.ts", () => ({ ...api, fetchTrips: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
 
-// Tuesday 15 December 2026
 const today = "2026-12-15";
 const coming: Trip = {
   id: "christmas",
@@ -42,10 +38,8 @@ const other: Trip = {
   memberIds: ["sam"],
 };
 
-/** Coming home together on `today` */
 const end = (tripId: string): EndTrip => ({ tripId, today });
 
-/** The viewer coming home alone on `today` */
 const alone = (tripId: string): LeaveTrip => ({
   tripId,
   today,
@@ -53,7 +47,6 @@ const alone = (tripId: string): LeaveTrip => ({
   ownTripId: "mine",
 });
 
-/** The trips shown once `vars` is applied to `list`, while the API has yet to answer */
 async function shown<Vars>(
   change: Parameters<typeof runChange<Vars>>[1],
   vars: Vars,
@@ -69,7 +62,6 @@ async function shown<Vars>(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // No answer yet, so what shows is the phone's own prediction
   for (const send of Object.values(api)) send.mockReturnValue(new Promise(() => {}));
 });
 

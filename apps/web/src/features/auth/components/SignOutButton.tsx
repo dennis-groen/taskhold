@@ -3,7 +3,6 @@ import { SettingButton } from "@/components/layout/SettingRow.tsx";
 
 import { useSignOut } from "../auth.hooks.ts";
 
-/** A settings row: signs out here, and forgets this person's data on the device */
 export function SignOutButton() {
   const { signingOut, signOut } = useSignOut();
   return (

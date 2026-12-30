@@ -1,6 +1,3 @@
-// Every change people make to the household's lists and their items (see lib/offline-changes.ts). Everything a change
-// needs travels in its variables, which are saved with it on the device; their shape is part of
-// what a phone may still have waiting, so change it only with care.
 import { defineChange } from "@/lib/offline-changes.ts";
 import { photoStore } from "@/lib/photo-store.ts";
 import type { PersonSummary } from "@/lib/shared-with.ts";
@@ -29,7 +26,6 @@ import { aislesQuery, historyQuery, listQuery, listsQuery } from "./shopping.que
 import { tripAfterClear } from "./clear-ticked.ts";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
-/** `photoId` only links a photo the household keeps (Undo of Remove photo); older apps never send it */
 export type ItemChanges = { name?: string; quantity?: string | null; photoId?: string | null };
 export type EditItem = { listId: string; itemId: string; changes: ItemChanges };
 export type NewItem = {
@@ -40,25 +36,18 @@ export type NewItem = {
   by: PersonSummary;
 };
 type ItemRef = { listId: string; itemId: string };
-/** The photo waits in photo-store.ts under its id until it's uploaded */
 export type ItemPhoto = ItemRef & { photoId: string };
 export type NewList = { id: string; name: string };
 export type RenameList = { listId: string; name: string };
 type RestoreItems = { listId: string; items: ShoppingItem[] };
-/** `name` as itemKey has it; `label` as the person typed it, for what the change says */
 export type PlaceAisle = { name: string; label: string; aisle: Category | null };
-/** Null goes back to the usual order */
 export type SortAisles = { listId: string; order: Category[] | null };
-/** Whether the list sorts into aisles; null leaves it to its items */
 export type SortByAisle = { listId: string; sortByAisle: boolean | null };
 
-/** The household's lists, where making and deleting one shows */
 const theLists = () => listsQuery().queryKey;
 
-/** Every change to an item shows on the list it's on */
 const onList = ({ listId }: { listId: string }) => listQuery(listId).queryKey;
 
-/** Changes a list's items, leaving the rest of the list as it is */
 function onItems<Vars>(change: (items: ShoppingItem[], vars: Vars) => ShoppingItem[]) {
   return (list: ShoppingList, vars: Vars): ShoppingList => ({
     ...list,
@@ -66,7 +55,6 @@ function onItems<Vars>(change: (items: ShoppingItem[], vars: Vars) => ShoppingIt
   });
 }
 
-/** Updates one list's summary in the cached overview, leaving other lists untouched */
 function updateSummary(
   lists: ShoppingListSummary[] | undefined,
   listId: string,
@@ -75,7 +63,6 @@ function updateSummary(
   return lists?.map((summary) => (summary.id === listId ? change(summary) : summary));
 }
 
-/** Keeps the overview and sidebar counts in step with the updated list */
 function syncCounts(
   lists: ShoppingListSummary[] | undefined,
   listId: string,
@@ -86,7 +73,6 @@ function syncCounts(
   return updateSummary(lists, listId, (summary) => ({ ...summary, itemCount, openCount }));
 }
 
-/** Adjusts overview counts when the list itself isn't cached (e.g. quick-adding from the overview) */
 function shiftCounts(
   lists: ShoppingListSummary[] | undefined,
   listId: string,
@@ -99,7 +85,6 @@ function shiftCounts(
   }));
 }
 
-/** Keeps the overview counts in step after an item change, with an optional fallback when uncached */
 function withListCounts(fallback?: { itemCount: number; openCount: number }) {
   return (
     lists: ShoppingListSummary[] | undefined,
@@ -111,12 +96,10 @@ function withListCounts(fallback?: { itemCount: number; openCount: number }) {
   };
 }
 
-// Puts removed items back as they were, keeping their ids so open screens still match
 const restore = defineChange("shopping", "restore", {
   idempotent: true,
   ordered: true,
   send: async ({ listId, items }: RestoreItems) => {
-    // An item saved by an app from before photos has no photoId
     for (const { id, name, quantity, checked, photoId } of items) {
       await addItem(listId, { id, name, quantity, ...(photoId && { photoId }) });
       if (checked) await updateItem(listId, id, { checked });
@@ -127,12 +110,9 @@ const restore = defineChange("shopping", "restore", {
   also: (update) => [update(theLists, withListCounts())],
 });
 
-/** The name of the item a change is about, for the list of changes waiting to sync */
 const itemName = (list: ShoppingList | undefined, itemId: string) =>
   list?.items.find((item) => item.id === itemId)?.name ?? "an item";
 
-// Sends only the fields that changed, so a housemate's edit to the other one stays. Ordered, so
-// it can't arrive after its item was removed.
 const edit = defineChange("shopping", "edit", {
   idempotent: true,
   ordered: true,
@@ -144,13 +124,11 @@ const edit = defineChange("shopping", "edit", {
   ),
 });
 
-/** Sets one item's photo, leaving the rest of the list as it is */
 const withPhoto = (photoId: (vars: ItemRef & { photoId?: string }) => string | null) =>
   onItems((current, vars: ItemRef & { photoId?: string }) =>
     current.map((item) => (item.id === vars.itemId ? { ...item, photoId: photoId(vars) } : item)),
   );
 
-// Moving an item to another aisle on every list, or back to where its name puts it
 const aisleChange = {
   idempotent: true,
   ordered: true,
@@ -165,7 +143,6 @@ const aisleChange = {
 };
 const placeAisle = defineChange("shopping", "aisle", aisleChange);
 
-// A list's aisles in its shop's order
 const orderChange = {
   idempotent: true,
   ordered: true,
@@ -177,14 +154,12 @@ const orderChange = {
 };
 const orderAisles = defineChange("shopping", "aisle-order", orderChange);
 
-// Whether a list sorts into aisles or is a plain list, for everyone
 const SHOWS: Record<string, string> = { true: ": aisles", false: ": A to Z" };
 const byAisleChange = {
   idempotent: true,
   ordered: true,
   send: ({ listId, sortByAisle }: SortByAisle) => setSortByAisle(listId, sortByAisle),
   target: onList,
-  // Null: the list goes back to its items, which the waiting list needn't spell out
   describe: ({ sortByAisle }: SortByAisle, list: ShoppingList | undefined) =>
     `Changed how ${list?.name ?? "a list"} shows${SHOWS[String(sortByAisle)] ?? ""}`,
   apply: (list: ShoppingList, { sortByAisle }: SortByAisle) => ({ ...list, sortByAisle }),
@@ -192,8 +167,6 @@ const byAisleChange = {
 const sortByAisle = defineChange("shopping", "sort-by-aisle", byAisleChange);
 
 export const shoppingChanges = {
-  // The id comes from the app, so the API ignores a second copy. Ordered, so the list is there
-  // before the items added to it straight after.
   createList: defineChange("shopping", "create-list", {
     idempotent: true,
     ordered: true,
@@ -204,7 +177,6 @@ export const shoppingChanges = {
       ...current,
       { id, name, itemCount: 0, openCount: 0 },
     ],
-    // The new list opens before the API has it, offline too
     also: (update) => [
       update(
         ({ id }) => listQuery(id).queryKey,
@@ -220,7 +192,6 @@ export const shoppingChanges = {
     ],
   }),
 
-  // Renaming to the same name twice does the same as once
   renameList: defineChange("shopping", "rename-list", {
     idempotent: true,
     ordered: true,
@@ -235,8 +206,6 @@ export const shoppingChanges = {
     ],
   }),
 
-  // A second delete does the same as the first, so this is kept across a restart. Ordered, so
-  // changes made to the list before it went don't arrive after.
   deleteList: defineChange("shopping", "delete-list", {
     idempotent: true,
     ordered: true,
@@ -247,7 +216,6 @@ export const shoppingChanges = {
     also: (update) => [update(onList, () => undefined)],
   }),
 
-  // Ordered, so a tick and its untick arrive as they were made, and never before the item's add
   toggle: defineChange("shopping", "toggle", {
     idempotent: true,
     ordered: true,
@@ -272,8 +240,6 @@ export const shoppingChanges = {
 
   edit,
 
-  // The id comes from the app, so the API ignores a second copy. Ordered, so a tick or edit made
-  // straight after can't arrive first.
   add: defineChange("shopping", "add", {
     idempotent: true,
     ordered: true,
@@ -297,7 +263,6 @@ export const shoppingChanges = {
     also: (update) => [update(theLists, withListCounts({ itemCount: 1, openCount: 1 }))],
   }),
 
-  // A second delete fails, as the item is gone
   remove: defineChange("shopping", "remove", {
     idempotent: false,
     ordered: true,
@@ -318,10 +283,6 @@ export const shoppingChanges = {
   clearChecked: defineChange("shopping", "clear-checked", {
     idempotent: true,
     ordered: true,
-    // `shopperId` is who cleared: the API takes them off the list's trip too, or ends it when
-    // everything was ticked, so that shows here at once. Changes saved by older apps don't carry
-    // it, and leave the trip to the next refetch. `joinedAt` says which stay on the trip it ends, so
-    // a clear that arrives late can't take them off one they've joined since.
     send: ({ listId, joinedAt }: { listId: string; shopperId?: string; joinedAt?: string }) =>
       clearCheckedItems(listId, joinedAt),
     target: onList,
@@ -353,13 +314,10 @@ export const shoppingChanges = {
     },
   }),
 
-  // With Undo, which puts back the aisle it had before
   moveToAisle: defineChange("shopping", "move-to-aisle", {
     ...aisleChange,
     undo: {
       by: placeAisle,
-      // Without the household's choices on the device, what it was isn't known: no Undo, rather
-      // than one that would throw away a move made earlier
       vars: ({ name, label }, before) =>
         before
           ? { name, label, aisle: before.find((choice) => choice.name === name)?.aisle ?? null }
@@ -367,7 +325,6 @@ export const shoppingChanges = {
     },
   }),
 
-  // With Undo, which puts back the order it had before. A list cached by an older app has none.
   sortAisles: defineChange("shopping", "sort-aisles", {
     ...orderChange,
     undo: {
@@ -376,8 +333,6 @@ export const shoppingChanges = {
     },
   }),
 
-  // With Undo, which puts back what the list had: a choice, or none. A list cached by an older app
-  // has no field, which reads as none.
   switchAisles: defineChange("shopping", "switch-aisles", {
     ...byAisleChange,
     undo: {
@@ -386,15 +341,11 @@ export const shoppingChanges = {
     },
   }),
 
-  // The photo was put in photo-store.ts as it was taken; this uploads it from there, once there's
-  // a connection. Sending it twice stores one photo, so it's kept while it's on its way.
   addPhoto: defineChange("shopping", "photo", {
     idempotent: true,
     ordered: true,
     send: async ({ listId, itemId, photoId }: ItemPhoto) => {
-      // send has no query client to ask item-photos.ts, which put the photo in this same store
       const photo = await photoStore.get(photoId);
-      // Storage cleared since it was taken: nothing left to send
       if (!photo) throw new Error("The photo isn't on this device anymore");
       return uploadItemPhoto({ listId, itemId, photoId }, photo);
     },
@@ -404,7 +355,6 @@ export const shoppingChanges = {
     failure: "Couldn't save the photo. Try adding it again.",
   }),
 
-  // The API keeps the photo a while, so the sheet's Undo can link it again (edit, with photoId)
   removePhoto: defineChange("shopping", "remove-photo", {
     idempotent: true,
     ordered: true,

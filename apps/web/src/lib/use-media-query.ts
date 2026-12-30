@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-/** Whether the window matches a media query, followed as it changes */
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {

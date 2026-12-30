@@ -17,7 +17,6 @@ async function setting(name: string) {
   return rows[0]?.value;
 }
 
-/** The Postgres process behind the connection the pool hands out next */
 async function backendPid() {
   const { rows } = await db.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
   return rows[0]?.pid;
@@ -39,13 +38,11 @@ describe("database connections", () => {
   });
 
   it("are probed after a second of silence, so one that was silently dropped is noticed", () => {
-    // Only a cut network shows the probes themselves; without the delay the first comes after 2 hours
     expect(pool.options).toMatchObject({ keepAlive: true, keepAliveInitialDelayMillis: 1_000 });
   });
 
   it("are replaced when Postgres closes them while idle", async () => {
     const clients = await Promise.all([pool.connect(), pool.connect()]);
-    // By pid: other test files use this database at the same time
     const pids = await Promise.all(
       clients.map(async (client) => {
         const { rows } = await client.query<{ pid: number }>("select pg_backend_pid() as pid");

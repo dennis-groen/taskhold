@@ -9,13 +9,8 @@ import { canShare, useInvite, type Copyable } from "../invite.hooks.ts";
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
 import { NewInviteCodeButton } from "./NewInviteCodeButton.tsx";
 
-/** Sharing, and the way on after making a household: the page's strongest buttons */
 export const STRONG = "bg-foreground text-background hover:bg-foreground/90";
 
-/**
- * The household's invite code in its eight cells, with Share link and Copy code under it. The
- * owner can swap it for a new one; everyone else is told who can.
- */
 export function InviteCodeCard({
   household,
   viewerId,
@@ -23,10 +18,8 @@ export function InviteCodeCard({
 }: {
   household: Household;
   viewerId: string;
-  /** Plays the code in cell by cell, as right after making the household */
   reveal?: boolean;
 }) {
-  // Set after the owner replaces the code, so the new one plays in like a fresh one
   const [replaced, setReplaced] = useState(false);
 
   const owner = household.members.find((member) => member.role === "owner");
@@ -49,7 +42,6 @@ export function InviteCodeCard({
         )}
       </div>
       <InviteCodeSlots
-        // A new code remounts the slots so the reveal plays again
         key={household.inviteCode}
         id="invite-code"
         value={household.inviteCode}

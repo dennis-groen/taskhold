@@ -1,6 +1,3 @@
-// A photo on a shopping item (docs/proposals/item-photos.md): the edit sheet's Photo with nothing
-// yet, a photo taken of the light bulb's fitting, the list with the camera after the item's name,
-// the photo full screen, as it opens in the shop, and taking it off again, with Undo in the sheet.
 import type { Page } from "@playwright/test";
 
 import type { Scene } from "../scenes.ts";
@@ -16,7 +13,6 @@ export const itemPhoto: Scene = async (page, { shot }) => {
   await page.waitForTimeout(400);
   await shot("sheet-no-photo");
 
-  // What the camera hands back: a photo of the bulb's fitting, as a JPEG
   await sheet.locator('input[type="file"][capture]').setInputFiles({
     name: "IMG_2041.jpg",
     mimeType: "image/jpeg",
@@ -40,7 +36,6 @@ export const itemPhoto: Scene = async (page, { shot }) => {
   await page.waitForTimeout(500);
   await shot("full-screen");
 
-  // Taking it off says so in the sheet, with Undo there rather than in a toast over Save
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: /^Edit Light bulbs/ }).click();
@@ -50,7 +45,6 @@ export const itemPhoto: Scene = async (page, { shot }) => {
   await shot("removed");
 };
 
-/** A 1600×1200 photo of a bulb's screw fitting, drawn in the page and encoded as a JPEG */
 async function bulbPhoto(page: Page): Promise<Buffer> {
   const base64 = await page.evaluate(async () => {
     const canvas = document.createElement("canvas");
@@ -63,7 +57,6 @@ async function bulbPhoto(page: Page): Promise<Buffer> {
     wall.addColorStop(1, "#b9b0a1");
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, 1600, 1200);
-    // The glass
     const glass = ctx.createRadialGradient(760, 380, 40, 800, 440, 330);
     glass.addColorStop(0, "#fffdf3");
     glass.addColorStop(1, "#efe6cf");
@@ -74,7 +67,6 @@ async function bulbPhoto(page: Page): Promise<Buffer> {
     ctx.lineTo(670, 790);
     ctx.closePath();
     ctx.fill();
-    // The screw base, with its threads
     for (let i = 0; i < 6; i++) {
       ctx.fillStyle = i % 2 ? "#8d8f93" : "#c3c5c9";
       ctx.fillRect(675, 790 + i * 40, 250, 40);

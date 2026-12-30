@@ -44,7 +44,7 @@ A test that sleeps 150 ms fails at random on a busy machine and wastes the time 
 - **One write should wait for another:** `someoneWaitsFor` in `apps/api/test/lock-waits.ts` asks Postgres who is waiting for whose lock.
 - **Something slow:** a promise the test resolves itself (`deferred()` in `apps/api/test/deferred.ts`).
 
-A stand-in that has to take real time says so in a disable comment, listed in `lint/allowed-directives.json`. The screenshot scenes (`e2e/scenes/`) aren't covered: they wait for animations to finish before a shot.
+A stand-in that has to be slow waits on a promise the test resolves (`heldAnswers` in `e2e/notifications.test.ts`). The screenshot scenes (`e2e/scenes/`) aren't covered: they wait for animations to finish before a shot.
 
 ## Vertical-slice workflow
 

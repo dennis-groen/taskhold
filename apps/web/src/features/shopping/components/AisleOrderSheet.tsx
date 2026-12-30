@@ -10,11 +10,6 @@ import { isUsualOrder, moveAisle } from "../aisles.ts";
 import { CATEGORIES, type Category } from "../categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 
-/**
- * Puts a list's aisles in the order its shop has them: to the top in one tap, or up and down a
- * place, so it works one-handed and with a screen reader. Nothing changes until Save; the list
- * then shows its cards in that order, for everyone.
- */
 export function AisleOrderSheet({
   open,
   onOpenChange,
@@ -26,14 +21,10 @@ export function AisleOrderSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   listName: string;
-  /** The list's aisles as they are now */
   order: readonly Category[];
-  /** How many items each aisle has waiting on the list, so the ones that matter today stand out */
   waiting: ReadonlyMap<Category, number>;
   onSave: (order: readonly Category[]) => void;
 }) {
-  // A fresh form each time it opens, so it starts from the list's order. Kept while it slides
-  // away, so it doesn't go blank on the way out.
   const [opened, setOpened] = useState({ open, times: 0 });
   if (opened.open !== open) setOpened({ open, times: opened.times + (open ? 1 : 0) });
 
@@ -73,8 +64,6 @@ function OrderForm({
   const listRef = useRef<HTMLOListElement>(null);
   const usual = isUsualOrder(draft);
 
-  // Keeps focus on the button that moved the aisle, so pressing it again moves it further. Once
-  // that button is disabled (at the top, or the bottom), focus goes to the one beside it.
   useLayoutEffect(() => {
     if (!lastMove) return;
     const row = listRef.current?.querySelector(`[data-aisle="${lastMove.aisle}"]`);
@@ -160,7 +149,6 @@ function AisleRow({
   waiting: number;
   first: boolean;
   last: boolean;
-  /** The last one moved, lit so the eye can follow it */
   justMoved: boolean;
   onMove: (by: -1 | 1 | "top") => void;
 }) {
@@ -199,7 +187,6 @@ function AisleRow({
         )}
       </span>
       <span className="flex shrink-0 items-center">
-        {/* Set apart, and only where it saves taps, so a slip off ↑ doesn't throw an aisle to the top */}
         {position > 2 ? (
           <button
             type="button"

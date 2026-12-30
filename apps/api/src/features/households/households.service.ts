@@ -1,8 +1,3 @@
-// Business rules for households: who can create, join, manage and see what.
-// Talks to the repo only, throws AppErrors, and knows nothing about HTTP.
-//
-// Every change to who is in a household runs in a transaction that locks the household row,
-// so concurrent joins, leaves and removals in one household happen one at a time.
 import { transaction, type Executor, type Transaction } from "../../db/db.ts";
 import { announceAll, type LiveChange } from "../live/live-changes.ts";
 import { oneAtATime } from "../../lib/one-at-a-time.ts";
@@ -29,16 +24,9 @@ import { generateInviteCode, normalizeInviteCode } from "./invite-code.ts";
 
 const MAX_INVITE_CODE_ATTEMPTS = 5;
 
-// An invite code is the only thing needed to join a household, so each account gets a small
-// budget of codes that match nothing. With 40-bit codes this makes guessing any household's code
-// take far longer than an account is worth.
 const INVITE_GUESS_LIMIT = 10;
 const INVITE_GUESS_WINDOW = Temporal.Duration.from({ minutes: 15 });
 
-/**
- * The household a user belongs to, or null when they haven't created or joined one. Callers inside
- * a transaction pass it, so they don't wait on the pool for a second connection.
- */
 export async function findMembership(
   userId: string,
   executor?: Executor,
@@ -49,14 +37,12 @@ export async function findMembership(
   return { id: membership.householdId, name: membership.householdName, role: membership.role };
 }
 
-/** Like findMembership, for features that only work inside a household */
 export async function getMembershipOf(userId: string): Promise<Membership> {
   const membership = await findMembership(userId);
   if (!membership) throw notInHousehold();
   return membership;
 }
 
-/** Whether someone is in this household right now, e.g. before assigning them something */
 export function isMemberOf(
   householdId: string,
   userId: string,
@@ -65,27 +51,15 @@ export function isMemberOf(
   return householdsRepo.isMember({ householdId, userId }, executor);
 }
 
-/** What a household write's work gets: whose household it is, and the transaction to write on */
 export type HouseholdScope = {
   householdId: string;
   role: Membership["role"];
   tx: Transaction;
-  /** Call once something was written; the household then hears about it when the write commits */
   changed: () => void;
 };
 
-/** The topics household writes announce. householdWrites spells them out too: a repo invariant reads them there. */
 type WriteTopic = "chores" | "shopping" | "house-info" | "meals" | "away";
 
-/**
- * Writes for a feature whose data belongs to a household and lives under `topic`. Each write runs
- * `work` in one transaction, for a member only: the household is held so nobody leaves or is
- * removed until it commits, and a member who left just before gets notInHousehold. If the work
- * called `changed()`, everyone in the household hears about `topic` when it commits; never when it
- * rolls back. Read results back on `scope.tx` too, so they see the write. `also` are topics the
- * same writes change too: time away changes when chores come due, so its writes are announced as
- * changes to chores as well.
- */
 export function householdWrites(
   topic: "chores" | "shopping" | "house-info" | "meals" | "away",
   ...also: WriteTopic[]
@@ -103,11 +77,6 @@ export function householdWrites(
   };
 }
 
-/**
- * Like householdWrites, for work the server does on its own (no member asked for it): `work` runs
- * in one transaction with the household held, and everyone hears about `topic` if it called
- * `changed()`. A household that's gone answers null without running it.
- */
 export function householdUpkeep(topic: WriteTopic, ...also: WriteTopic[]) {
   return async function write<T>(
     householdId: string,
@@ -122,10 +91,6 @@ export function householdUpkeep(topic: WriteTopic, ...also: WriteTopic[]) {
   };
 }
 
-/**
- * Runs `work` with a `changed()` callback, and if it was called, announces each topic to the
- * household on `tx`: Postgres delivers them only if the transaction commits, never on a rollback.
- */
 async function runAnnounced<T>(
   householdId: string,
   topics: WriteTopic[],
@@ -145,14 +110,6 @@ async function runAnnounced<T>(
   return result;
 }
 
-/**
- * The user's membership, with their household held until the transaction ends: shared for writes
- * to its data (holders don't wait for each other), or for update when changing who is in it or its
- * invite code (one at a time). The membership is read once the household is held, never from the
- * locking statement (householdsRepo.holdHouseholdOf), because a leave, removal or new owner may
- * have committed while we waited. The only place a member's household is held; a household that
- * was deleted meanwhile, or that they are no longer in, reads as notInHousehold.
- */
 async function holdMembershipOf(
   userId: string,
   tx: Transaction,
@@ -174,7 +131,6 @@ export async function getHouseholdOf(userId: string): Promise<Household> {
   return getHousehold(membership.householdId);
 }
 
-/** Creates a household with the user as its owner. Fails if they're already in one. */
 export async function createHousehold(
   userId: string,
   name: CreateHouseholdInput["name"],
@@ -186,7 +142,6 @@ export async function createHousehold(
       { householdId: created.id, userId, role: "owner" },
       tx,
     );
-    // Throwing rolls back the household created above
     if (!added) throw alreadyInHousehold();
     await membershipChanged({ userId }, tx);
     return created.id;
@@ -195,10 +150,6 @@ export async function createHousehold(
   return getHousehold(householdId);
 }
 
-/**
- * For the demo (features/demo): a sealed household with `ownerId` as owner and `memberIds` in it,
- * in the caller's transaction. Nobody can join it with its code. Returns its id.
- */
 export async function createDemoHousehold(
   input: { name: string; ownerId: string; memberIds: string[] },
   tx: Transaction,
@@ -227,12 +178,10 @@ export async function previewInvite(userId: string, rawCode: string): Promise<In
   };
 }
 
-/** Adds the user to the household behind the code. Fails if they're already in one. */
 export async function acceptInvite(userId: string, rawCode: string): Promise<Household> {
   await refuseDemoUser(userId);
   const household = await findByInviteCode(userId, rawCode);
   await transaction(async (tx) => {
-    // The household may have been deleted, or its code replaced, since we looked it up
     const locked = await householdsRepo.lockHousehold(household.id, tx);
     if (!locked || locked.inviteCode !== household.inviteCode) throw inviteNotFound();
 
@@ -247,21 +196,11 @@ export async function acceptInvite(userId: string, rawCode: string): Promise<Hou
   return getHousehold(household.id);
 }
 
-/**
- * Takes the user out of their household. If they were the owner, the member who joined
- * earliest takes over; if they were the last one, the household is deleted. The household gets
- * a new invite code, as when someone is removed.
- */
 export async function leaveHousehold(userId: string): Promise<{ householdDeleted: boolean }> {
-  // A demo visitor ends the demo instead (DELETE /api/demo)
   await refuseDemoUser(userId);
   return transaction((tx) => leave(userId, tx));
 }
 
-/**
- * For deleting an account: leaves the user's household the same way, in the caller's
- * transaction, and does nothing when they aren't in one
- */
 export async function leaveAnyHousehold(userId: string, tx: Transaction): Promise<void> {
   if (await householdsRepo.findMembershipByUserId(userId, tx)) await leave(userId, tx);
 }
@@ -281,7 +220,6 @@ async function leave(userId: string, tx: Transaction): Promise<{ householdDelete
   return { householdDeleted: false };
 }
 
-/** Owner only: removes another member from the owner's household, as takeOut describes */
 export async function removeMember(ownerId: string, memberId: string): Promise<Household> {
   if (ownerId === memberId) throw cannotRemoveSelf();
 
@@ -295,7 +233,6 @@ export async function removeMember(ownerId: string, memberId: string): Promise<H
   return getHousehold(householdId);
 }
 
-/** Owner only: replaces the invite code, so the old code and link stop working */
 export async function regenerateInviteCode(ownerId: string): Promise<Household> {
   const householdId = await transaction(async (tx) => {
     const owner = await holdMembershipOf(ownerId, tx, { mode: "update", ownerOnly: true });
@@ -306,12 +243,6 @@ export async function regenerateInviteCode(ownerId: string): Promise<Household> 
   return getHousehold(householdId);
 }
 
-/**
- * Takes someone out of a household the caller holds for update, however they go: tells the
- * household and the person, then deletes the household if nobody is left, or else replaces the
- * invite code (every member can see it, so the person who went would still know how to rejoin)
- * and records the departure, so House info can tell the rest which codes they knew.
- */
 async function takeOut(
   householdId: string,
   userId: string,
@@ -337,7 +268,6 @@ async function takeOut(
 
 async function getHousehold(householdId: string, executor?: Executor): Promise<Household> {
   const household = await householdsRepo.findHouseholdById(householdId, executor);
-  // Callers only pass ids they just read or wrote, so a miss means the data changed underneath us
   if (!household) throw new Error(`Household ${householdId} not found`);
 
   return {
@@ -348,13 +278,6 @@ async function getHousehold(householdId: string, executor?: Executor): Promise<H
   };
 }
 
-/**
- * Looks up the household behind a code, counting misses against the person's guess budget. The
- * budget belongs to their sign-in identity, so a new account for the same Google login doesn't get
- * a fresh one, and their lookups run one at a time, so a burst of guesses can't all pass the check:
- * queued in this process first, so waiting lookups don't hold database connections, then under a
- * database lock for lookups on other API instances.
- */
 async function findByInviteCode(userId: string, rawCode: string) {
   const identity = await authService.signInIdentityOf(userId);
   const lookUp = () =>
@@ -367,10 +290,8 @@ async function findByInviteCode(userId: string, rawCode: string) {
 
       const code = normalizeInviteCode(rawCode);
       const match = code ? await householdsRepo.findHouseholdByInviteCode(code, tx) : null;
-      // A demo household's code is on show to its visitor, but it isn't a way in
       const found = match?.demo ? null : match;
       annotate("invite", { matched: found !== null });
-      // Recorded, not thrown, so the miss commits
       if (!found) await householdsRepo.recordFailedInviteAttempt(identity, windowStart, tx);
       return { household: found, missed: !found };
     });
@@ -398,18 +319,10 @@ async function insertWithFreshInviteCode(values: { name: string; demo: boolean }
   throw new Error("Could not generate a unique invite code");
 }
 
-/**
- * Demo accounts stay in the demo household they were made with: they can't start, join or leave
- * one, so a demo account never ends up in a real household that its cleanup would then disturb
- */
 async function refuseDemoUser(userId: string): Promise<void> {
   if (await authService.isAnonymous(userId)) throw demoHouseholdOnly();
 }
 
-/**
- * Announces, when the transaction commits, that a household's members (or invite code) changed,
- * to everyone in it and to the person who joined or left, whose live stream follows them.
- */
 async function membershipChanged(
   target: { householdId?: string; userId?: string },
   tx: Transaction,
@@ -421,12 +334,10 @@ async function membershipChanged(
   await announceAll(changes, tx);
 }
 
-/** The household each of these people is in, by user id; someone in none is left out */
 export function householdIdsOf(userIds: readonly string[]): Promise<Map<string, string>> {
   return householdsRepo.findHouseholdIds(userIds);
 }
 
-/** The ids of everyone in each of these households, by household id */
 export function memberIdsOfAll(
   householdIds: readonly string[],
   executor?: Executor,
@@ -434,16 +345,11 @@ export function memberIdsOfAll(
   return householdsRepo.findMemberIds(householdIds, executor);
 }
 
-/** The ids of everyone in the household */
 export async function memberIdsOf(householdId: string, executor?: Executor): Promise<string[]> {
   const household = await getHousehold(householdId, executor);
   return household.members.map((member) => member.id);
 }
 
-/**
- * Who left the household (or was removed) while the user was in it, and when, latest first: for
- * House info, which tells the rest which codes they knew. Kept until forgetDepartures.
- */
 export function findDeparturesSeenBy(
   userId: string,
   householdId: string,
@@ -451,7 +357,6 @@ export function findDeparturesSeenBy(
   return householdsRepo.findDeparturesSince({ userId, householdId });
 }
 
-/** Forgets the household's departures up to `upTo`, once its members have dealt with them */
 export function forgetDepartures(
   householdId: string,
   upTo: Temporal.Instant,

@@ -13,17 +13,12 @@ import { cn } from "cn";
 import { useTodos } from "../todos.hooks.ts";
 import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
 
-/**
- * Adding a to-do, the same shape as adding a chore: the name typed big, then Due, Notes and
- * Repeat as tiles (TodoFields, as when changing one). Due starts empty, as most to-dos have no date.
- */
 export function NewTodoForm({
   name,
   onNameChange,
   nameRef,
   onAdded,
 }: {
-  /** Kept by the sheet, so switching to Chore keeps what's typed */
   name: string;
   onNameChange: (name: string) => void;
   nameRef: RefObject<HTMLElement | null>;
@@ -43,7 +38,6 @@ export function NewTodoForm({
       errors.show({ field: "name", message: "Write what you need to do." }, nameRef.current);
       return;
     }
-    // Shows in the list straight away; a failure shows as a notice
     const { when, notes } = draft;
     add({
       name: name.trim(),

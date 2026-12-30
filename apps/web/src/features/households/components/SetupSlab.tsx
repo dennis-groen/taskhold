@@ -5,10 +5,6 @@ import { SlabTitle } from "@/components/layout/SlabTitle.tsx";
 
 import { StreetScene } from "./StreetScene.tsx";
 
-/**
- * The top of every page before you're in a household: Household's slab, with your house on its
- * street. A window lights up for each person who will be in it.
- */
 export function SetupSlab({
   title,
   children,
@@ -17,12 +13,9 @@ export function SetupSlab({
   account,
 }: {
   title: string;
-  /** A line under the title */
   children: ReactNode;
   people: ComponentProps<typeof StreetScene>["people"];
-  /** Where Back goes; the first page shows the app's name instead */
   back?: ComponentProps<typeof BackLink>["to"];
-  /** The account menu, which belongs to the auth feature. Left out in a household, which has a page for it. */
   account?: ReactNode;
 }) {
   return (

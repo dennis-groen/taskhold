@@ -1,6 +1,3 @@
-// Chores and to-dos beyond their pages: a chore's sheet, the form to change it with each tile open,
-// the warning before a repeating chore loses its history, a new chore on set days, the Mine
-// filter, a to-do's sheet and form, and both pages in the left-handed layout.
 import type { Scene } from "../scenes.ts";
 
 export const chores: Scene = async (page, { shot }) => {
@@ -39,7 +36,6 @@ export const chores: Scene = async (page, { shot }) => {
   await shot("done-sheet");
   await close();
 
-  // Back up, where the dock shows its field; the + it folds into has the same name
   await page.evaluate(() => window.scrollTo(0, 0));
   await settled();
   await page.getByRole("button", { name: "Add a chore" }).first().tap();

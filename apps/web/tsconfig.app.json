@@ -7,7 +7,6 @@
     "types": ["vite/client", "vite-plugin-pwa/react"],
     "allowArbitraryExtensions": true,
 
-    /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "noEmit": true,
@@ -18,6 +17,5 @@
     }
   },
   "include": ["src"],
-  // The RPC client's types come from the API's build output, not its source
   "references": [{ "path": "../api/tsconfig.build.json" }]
 }

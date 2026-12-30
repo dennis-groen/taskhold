@@ -11,14 +11,12 @@ import { render } from "vitest-browser-react";
 
 import type { InviteLookup } from "../households.api.ts";
 import { JoinHouseholdPage } from "./JoinHouseholdPage.tsx";
-// Laid out as in the app, so the cells sit side by side
 import "@/styles/globals.css";
 
 afterEach(() => vi.unstubAllGlobals());
 
 const WRONG: InviteLookup = { status: "wrong", message: "No household uses this code." };
 
-/** The page as an invite link with `code` opens it, once the API answered `lookup` */
 async function openJoinPage(code: string, lookup: InviteLookup) {
   const root = createRootRoute();
   const onboarding = createRoute({ getParentRoute: () => root, path: "/onboarding" });
@@ -60,7 +58,6 @@ it("replaces the one letter that was tapped, and looks the new code up", async (
 
   await expect.element(input).toHaveValue("FQMH79ZA");
   expect(asked).toHaveBeenCalledOnce();
-  // No connection doesn't make the code wrong
   await expect.element(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect.element(input).not.toHaveAttribute("aria-invalid");
 });

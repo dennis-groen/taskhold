@@ -1,5 +1,3 @@
-// What each thing a person does to the household's chores sends and says. What the changes do to
-// the list is chores.changes.test.ts's; what each action would do to a chore is chore-actions'.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,13 +53,11 @@ function shown(queryClient: QueryClient, id = "bins") {
   return queryClient.getQueryData(choresQuery().queryKey)?.find((chore) => chore.id === id);
 }
 
-/** The ids of the chores on screen: those in the cache, without the ones held for Undo */
 function onScreen(queryClient: QueryClient) {
   const cached = queryClient.getQueryData(choresQuery().queryKey) ?? [];
   return deletedChores.onScreen(queryClient, cached).map((chore) => chore.id);
 }
 
-/** What the last Undo toast offered: its text, Undo, and what runs once it closes without Undo */
 function lastOffer() {
   const call = vi.mocked(offerUndo).mock.lastCall;
   if (!call) throw new Error("No Undo was offered");
@@ -199,7 +195,6 @@ describe("deleting chores", () => {
     saved();
     await vi.waitFor(() => expect(watched).toHaveBeenCalled(), { interval: 1 });
     expect(shown(queryClient)).toBeUndefined();
-    // Let go of: were it in the cache again, it would show
     queryClient.setQueryData(choresQuery().queryKey, [bins]);
     expect(onScreen(queryClient)).toEqual(["bins"]);
   });

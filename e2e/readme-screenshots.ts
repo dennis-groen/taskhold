@@ -1,6 +1,3 @@
-// `pnpm screenshots --readme`: retakes the README's screenshots in docs/screenshots, each as tall as
-// a phone. They're saved as WebP, which Chromium encodes itself, because git keeps every retake
-// forever. A new one also needs its <img> in README.md; test/screenshots.test.ts checks they match.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -12,7 +9,6 @@ type Shot = {
   name: string;
   path: string;
   dark?: true;
-  /** Sets the page up before it's captured */
   prepare?: (page: Page) => Promise<void>;
 };
 
@@ -29,13 +25,11 @@ const SHOTS: Shot[] = [
 
 const QUALITY = 0.85;
 
-/** Later in the week, Meals folds the days gone by, which would leave the screenshot half empty */
 async function unfoldEarlierDays(page: Page) {
   const earlier = page.getByRole("button", { name: /Earlier this week/ });
   if (await earlier.isVisible()) await earlier.click();
 }
 
-/** Re-encodes a PNG as WebP on a blank page, where the app's Content Security Policy doesn't apply */
 async function toWebp(blank: Page, png: Buffer): Promise<Buffer> {
   const dataUrl = await blank.evaluate(
     async ([source, quality]) => {
@@ -55,7 +49,6 @@ async function toWebp(blank: Page, png: Buffer): Promise<Buffer> {
   return Buffer.from(base64, "base64");
 }
 
-/** Takes each of the README's screenshots in the signed-in page and returns the files it wrote */
 export async function readmeScreenshots(
   page: Page,
   firstList: string | null,
@@ -71,7 +64,6 @@ export async function readmeScreenshots(
     await page.waitForLoadState("networkidle");
     await shot.prepare?.(page);
     await page.evaluate(() => document.fonts.ready);
-    // Entrance animations, and the days unfolding
     await page.waitForTimeout(800);
     const file = path.join(out, `${shot.name}.webp`);
     writeFileSync(file, await toWebp(blank, await page.screenshot({ animations: "disabled" })));

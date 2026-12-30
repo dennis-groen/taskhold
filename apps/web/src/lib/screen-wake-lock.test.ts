@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { keepScreenOn, type ScreenLock, type WakeLockDevice } from "./screen-wake-lock.ts";
 
-/** A lock the fake hands out: the test can let it go "by the browser" */
 class FakeLock implements ScreenLock {
   released = false;
   private listeners: (() => void)[] = [];
@@ -16,14 +15,12 @@ class FakeLock implements ScreenLock {
     this.listeners.push(listener);
   }
 
-  /** The browser lets the lock go, as it does when the page is hidden */
   letGo(): void {
     if (this.released) return;
     this.letGoQuietly();
     this.announceRelease();
   }
 
-  /** The lock is gone, but its release event hasn't fired yet */
   letGoQuietly(): void {
     this.released = true;
   }
@@ -35,7 +32,6 @@ class FakeLock implements ScreenLock {
   }
 }
 
-/** A device whose requests wait for the test to grant or refuse them */
 class FakeDevice implements WakeLockDevice {
   isSupported = true;
   isVisible = true;
@@ -69,7 +65,6 @@ class FakeDevice implements WakeLockDevice {
     });
   }
 
-  /** Grants the oldest request still on its way and waits for keepScreenOn to see it */
   async grant(): Promise<FakeLock> {
     const lock = this.next().grant();
     await settle();
@@ -87,7 +82,6 @@ class FakeDevice implements WakeLockDevice {
     return request;
   }
 
-  /** Hides the page; the browser lets the lock go, as it does */
   hide(lock?: FakeLock): void {
     this.isVisible = false;
     lock?.letGo();
@@ -173,8 +167,6 @@ describe("keeping the screen on", () => {
     const device = new FakeDevice();
     const { held } = start(device);
     const first = await device.grant();
-    // Hidden without the browser letting go yet, then shown: the first lock is let go late,
-    // after a newer one is asked for and held
     first.letGoQuietly();
     device.hide();
     device.show();

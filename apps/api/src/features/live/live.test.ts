@@ -6,7 +6,6 @@ import { errorCode, householdWith, json, signUp, type TestUser } from "../../../
 
 afterAll(() => stopFeed());
 
-/** A live stream as the app opens it, collecting the messages it receives */
 async function openStream(person: TestUser) {
   const response = await person.api.live.$get();
   expect(response.status).toBe(200);
@@ -35,7 +34,6 @@ async function openStream(person: TestUser) {
 
   await until(() => messages.includes("ready"));
   return {
-    /** Messages after "ready" */
     received: () => messages.slice(1),
     isOpen: () => open,
     close: () => reader.cancel(),
@@ -46,11 +44,6 @@ async function until(condition: () => boolean) {
   await vi.waitUntil(condition, { timeout: 2_000, interval: 10 });
 }
 
-/**
- * What this person's stream has received, once a last message of their own reached it. Messages
- * arrive in the order they were announced, so any that shouldn't have come are there before it.
- * Its topic is one nothing here changes, or a stray message could pass for the last one.
- */
 async function receivedByNow(person: TestUser, stream: Awaited<ReturnType<typeof openStream>>) {
   await announce({ userId: person.id, topic: "away" });
   await until(() => stream.received().includes("away"));
@@ -103,7 +96,6 @@ describe("live updates", () => {
     await until(() => ownerStream.received().includes("house-info"));
 
     expect(await receivedByNow(outsider, outsiderStream)).toEqual([]);
-    // Topics only: what changed has to be fetched through the API
     expect(ownerStream.received().join()).not.toContain("Secret");
     await Promise.all([ownerStream.close(), outsiderStream.close()]);
   });
@@ -145,7 +137,6 @@ describe("live updates", () => {
       }),
       200,
     );
-    // Once as a member of the household, once as the person who left it
     await until(() => newcomerStream.received().filter((m) => m === "household").length === 3);
     const before = newcomerStream.received();
     const renamed = await owner.api.shopping.lists[":listId"].$patch({
@@ -175,11 +166,9 @@ describe("live updates", () => {
     try {
       expect(await errorCode(await person.api.live.$get(), 429)).toBe("TOO_MANY_STREAMS");
 
-      // Other users are unaffected
       const otherStream = await openStream(other);
       await otherStream.close();
 
-      // Closing one frees a slot for this user
       const closed = streams.pop();
       await closed?.close();
       await until(() => !closed?.isOpen());

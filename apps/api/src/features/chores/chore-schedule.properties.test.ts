@@ -1,6 +1,3 @@
-// The schedule rules as properties: each holds for every chore, rule, history and set of trips
-// fast-check makes up, not only the examples in chore-schedule.test.ts. What it
-// makes up is in test/schedule-arbitraries.ts.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -33,7 +30,6 @@ import {
   type Trip,
 } from "./chore-schedule.ts";
 
-/** A repeating chore: it always has a due date */
 const repeatingChores: fc.Arbitrary<
   ChoreSchedule & { repeat: RepeatRule; dueOn: Temporal.PlainDate }
 > = fc.record({ repeat: rules, dueOn: dates, last: lastEntries });
@@ -50,7 +46,6 @@ const before = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
   Temporal.PlainDate.compare(a, b) < 0;
 const later = (a: Temporal.PlainDate, b: Temporal.PlainDate) => (before(a, b) ? b : a);
 
-/** Every fixed day of the rule strictly between `from` and `to`, found one day at a time */
 function fixedDaysBetween(fixedRule: FixedRule, from: Temporal.PlainDate, to: Temporal.PlainDate) {
   const found: Temporal.PlainDate[] = [];
   for (let day = from.add({ days: 1 }); before(day, to); day = day.add({ days: 1 })) {
@@ -59,7 +54,6 @@ function fixedDaysBetween(fixedRule: FixedRule, from: Temporal.PlainDate, to: Te
   return found;
 }
 
-/** Months since year 0, so two dates' months can be compared */
 const months = (day: Temporal.PlainDate) => day.year * 12 + day.month;
 
 describe("marking a chore done", () => {
@@ -321,11 +315,9 @@ const households = fc.record({
 const heldChores = fc.record({
   repeat: fc.option(rules, { nil: null }),
   dueOn: fc.option(dates, { nil: null }),
-  // Someone who left ("dee") counts as nobody
   assigneeId: fc.constantFrom(null, ...MEMBERS, "dee"),
 });
 
-/** Who a chore waits for, as heldDueOn reads it */
 function peopleFor(assigneeId: string | null, memberIds: readonly string[]) {
   return assigneeId && memberIds.includes(assigneeId) ? [assigneeId] : memberIds;
 }

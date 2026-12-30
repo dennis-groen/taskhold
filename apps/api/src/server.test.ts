@@ -8,7 +8,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "./db/db.ts";
 import { createServer } from "./server.ts";
 
-// A stand-in for apps/web/dist
 let webRoot: string;
 let server: ReturnType<typeof createServer>;
 
@@ -17,7 +16,6 @@ beforeAll(async () => {
   await mkdir(path.join(webRoot, "assets"));
   await writeFile(path.join(webRoot, "index.html"), "<!doctype html><title>taskhold</title>");
   await writeFile(path.join(webRoot, "assets", "index-abc123.js"), "console.log('app')");
-  // As apps/web/compress-assets.ts writes it
   await writeFile(
     path.join(webRoot, "assets", "index-abc123.js.br"),
     brotliCompressSync("console.log('app')"),
@@ -49,11 +47,8 @@ describe("serving the web app next to the API", () => {
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect((await server.request("/favicon.svg")).headers.get("content-type")).toContain("svg");
 
-    // Not the app's HTML, which would then be cached forever under an asset's name
     const missing = await server.request("/assets/index-old999.js");
     expect(missing.status).toBe(404);
-    // Nor the 404 itself: a CDN would keep answering 404 for a file that exists once the deploy
-    // that adds it has finished
     expect(missing.headers.get("cache-control")).toBe("no-store");
   });
 

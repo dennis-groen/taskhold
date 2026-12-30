@@ -1,9 +1,3 @@
-// What each offline change sends to the API, written to contract/offline-changes.json. Phones keep
-// changes waiting with their variables, and an older app sends them its own way, so the API's
-// contract test (apps/api/src/app.contract.test.ts) replays every request in that file, and in
-// main's copy of it, and fails if the API now turns one down as invalid. Every change needs an
-// example here (the types insist); give a new one variables a phone could really hold.
-// After changing a change's variables or what it sends: pnpm contract:update.
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,10 +10,8 @@ import { todoChanges } from "@/features/todos/todos.changes.ts";
 import { registerAllChanges, type Change } from "@/lib/offline-changes.ts";
 import { photoStore } from "@/lib/photo-store.ts";
 
-// From this file, where toMatchFileSnapshot looks
 const FILE = "../../../contract/offline-changes.json";
 
-// Ids the API won't find, except where a change makes the thing itself
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const LIST = id(1);
 const ITEM = id(2);
@@ -131,7 +123,6 @@ const EXAMPLES: Examples = {
     orderAisles: { listId: LIST, order: null },
     switchAisles: { listId: LIST, sortByAisle: false },
     sortByAisle: { listId: LIST, sortByAisle: null },
-    // The photo itself waits in photo-store.ts, where beforeEach puts one
     addPhoto: { listId: LIST, itemId: ITEM, photoId: PHOTO },
     removePhoto: { listId: LIST, itemId: ITEM },
     restore: {
@@ -196,14 +187,11 @@ beforeEach(async () => {
     PHOTO,
     new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }),
   );
-  // The API is the boundary: record what reaches it, and answer every request with an OK and a chore
-  // that says nothing, which the chore requests read
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const request = new Request(new URL(url, "http://app.test"), init);
     const text = await request.text();
     const { pathname, search } = new URL(request.url);
-    // A photo is recorded by what it is, not its bytes
     const photo = request.headers.get("content-type")?.startsWith("image/");
     const body: unknown = photo
       ? `<${request.headers.get("content-type")}>`
@@ -217,7 +205,6 @@ beforeEach(async () => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** Every change, sent with its example the way a phone sends a saved one, as its requests */
 async function record(): Promise<Entry[]> {
   const queryClient = new QueryClient();
   registerAllChanges(queryClient, CHANGES);
@@ -228,7 +215,6 @@ async function record(): Promise<Entry[]> {
       const vars: unknown = Reflect.get(Reflect.get(EXAMPLES, area), name);
       sent = [];
       const mutation = queryClient.getMutationCache().build(queryClient, { mutationKey: key });
-      // An empty answer can't satisfy every caller; only the requests matter here
       await mutation.execute(vars).catch(() => {});
       entries.push({ change: `${key[0]}/${key[2]}`, vars, requests: sent });
     }

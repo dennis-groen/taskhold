@@ -90,11 +90,9 @@ describe("shopping lists", () => {
     for (const attempt of await Promise.all(attempts)) {
       expect(await errorCode(attempt, 404)).toBe("LIST_NOT_FOUND");
     }
-    // Deleting another household's list does nothing, like deleting one that's already gone
     expect((await lists.$delete({ param })).status).toBe(204);
     expect((await json(await outsider.api.shopping.lists.$get(), 200)).lists).toEqual([]);
 
-    // Nothing changed for the owner
     const { list: unchanged } = await json(
       await owner.api.shopping.lists[":listId"].$get({ param }),
       200,
@@ -140,10 +138,8 @@ describe("shopping lists", () => {
 
     const { item: fixed } = await json(await edit({ name: " Bread ", quantity: " 2 " }), 200);
     expect(fixed).toMatchObject({ id: item.id, name: "Bread", quantity: "2", checked: false });
-    // Still credited to whoever added it
     expect(fixed.addedBy).toEqual({ id: owner.id, name: "Owner" });
 
-    // Only what's sent changes, and a blank or null quantity clears it
     expect((await json(await edit({ quantity: "" }), 200)).item).toMatchObject({
       name: "Bread",
       quantity: null,
@@ -170,7 +166,6 @@ describe("shopping lists", () => {
       }),
       201,
     );
-    /** Edits the item, checks the answer against the list, and returns it */
     const edit = async (person: TestUser, changes: { name?: string; checked?: boolean }) => {
       const { item: answer } = await json(
         await person.api.shopping.lists[":listId"].items[":itemId"].$patch({
@@ -195,7 +190,6 @@ describe("shopping lists", () => {
     await edit(ticker, { checked: true });
 
     expect((await ticker.api.viewer.$delete()).status).toBe(204);
-    // Still ticked, by nobody the household knows
     expect(await edit(owner, { name: "Rye bread" })).toMatchObject({
       addedBy,
       checkedBy: null,

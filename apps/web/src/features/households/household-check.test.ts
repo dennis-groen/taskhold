@@ -28,7 +28,6 @@ const home: Household = {
   ],
 };
 
-/** Home as an earlier visit saved it on the device: names only, no pictures or invite code */
 const savedHome = {
   id: "home",
   name: "Home",
@@ -132,7 +131,6 @@ describe("opening the household from the device", () => {
   });
 
   it("opens nothing offline when the copy saved is of another household", async () => {
-    // Someone switched households on another device
     keepForOffline(queryClient, "household", { ...savedHome, id: "flat" });
 
     expect(await openHousehold(queryClient, offline)).toBeNull();

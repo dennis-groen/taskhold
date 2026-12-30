@@ -3,17 +3,11 @@ import type { ComponentProps } from "react";
 import { PlusIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
-/**
- * The add field at the top of the dock: it looks like a field ("Add a chore", "Jot a to-do") and
- * opens the area's add sheet with the keyboard up. The + is in the area's colour. Pass it as a
- * trigger's `render` so the trigger's props land on the button.
- */
 export function JotButton({
   label,
   className,
   ...props
 }: ComponentProps<"button"> & {
-  /** What tapping it adds, shown where a placeholder would be */
   label: string;
 }) {
   return (

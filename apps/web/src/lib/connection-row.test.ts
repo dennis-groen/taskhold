@@ -23,7 +23,6 @@ import {
 const offline = (waiting = 0) => ({ online: false, waiting });
 const online = (waiting = 0) => ({ online: true, waiting });
 
-/** Offline from t=0 and shown at SHOW_AFTER_MS, with `waiting` changes */
 function shownOffline(waiting: number): ConnectionRow {
   return tickRow(startRow(false, waiting, 0), SHOW_AFTER_MS);
 }
@@ -77,7 +76,6 @@ describe("the connection row", () => {
     const row = retryRow(stuck, STUCK_AFTER_MS + 1);
     expect(row.phase).toBe("sending");
     expect(nextDeadline(row, STUCK_AFTER_MS + 1)).toBe(2 * STUCK_AFTER_MS + 1);
-    // Anywhere else, Try now changes nothing on the row
     const off = shownOffline(1);
     expect(retryRow(off, 5_000)).toBe(off);
   });
@@ -98,7 +96,6 @@ describe("what a screen reader hears", () => {
   });
 });
 
-/** A clock the test moves by hand, firing timers as it passes them */
 function fakeClock() {
   let now = 0;
   let timers: { at: number; run: () => void }[] = [];
@@ -164,7 +161,6 @@ describe("saying the same thing twice", () => {
   it("still changes what screen readers hear when a state comes round again", () => {
     const { clock, advance } = fakeClock();
     const store = createRowStore(false, 0, clock);
-    /** Back online with nothing waiting, so it folds away without a word, then offline again */
     function backAndOfflineAgain() {
       store.update(true, 0);
       advance(MIN_SHOWN_MS);

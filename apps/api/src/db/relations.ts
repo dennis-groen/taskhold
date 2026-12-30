@@ -2,7 +2,6 @@ import { defineRelations } from "drizzle-orm";
 
 import * as schema from "./schema.ts";
 
-// Drizzle v1 keeps relational metadata in one definition rather than on each table.
 export const relations = defineRelations(schema, (r) => ({
   user: {
     sessions: r.many.session({ from: r.user.id, to: r.session.userId }),

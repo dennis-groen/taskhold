@@ -57,7 +57,6 @@ describe("private to-dos", () => {
     ])) {
       expect(await errorCode(attempt, 404)).toBe("TODO_NOT_FOUND");
     }
-    // Deleting someone else's to-do does nothing, like deleting one that's already gone
     expect((await todos.$delete({ param })).status).toBe(204);
     expect((await json(await housemate.api.todos.$get(), 200)).todos).toEqual([]);
     await json(await housemate.api.todos["clear-done"].$post(), 200);
@@ -121,14 +120,12 @@ describe("private to-dos", () => {
   });
 });
 
-// What a tick and a skip do to a due date is tested in chore-schedule.test.ts
 describe("repeating to-dos", () => {
   const today = utcToday();
   const EVERY_3_DAYS = { kind: "rolling", every: 3, unit: "day" } as const;
   const in3Days = today.add({ days: 3 }).toString();
   const on = { json: { today: today.toString() } };
   const undoOn = { json: { on: today.toString(), skipped: false } };
-  /** The to-do's own routes, with its id filled in */
   const routesOf = (person: TestUser, todoId: string) => {
     const todos = person.api.todos[":todoId"];
     const param = { todoId };
@@ -162,7 +159,6 @@ describe("repeating to-dos", () => {
         lastMove: { on: today.toString(), skipped: false, dueOn: todo.dueOn, lastDoneOn: null },
       });
     }
-    // Not done, so clearing done ones leaves it
     expect(await json(await owner.api.todos["clear-done"].$post(), 200)).toEqual({ removed: 0 });
   });
 
@@ -210,7 +206,6 @@ describe("repeating to-dos", () => {
     const { dueOn } = await complete();
     const undoPutOff = { dueOn: today.toString(), ifDueOn: in3Days };
     expect((await edit(undoPutOff)).dueOn).toBe(dueOn);
-    // Put off after the tick, it can be brought back
     await edit({ dueOn: today.add({ days: 4 }).toString(), ifDueOn: in3Days });
     const back = { dueOn: in3Days, ifDueOn: today.add({ days: 4 }).toString() };
     expect((await edit(back)).dueOn).toBe(in3Days);
@@ -234,7 +229,6 @@ describe("repeating to-dos", () => {
     const param = { todoId: todo.id };
     const ticked = (await json(await complete.$post({ param, json: tomorrow }), 200)).todo;
     expect(await edit({ done: true })).toEqual(ticked);
-    // Set back to that day, it's to do again, in either app
     await edit({ dueOn: tomorrow.today });
     expect((await edit({ done: true })).dueOn).toBe(in3Days);
   });
@@ -330,7 +324,6 @@ describe("repeating to-dos", () => {
     const ticked = await edit({ done: true });
     expect(ticked).toMatchObject({ done: false, dueOn: in3Days, lastDoneOn: today.toString() });
     expect(await edit({ done: true })).toEqual(ticked);
-    // Its rename sends no rule, and leaves the one it can't show alone
     expect((await edit({ name: "Plants" })).repeat).toEqual(EVERY_3_DAYS);
     expect(await edit({ name: todo.name, done: false })).toEqual(todo);
     expect(await edit({ done: false })).toEqual(todo);
@@ -394,7 +387,6 @@ describe("moving a to-do to the household's chores", () => {
     const { chores } = await json(await housemate.api.chores.$get(), 200);
     expect(chores.map((item) => item.name)).toEqual(["Book flights"]);
 
-    // Moving it again finds nothing
     const again = await owner.api.todos[":todoId"]["move-to-chores"].$post({
       param: { todoId: todo.id },
     });

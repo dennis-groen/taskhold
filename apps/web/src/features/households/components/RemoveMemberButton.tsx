@@ -8,7 +8,6 @@ import { notify } from "@/lib/feedback.ts";
 
 import { removeMember } from "../households.api.ts";
 
-/** A member's ⋯ menu, for the owner: Remove asks first, then takes them out of the household */
 export function RemoveMemberButton({
   member,
   householdName,
