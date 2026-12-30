@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3ef78612-27d3-4567-af30-431544a79edd",
+  "prevIds": [
+    "93c2ec87-6091-4a3b-853b-8bb9764b4b1e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "reminder_setting",
+        "retry_at"
+      ],
+      "writes": [
+        "s|col|public.reminder_setting.retry_at",
+        "n|col|public.reminder_setting.retry_at",
+        "e|col|public.reminder_setting.retry_at"
+      ],
+      "reads": [
+        "n|tbl|public.reminder_setting",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reminder_setting",
+        "name": "retry_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

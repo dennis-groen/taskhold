@@ -1,6 +1,6 @@
 import { BellIcon } from "@/components/icons.ts";
 
-export type ReminderPreview = { title: string; body: string };
+import type { ReminderPreview } from "../reminder-preview.ts";
 
 export function ReminderSample({
   time,

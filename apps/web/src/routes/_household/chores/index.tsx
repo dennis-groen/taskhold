@@ -1,10 +1,19 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 
 import { tripsQuery } from "@/features/away/away.queries.ts";
 import { AwayBanner } from "@/features/away/components/AwayBanner.tsx";
 import { useChoreList } from "@/features/chores/chores.hooks.ts";
 import { choresQuery } from "@/features/chores/chores.queries.ts";
 import { ChoresPage } from "@/features/chores/components/ChoresPage.tsx";
+import { useTodoList } from "@/features/todos/todos.hooks.ts";
+
+const ReminderCard = lazy(() =>
+  import("@/features/reminders/components/ReminderCard.tsx").then(
+    (loaded) => ({ default: loaded.ReminderCard }),
+    () => ({ default: () => null }),
+  ),
+);
 
 const householdRoute = getRouteApi("/_household");
 
@@ -19,12 +28,21 @@ export const Route = createFileRoute("/_household/chores/")({
 function ChoresRoute() {
   const household = householdRoute.useLoaderData();
   const { user } = householdRoute.useRouteContext();
-  const waiting = useChoreList().filter((chore) => chore.held && !chore.done).length;
+  const chores = useChoreList();
+  const todos = useTodoList();
+  const waiting = chores.filter((chore) => chore.held && !chore.done).length;
   return (
     <ChoresPage
       viewer={user}
       members={household.members}
-      notice={<AwayBanner viewerId={user.id} members={household.members} waiting={waiting} />}
+      notice={
+        <>
+          <AwayBanner viewerId={user.id} members={household.members} waiting={waiting} />
+          <Suspense fallback={null}>
+            <ReminderCard chores={chores} todos={todos} viewerId={user.id} />
+          </Suspense>
+        </>
+      }
     />
   );
 }

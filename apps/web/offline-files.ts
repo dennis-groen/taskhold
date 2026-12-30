@@ -7,6 +7,7 @@ const LATER_MODULES = [
   "sentry.ts",
   "sentry-replay.ts",
   "lib/whats-new.ts",
+  "features/reminders/components/ReminderCard.tsx",
   "routes/index.tsx",
   "routes/join.$code.tsx",
   "routes/onboarding.tsx",

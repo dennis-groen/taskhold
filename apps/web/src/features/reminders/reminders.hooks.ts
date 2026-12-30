@@ -24,8 +24,11 @@ export function useDeviceReminders(publicKey: string | null) {
   return {
     state,
     firstTap: (): FirstTap => notifications.firstTap(browserPushDevice, state),
-    turnOn: async () =>
-      setState(await notifications.turnOn(browserPushDevice, publicKey, queryClient)),
+    turnOn: async () => {
+      const next = await notifications.turnOn(browserPushDevice, publicKey, queryClient);
+      setState(next);
+      return next;
+    },
     turnOff: async () => setState(await notifications.turnOff(browserPushDevice)),
   };
 }

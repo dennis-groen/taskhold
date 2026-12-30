@@ -1,0 +1,1 @@
+ALTER TABLE "reminder_setting" ADD COLUMN "retry_at" timestamp;

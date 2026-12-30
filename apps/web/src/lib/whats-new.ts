@@ -35,6 +35,14 @@ export function byMonth(
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "easier-reminders",
+    date: "2026-12-30",
+    area: "chores",
+    link: "/chores",
+    title: "Reminders are easier to turn on",
+    body: "Chores now offers a daily reminder if this phone doesn't get one yet. If it can't be delivered, taskhold tries again later that day. Mine also shows chores for anyone once they're due.",
+  },
+  {
     id: "changes-wait-out-trouble",
     date: "2026-12-30",
     title: "Changes wait when the server has trouble",

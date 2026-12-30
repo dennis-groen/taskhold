@@ -5,7 +5,7 @@ import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingLink, SettingRow } from "@/components/layout/SettingRow.tsx";
 
 import { InstallSteps } from "./InstallSteps.tsx";
-import type { ReminderPreview } from "./ReminderSample.tsx";
+import type { ReminderPreview } from "../reminder-preview.ts";
 
 export function NoReminders({
   why,

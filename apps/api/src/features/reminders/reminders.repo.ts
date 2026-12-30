@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, inArray, isNull, lt, ne, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, lt, lte, ne, notInArray, or } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
 import { pushSubscription, reminderSetting } from "./reminders.table.ts";
@@ -168,19 +168,33 @@ export async function findDailySummarySettings(executor: Executor = db): Promise
 export async function claimDay(
   userId: string,
   date: Temporal.PlainDate,
+  now: Temporal.Instant,
   executor: Executor = db,
 ): Promise<boolean> {
   const rows = await executor
     .update(reminderSetting)
-    .set({ lastSentOn: date })
+    .set({ lastSentOn: date, retryAt: null })
     .where(
       and(
         eq(reminderSetting.userId, userId),
         or(isNull(reminderSetting.lastSentOn), lt(reminderSetting.lastSentOn, date)),
+        or(isNull(reminderSetting.retryAt), lte(reminderSetting.retryAt, now)),
       ),
     )
     .returning({ userId: reminderSetting.userId });
   return rows.length > 0;
+}
+
+export async function giveBackDay(
+  userId: string,
+  date: Temporal.PlainDate,
+  retryAt: Temporal.Instant,
+  executor: Executor = db,
+): Promise<void> {
+  await executor
+    .update(reminderSetting)
+    .set({ lastSentOn: null, retryAt })
+    .where(and(eq(reminderSetting.userId, userId), eq(reminderSetting.lastSentOn, date)));
 }
 
 export async function claimTestSend(

@@ -60,11 +60,15 @@ export function ChoresPage({
   const today = todayOnDevice();
   const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Chore>();
 
-  const onScreen = filterChores(shown(chores), filter, viewer.id);
+  const onScreen = filterChores(shown(chores), filter, {
+    viewerId: viewer.id,
+    today,
+    settling,
+  });
   const open = onScreen.filter((chore) => !chore.done || settling.has(chore.id));
   const done = onScreen.filter((chore) => chore.done && !settling.has(chore.id));
 
-  const inFilter = filterChores(chores, filter, viewer.id);
+  const inFilter = filterChores(chores, filter, { viewerId: viewer.id, today });
   const counts = choreCounts(inFilter, today, viewer.id);
   const dueNow = dueBy(today);
   const { cheer, ticked: cheerOn } = useCheer(
@@ -188,7 +192,7 @@ export function ChoresPage({
                     {laterGroups.length > 0
                       ? "Nothing due today."
                       : filter === "mine"
-                        ? "Nothing assigned to you right now."
+                        ? "Nothing for you right now."
                         : "Nothing to do right now."}
                   </EmptyState>
                 )

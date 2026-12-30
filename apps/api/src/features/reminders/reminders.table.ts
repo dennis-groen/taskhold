@@ -30,6 +30,7 @@ export const reminderSetting = pgTable("reminder_setting", {
   dailySummary: boolean("daily_summary").default(true).notNull(),
   shoppingTrips: boolean("shopping_trips").default(true).notNull(),
   lastSentOn: plainDate("last_sent_on"),
+  retryAt: instant("retry_at"),
   lastTestAt: instant("last_test_at"),
   updatedAt: instant("updated_at")
     .default(now)

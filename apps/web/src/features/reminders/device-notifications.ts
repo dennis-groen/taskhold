@@ -8,6 +8,7 @@ import {
   updateReminderSettings,
   type ReminderStatus,
 } from "./reminders.api.ts";
+import { dismissOffer } from "./offer-dismissed.ts";
 import { reminderKeys } from "./reminders.queries.ts";
 
 export type DeviceState = "loading" | "unsupported" | "needs-install" | "blocked" | "off" | "on";
@@ -54,7 +55,13 @@ export function turnOn(
     if ((await device.requestPermission()) !== "granted") {
       return device.permission() === "denied" ? "blocked" : "off";
     }
-    saved(queryClient, await saveDevice(await device.subscribe(publicKey)));
+    const subscription = await device.subscribe(publicKey);
+    try {
+      saved(queryClient, await saveDevice(subscription));
+    } catch (err) {
+      await subscription.unsubscribe().catch(() => false);
+      throw err;
+    }
     return "on";
   });
 }
@@ -62,6 +69,7 @@ export function turnOn(
 export function turnOff(device: PushDevice): Promise<"off"> {
   return saying("Couldn't turn notifications off.", async () => {
     await device.forget();
+    dismissOffer();
     return "off" as const;
   });
 }

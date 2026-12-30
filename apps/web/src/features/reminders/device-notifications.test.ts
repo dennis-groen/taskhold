@@ -2,7 +2,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PushDevice } from "./browser-push-device.ts";
-import { deviceState, saveChoice, turnOn } from "./device-notifications.ts";
+import { deviceState, saveChoice, turnOff, turnOn } from "./device-notifications.ts";
+import { offerDismissed } from "./offer-dismissed.ts";
 import type { ReminderStatus } from "./reminders.api.ts";
 import { reminderKeys } from "./reminders.queries.ts";
 
@@ -12,6 +13,12 @@ const api = vi.hoisted(() => ({
   sendTestReminder: vi.fn<() => Promise<number>>(),
 }));
 vi.mock("./reminders.api.ts", () => ({ ...api, fetchReminderStatus: vi.fn() }));
+
+const storage = vi.hoisted(() => new Map<string, string>());
+vi.mock("@/lib/device-storage.ts", () => ({
+  readStorage: (key: string) => storage.get(key) ?? null,
+  writeStorage: (key: string, value: string) => storage.set(key, value),
+}));
 
 const KEY = "AQID";
 
@@ -105,6 +112,26 @@ describe("turnOn", () => {
     expect(subscribe).toHaveBeenCalledWith(KEY);
     expect(api.saveDevice).toHaveBeenCalledWith(made);
     expect(shown(queryClient)).toEqual(status);
+  });
+});
+
+describe("turnOn when the server can't save the device", () => {
+  it("lets go of the browser's subscription, so the device still reads as off", async () => {
+    api.saveDevice.mockRejectedValue(new TypeError("Failed to fetch"));
+    const made = subscription();
+    const device = fakeDevice({ subscribe: async () => made });
+    await expect(turnOn(device, KEY, appClient())).rejects.toThrow(
+      "Couldn't turn notifications on. Try again.",
+    );
+    expect(made.unsubscribed).toHaveBeenCalledOnce();
+  });
+});
+
+describe("turnOff", () => {
+  it("keeps Chores from offering them again on this device", async () => {
+    expect(offerDismissed()).toBe(false);
+    expect(await turnOff(fakeDevice())).toBe("off");
+    expect(offerDismissed()).toBe(true);
   });
 });
 
