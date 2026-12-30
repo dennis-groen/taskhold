@@ -1,4 +1,9 @@
-import { onlineManager, useQueryClient } from "@tanstack/react-query";
+import {
+  onlineManager,
+  useQueryClient,
+  type MutationStatus,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
@@ -7,6 +12,7 @@ import {
   isShown,
   type RowPhase,
   type RowSnapshot,
+  type RowStore,
 } from "@/lib/connection-row.ts";
 import { useWaitingChanges, type WaitingChange } from "@/lib/offline-changes.ts";
 
@@ -33,17 +39,13 @@ export function useConnectionStatus(): ConnectionStatus {
   const queryClient = useQueryClient();
   const waiting = useWaitingChanges();
   const [store] = useState(() =>
-    createRowStore(onlineManager.isOnline(), pendingChanges(queryClient), CLOCK),
+    createRowStore(onlineManager.isOnline(), countChanges(queryClient, "pending"), CLOCK),
   );
 
   useEffect(() => {
-    const sync = () => store.update(onlineManager.isOnline(), pendingChanges(queryClient));
-    sync();
-    const stopOnline = onlineManager.subscribe(sync);
-    const stopChanges = queryClient.getMutationCache().subscribe(sync);
+    const stopFollowing = followChanges(queryClient, store);
     return () => {
-      stopOnline();
-      stopChanges();
+      stopFollowing();
       store.stop();
     };
   }, [store, queryClient]);
@@ -64,6 +66,26 @@ export function useConnectionStatus(): ConnectionStatus {
   };
 }
 
-function pendingChanges(queryClient: ReturnType<typeof useQueryClient>): number {
-  return queryClient.getMutationCache().findAll({ status: "pending" }).length;
+export function followChanges(queryClient: QueryClient, store: RowStore): () => void {
+  let dropped = 0;
+  const sync = () =>
+    store.update({
+      online: onlineManager.isOnline(),
+      waiting: countChanges(queryClient, "pending"),
+      failed: countChanges(queryClient, "error") + dropped,
+    });
+  sync();
+  const stopOnline = onlineManager.subscribe(sync);
+  const stopChanges = queryClient.getMutationCache().subscribe(({ type, mutation }) => {
+    if (type === "removed" && mutation.state.status === "pending") dropped++;
+    sync();
+  });
+  return () => {
+    stopOnline();
+    stopChanges();
+  };
+}
+
+function countChanges(queryClient: QueryClient, status: MutationStatus): number {
+  return queryClient.getMutationCache().findAll({ status }).length;
 }

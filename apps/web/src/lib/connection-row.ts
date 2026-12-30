@@ -12,20 +12,43 @@ export type ConnectionRow = {
   shownAt: number | null;
   online: boolean;
   waiting: number;
+  waitingSince: number | null;
+  failed: number;
+  gaveUp: boolean;
   sending: number;
+  retrying: boolean;
 };
 
+export type Connection = { online: boolean; waiting: number; failed: number };
+
 export function startRow(online: boolean, waiting: number, now: number): ConnectionRow {
-  return advance({ phase: "hidden", since: now, shownAt: null, online, waiting, sending: 0 }, now);
+  return advance(
+    {
+      phase: "hidden",
+      since: now,
+      shownAt: null,
+      online,
+      waiting,
+      waitingSince: waiting > 0 ? now : null,
+      failed: 0,
+      gaveUp: false,
+      sending: 0,
+      retrying: false,
+    },
+    now,
+  );
 }
 
 export function updateRow(
   row: ConnectionRow,
-  { online, waiting }: { online: boolean; waiting: number },
+  { online, waiting, failed }: Connection,
   now: number,
 ): ConnectionRow {
-  const same = row.online === online && row.waiting === waiting;
-  return advance(same ? row : { ...row, online, waiting }, now);
+  const same = row.online === online && row.waiting === waiting && row.failed === failed;
+  const since = waiting < row.waiting ? now : (row.waitingSince ?? now);
+  const waitingSince = waiting > 0 ? since : null;
+  const gaveUp = row.gaveUp || failed > row.failed;
+  return advance(same ? row : { ...row, online, waiting, waitingSince, failed, gaveUp }, now);
 }
 
 export function tickRow(row: ConnectionRow, now: number): ConnectionRow {
@@ -33,14 +56,12 @@ export function tickRow(row: ConnectionRow, now: number): ConnectionRow {
 }
 
 export function retryRow(row: ConnectionRow, now: number): ConnectionRow {
-  return row.phase === "stuck" ? advance(enter(row, "sending", now), now) : row;
+  return row.phase === "stuck"
+    ? advance({ ...enter(row, "sending", now), retrying: true }, now)
+    : row;
 }
 
-export function isShown(row: ConnectionRow): boolean {
-  return phaseShows(row.phase);
-}
-
-function phaseShows(phase: RowPhase): boolean {
+export function isShown({ phase }: Pick<ConnectionRow, "phase">): boolean {
   return phase !== "hidden" && phase !== "pending";
 }
 
@@ -64,19 +85,30 @@ export function nextDeadline(row: ConnectionRow, now: number): number | null {
     case "synced":
       return row.since + SYNCED_MS;
     case "hidden":
+      return row.waitingSince === null ? null : row.waitingSince + STUCK_AFTER_MS;
     case "stuck":
       return null;
   }
 }
 
 function enter(row: ConnectionRow, phase: RowPhase, now: number): ConnectionRow {
-  const shown = phaseShows(phase);
-  return { ...row, phase, since: now, shownAt: shown ? (row.shownAt ?? now) : null };
+  const shown = isShown({ phase });
+  return {
+    ...row,
+    phase,
+    since: now,
+    shownAt: shown ? (row.shownAt ?? now) : null,
+    retrying: false,
+  };
+}
+
+function startSending(row: ConnectionRow, phase: RowPhase, now: number): ConnectionRow {
+  return { ...enter(row, phase, now), sending: row.waiting, gaveUp: false };
 }
 
 function advance(row: ConnectionRow, now: number): ConnectionRow {
   for (let step = 0; step < 6; step++) {
-    const next = step1(row, now);
+    const next = STEPS[row.phase](row, now);
     if (next === row) return row;
     row = next;
   }
@@ -84,14 +116,18 @@ function advance(row: ConnectionRow, now: number): ConnectionRow {
 }
 
 const STEPS: Record<RowPhase, (row: ConnectionRow, now: number) => ConnectionRow> = {
-  hidden: (row, now) => (row.online ? row : enter(row, "pending", now)),
+  hidden: (row, now) => {
+    if (!row.online) return enter(row, "pending", now);
+    const stuck = row.waitingSince !== null && now - row.waitingSince >= STUCK_AFTER_MS;
+    return stuck ? startSending(row, "stuck", now) : row;
+  },
   pending: (row, now) => {
     if (row.online) return enter(row, "hidden", now);
     return now - row.since >= SHOW_AFTER_MS ? enter(row, "offline", now) : row;
   },
   offline: (row, now) => {
     if (!row.online) return row;
-    if (row.waiting > 0) return { ...enter(row, "sending", now), sending: row.waiting };
+    if (row.waiting > 0) return startSending(row, "sending", now);
     return now - (row.shownAt ?? now) >= MIN_SHOWN_MS ? enter(row, "hidden", now) : row;
   },
   sending: (row, now) => {
@@ -109,12 +145,8 @@ const STEPS: Record<RowPhase, (row: ConnectionRow, now: number) => ConnectionRow
 
 function whileSending(row: ConnectionRow, now: number): ConnectionRow {
   if (!row.online) return enter(row, "offline", now);
-  if (row.waiting === 0) return enter(row, "synced", now);
+  if (row.waiting === 0) return enter(row, row.gaveUp ? "hidden" : "synced", now);
   return row.waiting > row.sending ? { ...row, sending: row.waiting } : row;
-}
-
-function step1(row: ConnectionRow, now: number): ConnectionRow {
-  return STEPS[row.phase](row, now);
 }
 
 export function changesLabel(count: number): string {
@@ -138,12 +170,11 @@ export function rowText(
             detail: `${waiting} waiting`,
             label: `Offline, ${waiting} waiting to sync`,
           };
-    case "sending":
-      return {
-        title: "Back online",
-        detail: `sending ${changesLabel(Math.max(row.waiting, 1))}…`,
-        label: `Back online, sending ${changesLabel(Math.max(row.waiting, 1))}`,
-      };
+    case "sending": {
+      const title = row.retrying ? "Trying again" : "Back online";
+      const sending = `sending ${changesLabel(Math.max(row.waiting, 1))}`;
+      return { title, detail: `${sending}…`, label: `${title}, ${sending}` };
+    }
     case "synced":
       return {
         title: "All synced",
@@ -170,7 +201,7 @@ export function announcement(before: ConnectionRow, after: ConnectionRow): strin
         ? "Offline. Changes will wait on this phone"
         : `Offline. ${changesLabel(after.waiting)} waiting`;
     case "sending":
-      return `Back online, sending ${changesLabel(Math.max(after.waiting, 1))}`;
+      return rowText(after)?.label ?? null;
     case "synced":
       return "All synced";
     case "stuck":
@@ -210,7 +241,7 @@ export type RowClock = {
 };
 
 export type RowStore = {
-  update: (online: boolean, waiting: number) => void;
+  update: (connection: Connection) => void;
   retry: () => void;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => RowSnapshot;
@@ -247,8 +278,7 @@ export function createRowStore(online: boolean, waiting: number, clock: RowClock
 
   schedule();
   return {
-    update: (isOnline, count) =>
-      set((row, now) => updateRow(row, { online: isOnline, waiting: count }, now)),
+    update: (connection) => set((row, now) => updateRow(row, connection, now)),
     retry: () => set(retryRow),
     subscribe: (listener) => {
       listeners.add(listener);

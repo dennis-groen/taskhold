@@ -264,7 +264,7 @@ export const shoppingChanges = {
   }),
 
   remove: defineChange("shopping", "remove", {
-    idempotent: false,
+    idempotent: true,
     ordered: true,
     send: ({ listId, itemId }: ItemRef) => deleteItem(listId, itemId),
     target: onList,

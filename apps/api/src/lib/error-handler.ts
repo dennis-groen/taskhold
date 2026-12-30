@@ -2,6 +2,7 @@ import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
+import { isDatabaseDown } from "../db/pg-errors.ts";
 import { AppError, type ApiErrorBody, type ErrorKind } from "./errors.ts";
 import { recordError } from "./wide-event.ts";
 
@@ -28,6 +29,12 @@ export const errorHandler: ErrorHandler = (err, c) => {
     return c.json<ApiErrorBody>(
       { error: { code: "HTTP_ERROR", message: err.message } },
       err.status,
+    );
+  }
+  if (isDatabaseDown(err)) {
+    return c.json<ApiErrorBody>(
+      { error: { code: "UNAVAILABLE", message: "taskhold is having trouble. Try again soon." } },
+      503,
     );
   }
 

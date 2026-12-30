@@ -8,7 +8,7 @@ import type { DehydrateOptions, Mutation, Query, QueryClient } from "@tanstack/r
 
 import { isUnreachable } from "./api.ts";
 import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
-import { AREAS } from "./offline-changes.ts";
+import { AREAS, forgetEverything } from "./offline-changes.ts";
 import { photoStore } from "./photo-store.ts";
 import { forgetPushDevice } from "./push-device.ts";
 
@@ -202,7 +202,7 @@ function followOtherTab(event: StorageEvent) {
   current.stop();
   current = null;
   persister.discard();
-  queryClient.clear();
+  forgetEverything(queryClient);
   location.reload();
 }
 
@@ -219,7 +219,7 @@ export function keptForOffline(queryClient: QueryClient, name: Kept): unknown {
 export function forgetOfflineCache(queryClient: QueryClient): void {
   current?.stop();
   current = null;
-  queryClient.clear();
+  forgetEverything(queryClient);
   persister.removeClient();
   void photoStore.clear();
 }

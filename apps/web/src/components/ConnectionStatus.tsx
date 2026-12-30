@@ -159,8 +159,8 @@ export function ConnectionStatus({
       <output className="sr-only">{status.said}</output>
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent>
-          <SheetEyebrow icon={CloudSlashIcon}>
-            {status.online ? "Back online" : `Offline${since ? ` since ${clock(since)}` : ""}`}
+          <SheetEyebrow icon={status.online ? ClockIcon : CloudSlashIcon}>
+            {status.online ? "Online" : `Offline${since ? ` since ${clock(since)}` : ""}`}
           </SheetEyebrow>
           <div className={cn(SHEET_BODY, "pt-1")}>
             <WaitingSummary count={waiting.length} stuck={stuck} />

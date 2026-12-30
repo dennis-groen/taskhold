@@ -39,11 +39,24 @@ export function errorMessage(error: unknown, fallback: string): string {
   return errorBody(error)?.error.message ?? fallback;
 }
 
-const PROXY_SAYS_DOWN = new Set([502, 503, 504]);
+const SAYS_DOWN = new Set([502, 503, 504]);
 
 export function isUnreachable(error: unknown): boolean {
   if (error instanceof DetailedError) {
-    return typeof error.statusCode === "number" && PROXY_SAYS_DOWN.has(error.statusCode);
+    return typeof error.statusCode === "number" && SAYS_DOWN.has(error.statusCode);
   }
   return error instanceof TypeError;
+}
+
+const TRIES_WHILE_SERVER_FAILS = 50;
+
+export function shouldSendAgain(error: unknown, countServerFailure: () => number): boolean {
+  if (isUnreachable(error)) return true;
+  return serverFailed(error) && countServerFailure() <= TRIES_WHILE_SERVER_FAILS;
+}
+
+function serverFailed(error: unknown): boolean {
+  if (!(error instanceof DetailedError) || typeof error.statusCode !== "number") return false;
+  const proxyTooBusy = error.statusCode === 429 && errorCode(error) === null;
+  return error.statusCode >= 500 || proxyTooBusy;
 }
