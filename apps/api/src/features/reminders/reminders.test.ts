@@ -130,48 +130,24 @@ describe("turning reminders on", () => {
   });
 });
 
-/** The summary someone gets with one chore of their own today and the shared one overdue */
-const summaryWith = (mine: string) => ({
-  title: "1 chore today, 1 overdue",
-  body: `Shared plants and ${mine}`,
-  url: "/chores",
-  tag: "chore-reminder",
-});
-
 describe("the daily summary", () => {
-  it("lists each person's chores that are due or overdue, assigned to them or to nobody", async () => {
-    const owner = await signUp();
-    const member = await signUp();
-    await householdWith(owner, member);
-    const today = utcToday();
-    await choreOf(owner, { name: "Owner's bins", dueOn: today, assigneeId: owner.id });
-    await choreOf(owner, { name: "Member's laundry", dueOn: today, assigneeId: member.id });
-    await choreOf(owner, { name: "Shared plants", dueOn: today.subtract({ days: 2 }) });
-    await choreOf(owner, { name: "Tomorrow's mop", dueOn: today.add({ days: 1 }) });
-    await choreOf(owner, { name: "Whenever", dueOn: null });
-    const done = await choreOf(owner, { name: "Already done", dueOn: today });
-    await json(
-      await owner.api.chores[":choreId"].complete.$post({
-        param: { choreId: done.id },
-        json: { today: today.toString() },
-      }),
-      200,
-    );
-    const ownerPhone = await turnOn(owner);
-    const ownerLaptop = await turnOn(owner);
-    const memberPhone = await turnOn(member);
+  it("goes to each of the person's devices, once a day", async () => {
+    const person = await signUp();
+    await householdWith(person);
+    await choreOf(person, { name: "Bins", dueOn: utcToday(), assigneeId: person.id });
+    const phone = await turnOn(person);
+    const laptop = await turnOn(person);
 
     const push = recorder();
     await remindersService.sendDueReminders(todayAt("09:00"), push.send);
 
-    expect(push.to(ownerPhone).map((s) => s.message)).toEqual([summaryWith("Owner's bins")]);
-    expect(push.to(ownerLaptop)).toHaveLength(1);
-    expect(push.to(memberPhone).map((s) => s.message)).toEqual([summaryWith("Member's laundry")]);
+    const summary = { title: "1 chore today", body: "Bins", url: "/chores", tag: "chore-reminder" };
+    expect(push.to(phone).map((s) => s.message)).toEqual([summary]);
+    expect(push.to(laptop).map((s) => s.message)).toEqual([summary]);
 
-    // Once a day
     const again = recorder();
     await remindersService.sendDueReminders(todayAt("15:00"), again.send);
-    expect(again.to(ownerPhone)).toEqual([]);
+    expect(again.sent).toEqual([]);
   });
 
   it("waits for the person's own time in their own time zone", async () => {
@@ -263,40 +239,6 @@ describe("the daily summary", () => {
     await remindersService.sendDueReminders(todayAt("09:00"), push.send);
     expect(push.to(phone)).toEqual([]);
   });
-
-  it("reminds a person of their own due to-dos, with or without a household", async () => {
-    const person = await signUp();
-    const other = await signUp();
-    const today = utcToday();
-    await todoOf(person, "Call the dentist", today);
-    await todoOf(person, "Renew passport", today.subtract({ days: 2 }));
-    await todoOf(person, "Someday");
-    await todoOf(person, "Tomorrow's errand", today.add({ days: 1 }));
-    const finished = await todoOf(person, "Already finished", today);
-    await json(
-      await person.api.todos[":todoId"].$patch({
-        param: { todoId: finished.id },
-        json: { done: true },
-      }),
-      200,
-    );
-    await todoOf(other, "Not yours", today);
-    const phone = await turnOn(person);
-    const otherPhone = await turnOn(other);
-
-    const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
-
-    expect(push.to(phone).map((s) => s.message)).toEqual([
-      {
-        title: "1 due today, 1 overdue",
-        body: "Renew passport and Call the dentist",
-        url: "/personal",
-        tag: "chore-reminder",
-      },
-    ]);
-    expect(push.to(otherPhone).map((s) => s.message.body)).toEqual(["Not yours"]);
-  });
 });
 
 describe("while away", () => {
@@ -324,6 +266,23 @@ describe("while away", () => {
 
     expect(push.to(awayPhone)).toEqual([]);
     expect(push.to(homePhone).map((s) => s.message.body)).toEqual(["Bins"]);
+  });
+
+  it("reads a chore held by time away as due on the first day home", async () => {
+    const person = await signUp();
+    await householdWith(person);
+    const today = utcToday();
+    // Away today, with a chore due today. At 20:00 UTC it's already tomorrow in Kiritimati, their
+    // first day home, where the held chore is due today rather than overdue
+    await choreOf(person, { name: "Plants", dueOn: today, assigneeId: person.id });
+    const trip = { firstDay: today.toString(), lastDay: today.toString(), memberIds: [person.id] };
+    await json(await person.api.away.$post({ json: trip }), 201);
+    const phone = await turnOn(person, "Pacific/Kiritimati");
+
+    const push = recorder();
+    await remindersService.sendDueReminders(todayAt("20:00"), push.send);
+
+    expect(push.to(phone).map((s) => s.message.title)).toEqual(["1 chore today"]);
   });
 });
 

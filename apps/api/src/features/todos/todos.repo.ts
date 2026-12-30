@@ -48,7 +48,7 @@ export function findTodos(userId: string, executor: Executor = db): Promise<Todo
 export async function findDueTodos(
   people: readonly { userId: string; today: Temporal.PlainDate }[],
   executor: Executor = db,
-): Promise<Map<string, { name: string; dueOn: Temporal.PlainDate | null }[]>> {
+): Promise<Map<string, { id: string; name: string; dueOn: Temporal.PlainDate | null }[]>> {
   if (people.length === 0) return new Map();
   // Time zones put people on two or three dates at once, never more
   const byDate = Map.groupBy(people, ({ today }) => today.toString());
@@ -62,13 +62,16 @@ export async function findDueTodos(
     ),
   );
   const rows = await executor
-    .select({ userId: todo.userId, name: todo.name, dueOn: todo.dueOn })
+    .select({ userId: todo.userId, id: todo.id, name: todo.name, dueOn: todo.dueOn })
     .from(todo)
     .where(and(isNull(todo.doneAt), isNotNull(todo.dueOn), or(...dueByTheirDate)))
     .orderBy(asc(todo.dueOn), asc(todo.createdAt), asc(todo.id));
   const byPerson = Map.groupBy(rows, ({ userId }) => userId);
   return new Map(
-    [...byPerson].map(([userId, due]) => [userId, due.map(({ name, dueOn }) => ({ name, dueOn }))]),
+    [...byPerson].map(([userId, due]) => [
+      userId,
+      due.map(({ id, name, dueOn }) => ({ id, name, dueOn })),
+    ]),
   );
 }
 

@@ -11,7 +11,7 @@ import * as choresService from "../chores/chores.service.ts";
 import { isFixedDay, type RepeatRule } from "../chores/chore-schedule.ts";
 import type { ChoreDetail, RepeatInput } from "../chores/chores.schema.ts";
 import { anchorOf, repeatOf, repeatValues } from "../chores/repeat-columns.ts";
-import type { DueThing } from "../reminders/reminder-summary.ts";
+import type { ReminderTodo } from "../reminders/reminder-picks.ts";
 import { edit, skipTime, takeBack, tick, type TodoMove, type TodoState } from "./todo-moves.ts";
 import * as todosRepo from "./todos.repo.ts";
 import {
@@ -43,7 +43,7 @@ export async function getTodos(userId: string): Promise<Todo[]> {
  */
 export function findDueTodos(
   people: readonly { userId: string; today: Temporal.PlainDate }[],
-): Promise<Map<string, DueThing[]>> {
+): Promise<Map<string, ReminderTodo[]>> {
   return todosRepo.findDueTodos(people);
 }
 
