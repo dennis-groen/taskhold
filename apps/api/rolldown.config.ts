@@ -13,7 +13,7 @@ const requireSentryEsm: Plugin = {
   },
 };
 
-// https://github.com/colinhacks/zod/issues/4433
+// https://github.com/colinhacks/zod/issues/6050
 const zodWithoutLocales: Plugin = {
   name: "zod-without-locales",
   transform: {
