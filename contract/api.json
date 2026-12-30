@@ -312,6 +312,17 @@
             "minLength": 1,
             "maxLength": 60
           },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dueOn": {
             "anyOf": [
               {
@@ -1021,6 +1032,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "dueOn": {
             "anyOf": [
@@ -2039,6 +2061,16 @@
         "required": [
           "todoId"
         ]
+      },
+      "json": {
+        "type": "object",
+        "properties": {
+          "sharedNotes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        }
       }
     },
     "POST /api/todos/:todoId/skip": {
@@ -2531,6 +2563,12 @@
         "name": {
           "type": "string"
         },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "dueOn": {
           "anyOf": [
             {
@@ -2984,6 +3022,7 @@
       "required": [
         "id",
         "name",
+        "notes",
         "dueOn",
         "assignee",
         "repeat",
@@ -3004,6 +3043,12 @@
         },
         "name": {
           "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "dueOn": {
           "anyOf": [
@@ -3405,6 +3450,7 @@
       "required": [
         "id",
         "name",
+        "notes",
         "dueOn",
         "assignee",
         "repeat",

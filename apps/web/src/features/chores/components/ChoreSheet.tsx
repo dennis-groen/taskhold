@@ -9,6 +9,7 @@ import {
   SheetContent,
   SheetEyebrow,
 } from "@/components/layout/Sheet.tsx";
+import { NotesText } from "@/components/layout/NotesText.tsx";
 import { Fact } from "@/components/layout/Fact.tsx";
 import { MainAction, MainActionDone, UndoButton } from "@/components/layout/MainAction.tsx";
 import { OtherActions } from "@/components/layout/OtherActions.tsx";
@@ -83,7 +84,7 @@ function SheetBody({
   onUndo: (choreId: string, entryId: string) => void;
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<Chore | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const { save, remove } = useManageChores(members);
 
@@ -98,7 +99,7 @@ function SheetBody({
               aria-label={`Change ${chore.name}`}
               onClick={(event) => {
                 const openedBy = openedByOf(event);
-                flushSync(() => setEditing(true));
+                flushSync(() => setEditing(chore));
                 formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
               }}
               className={SHEET_ICON_BUTTON}
@@ -123,8 +124,8 @@ function SheetBody({
             viewerId={viewer.id}
             formRef={formRef}
             onSubmit={(input) => {
-              save(chore, input);
-              setEditing(false);
+              save(editing, input);
+              setEditing(null);
             }}
             footer={
               <Button
@@ -183,9 +184,10 @@ function ReadView({
     <div className={cn("overflow-y-auto", SHEET_BODY, "pt-1")}>
       <DrawerTitle className="text-[2rem] leading-[1.05] break-words">{chore.name}</DrawerTitle>
       <DrawerDescription className="sr-only">
-        When it's due, who it's for, and who did it lately.
+        When it's due, who it's for, its notes, and who did it lately.
       </DrawerDescription>
       <ChoreFacts chore={chore} facts={view.facts} />
+      {chore.notes && <NotesText>{chore.notes}</NotesText>}
       {view.held && (
         <p className="mt-2 flex items-start gap-2.5 rounded-xl bg-area-tint px-3.5 py-3 text-[0.9375rem] text-pretty">
           <SuitcaseRollingIcon

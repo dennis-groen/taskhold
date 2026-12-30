@@ -95,6 +95,7 @@ export const choreRecordSchema = choreColumns
   .pick({
     id: true,
     name: true,
+    notes: true,
     repeatEvery: true,
     repeatUnit: true,
     repeatKind: true,
@@ -127,7 +128,7 @@ export const choreCompletionSchema = completionRecordSchema.pick({
 });
 
 export const choreSchema = choreRecordSchema
-  .pick({ id: true, name: true, dueOn: true, assignee: true })
+  .pick({ id: true, name: true, notes: true, dueOn: true, assignee: true })
   .extend({
     repeat: repeatSchema,
     repeatRule: repeatRuleSchema,
@@ -151,9 +152,16 @@ export type ChoreDetail = z.infer<typeof choreDetailSchema>;
 const choreName = (schema: z.ZodString) =>
   schema.trim().min(1, "Give the chore a name.").max(60, "Keep the name under 60 characters.");
 
+export const notesField = (schema: z.ZodString) =>
+  schema
+    .trim()
+    .max(1000, "Keep notes under 1000 characters.")
+    .transform((value) => value || null);
+
 const choreFields = {
   id: (schema: z.ZodString) => schema.pipe(z.uuid()),
   name: choreName,
+  notes: notesField,
   dueOn: () => plainDateInputSchema,
   assigneeId: (schema: z.ZodString) => schema.min(1).max(64),
 };
@@ -163,15 +171,19 @@ export const choreParam = z.object({
 });
 
 export const createChoreBody = createInsertSchema(chore, choreFields)
-  .pick({ id: true, name: true, dueOn: true, assigneeId: true })
+  .pick({ id: true, name: true, notes: true, dueOn: true, assigneeId: true })
   .required()
-  .partial({ id: true })
+  .partial({ id: true, notes: true })
   .extend({ repeat: repeatInputSchema });
 
 export const updateChoreBody = z
   .object(
-    createUpdateSchema(chore, choreFields).pick({ name: true, dueOn: true, assigneeId: true })
-      .shape,
+    createUpdateSchema(chore, choreFields).pick({
+      name: true,
+      notes: true,
+      dueOn: true,
+      assigneeId: true,
+    }).shape,
   )
   .extend({
     repeat: repeatInputSchema.optional(),

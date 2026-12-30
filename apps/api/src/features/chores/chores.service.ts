@@ -131,6 +131,7 @@ export async function updateChore(
       ref,
       {
         name: changes.name,
+        notes: changes.notes,
         ...(changes.repeat !== undefined && repeatValues(changes.repeat, merged.dueOn)),
         dueOn: changes.dueOn,
         assigneeId: changes.assigneeId,
@@ -389,6 +390,7 @@ async function loadDetail(
 function toValues(input: CreateChoreInput, anchor: Temporal.PlainDate | null) {
   return {
     name: input.name,
+    notes: input.notes ?? null,
     ...repeatValues(input.repeat, anchor ?? input.dueOn),
     dueOn: input.dueOn,
     assigneeId: input.assigneeId,
@@ -400,6 +402,7 @@ function toChore({ record, latest, stored, shown, held, heldFrom }: ShownChore):
   return {
     id: record.id,
     name: record.name,
+    notes: record.notes,
     repeat: olderRepeat(repeat),
     repeatRule: repeat,
     dueOn: shown.dueOn,

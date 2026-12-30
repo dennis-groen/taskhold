@@ -27,6 +27,7 @@ const members = [sam, { id: "me", name: "Me", image: null }];
 const bins: Chore = {
   id: "bins",
   name: "Bins out",
+  notes: "Blue one this week",
   repeat: { kind: "rolling", every: 1, unit: "week" },
   dueOn: "2026-11-09",
   assignee: null,
@@ -37,6 +38,7 @@ const bins: Chore = {
 };
 const asInput = (chore: Chore): ChoreInput => ({
   name: chore.name,
+  notes: chore.notes,
   repeat: chore.repeat,
   dueOn: chore.dueOn,
   assigneeId: chore.assignee?.id ?? null,
@@ -88,6 +90,30 @@ describe("saving a chore", () => {
       { interval: 1 },
     );
     expect(shown(queryClient)?.assignee).toEqual(sam);
+  });
+
+  it("sends notes when they changed, and shows them straight away", async () => {
+    const queryClient = appClient();
+    const notes = "Green one this week";
+    manageChoreCommands(queryClient, members).save(bins, { ...asInput(bins), notes });
+
+    await vi.waitFor(
+      () => expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", { notes }),
+      { interval: 1 },
+    );
+    expect(shown(queryClient)?.notes).toBe(notes);
+  });
+
+  it("leaves out notes this phone hasn't seen, as its copy was saved by an app from before them", async () => {
+    const saved = structuredClone(bins);
+    Reflect.deleteProperty(saved, "notes");
+    const input = { ...asInput(bins), notes: null, name: "Bins" };
+    manageChoreCommands(appClient([saved]), members).save(saved, input);
+
+    await vi.waitFor(
+      () => expect(api.updateChore).toHaveBeenCalledExactlyOnceWith("bins", { name: "Bins" }),
+      { interval: 1 },
+    );
   });
 
   it("sends a fixed rule again when its date moves, so it's anchored on the new day", async () => {

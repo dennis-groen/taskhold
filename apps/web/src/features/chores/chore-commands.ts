@@ -132,6 +132,7 @@ export function manageChoreCommands(
 function changedFields(chore: Chore, input: ChoreInput): Partial<ChoreInput> {
   const changes: Partial<ChoreInput> = {};
   if (input.name !== chore.name) changes.name = input.name;
+  if (input.notes !== (chore.notes ?? null)) changes.notes = input.notes;
   if (input.dueOn !== chore.dueOn) changes.dueOn = input.dueOn;
   if (input.assigneeId !== (chore.assignee?.id ?? null)) changes.assigneeId = input.assigneeId;
   return { ...changes, ...repeatChange(chore, input) };

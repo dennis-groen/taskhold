@@ -12,6 +12,7 @@ import { edit, skipTime, takeBack, tick, type TodoMove, type TodoState } from ".
 import * as todosRepo from "./todos.repo.ts";
 import {
   implausibleToday,
+  notesChanged,
   nothingToUndo,
   todoDueDateRequired,
   todoIdTaken,
@@ -20,7 +21,13 @@ import {
   todoNotFound,
   todoNotRepeating,
 } from "./todos.errors.ts";
-import type { CreateTodoInput, Todo, UndoMoveInput, UpdateTodoInput } from "./todos.schema.ts";
+import type {
+  CreateTodoInput,
+  MoveToChoresInput,
+  Todo,
+  UndoMoveInput,
+  UpdateTodoInput,
+} from "./todos.schema.ts";
 
 const MAX_TODOS = 500;
 
@@ -187,16 +194,27 @@ export async function clearDoneTodos(userId: string): Promise<number> {
   return removed;
 }
 
-export async function moveToChores(userId: string, todoId: string): Promise<ChoreDetail> {
-  annotate("todos", { todo_id: todoId });
+export async function moveToChores(
+  userId: string,
+  todoId: string,
+  { sharedNotes }: MoveToChoresInput,
+): Promise<ChoreDetail> {
+  annotate("todos", { todo_id: todoId, share_notes: sharedNotes !== undefined });
   return choresService.writeChores(userId, async (scope) => {
     const removed = await todosRepo.deleteTodo({ userId, todoId }, scope.tx);
     if (!removed) throw todoNotFound();
+    if (sharedNotes !== undefined && sharedNotes !== removed.notes) throw notesChanged();
     await announce({ userId, topic: "todos" }, scope.tx);
     const repeat = repeatOf(removed);
     return choresService.createChoreIn(
       scope,
-      { name: removed.name.slice(0, 60), repeat, dueOn: removed.dueOn, assigneeId: null },
+      {
+        name: removed.name.slice(0, 60),
+        notes: sharedNotes ?? null,
+        repeat,
+        dueOn: removed.dueOn,
+        assigneeId: null,
+      },
       anchorOf(repeat),
     );
   });

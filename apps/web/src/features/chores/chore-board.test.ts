@@ -17,6 +17,7 @@ function chore(fields: Partial<Chore> & { id: string }): Chore {
     repeat: null,
     dueOn: null,
     assignee: null,
+    notes: null,
     lastCompletion: null,
     done: false,
     held: false,

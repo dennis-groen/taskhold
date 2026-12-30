@@ -11,6 +11,7 @@ const weekly: Chore = {
   repeat: { kind: "rolling", every: 1, unit: "week" },
   dueOn: today,
   assignee: null,
+  notes: null,
   lastCompletion: null,
   done: false,
   held: false,

@@ -112,6 +112,7 @@
     "vars": {
       "id": "00000000-0000-4000-8000-000000000003",
       "name": "Bins",
+      "notes": "Blue one too",
       "repeat": {
         "kind": "fixed",
         "unit": "week",
@@ -131,6 +132,7 @@
         "body": {
           "id": "00000000-0000-4000-8000-000000000003",
           "name": "Bins",
+          "notes": "Blue one too",
           "repeat": {
             "kind": "fixed",
             "unit": "week",
@@ -1038,7 +1040,23 @@
       {
         "method": "POST",
         "path": "/api/todos/00000000-0000-4000-8000-000000000009/move-to-chores",
-        "body": null
+        "body": {}
+      }
+    ]
+  },
+  {
+    "change": "todos/move-with-notes",
+    "vars": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "sharedNotes": "Ladder is in the shed"
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/todos/00000000-0000-4000-8000-000000000009/move-to-chores",
+        "body": {
+          "sharedNotes": "Ladder is in the shed"
+        }
       }
     ]
   },

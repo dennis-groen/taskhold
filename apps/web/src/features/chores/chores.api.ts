@@ -17,6 +17,7 @@ function withRule<Sent extends SentChore>({ repeatRule, ...chore }: Sent) {
 
 export type ChoreInput = {
   name: string;
+  notes: string | null;
   repeat: RepeatInput | null;
   dueOn: string | null;
   assigneeId: string | null;
@@ -33,7 +34,9 @@ export async function fetchChore(choreId: string): Promise<ChoreDetail> {
   return withRule(chore);
 }
 
-export async function createChore(input: ChoreInput & { id: string }): Promise<ChoreDetail> {
+export type CreateChore = Omit<ChoreInput, "notes"> & { id: string; notes?: string | null };
+
+export async function createChore(input: CreateChore): Promise<ChoreDetail> {
   const { chore } = await parseResponse(chores.$post({ json: input }));
   return withRule(chore);
 }

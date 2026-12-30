@@ -21,7 +21,7 @@ export type TodoCommands = {
   takeBack: (id: string) => void;
   remove: (id: string) => void;
   clearDone: () => void;
-  moveToChores: (id: string) => void;
+  moveToChores: (id: string, options?: { shareNotes: boolean }) => void;
 };
 
 export function todoCommands(queryClient: QueryClient): TodoCommands {
@@ -82,22 +82,31 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
         message: count === 1 ? "1 to-do cleared" : `${count} to-dos cleared`,
       });
     },
-    moveToChores: (id) => {
+    moveToChores: (id, { shareNotes } = { shareNotes: false }) => {
       const todo = find(id);
       if (!todo) return;
+      const sharedNotes = shareNotes && todo.notes;
       leavingTodos.hold(
         queryClient,
         [id],
         {
           message: "Moved to Chores",
-          detail: todo.notes
-            ? "Everyone sees it once this closes. Its notes are deleted then."
-            : "Everyone sees it once this closes.",
+          detail: movedDetail(todo, shareNotes),
         },
-        () => runChange(queryClient, todoChanges.moveToChores, id),
+        () =>
+          sharedNotes
+            ? runChange(queryClient, todoChanges.moveWithNotes, { id, sharedNotes })
+            : runChange(queryClient, todoChanges.moveToChores, id),
       );
     },
   };
+}
+
+function movedDetail({ notes }: Todo, shareNotes: boolean): string {
+  if (!notes) return "Everyone sees it once this closes.";
+  return shareNotes
+    ? "Everyone sees it once this closes, with its notes."
+    : "Everyone sees it once this closes. Its notes are deleted then.";
 }
 
 function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {

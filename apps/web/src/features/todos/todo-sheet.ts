@@ -33,6 +33,7 @@ export function todoSheet(
     today: string;
     now: Temporal.Instant;
     timeZone: string;
+    shareNotes?: boolean;
   },
 ): TodoSheetView {
   const { today } = at;
@@ -55,7 +56,7 @@ export function todoSheet(
       ? explainOthers(others, "Skip moves it on without counting as done.")
       : null,
     latest,
-    moving: movingLine(todo),
+    moving: movingLine(todo, at.shareNotes ?? false),
   };
 }
 
@@ -98,14 +99,16 @@ function latestMove(
 
 const CHORE_NAME = 60;
 
-function movingLine({ name, repeat, notes, lastDoneOn }: Todo): string {
+function movingLine({ name, repeat, notes, lastDoneOn }: Todo, shareNotes: boolean): string {
   const says = [
     `It becomes a ${repeat ? "repeating" : "one-off"} chore for anyone in the household.`,
   ];
   if (name.length > CHORE_NAME) says.push(`Its name is cut to ${CHORE_NAME} characters.`);
-  if (notes && lastDoneOn) {
+  if (notes && shareNotes) says.push("Everyone in it can read the notes.");
+  const deleted = notes && !shareNotes;
+  if (deleted && lastDoneOn) {
     says.push("Its notes and when it was last done are deleted, after a moment to undo.");
-  } else if (notes) {
+  } else if (deleted) {
     says.push("Notes aren't shared: they're deleted, after a moment to undo.");
   } else if (lastDoneOn) says.push("When it was last done isn't kept.");
   return says.join(" ");

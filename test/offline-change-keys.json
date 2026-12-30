@@ -54,6 +54,7 @@
     "todos/complete",
     "todos/edit",
     "todos/move-to-chores",
+    "todos/move-with-notes",
     "todos/put-off",
     "todos/remove",
     "todos/restore",

@@ -10,7 +10,7 @@ import { cn } from "cn";
 
 import type { Chore, ChoreInput } from "../chores.api.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
-import { choreDraftOf, clearsHistory } from "../chore-draft.ts";
+import { choreDraftOf, choreInputOf, clearsHistory } from "../chore-draft.ts";
 
 export function ChoreForm({
   chore,
@@ -35,11 +35,11 @@ export function ChoreForm({
       assigneeId: chore.assignee?.id ?? null,
       repeat: chore.repeat,
       dueOn: chore.dueOn,
+      notes: chore.notes,
     }),
   );
   const errors = useFieldErrors<"name">();
-  const { assigneeId, when } = draft;
-  const clears = clearsHistory(chore, when.repeat);
+  const clears = clearsHistory(chore, draft.when.repeat);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,7 +50,7 @@ export function ChoreForm({
       );
       return;
     }
-    onSubmit({ name: name.trim(), repeat: when.repeat, dueOn: when.dueOn, assigneeId });
+    onSubmit(choreInputOf(name, draft));
   }
 
   return (

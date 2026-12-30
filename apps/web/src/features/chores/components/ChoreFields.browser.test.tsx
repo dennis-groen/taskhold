@@ -14,10 +14,11 @@ const EVERY_OTHER = {
   dueOn: "2026-12-28",
 } as const;
 
-function Fields() {
+function Fields({ notes = null }: { notes?: string | null }) {
   const [draft, setDraft] = useState(() =>
     choreDraftOf({
       ...EVERY_OTHER,
+      notes,
       repeat: { ...EVERY_OTHER.repeat, days: [...EVERY_OTHER.repeat.days] },
     }),
   );
@@ -76,6 +77,20 @@ describe("ChoreFields", () => {
       .querySelectorAll("button, select")) {
       expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(340);
     }
+  });
+
+  it("keeps the Notes tile one line high, however long the notes are", async () => {
+    await page.viewport(360, 740);
+    const screen = await render(
+      <Fields notes={`${"Rinse the filter. ".repeat(40)}\nThen dry it.`} />,
+    );
+    const height = (name: RegExp) =>
+      screen.getByRole("button", { name }).element().getBoundingClientRect().height;
+    expect(height(/^Notes/)).toBeLessThan(60);
+
+    await screen.getByRole("button", { name: /^Notes/ }).click();
+    await screen.getByRole("textbox", { name: "Notes" }).fill("Rinse it");
+    await expect.element(screen.getByRole("button", { name: "Notes Rinse it" })).toBeVisible();
   });
 
   it("gives focus back to the Due tile once a day is picked", async () => {

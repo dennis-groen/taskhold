@@ -53,5 +53,15 @@
     "break": "offline change chores/skip: its variables were {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"today\":\"string\"}, are {\"by\":{\"id\":\"string\",\"name\":\"string\"},\"choreId\":\"string\",\"entryId\":\"string\",\"lastOn\":\"null\",\"today\":\"string\"}",
     "reason": "A tick or skip gains the app's own id for its history entry and the last time it showed, both optional. Missing ones are read as before.",
     "test": "sends a tick or skip waiting from an older app, which has no entry id or last day"
+  },
+  {
+    "break": "request POST /api/todos/:todoId/move-to-chores json: older apps send \"anything\", the API now takes \"object\"",
+    "reason": "The route read no body before, and older apps send none. A missing one is read as before: the notes stay private and are deleted.",
+    "test": "makes a one-off chore with the name and due date, and drops the private notes when an app from before sharing them moves it"
+  },
+  {
+    "break": "offline change chores/add: its variables were {\"assignee\":\"null\",\"assigneeId\":\"null\",\"dueOn\":\"string\",\"id\":\"string\",\"name\":\"string\",\"repeat\":{\"days\":[\"number\"],\"every\":\"number\",\"kind\":\"string\",\"unit\":\"string\"}}, are {\"assignee\":\"null\",\"assigneeId\":\"null\",\"dueOn\":\"string\",\"id\":\"string\",\"name\":\"string\",\"notes\":\"string\",\"repeat\":{\"days\":[\"number\"],\"every\":\"number\",\"kind\":\"string\",\"unit\":\"string\"}}",
+    "reason": "An add gains optional notes, read as none when missing: an app from before chores had notes never sends any.",
+    "test": "sends and shows its notes, and none for one waiting from an app from before them"
   }
 ]

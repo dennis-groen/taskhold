@@ -10,12 +10,23 @@ export function clearsHistory(
   return chore.repeat !== null && repeat === null && chore.lastCompletion !== null;
 }
 
-export type ChoreDraft = { assigneeId: string | null; when: RepeatDraft };
+export type ChoreDraft = { assigneeId: string | null; when: RepeatDraft; notes: string };
 
 export function choreDraftOf({
   assigneeId,
   repeat,
   dueOn,
-}: Pick<ChoreInput, "assigneeId" | "repeat" | "dueOn">): ChoreDraft {
-  return { assigneeId, when: draftOf({ repeat, dueOn }) };
+  notes,
+}: Omit<ChoreInput, "name">): ChoreDraft {
+  return { assigneeId, when: draftOf({ repeat, dueOn }), notes: notes ?? "" };
+}
+
+export function choreInputOf(name: string, { assigneeId, when, notes }: ChoreDraft): ChoreInput {
+  return {
+    name: name.trim(),
+    notes: notes.trim() || null,
+    repeat: when.repeat,
+    dueOn: when.dueOn,
+    assigneeId,
+  };
 }

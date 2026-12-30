@@ -70,6 +70,7 @@ const EXAMPLES: Examples = {
     add: {
       id: CHORE,
       name: "Bins",
+      notes: "Blue one too",
       repeat: { kind: "fixed", unit: "week", every: 1, days: [2] },
       dueOn: "2026-12-22",
       assigneeId: null,
@@ -159,6 +160,7 @@ const EXAMPLES: Examples = {
     remove: TODO,
     clearDone: null,
     moveToChores: TODO,
+    moveWithNotes: { id: TODO, sharedNotes: "Ladder is in the shed" },
     restore: [
       {
         id: TODO,

@@ -4,6 +4,7 @@ import { RepeatIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { midSentence, rowDueLabel } from "@/lib/dates.ts";
+import { firstNoteLine } from "@/lib/first-note-line.ts";
 import { repeatLabel } from "@/lib/repeat-rules.ts";
 import { cn } from "cn";
 
@@ -83,10 +84,6 @@ export function TodoRow({
       </span>
     </li>
   );
-}
-
-function firstNoteLine(notes: string | null): string | undefined {
-  return notes?.split("\n").find((line) => line.trim() !== "");
 }
 
 function TodoDetail({

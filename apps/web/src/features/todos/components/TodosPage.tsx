@@ -136,7 +136,7 @@ export function TodosPage() {
         onSkip={(todo) => skip(todo, today)}
         onPutOff={(todo) => putOff(todo, today)}
         onTakeBack={(todo) => takeBack(todo.id)}
-        onMove={(todo) => moveToChores(todo.id)}
+        onMove={(todo, shareNotes) => moveToChores(todo.id, { shareNotes })}
         onClose={() => setOpenId(null)}
       />
     </>

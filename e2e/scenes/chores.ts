@@ -21,6 +21,9 @@ export const chores: Scene = async (page, { shot }) => {
   await tile("Due").tap();
   await settled();
   await shot("change-due");
+  await tile("Notes").tap();
+  await settled();
+  await shot("change-notes");
   await tile("Repeat").tap();
   await settled();
   await shot("change-every");
@@ -64,6 +67,13 @@ export const chores: Scene = async (page, { shot }) => {
   await page.getByText("Moved to Chores").waitFor();
   await settled();
   await shot("todo-moved");
+
+  await page.goto("/personal");
+  await page.getByRole("button", { name: /Renew bike insurance/ }).tap();
+  await sheet.getByRole("switch", { name: "Share the notes in Chores" }).tap();
+  await sheet.getByText("Everyone in it can read the notes.", { exact: false }).waitFor();
+  await settled();
+  await shot("todo-share-notes");
 
   await page.goto("/household/appearance");
   await page.getByRole("radio", { name: "Left-handed" }).tap();
