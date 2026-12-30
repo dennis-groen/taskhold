@@ -35,9 +35,20 @@ describe("sending a push message", () => {
     expect(await sendPush(device, message)).toBe("gone");
   });
 
-  it("says failed for any other answer or error", async () => {
-    webPush.sendNotification.mockRejectedValue(new webPush.WebPushError("Busy", 500));
+  it.each([400, 401, 403, 413])(
+    "says refused when the push service answers %i, which it would again",
+    async (statusCode) => {
+      webPush.sendNotification.mockRejectedValue(new webPush.WebPushError("No", statusCode));
+      expect(await sendPush(device, message)).toBe("refused");
+    },
+  );
+
+  it.each([408, 429, 500, 503])("says failed when it answers %i", async (statusCode) => {
+    webPush.sendNotification.mockRejectedValue(new webPush.WebPushError("Busy", statusCode));
     expect(await sendPush(device, message)).toBe("failed");
+  });
+
+  it("says failed when there's no answer at all", async () => {
     webPush.sendNotification.mockRejectedValue(new Error("socket hang up"));
     expect(await sendPush(device, message)).toBe("failed");
   });

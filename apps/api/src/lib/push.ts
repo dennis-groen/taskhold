@@ -25,10 +25,11 @@ export type PushMessage = {
   renotify?: boolean;
 };
 
-export type PushResult = "sent" | "gone" | "failed";
+export type PushResult = "sent" | "gone" | "refused" | "failed";
 
 export type SendPush = (target: PushTarget, message: PushMessage) => Promise<PushResult>;
 
+const WORTH_ANOTHER_TRY = new Set([408, 429]);
 const TIME_TO_LIVE = Temporal.Duration.from({ hours: 12 });
 const TIMEOUT = Temporal.Duration.from({ seconds: 10 });
 const DEADLINE = Temporal.Duration.from({ seconds: 20 });
@@ -67,6 +68,10 @@ export const sendPush: SendPush = async (target, message) => {
     }
     const host = URL.parse(target.endpoint)?.host;
     logger.warn({ error: describeError(err), push_host: host }, "Couldn't send a push message");
-    return "failed";
+    return err instanceof WebPushError && isRefusal(err.statusCode) ? "refused" : "failed";
   }
 };
+
+function isRefusal(statusCode: number): boolean {
+  return statusCode >= 400 && statusCode < 500 && !WORTH_ANOTHER_TRY.has(statusCode);
+}

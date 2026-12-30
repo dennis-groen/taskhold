@@ -131,7 +131,7 @@ describe("what the Chores page counts", () => {
   });
 
   it("follows the filter: Mine counts and hangs only the viewer's, and keeps its own number", () => {
-    const mine = filterChores(chores, "mine", sam.id);
+    const mine = filterChores(chores, "mine", { viewerId: sam.id, today });
     expect(choreCounts(mine, today, sam.id)).toEqual({
       overdue: 1,
       today: 0,
@@ -140,7 +140,28 @@ describe("what the Chores page counts", () => {
       mine: 2,
     });
     expect(washingLine(mine, today).map((c) => c.id)).toEqual(["late", "week"]);
-    expect(filterChores(chores, "all", sam.id)).toEqual(chores);
+    expect(filterChores(chores, "all", { viewerId: sam.id, today })).toEqual(chores);
+  });
+
+  it("Mine takes in what the daily reminder counts as theirs: chores for anyone, once they're due", () => {
+    const forAnyone = [
+      chore({ id: "late", dueOn: "2026-11-07" }),
+      chore({ id: "today", dueOn: today }),
+      chore({ id: "tomorrow", dueOn: "2026-11-10" }),
+      chore({ id: "anytime" }),
+      chore({ id: "done", dueOn: today, done: true }),
+      chore({ id: "held", dueOn: today, held: true, heldFrom: "2026-11-05" }),
+      chore({ id: "alex", dueOn: today, assignee: alex }),
+    ];
+    const mine = filterChores(forAnyone, "mine", { viewerId: sam.id, today });
+    expect(mine.map((c) => c.id)).toEqual(["late", "today"]);
+    expect(choreCounts(forAnyone, today, sam.id).mine).toBe(2);
+  });
+
+  it("keeps a chore for anyone under Mine for the moment its row stays after ticking", () => {
+    const ticked = [chore({ id: "today", dueOn: today, done: true })];
+    const options = { viewerId: sam.id, today, settling: new Set(["today"]) };
+    expect(filterChores(ticked, "mine", options)).toEqual(ticked);
   });
 
   it("gives the Chores tab's badge the header's overdue number", () => {

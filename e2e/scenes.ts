@@ -10,6 +10,7 @@ import { itemPhoto } from "./scenes/item-photo.ts";
 import { listStartAndEnd } from "./scenes/list-start-and-end.ts";
 import { longList } from "./scenes/long-list.ts";
 import { plainLists } from "./scenes/plain-lists.ts";
+import { reminderOffer } from "./scenes/reminder-offer.ts";
 import { repeatingTodos } from "./scenes/repeating-todos.ts";
 import { serverTrouble } from "./scenes/server-trouble.ts";
 import { shoppingTogether } from "./scenes/shopping-together.ts";
@@ -39,6 +40,7 @@ export const SCENES: Record<string, Scene> = {
   "list-start-and-end": listStartAndEnd,
   "long-list": longList,
   "plain-lists": plainLists,
+  "reminder-offer": reminderOffer,
   "repeating-todos": repeatingTodos,
   "server-trouble": serverTrouble,
   "shopping-together": shoppingTogether,

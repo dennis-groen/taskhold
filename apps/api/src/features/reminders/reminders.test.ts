@@ -182,6 +182,59 @@ describe("the daily summary", () => {
     expect(push.to(luckyPhone)).toHaveLength(1);
   });
 
+  it("tries again ten minutes later when no device could be reached, and then only sends once", async () => {
+    const ann = await signUp();
+    await householdWith(ann);
+    await choreOf(ann, { name: "Bins", dueOn: utcToday() });
+    const phone = await turnOn(ann);
+
+    const sentAt = async (time: string, result: PushResult) => {
+      const push = recorder(result);
+      await remindersService.sendDueReminders(todayAt(time), push.send);
+      return push.to(phone).length;
+    };
+
+    expect(await sentAt("09:00", "failed")).toBe(1);
+    expect(await sentAt("09:09", "sent")).toBe(0);
+    expect(await sentAt("09:10", "failed")).toBe(1);
+    expect(await sentAt("09:19", "sent")).toBe(0);
+    expect(await sentAt("09:20", "sent")).toBe(1);
+    expect(await sentAt("09:30", "sent")).toBe(0);
+  });
+
+  it("doesn't try again when one phone got it, or when the push service turned it down", async () => {
+    const [ann, ben] = [await signUp(), await signUp()];
+    await householdWith(ann, ben);
+    await choreOf(ann, { name: "Bins", dueOn: utcToday() });
+    const [reached, unreachable] = [await turnOn(ann), await turnOn(ann)];
+    const refused = await turnOn(ben);
+
+    const send = async ({ endpoint }: PushTarget): Promise<PushResult> => {
+      if (endpoint === unreachable) return "failed";
+      return endpoint === refused ? "refused" : "sent";
+    };
+    await remindersService.sendDueReminders(todayAt("09:00"), send);
+
+    const later = recorder();
+    await remindersService.sendDueReminders(todayAt("12:00"), later.send);
+    expect([reached, unreachable, refused].flatMap(later.to)).toEqual([]);
+  });
+
+  it("tries again once when two servers do so at the same moment", async () => {
+    const ann = await signUp();
+    await householdWith(ann);
+    await choreOf(ann, { name: "Bins", dueOn: utcToday() });
+    const phone = await turnOn(ann);
+    await remindersService.sendDueReminders(todayAt("09:00"), recorder("failed").send);
+
+    const push = recorder();
+    await Promise.all([
+      remindersService.sendDueReminders(todayAt("09:10"), push.send),
+      remindersService.sendDueReminders(todayAt("09:10"), push.send),
+    ]);
+    expect(push.to(phone)).toHaveLength(1);
+  });
+
   it("sends everyone in a run their own household's chores and their own to-dos", async () => {
     const [ann, ben, cas] = [await signUp(), await signUp(), await signUp()];
     await householdWith(ann, ben);

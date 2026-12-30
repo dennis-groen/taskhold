@@ -27,9 +27,22 @@ const GROUPS: { kind: ChoreGroupKind; label: string }[] = [
 export function filterChores(
   chores: readonly Chore[],
   filter: ChoreFilter,
-  viewerId: string,
+  {
+    viewerId,
+    today,
+    settling = new Set(),
+  }: { viewerId: string; today: string; settling?: ReadonlySet<string> },
 ): Chore[] {
-  return chores.filter((chore) => filter === "all" || chore.assignee?.id === viewerId);
+  if (filter === "all") return [...chores];
+  return chores.filter(
+    (chore) =>
+      chore.assignee?.id === viewerId ||
+      isUpForGrabs(settling.has(chore.id) ? { ...chore, done: false } : chore, today),
+  );
+}
+
+function isUpForGrabs(chore: Chore, today: string): boolean {
+  return !chore.assignee && !chore.done && !chore.held && isDueNow(dueGroup(chore.dueOn, today));
 }
 
 export function isDueNow(kind: ChoreGroupKind): boolean {
@@ -98,6 +111,6 @@ export function choreCounts(
     today: dueToday,
     upcoming: due.length - overdue - dueToday,
     waiting: chores.filter((chore) => !chore.done && chore.held).length,
-    mine: due.filter((chore) => chore.assignee?.id === viewerId).length,
+    mine: filterChores(due, "mine", { viewerId, today }).length,
   };
 }

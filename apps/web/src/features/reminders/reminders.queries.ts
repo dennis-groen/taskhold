@@ -5,6 +5,7 @@ import { fetchReminderStatus } from "./reminders.api.ts";
 export const reminderKeys = {
   all: ["reminders"] as const,
   status: () => [...reminderKeys.all, "status"] as const,
+  deviceOffer: () => [...reminderKeys.all, "device-offer"] as const,
 };
 
 export const reminderStatusQuery = () =>

@@ -8,6 +8,7 @@ import {
   updateReminderSettings,
   type ReminderStatus,
 } from "./reminders.api.ts";
+import { dismissOffer } from "./offer-dismissed.ts";
 import { reminderKeys } from "./reminders.queries.ts";
 
 export type DeviceState = "loading" | "unsupported" | "needs-install" | "blocked" | "off" | "on";
@@ -62,6 +63,7 @@ export function turnOn(
 export function turnOff(device: PushDevice): Promise<"off"> {
   return saying("Couldn't turn notifications off.", async () => {
     await device.forget();
+    dismissOffer();
     return "off" as const;
   });
 }
