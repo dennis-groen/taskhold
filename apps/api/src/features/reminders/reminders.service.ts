@@ -1,7 +1,7 @@
 // Daily reminders: one push notification a day, at the time each person picks in their own time
-// zone, listing their chores and to-dos that are due or overdue. Their chores are the ones
-// assigned to them or to nobody; their to-dos are their own, in a household or not. Someone away
-// gets none. Each device subscribes on its own; the time is per person.
+// zone, listing their chores and to-dos that are due or overdue. What it lists, and whether it's
+// sent at all, is reminder-picks.ts's; this file finds who is due, reads what that needs, and
+// sends. Each device subscribes on its own; the time is per person.
 import { transaction, type Transaction } from "../../db/db.ts";
 import { inBatches } from "../../lib/in-batches.ts";
 import { logger } from "../../lib/logger.ts";
@@ -13,7 +13,7 @@ import * as choresService from "../chores/chores.service.ts";
 import * as householdsService from "../households/households.service.ts";
 import * as todosService from "../todos/todos.service.ts";
 import { env } from "../../env.ts";
-import { dailyReminder } from "./reminder-summary.ts";
+import { pickDailyReminder } from "./reminder-picks.ts";
 import * as remindersRepo from "./reminders.repo.ts";
 import {
   noReminderDevices,
@@ -199,15 +199,22 @@ async function remind(
   // Claimed one by one, right before sending: two instances (or a slow run overlapping the next)
   // don't both send, and a crash midway costs nobody still waiting their reminder
   if (!(await remindersRepo.claimDay(userId, today))) return null;
-  // Away means leave me alone: nothing until their first day home (GLOSSARY.md: Away)
-  if (away.has(userId)) {
-    annotate("reminders", { skipped_away: true });
-    return null;
-  }
-
-  const reminder = dailyReminder(today, chores.get(userId) ?? [], todos.get(userId) ?? []);
+  const awayToday = away.has(userId);
+  if (awayToday) annotate("reminders", { skipped_away: true });
+  const reminder = pickDailyReminder(
+    { id: userId, awayToday },
+    today,
+    (chores.get(userId) ?? []).map(({ id, name, assignee, done, dueOn }) => ({
+      id,
+      name,
+      assigneeId: assignee?.id ?? null,
+      done,
+      dueOn,
+    })),
+    todos.get(userId) ?? [],
+  );
   if (!reminder) return null;
-  return deliver(devices.get(userId) ?? [], { ...reminder, tag: "chore-reminder" }, send);
+  return deliver(devices.get(userId) ?? [], reminder, send);
 }
 
 /** Tells everyone else in the household who wants to hear about shopping trips. Returns how many devices got it. */

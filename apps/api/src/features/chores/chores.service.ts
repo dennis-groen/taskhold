@@ -10,7 +10,6 @@ import { annotate } from "../../lib/wide-event.ts";
 import * as awayService from "../away/away.service.ts";
 import * as householdsService from "../households/households.service.ts";
 import type { HouseholdScope } from "../households/households.service.ts";
-import { remindsAbout, type DueThing } from "../reminders/reminder-summary.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
 import { heldDueOn, isDone, isFixedDay } from "./chore-schedule.ts";
 import { lateMove, skipTime, takeBack, tick, type ChoreState } from "./chore-moves.ts";
@@ -342,24 +341,18 @@ export async function clearDoneChores(userId: string): Promise<number> {
 }
 
 /**
- * For reminders: each person's chores the daily reminder is about (`remindsAbout`), with their due
- * dates, by user id. `dailyReminder` decides which of them are due. Someone in no household is
- * left out.
+ * For reminders: the chores of each person's household as they're shown (held by time away), by
+ * user id. `pickDailyReminder` decides which the reminder lists. Someone in no household is left out.
  */
 export async function findChoresToRemind(
   userIds: readonly string[],
-): Promise<Map<string, DueThing[]>> {
+): Promise<Map<string, Chore[]>> {
   const households = await householdsService.householdIdsOf(userIds);
   // Held against the UTC date, like the list, not the person's own
   const chores = await readChoresOfAll([...new Set(households.values())]);
+  const shown = new Map([...chores].map(([householdId, ofIt]) => [householdId, ofIt.map(toChore)]));
   return new Map(
-    [...households].map(([userId, householdId]) => [
-      userId,
-      (chores.get(householdId) ?? [])
-        .map(toChore)
-        .filter((chore) => remindsAbout(chore, userId))
-        .map(({ name, dueOn }) => ({ name, dueOn })),
-    ]),
+    [...households].map(([userId, householdId]) => [userId, shown.get(householdId) ?? []]),
   );
 }
 
