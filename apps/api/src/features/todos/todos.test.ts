@@ -31,12 +31,14 @@ async function todoOf(
 }
 
 describe("private to-dos", () => {
-  it("can be deleted by the person they belong to", async () => {
+  it("can be deleted by the person they belong to, and again when the answer got lost", async () => {
     const owner = await signUp();
     const todo = await todoOf(owner);
 
     const deleted = await owner.api.todos[":todoId"].$delete({ param: { todoId: todo.id } });
     expect(deleted.status).toBe(204);
+    const again = await owner.api.todos[":todoId"].$delete({ param: { todoId: todo.id } });
+    expect(again.status).toBe(204);
     expect((await json(await owner.api.todos.$get(), 200)).todos).toEqual([]);
   });
 

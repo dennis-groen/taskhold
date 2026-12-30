@@ -75,6 +75,22 @@ describe("to-do changes", () => {
     expect(todoChanges.edit.ordered).toBe(true);
   });
 
+  it("deletes a to-do again when the first answer got lost, instead of bringing it back", async () => {
+    vi.useFakeTimers();
+    try {
+      const queryClient = appClient();
+      api.deleteTodo.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue({});
+
+      const removed = runChange(queryClient, todoChanges.remove, "post");
+      await Promise.all([removed, vi.advanceTimersByTimeAsync(5_000)]);
+
+      expect(api.deleteTodo).toHaveBeenCalledTimes(2);
+      expect(queryClient.getQueryData(todosQuery().queryKey)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("brings cleared to-dos back as they were, done and all, when someone taps Undo", async () => {
     const queryClient = appClient();
     await runChange(queryClient, todoChanges.clearDone, null, { message: "Cleared" });

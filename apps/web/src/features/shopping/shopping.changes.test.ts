@@ -128,6 +128,25 @@ describe("shopping changes", () => {
     ]);
   });
 
+  it("removes an item again when the first answer got lost, instead of bringing it back", async () => {
+    vi.useFakeTimers();
+    try {
+      const queryClient = appClient();
+      api.deleteItem.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue({});
+
+      const removed = runChange(queryClient, shoppingChanges.remove, {
+        listId: "list",
+        itemId: "bread",
+      });
+      await Promise.all([removed, vi.advanceTimersByTimeAsync(5_000)]);
+
+      expect(api.deleteItem).toHaveBeenCalledTimes(2);
+      expect(shown(queryClient)).toEqual([milk]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("runs adds in order with the other changes, so a tick can't arrive before its item", () => {
     expect(shoppingChanges.add.ordered).toBe(true);
     expect(shoppingChanges.toggle.ordered).toBe(true);

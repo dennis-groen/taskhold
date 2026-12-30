@@ -12,11 +12,25 @@ export type ConnectionRow = {
   shownAt: number | null;
   online: boolean;
   waiting: number;
+  waitingSince: number | null;
   sending: number;
+  retrying: boolean;
 };
 
 export function startRow(online: boolean, waiting: number, now: number): ConnectionRow {
-  return advance({ phase: "hidden", since: now, shownAt: null, online, waiting, sending: 0 }, now);
+  return advance(
+    {
+      phase: "hidden",
+      since: now,
+      shownAt: null,
+      online,
+      waiting,
+      waitingSince: waiting > 0 ? now : null,
+      sending: 0,
+      retrying: false,
+    },
+    now,
+  );
 }
 
 export function updateRow(
@@ -25,7 +39,10 @@ export function updateRow(
   now: number,
 ): ConnectionRow {
   const same = row.online === online && row.waiting === waiting;
-  return advance(same ? row : { ...row, online, waiting }, now);
+  const oneWentThrough = waiting < row.waiting;
+  const since = oneWentThrough ? now : (row.waitingSince ?? now);
+  const waitingSince = waiting > 0 ? since : null;
+  return advance(same ? row : { ...row, online, waiting, waitingSince }, now);
 }
 
 export function tickRow(row: ConnectionRow, now: number): ConnectionRow {
@@ -33,7 +50,9 @@ export function tickRow(row: ConnectionRow, now: number): ConnectionRow {
 }
 
 export function retryRow(row: ConnectionRow, now: number): ConnectionRow {
-  return row.phase === "stuck" ? advance(enter(row, "sending", now), now) : row;
+  return row.phase === "stuck"
+    ? advance({ ...enter(row, "sending", now), retrying: true }, now)
+    : row;
 }
 
 export function isShown(row: ConnectionRow): boolean {
@@ -64,6 +83,7 @@ export function nextDeadline(row: ConnectionRow, now: number): number | null {
     case "synced":
       return row.since + SYNCED_MS;
     case "hidden":
+      return row.waitingSince === null ? null : row.waitingSince + STUCK_AFTER_MS;
     case "stuck":
       return null;
   }
@@ -71,7 +91,13 @@ export function nextDeadline(row: ConnectionRow, now: number): number | null {
 
 function enter(row: ConnectionRow, phase: RowPhase, now: number): ConnectionRow {
   const shown = phaseShows(phase);
-  return { ...row, phase, since: now, shownAt: shown ? (row.shownAt ?? now) : null };
+  return {
+    ...row,
+    phase,
+    since: now,
+    shownAt: shown ? (row.shownAt ?? now) : null,
+    retrying: false,
+  };
 }
 
 function advance(row: ConnectionRow, now: number): ConnectionRow {
@@ -84,7 +110,11 @@ function advance(row: ConnectionRow, now: number): ConnectionRow {
 }
 
 const STEPS: Record<RowPhase, (row: ConnectionRow, now: number) => ConnectionRow> = {
-  hidden: (row, now) => (row.online ? row : enter(row, "pending", now)),
+  hidden: (row, now) => {
+    if (!row.online) return enter(row, "pending", now);
+    const stuck = row.waitingSince !== null && now - row.waitingSince >= STUCK_AFTER_MS;
+    return stuck ? { ...enter(row, "stuck", now), sending: row.waiting } : row;
+  },
   pending: (row, now) => {
     if (row.online) return enter(row, "hidden", now);
     return now - row.since >= SHOW_AFTER_MS ? enter(row, "offline", now) : row;
@@ -138,12 +168,11 @@ export function rowText(
             detail: `${waiting} waiting`,
             label: `Offline, ${waiting} waiting to sync`,
           };
-    case "sending":
-      return {
-        title: "Back online",
-        detail: `sending ${changesLabel(Math.max(row.waiting, 1))}…`,
-        label: `Back online, sending ${changesLabel(Math.max(row.waiting, 1))}`,
-      };
+    case "sending": {
+      const title = row.retrying ? "Trying again" : "Back online";
+      const sending = `sending ${changesLabel(Math.max(row.waiting, 1))}`;
+      return { title, detail: `${sending}…`, label: `${title}, ${sending}` };
+    }
     case "synced":
       return {
         title: "All synced",
@@ -170,7 +199,7 @@ export function announcement(before: ConnectionRow, after: ConnectionRow): strin
         ? "Offline. Changes will wait on this phone"
         : `Offline. ${changesLabel(after.waiting)} waiting`;
     case "sending":
-      return `Back online, sending ${changesLabel(Math.max(after.waiting, 1))}`;
+      return rowText(after)?.label ?? null;
     case "synced":
       return "All synced";
     case "stuck":

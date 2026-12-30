@@ -8,7 +8,16 @@ import {
 
 import type { Topic } from "@taskhold/api/live-topics";
 
-import { isUnreachable } from "./api.ts";
+import { shouldSendAgain } from "./api.ts";
+import {
+  isContext,
+  recordingScreen,
+  takeOffScreen,
+  type ChangeContext,
+  type LaterChange,
+  type Screen,
+  type Snapshot,
+} from "./change-snapshots.ts";
 import { changeFailed, offerUndo } from "./feedback.ts";
 
 export const AREAS = [
@@ -26,10 +35,10 @@ export type ChangeMeta = { idempotent: boolean };
 
 const DEFAULT_FAILURE = "Couldn't save that change. Check your connection and try again.";
 
-const SEND_AGAIN_AFTER_MS = (attempt: number) => Math.min(1_000 * 2 ** attempt, 30_000);
+const SEND_AGAIN_AFTER_MS = (attempt: number) => Math.min(1_000 * 2 ** attempt, 10_000);
 
 type SecondaryUpdate<Vars, Data> = {
-  readonly run: (queryClient: QueryClient, vars: Vars, after: Data | undefined) => () => void;
+  readonly show: (screen: Screen, vars: Vars, after: Data | undefined) => void;
 };
 
 type SecondaryBuilder<Vars, Data> = <Secondary>(
@@ -50,25 +59,8 @@ function buildSecondary<Vars, Data, Secondary>(
   ) => Secondary | undefined,
 ): SecondaryUpdate<Vars, Data> {
   return {
-    run: (queryClient, vars, after) => {
-      const queryKey = target(vars);
-      void queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData(queryKey);
-      const next = apply(previous, vars, after);
-      if (next === previous) return () => {};
-      if (next === undefined) {
-        queryClient.removeQueries({ queryKey, exact: true });
-      } else {
-        queryClient.setQueryData(queryKey, next);
-      }
-      return () => {
-        if (previous === undefined) {
-          queryClient.removeQueries({ queryKey, exact: true });
-        } else {
-          queryClient.setQueryData(queryKey, previous);
-        }
-      };
-    },
+    show: (screen, vars, after) =>
+      void screen.update(target(vars), (current) => apply(current, vars, after)),
   };
 }
 
@@ -97,11 +89,7 @@ export type Change<Vars> = {
   readonly options: (queryClient: QueryClient) => ChangeOptions<Vars>;
   readonly undoFor: (queryClient: QueryClient, vars: Vars) => (() => Promise<unknown>) | null;
   describe(queryClient: QueryClient, vars: Vars): string | null;
-};
-
-type ChangeContext<Data = unknown> = {
-  previous: Data | undefined;
-  rollbacks?: readonly (() => void)[];
+  show(screen: Screen, vars: Vars): void;
 };
 
 type ChangeOptions<Vars> = {
@@ -113,7 +101,7 @@ type ChangeOptions<Vars> = {
   mutationFn: (vars: Vars) => Promise<unknown>;
   onMutate: (vars: Vars) => ChangeContext;
   onSuccess(response: unknown, vars: Vars): void;
-  onError(err: Error, vars: Vars, context: ChangeContext | undefined): void;
+  onError(err: Error, vars: Vars, context: unknown): void;
   onSettled: () => void;
 };
 
@@ -127,42 +115,45 @@ export function defineChange<Vars, Data, Response = unknown, UndoVars = never>(
     throw new Error(`${area}/${name}: a change and its undo must both be ordered`);
   }
   const key = [area, "change", name] as const;
+  const secondaries = spec.also?.(buildSecondary) ?? [];
+  const { apply } = spec;
+  const show = (screen: Screen, vars: Vars) => {
+    const after = screen.update(spec.target(vars), (data) =>
+      apply && data !== undefined ? apply(data, vars) : data,
+    );
+    for (const secondary of secondaries) secondary.show(screen, vars, after);
+  };
 
   return {
     key,
     ordered,
+    show,
     options: (queryClient) => ({
       mutationKey: key,
       meta: { idempotent: spec.idempotent },
       ...(ordered && { scope: { id: orderedScope(area) } }),
       ...(spec.idempotent && {
-        retry: (_failureCount: number, error: Error) => isUnreachable(error),
+        retry: (failures: number, error: Error) =>
+          shouldSendAgain(error, () => countServerFailure(queryClient, area) ?? failures + 1),
         retryDelay: SEND_AGAIN_AFTER_MS,
       }),
       mutationFn: spec.send,
       onMutate: (vars) => {
-        const secondaries = spec.also?.(buildSecondary) ?? [];
-        if (!spec.apply && secondaries.length === 0) return { previous: undefined };
-        const queryKey = spec.target(vars);
-        void queryClient.cancelQueries({ queryKey });
-        const current = queryClient.getQueryData(queryKey);
-        const applied = Boolean(spec.apply && current !== undefined);
-        const after = spec.apply && current !== undefined ? spec.apply(current, vars) : current;
-        if (applied) queryClient.setQueryData(queryKey, after);
-
-        const rollbacks = secondaries.map((secondary) => secondary.run(queryClient, vars, after));
-        return { previous: applied ? current : undefined, rollbacks };
+        const { screen, snapshots } = recordingScreen(queryClient);
+        if (apply || secondaries.length > 0) show(screen, vars);
+        return { snapshots };
       },
       onSuccess: (response: Response, vars) => {
         const { settle } = spec;
         if (!settle) return;
         queryClient.setQueryData(spec.target(vars), (data) => data && settle(data, response, vars));
       },
-      onError: (err, vars, context: ChangeContext<Data> | undefined) => {
-        if (context?.previous !== undefined) {
-          queryClient.setQueryData(spec.target(vars), context.previous);
-        }
-        for (const rollback of context?.rollbacks ?? []) rollback();
+      onError: (err, vars, context) => {
+        takeOffScreen(
+          queryClient,
+          snapshotsIn(context, spec.target(vars)),
+          changesAfter(queryClient, context),
+        );
         if (spec.failure !== false) changeFailed(err, spec.failure ?? DEFAULT_FAILURE);
       },
       onSettled: () => {
@@ -192,7 +183,45 @@ export function registerChanges(
   }
 }
 
-const registered = new Map<string, Pick<Change<unknown>, "describe">>();
+const registered = new Map<string, Pick<Change<unknown>, "describe" | "show">>();
+
+function registeredChange({ mutationKey = [] }: { mutationKey?: QueryKey | undefined }) {
+  return registered.get(mutationKey.join("/"));
+}
+
+function snapshotsIn(context: unknown, target: QueryKey): readonly Snapshot[] {
+  if (!isContext(context)) return [];
+  if (context.snapshots) return context.snapshots;
+  const savedByOlderApp = "previous" in context ? context.previous : undefined;
+  return savedByOlderApp === undefined ? [] : [{ queryKey: target, before: savedByOlderApp }];
+}
+
+function countServerFailure(queryClient: QueryClient, area: Area): number | null {
+  const beingSent = queryClient
+    .getMutationCache()
+    .getAll()
+    .find(
+      ({ state, options }) =>
+        state.status === "pending" && options.scope?.id === orderedScope(area),
+    );
+  const context = beingSent?.state.context;
+  if (!isContext(context)) return null;
+  context.serverFailures = (context.serverFailures ?? 0) + 1;
+  return context.serverFailures;
+}
+
+function changesAfter(queryClient: QueryClient, context: unknown): LaterChange[] {
+  const all = queryClient.getMutationCache().getAll();
+  const failed = all.findIndex((mutation) => mutation.state.context === context);
+  if (failed === -1) return [];
+  return all
+    .slice(failed + 1)
+    .filter(({ state }) => state.status === "pending")
+    .map(({ state, options }) => ({
+      context: state.context,
+      show: (screen) => registeredChange(options)?.show(screen, state.variables),
+    }));
+}
 
 const AREA_NAMES: Record<Area, string> = {
   shopping: "Shopping",
@@ -219,9 +248,8 @@ export function useWaitingChanges(): WaitingChange[] {
   return useMutationState({
     filters: { status: "pending" },
     select: (mutation) => {
-      const key = mutation.options.mutationKey ?? [];
-      const change = registered.get(key.join("/"));
-      const [area] = key;
+      const change = registeredChange(mutation.options);
+      const area = mutation.options.mutationKey?.[0];
       return {
         id: mutation.mutationId,
         what: change?.describe(queryClient, mutation.state.variables) ?? "A change",

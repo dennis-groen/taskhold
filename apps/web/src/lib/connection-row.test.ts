@@ -71,6 +71,53 @@ describe("the connection row", () => {
     });
   });
 
+  it("says changes are waiting when they don't go, though the browser says it's online", () => {
+    let row = updateRow(startRow(true, 0, 0), online(1), 5_000);
+    expect(isShown(row)).toBe(false);
+    expect(nextDeadline(row, 5_000)).toBe(5_000 + STUCK_AFTER_MS);
+
+    row = updateRow(row, online(2), 12_000);
+    row = tickRow(row, 5_000 + STUCK_AFTER_MS - 1);
+    expect(isShown(row)).toBe(false);
+    row = tickRow(row, 5_000 + STUCK_AFTER_MS);
+    expect(row.phase).toBe("stuck");
+    expect(rowText(row)?.detail).toBe("2 changes waiting");
+
+    row = updateRow(row, online(0), 30_000);
+    expect(rowText(row)?.detail).toBe("2 changes sent");
+  });
+
+  it("stays away while changes made online go through one after the other", () => {
+    let row = startRow(true, 0, 0);
+    for (let at = 0; at < 60_000; at += 10_000) {
+      row = updateRow(row, online(1), at);
+      row = updateRow(row, online(0), at + 9_000);
+      expect(isShown(row)).toBe(false);
+    }
+    expect(nextDeadline(row, 60_000)).toBeNull();
+  });
+
+  it("stays away while changes keep going through, though another is always behind them", () => {
+    let row = startRow(true, 1, 0);
+    for (let at = 1_000; at < 60_000; at += 1_000) {
+      row = updateRow(row, online(2), at);
+      row = updateRow(row, online(1), at + 500);
+      expect(isShown(row)).toBe(false);
+    }
+  });
+
+  it("doesn't say it's back online after Try now, as it may never have been offline", () => {
+    const stuck = tickRow(startRow(true, 1, 0), STUCK_AFTER_MS);
+    const row = retryRow(stuck, 20_000);
+    expect(rowText(row)).toEqual({
+      title: "Trying again",
+      detail: "sending 1 change…",
+      label: "Trying again, sending 1 change",
+    });
+    expect(announcement(stuck, row)).toBe("Trying again, sending 1 change");
+    expect(rowText(updateRow(shownOffline(1), online(1), 9_000))?.title).toBe("Back online");
+  });
+
   it("goes back to sending when Try now is tapped while stuck", () => {
     const stuck = tickRow(updateRow(shownOffline(1), online(1), 0), STUCK_AFTER_MS);
     const row = retryRow(stuck, STUCK_AFTER_MS + 1);

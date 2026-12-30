@@ -130,7 +130,7 @@ export const todoChanges = {
   }),
 
   remove: defineChange("todos", "remove", {
-    idempotent: false,
+    idempotent: true,
     ordered: true,
     send: (id: string) => deleteTodo(id),
     target: theTodos,

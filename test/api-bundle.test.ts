@@ -128,7 +128,7 @@ describe("the API's deploy", () => {
         method: "POST",
         headers: { Origin: origin },
       });
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(503);
 
       const event = await until("Sentry to receive the error", () =>
         envelopes.map(errorEvent).find((found) => found?.transaction === "POST /api/demo"),

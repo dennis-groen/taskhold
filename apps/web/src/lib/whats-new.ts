@@ -35,6 +35,12 @@ export function byMonth(
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "changes-wait-out-trouble",
+    date: "2026-12-30",
+    title: "Changes wait when the server has trouble",
+    body: "If the server can't save something for a moment, taskhold now keeps it and tries again instead of dropping it. When something hasn't gone through after a while, a line above the tabs says so, even if your phone says it's online.",
+  },
+  {
     id: "late-chore-changes",
     date: "2026-12-29",
     area: "chores",

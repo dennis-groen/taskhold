@@ -28,6 +28,8 @@ describe("shopping lists", () => {
 
     const removed = await lists.items[":itemId"].$delete({ param: { ...param, itemId: item.id } });
     expect(removed.status).toBe(204);
+    const again = await lists.items[":itemId"].$delete({ param: { ...param, itemId: item.id } });
+    expect(again.status).toBe(204);
     expect((await json(await lists.$get({ param }), 200)).list.items).toEqual([]);
 
     expect((await lists.$delete({ param })).status).toBe(204);
