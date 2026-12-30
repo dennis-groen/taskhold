@@ -3,6 +3,7 @@ import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as todosService from "./todos.service.ts";
 import {
   createTodoBody,
+  moveToChoresBody,
   moveTodoBody,
   todoParam,
   undoMoveBody,
@@ -64,8 +65,13 @@ export const todoRoutes = protectedRouter()
       return c.json({ todo }, 200);
     },
   )
-  .post("/:todoId/move-to-chores", validate("param", todoParam), async (c) => {
-    const { todoId } = c.req.valid("param");
-    const chore = await todosService.moveToChores(c.get("user").id, todoId);
-    return c.json({ chore }, 201);
-  });
+  .post(
+    "/:todoId/move-to-chores",
+    validate("param", todoParam),
+    validate("json", moveToChoresBody),
+    async (c) => {
+      const { todoId } = c.req.valid("param");
+      const chore = await todosService.moveToChores(c.get("user").id, todoId, c.req.valid("json"));
+      return c.json({ chore }, 201);
+    },
+  );

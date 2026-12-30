@@ -3,8 +3,8 @@ import { useId, useRef, useState } from "react";
 import { DueChoices } from "@/components/DueChoices.tsx";
 import { CalendarBlankIcon, NoteIcon, RepeatIcon } from "@/components/icons.ts";
 import { Tile, TilePanel } from "@/components/layout/AddSheet.tsx";
+import { NotesField } from "@/components/NotesField.tsx";
 import { RepeatChoices } from "@/components/RepeatChoices.tsx";
-import { Textarea } from "@/components/ui/textarea";
 import { rowDueLabel } from "@/lib/dates.ts";
 import type { RepeatDraft } from "@/lib/repeat-and-due.ts";
 import { repeatLabel } from "@/lib/repeat-rules.ts";
@@ -70,14 +70,10 @@ export function TodoFields({
       )}
       {open === "notes" && (
         <TilePanel id={ids.notes}>
-          <Textarea
-            aria-label="Notes"
+          <NotesField
             placeholder="A phone number, an address, what to ask"
             value={notes}
-            onChange={(event) => onChange({ when, notes: event.target.value })}
-            maxLength={1000}
-            rows={3}
-            className="rounded-xl px-4 py-3 text-base md:text-base"
+            onChange={(typed) => onChange({ when, notes: typed })}
           />
         </TilePanel>
       )}

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { cn } from "cn";
@@ -12,10 +12,12 @@ import {
 } from "@/components/layout/Sheet.tsx";
 import { Fact } from "@/components/layout/Fact.tsx";
 import { MainAction, MainActionDone, UndoButton } from "@/components/layout/MainAction.tsx";
+import { NotesText } from "@/components/layout/NotesText.tsx";
 import { OtherActions } from "@/components/layout/OtherActions.tsx";
 import { BroomIcon, LockIcon, PencilSimpleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { Switch } from "@/components/ui/switch";
 import { onDay } from "@/lib/dates.ts";
 import type { OtherAction } from "@/lib/sheet-words.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
@@ -45,7 +47,7 @@ export function TodoSheet({
   onPutOff: (todo: Todo) => void;
   onTakeBack: (todo: Todo) => void;
   onDelete: () => void;
-  onMove: (todo: Todo) => void;
+  onMove: (todo: Todo, shareNotes: boolean) => void;
   onClose: () => void;
 }) {
   return (
@@ -91,7 +93,7 @@ function SheetBody({
   onPutOff: (todo: Todo) => void;
   onTakeBack: (todo: Todo) => void;
   onDelete: () => void;
-  onMove: (todo: Todo) => void;
+  onMove: (todo: Todo, shareNotes: boolean) => void;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState<Todo | null>(null);
@@ -156,7 +158,7 @@ function SheetBody({
           onDone={() => onDone(todo)}
           onOther={{ skip: () => onSkip(todo), putOff: () => onPutOff(todo) }}
           onTakeBack={() => onTakeBack(todo)}
-          onMove={() => onMove(todo)}
+          onMove={(shareNotes) => onMove(todo, shareNotes)}
           onClose={onClose}
         />
       )}
@@ -178,13 +180,16 @@ function ReadView({
   onDone: () => void;
   onOther: Record<OtherAction["action"], () => void>;
   onTakeBack: () => void;
-  onMove: () => void;
+  onMove: (shareNotes: boolean) => void;
   onClose: () => void;
 }) {
+  const [shareNotes, setShareNotes] = useState(false);
+  const shareId = useId();
   const view = todoSheet(todo, {
     today,
     now: Temporal.Now.instant(),
     timeZone: Temporal.Now.timeZoneId(),
+    shareNotes,
   });
   const { facts } = view;
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -227,11 +232,7 @@ function ReadView({
           </Fact>
         </dl>
       )}
-      {todo.notes && (
-        <p className="mt-4 rounded-2xl bg-muted px-4 py-3 text-[0.9375rem] whitespace-pre-wrap">
-          {todo.notes}
-        </p>
-      )}
+      {todo.notes && <NotesText>{todo.notes}</NotesText>}
 
       <TodoActionButtons
         view={view}
@@ -247,11 +248,24 @@ function ReadView({
         {takenBack && facts && `Taken back. Due ${onDay(facts.due.text)}.`}
       </p>
 
+      {todo.notes && (
+        <div className="mt-5 flex items-center gap-4 px-1">
+          <label htmlFor={shareId} className="min-w-0 flex-1 py-2 text-base font-[650]">
+            Share the notes in Chores
+          </label>
+          <Switch
+            id={shareId}
+            checked={shareNotes}
+            onCheckedChange={setShareNotes}
+            className="after:-inset-y-3"
+          />
+        </div>
+      )}
       <Button
         variant="secondary"
         size="xl"
-        className="mt-5 w-full rounded-2xl"
-        onClick={then(onMove)}
+        className={cn("w-full rounded-2xl", todo.notes ? "mt-2" : "mt-5")}
+        onClick={then(() => onMove(shareNotes))}
       >
         <BroomIcon aria-hidden />
         Move to chores

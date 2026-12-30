@@ -323,6 +323,46 @@ describe("chore rules", () => {
   });
 });
 
+describe("a chore's notes", () => {
+  const FILTER = "The filter is under the sink.\nRinse it, don't scrub.";
+  const setUp = async () => {
+    const owner = await signUp();
+    const housemate = await signUp();
+    await householdWith(owner, housemate);
+    const created = await owner.api.chores.$post({
+      json: { name: "Filter", notes: ` ${FILTER}\n`, repeat: null, dueOn: null, assigneeId: null },
+    });
+    const { chore } = await json(created, 201);
+    const edit = async (changes: { name?: string; notes?: string | null }) =>
+      housemate.api.chores[":choreId"].$patch({ param: { choreId: chore.id }, json: changes });
+    return { owner, chore, edit };
+  };
+
+  it("are seen and changed by everyone in the household", async () => {
+    const { owner, chore, edit } = await setUp();
+    expect(chore.notes).toBe(FILTER);
+
+    await json(await edit({ notes: "Ask the landlord" }), 200);
+    const { chores } = await json(await owner.api.chores.$get(), 200);
+    expect(chores.map(({ notes }) => notes)).toEqual(["Ask the landlord"]);
+
+    expect((await json(await edit({ notes: "  " }), 200)).chore.notes).toBeNull();
+  });
+
+  it("stay when an app from before notes edits the chore, and are empty on one it adds", async () => {
+    const { owner, edit } = await setUp();
+    const { chore: renamed } = await json(await edit({ name: "Hood filter" }), 200);
+    expect(renamed).toMatchObject({ name: "Hood filter", notes: FILTER });
+    expect((await choreOf(owner)).notes).toBeNull();
+  });
+
+  it("can't be longer than 1000 characters", async () => {
+    const { edit } = await setUp();
+    expect((await edit({ notes: "a".repeat(1000) })).status).toBe(200);
+    expect(await errorCode(await edit({ notes: "a".repeat(1001) }), 400)).toBe("INVALID_REQUEST");
+  });
+});
+
 describe("fixed repeats", () => {
   const today = utcToday();
   const onToday = (every = 1) => ({

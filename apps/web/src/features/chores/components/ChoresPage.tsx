@@ -181,7 +181,9 @@ export function ChoresPage({
             <>
               {chores.length === 0 ? (
                 <Starters
-                  onPick={(starter) => add({ ...starter, dueOn: today, assigneeId: null })}
+                  onPick={(starter) =>
+                    add({ ...starter, dueOn: today, assigneeId: null, notes: null })
+                  }
                 />
               ) : (
                 dueGroups.length === 0 && (

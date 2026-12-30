@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
+import { app } from "../../app.ts";
 import { db } from "../../db/db.ts";
 import {
   errorCode,
@@ -52,7 +53,7 @@ describe("private to-dos", () => {
     const param = { todoId: todo.id };
     for (const attempt of await Promise.all([
       todos.$patch({ param, json: { done: true } }),
-      todos["move-to-chores"].$post({ param }),
+      todos["move-to-chores"].$post({ param, json: {} }),
       todos.complete.$post({ param, json: { today: utcToday().toString() } }),
       todos.skip.$post({ param, json: { today: utcToday().toString() } }),
       todos.undo.$post({ param, json: { on: utcToday().toString(), skipped: false } }),
@@ -356,14 +357,58 @@ describe("moving a to-do to the household's chores", () => {
     const param = { todoId: todo.id };
     const tomorrow = today.add({ days: 1 }).toString();
     await json(await owner.api.todos[":todoId"].$patch({ param, json: { dueOn: tomorrow } }), 200);
-    const moved = await owner.api.todos[":todoId"]["move-to-chores"].$post({ param });
+    const moved = await owner.api.todos[":todoId"]["move-to-chores"].$post({ param, json: {} });
     expect((await json(moved, 201)).chore).toMatchObject({
       dueOn: tomorrow,
       repeatRule: { ...repeat, anchor: today.toString() },
     });
   });
 
-  it("makes a one-off chore with the name and due date, and drops the private notes", async () => {
+  it("shares the notes only when the person asks for it", async () => {
+    const owner = await signUp();
+    const housemate = await signUp();
+    await householdWith(owner, housemate);
+    const move = async (name: string, share: boolean) => {
+      const todo = await todoOf(owner, { name, notes: `About ${name}` });
+      const moved = await owner.api.todos[":todoId"]["move-to-chores"].$post({
+        param: { todoId: todo.id },
+        json: share ? { sharedNotes: `About ${name}` } : {},
+      });
+      await json(moved, 201);
+    };
+    await move("Gutters", true);
+    await move("Present", false);
+
+    const { chores } = await json(await housemate.api.chores.$get(), 200);
+    expect(chores.map(({ name, notes }) => ({ name, notes }))).toEqual([
+      { name: "Gutters", notes: "About Gutters" },
+      { name: "Present", notes: null },
+    ]);
+  });
+
+  it("shares nothing and keeps the to-do when its notes changed after the person agreed to share them", async () => {
+    const owner = await signUp();
+    const housemate = await signUp();
+    await householdWith(owner, housemate);
+    const todo = await todoOf(owner, { name: "Gutters", notes: "Ladder is in the shed" });
+    const param = { todoId: todo.id };
+    await json(
+      await owner.api.todos[":todoId"].$patch({ param, json: { notes: "Costs 400, don't tell" } }),
+      200,
+    );
+
+    const late = await owner.api.todos[":todoId"]["move-to-chores"].$post({
+      param,
+      json: { sharedNotes: "Ladder is in the shed" },
+    });
+    expect(late.status).toBe(409);
+    expect((await json(await housemate.api.chores.$get(), 200)).chores).toEqual([]);
+    expect((await json(await owner.api.todos.$get(), 200)).todos).toEqual([
+      expect.objectContaining({ id: todo.id, notes: "Costs 400, don't tell" }),
+    ]);
+  });
+
+  it("makes a one-off chore with the name and due date, and drops the private notes when an app from before sharing them moves it", async () => {
     const owner = await signUp();
     const housemate = await signUp();
     await householdWith(owner, housemate);
@@ -373,10 +418,14 @@ describe("moving a to-do to the household's chores", () => {
       dueOn: "2026-12-01",
     });
 
-    const moved = await owner.api.todos[":todoId"]["move-to-chores"].$post({
-      param: { todoId: todo.id },
+    const moved = await app.request(`/api/todos/${todo.id}/move-to-chores`, {
+      method: "POST",
+      headers: { cookie: owner.cookie, origin: "http://localhost:5173" },
     });
-    const { chore } = await json(moved, 201);
+    expect(moved.status).toBe(201);
+    const { chores } = await json(await housemate.api.chores.$get(), 200);
+    expect(chores).toHaveLength(1);
+    const [chore] = chores;
     expect(chore).toMatchObject({
       name: "Book flights",
       dueOn: "2026-12-01",
@@ -386,11 +435,9 @@ describe("moving a to-do to the household's chores", () => {
     expect(JSON.stringify(chore)).not.toContain("Private detail");
 
     expect((await json(await owner.api.todos.$get(), 200)).todos).toEqual([]);
-    const { chores } = await json(await housemate.api.chores.$get(), 200);
-    expect(chores.map((item) => item.name)).toEqual(["Book flights"]);
-
     const again = await owner.api.todos[":todoId"]["move-to-chores"].$post({
       param: { todoId: todo.id },
+      json: {},
     });
     expect(await errorCode(again, 404)).toBe("TODO_NOT_FOUND");
   });
@@ -401,6 +448,7 @@ describe("moving a to-do to the household's chores", () => {
 
     const moved = await loner.api.todos[":todoId"]["move-to-chores"].$post({
       param: { todoId: todo.id },
+      json: {},
     });
     expect(await errorCode(moved, 404)).toBe("NOT_IN_HOUSEHOLD");
     expect((await json(await loner.api.todos.$get(), 200)).todos).toHaveLength(1);

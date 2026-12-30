@@ -12,7 +12,7 @@ import { cn } from "cn";
 
 import { useManageChores } from "../chores.hooks.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
-import { choreDraftOf } from "../chore-draft.ts";
+import { choreDraftOf, choreInputOf } from "../chore-draft.ts";
 
 export function NewChoreForm({
   members,
@@ -33,7 +33,7 @@ export function NewChoreForm({
   const { add } = useManageChores(members);
   const today = todayOnDevice();
   const [draft, setDraft] = useState(() =>
-    choreDraftOf({ assigneeId: null, repeat: null, dueOn: today }),
+    choreDraftOf({ assigneeId: null, repeat: null, dueOn: today, notes: null }),
   );
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,8 +42,7 @@ export function NewChoreForm({
       errors.show({ field: "name", message: "Give the chore a name." }, nameRef.current);
       return;
     }
-    const { assigneeId, when } = draft;
-    add({ name: name.trim(), repeat: when.repeat, dueOn: when.dueOn, assigneeId });
+    add(choreInputOf(name, draft));
     onAdded();
   }
 

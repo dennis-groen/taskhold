@@ -25,6 +25,7 @@ const me = { id: "me", name: "Me" };
 const bins: Chore = {
   id: "bins",
   name: "Bins out",
+  notes: null,
   repeat: { kind: "rolling", every: 1, unit: "week" },
   dueOn: "2026-11-09",
   assignee: null,
@@ -204,6 +205,24 @@ describe("putting a chore off", () => {
     answer.resolve(saved);
     await sent;
     expect(shown(queryClient)).toEqual({ ...bins, dueOn: "2026-11-16" });
+  });
+});
+
+describe("adding a chore", () => {
+  const added = { id: "gutters", name: "Gutters", repeat: null, dueOn: null, assigneeId: null };
+
+  it("sends and shows its notes, and none for one waiting from an app from before them", async () => {
+    const queryClient = appClient([]);
+    api.createChore.mockResolvedValue({});
+    const notes = "Ladder is in the shed";
+    await runChange(queryClient, choreChanges.add, { ...added, notes, assignee: null });
+    expect(api.createChore).toHaveBeenLastCalledWith({ ...added, notes });
+    expect(shown(queryClient)).toMatchObject({ name: "Gutters", notes });
+
+    const older = appClient([]);
+    await runChange(older, choreChanges.add, { ...added, assignee: null });
+    expect(api.createChore).toHaveBeenLastCalledWith(added);
+    expect(shown(older)?.notes).toBeNull();
   });
 });
 

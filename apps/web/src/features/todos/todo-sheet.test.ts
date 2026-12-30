@@ -39,6 +39,9 @@ const ticked: Todo = {
   },
 };
 
+const sharing = (fields: Partial<Todo>) =>
+  todoSheet({ ...plain, ...fields }, { ...at, shareNotes: true }).moving;
+
 describe("a repeating to-do's sheet", () => {
   it("says how it repeats, when it was last done and when a tick makes it due", () => {
     expect(todoSheet(rent, at)).toMatchObject({
@@ -80,6 +83,16 @@ describe("what moving to chores says is lost", () => {
       "It becomes a repeating chore for anyone in the household. When it was last done isn't kept.",
     );
     expect(moving({ ...rent, notes: "IBAN" })).toContain("Its notes and when it was last done");
+  });
+
+  it("says who can read the notes when they're shared", () => {
+    expect(sharing({ notes: "Stamp" })).toBe(
+      "It becomes a one-off chore for anyone in the household. Everyone in it can read the notes.",
+    );
+    expect(sharing({ ...rent, notes: "IBAN" })).toBe(
+      "It becomes a repeating chore for anyone in the household. Everyone in it can read the notes. When it was last done isn't kept.",
+    );
+    expect(sharing({})).toBe(moving({}));
   });
 
   it("says a long name is cut", () => {

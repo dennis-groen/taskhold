@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 
-import { RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
+import { NoteIcon, RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
 import { youOrFirstName } from "@/lib/shared-with.ts";
@@ -134,7 +134,7 @@ function choreSubParts(
   const held = chore.held && heldPart(chore, today, viewerId);
   const sub: ReactNode[] = held ? (backShown ? [] : [held.shown]) : duePart(chore, today);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
-  const parts = [...sub, ...repeatPart(chore)];
+  const parts = [...sub, ...repeatPart(chore), ...notePart(chore)];
   if (held && backShown) {
     const [first, ...rest] = parts;
     return [
@@ -202,6 +202,16 @@ function repeatPart(chore: Chore): ReactNode[] {
     <span key="repeat" className="flex min-w-0 items-center gap-1">
       <RepeatIcon aria-hidden weight="bold" className="size-[15px] shrink-0" />
       <span className="truncate">{repeatLabel(chore.repeat)}</span>
+    </span>,
+  ];
+}
+
+function notePart(chore: Chore): ReactNode[] {
+  if (!chore.notes) return [];
+  return [
+    <span key="note" className="shrink-0">
+      <NoteIcon aria-hidden weight="bold" className="size-[15px]" />
+      <span className="sr-only">Has notes</span>
     </span>,
   ];
 }

@@ -25,6 +25,7 @@ export type DemoSeed = {
   chores: {
     id: string;
     name: string;
+    notes?: string;
     repeat: RepeatRule | null;
     dueOn: Temporal.PlainDate | null;
     assigneeId: string | null;
@@ -181,6 +182,7 @@ function buildRest(
       {
         id: crypto.randomUUID(),
         name: "Water the plants",
+        notes: "The fern by the window wants the most.\nThe can is under the kitchen sink.",
         repeat: { every: 3, unit: "day" },
         dueOn: daysAgo(1),
         assigneeId: null,

@@ -2,22 +2,21 @@ import { createInsertSchema, createSelectSchema, createUpdateSchema } from "driz
 import { z } from "zod";
 
 import { instantSchema, plainDateInputSchema, plainDateSchema } from "../../db/zod.ts";
-import { completeChoreBody, repeatInputSchema, repeatRuleSchema } from "../chores/chores.schema.ts";
+import {
+  completeChoreBody,
+  notesField,
+  repeatInputSchema,
+  repeatRuleSchema,
+} from "../chores/chores.schema.ts";
 import { todo } from "./todos.table.ts";
 
 const todoName = (schema: z.ZodString) =>
   schema.trim().min(1, "Write what you need to do.").max(100, "Keep it under 100 characters.");
 
-const notes = (schema: z.ZodString) =>
-  schema
-    .trim()
-    .max(1000, "Keep notes under 1000 characters.")
-    .transform((value) => value || null);
-
 const todoFields = {
   id: (schema: z.ZodString) => schema.pipe(z.uuid()),
   name: todoName,
-  notes,
+  notes: notesField,
   dueOn: () => plainDateInputSchema,
 };
 
@@ -48,8 +47,13 @@ export const updateTodoBody = z
 
 export const moveTodoBody = completeChoreBody.pick({ today: true });
 
+export const moveToChoresBody = z.object({
+  sharedNotes: z.string().trim().min(1).max(1000).optional(),
+});
+
 export const undoMoveBody = z.object({ on: plainDateInputSchema, skipped: z.boolean() });
 
+export type MoveToChoresInput = z.output<typeof moveToChoresBody>;
 export type UndoMoveInput = z.output<typeof undoMoveBody>;
 
 export type CreateTodoInput = z.output<typeof createTodoBody>;

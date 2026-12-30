@@ -26,6 +26,13 @@ export const todoNotRepeating = () =>
     "Only repeating to-dos can be skipped. Change its date instead.",
   );
 
+export const notesChanged = () =>
+  new AppError(
+    "conflict",
+    "NOTES_CHANGED",
+    "The notes changed since you moved this to-do, so it's still here. Check them and move it again.",
+  );
+
 export const nothingToUndo = () =>
   new AppError("conflict", "NOTHING_TO_UNDO", "There's nothing to undo for this to-do.");
 

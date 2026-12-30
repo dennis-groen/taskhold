@@ -60,8 +60,14 @@ export async function clearDoneTodos(): Promise<number> {
   return (await parseResponse(todos["clear-done"].$post())).removed;
 }
 
-export async function moveToChores(todoId: string): Promise<void> {
+export async function moveToChores(
+  todoId: string,
+  options: { sharedNotes?: string } = {},
+): Promise<void> {
   await parseResponse(
-    todos[":todoId"]["move-to-chores"].$post({ param: { todoId: pathParam(todoId) } }),
+    todos[":todoId"]["move-to-chores"].$post({
+      param: { todoId: pathParam(todoId) },
+      json: options,
+    }),
   );
 }

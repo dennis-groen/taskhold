@@ -35,6 +35,14 @@ export function byMonth(
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "chore-notes",
+    date: "2026-12-30",
+    area: "chores",
+    link: "/chores",
+    title: "Chores can have notes",
+    body: "Write down how a chore is done or where things are, for everyone at home to read. When you move a to-do to Chores, you can now share its notes too.",
+  },
+  {
     id: "easier-reminders",
     date: "2026-12-30",
     area: "chores",

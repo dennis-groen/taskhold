@@ -137,6 +137,21 @@ describe("moving a to-do to chores", () => {
     expect(idsOnScreen(queryClient)).toEqual(["call"]);
   });
 
+  it("shares the notes when asked to, and says so", async () => {
+    const queryClient = appClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    todoCommands(queryClient).moveToChores("post", { shareNotes: true });
+    expect(offer().detail).toBe("Everyone sees it once this closes, with its notes.");
+    offer().close();
+    await settled();
+
+    expect(api.moveToChores).toHaveBeenCalledExactlyOnceWith("post", {
+      sharedNotes: "Stamp in the drawer",
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["chores"] });
+    expect(idsOnScreen(queryClient)).toEqual(["call"]);
+  });
+
   it("offers it once for a double tap", async () => {
     const queryClient = appClient();
     const { moveToChores } = todoCommands(queryClient);

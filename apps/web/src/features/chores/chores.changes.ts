@@ -18,6 +18,7 @@ import {
   type Chore,
   type ChoreDetail,
   type ChoreInput,
+  type CreateChore,
 } from "./chores.api.ts";
 import { choresQuery } from "./chores.queries.ts";
 
@@ -34,7 +35,7 @@ export type TakeBackChore = { choreId: string; entryId: string };
 
 type Assignee = NonNullable<Chore["assignee"]>;
 
-export type NewChore = ChoreInput & { id: string; assignee: Assignee | null };
+export type NewChore = CreateChore & { assignee: Assignee | null };
 export type EditChore = {
   choreId: string;
   changes: Partial<ChoreInput>;
@@ -143,14 +144,14 @@ export const choreChanges = {
 
   add: defineChange("chores", "add", {
     ...repeatable,
-    send: ({ id, name, repeat, dueOn, assigneeId }: NewChore) =>
-      createChore({ id, name, repeat, dueOn, assigneeId }),
+    send: ({ assignee: _assignee, ...input }: NewChore) => createChore(input),
     describe: ({ name }) => `Added ${name}`,
-    apply: (list, { id, name, repeat, dueOn, assignee }) => [
+    apply: (list, { id, name, notes = null, repeat, dueOn, assignee }) => [
       ...list,
       {
         id,
         name,
+        notes,
         repeat: anchored(repeat, dueOn),
         dueOn,
         assignee,

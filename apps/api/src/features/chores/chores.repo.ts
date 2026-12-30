@@ -11,6 +11,7 @@ export type { CompletionRecord, ChoreRecord } from "./chores.schema.ts";
 export type ChoreValues = Pick<
   typeof chore.$inferInsert,
   | "name"
+  | "notes"
   | "repeatEvery"
   | "repeatUnit"
   | "repeatKind"
@@ -36,6 +37,7 @@ function selectChores(executor: Executor) {
       id: chore.id,
       householdId: chore.householdId,
       name: chore.name,
+      notes: chore.notes,
       ...repeatColumns,
       dueOn: chore.dueOn,
       assigneeId: householdMember.userId,
@@ -60,6 +62,7 @@ function toChoreRecord(row: ChoreRow): ChoreRecord {
   return {
     id: row.id,
     name: row.name,
+    notes: row.notes,
     repeatEvery: row.repeatEvery,
     repeatUnit: row.repeatUnit,
     repeatKind: row.repeatKind,

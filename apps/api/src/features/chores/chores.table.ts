@@ -49,6 +49,7 @@ export const chore = pgTable(
       .notNull()
       .references(() => household.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    notes: text("notes"),
     ...repeatColumns,
     dueOn: plainDate("due_on"),
     assigneeId: text("assignee_id").references(() => user.id, { onDelete: "set null" }),

@@ -71,6 +71,14 @@ const restore = defineChange("todos", "restore", {
   apply: (list, removed) => [...list, ...removed],
 });
 
+const movingToChores = {
+  idempotent: false,
+  ordered: true,
+  target: theTodos,
+  alsoChanges: ["chores" as const],
+  failure: "Couldn't move it to chores. Try again.",
+};
+
 export const todoChanges = {
   add: defineChange("todos", "add", {
     ...repeatable,
@@ -139,14 +147,18 @@ export const todoChanges = {
   }),
 
   moveToChores: defineChange("todos", "move-to-chores", {
-    idempotent: false,
-    ordered: true,
+    ...movingToChores,
     send: (id: string) => moveToChores(id),
-    target: theTodos,
-    alsoChanges: ["chores"],
     describe: (id, todos) => `Moved ${nameOf(todos, id)} to Chores`,
     apply: (list, id) => list.filter((todo) => todo.id !== id),
-    failure: "Couldn't move it to chores. Try again.",
+  }),
+
+  moveWithNotes: defineChange("todos", "move-with-notes", {
+    ...movingToChores,
+    send: ({ id, sharedNotes }: { id: string; sharedNotes: string }) =>
+      moveToChores(id, { sharedNotes }),
+    describe: ({ id }, todos) => `Moved ${nameOf(todos, id)} to Chores`,
+    apply: (list, { id }) => list.filter((todo) => todo.id !== id),
   }),
 
   clearDone: defineChange("todos", "clear-done", {
