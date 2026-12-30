@@ -5,12 +5,6 @@ import { cn } from "cn";
 
 import { SlabTitle } from "./SlabTitle.tsx";
 
-/**
- * The block of area colour at the top of an overview page (Shopping, Chores, To-dos, Household):
- * a big wide title, the counts that matter, who shares it, and the area's scene. On a phone it runs
- * under the status bar; from a tablet up it's a card on the canvas. Once the title scrolls away, a
- * 52px bar in the same colour folds down from the top and keeps the title in view.
- */
 export function AreaHeader({
   title,
   meta,
@@ -19,13 +13,9 @@ export function AreaHeader({
   cheer = 0,
 }: {
   title: string;
-  /** Counts under the title, as <Count> pieces */
   meta?: ReactNode;
-  /** The area's picture at the slab's foot (a Scene), drawn from what's in it */
   scene?: ReactNode;
-  /** Top right: faces, a pill, a menu */
   right?: ReactNode;
-  /** Goes up when the last thing due is ticked off here: light sweeps across the slab once */
   cheer?: number;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -35,8 +25,6 @@ export function AreaHeader({
     <>
       <header className="relative -mx-4 overflow-clip rounded-b-[28px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:mx-0 sm:rounded-[28px] sm:pt-0">
         <Cheer count={cheer} />
-        {/* As tall as a 44px control needs, so titles sit level on every area. On a narrow phone the
-            title steps down rather than push the right side onto a line of its own. */}
         <div className="flex min-h-[3.375rem] items-end gap-2 pt-1.5 pr-4 pl-5 sm:min-h-[4.25rem] sm:pt-5">
           <SlabTitle ref={titleRef} title={title} />
           {right && <div className="flex shrink-0 items-center gap-2 pb-1">{right}</div>}
@@ -46,12 +34,9 @@ export function AreaHeader({
             {meta}
           </p>
         )}
-        {/* Keyed by the cheer, so everything in it lands again when the last one is ticked off */}
         {scene && (
           <div
             key={cheer}
-            // Gone while the folded bar lies over the slab, or a page that scrolls only a little
-            // would end with the bar cutting through it
             data-folded={folded || undefined}
             className="transition-opacity duration-200 data-folded:opacity-0 short:hidden"
           >
@@ -61,8 +46,6 @@ export function AreaHeader({
         <div className={cn("h-1.5", scene && "hidden short:block")} />
       </header>
 
-      {/* The folded bar. A copy of the title, so screen readers skip it. From a
-          tablet up it's as wide as the slab: HouseholdShell's column less its padding. */}
       <div
         aria-hidden
         data-folded={folded || undefined}
@@ -78,17 +61,12 @@ export function AreaHeader({
   );
 }
 
-/**
- * A filter on the slab: a few 44px segments, the chosen one filled in the slab's text colour. A
- * segment can carry a small count ("Mine 1").
- */
 export function Segments<T extends string>({
   label,
   options,
   value,
   onChange,
 }: {
-  /** What the segments choose, for screen readers ("Show") */
   label: string;
   options: { value: T; label: string; count?: number }[];
   value: T;
@@ -128,7 +106,6 @@ export function Segments<T extends string>({
   );
 }
 
-/** A count in the slab: the number in the wide cut, then what it counts */
 export function Count({ value, children }: { value: number; children: ReactNode }) {
   return (
     <span>
@@ -138,13 +115,8 @@ export function Count({ value, children }: { value: number; children: ReactNode 
   );
 }
 
-// Past this many, segments get too thin to read; the meter becomes one bar that fills
 const MAX_SEGMENTS = 24;
 
-/**
- * The meter: one segment per thing, filled for the ones that are done, so a list shows how far
- * the shop has got. Draws in the current text colour.
- */
 export function Meter({
   done,
   total,
@@ -153,7 +125,6 @@ export function Meter({
 }: {
   done: number;
   total: number;
-  /** One bar that fills, however few things there are, for where there's little room */
   asBar?: boolean;
   className?: string;
 }) {
@@ -191,15 +162,10 @@ export function Meter({
   );
 }
 
-/**
- * How far a list has got, for its row: a ring that fills as things are ticked, around how many are
- * left. All ticked, it's a full disc with a check; with nothing on the list yet it's dashed.
- */
 export function ProgressRing({ done, total }: { done: number; total: number }) {
   "use no memo";
   const left = total - done;
   const finished = total > 0 && left === 0;
-  // From the top, clockwise; measured in shares of the way round (pathLength)
   const ring = { d: "M26 4a22 22 0 0 1 0 44 22 22 0 0 1 0-44", pathLength: 1 };
   return (
     <span className="relative grid size-13 shrink-0 place-items-center text-area-fg">
@@ -224,7 +190,6 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
       {finished ? (
         <CheckIcon aria-hidden weight="bold" className="relative size-6" />
       ) : (
-        // Three digits step down a size to stay inside the ring
         <b aria-hidden className={cn("text-count relative", left > 99 ? "text-sm" : "text-lg")}>
           {left}
         </b>
@@ -234,7 +199,6 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-/** Whether `ref`'s element has scrolled up under the top of the screen */
 function useScrolledPast(ref: RefObject<HTMLElement | null>) {
   const [past, setPast] = useState(false);
   useEffect(() => {
@@ -251,10 +215,6 @@ function useScrolledPast(ref: RefObject<HTMLElement | null>) {
   return past;
 }
 
-/**
- * The compact bar for a page inside an area (one shopping list): back, the title, and a line of
- * counts with the meter. It stays at the top while the page scrolls, so ten rows fit under it.
- */
 export function CompactHeader({
   back,
   title,
@@ -263,21 +223,15 @@ export function CompactHeader({
   meter,
   cheer = 0,
 }: {
-  /** The back link, styled as a pill */
   back: ReactNode;
   title: string;
   right?: ReactNode;
   meta?: ReactNode;
-  /** `yields`: the words matter more just now, so it's a short bar, and gone on a narrow phone */
   meter?: { done: number; total: number; yields?: boolean };
-  /** Goes up when the last thing is ticked off here: light sweeps across the slab once */
   cheer?: number;
 }) {
   const ref = useStuckBottom();
   return (
-    // From a tablet up it sticks 16px below the status bar (the clip-path's 1rem and inset). The canvas around its top (a shadow, so it follows the
-    // round corners) hides the rows scrolling past above it. On a phone it sticks 1px
-    // past the top, or rounding lets a sliver of the rows show there.
     <header
       ref={ref}
       className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:top-[calc(1rem+env(safe-area-inset-top))] sm:mx-0 sm:rounded-[22px] sm:pt-0 sm:before:pointer-events-none sm:before:absolute sm:before:inset-x-0 sm:before:top-0 sm:before:h-[22px] sm:before:rounded-t-[22px] sm:before:shadow-[0_0_0_60px_var(--canvas)] sm:before:[clip-path:inset(calc(-1rem-env(safe-area-inset-top))_-16px_1px)]"
@@ -307,11 +261,6 @@ export function CompactHeader({
   );
 }
 
-/**
- * Where the compact header's bottom edge sits while it's stuck, as `--compact-header-bottom` on
- * <html>, so an aisle's label can pin right under it and scroll-padding keeps focus clear of it.
- * Measured, so safe areas, text size and the wide layout are all counted.
- */
 function useStuckBottom() {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -325,7 +274,6 @@ function useStuckBottom() {
     sync();
     const observer = new ResizeObserver(sync);
     observer.observe(header);
-    // Wide, the header floats 1rem down without changing size, which the observer wouldn't see
     const wide = window.matchMedia("(min-width: 64rem)");
     wide.addEventListener("change", sync);
     return () => {
@@ -337,7 +285,6 @@ function useStuckBottom() {
   return ref;
 }
 
-/** The sweep of light, drawn afresh each time `count` goes up. Only decoration: the counts say it. */
 function Cheer({ count }: { count: number }) {
   return count > 0 ? (
     <span

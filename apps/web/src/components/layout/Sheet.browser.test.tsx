@@ -7,7 +7,6 @@ import { formFocusTarget } from "@/lib/form-focus.ts";
 
 import { SheetContent } from "./Sheet.tsx";
 
-/** A sheet opened by state, as the app's are, rather than by Base UI's own Trigger */
 function ChangeSheet() {
   const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -32,7 +31,6 @@ function ChangeSheet() {
   );
 }
 
-/** Which kind of pointer the device mainly has is hardware, so it's the one thing stood in for */
 function mainPointer(kind: "coarse" | "fine") {
   const real = window.matchMedia.bind(window);
   vi.spyOn(window, "matchMedia").mockImplementation((query) =>

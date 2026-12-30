@@ -11,14 +11,11 @@ const rows = (ids: string[]) =>
     </li>
   ));
 
-// A list in two zones, as the shopping page has them (the aisles card and In cart), whose rows can
-// be moved or removed from outside
 function Lists({
   initial,
   cartOpen = false,
 }: {
   initial: { list: string[]; cart: string[] };
-  /** In cart is folded by default, with its rows out of reach */
   cartOpen?: boolean;
 }) {
   const [state, setState] = useState(initial);
@@ -40,7 +37,6 @@ function Lists({
           {state.cart.length > 0 && <ul data-focus-zone>{rows(state.cart)}</ul>}
         </div>
       </div>
-      {/* Outside the list, as a housemate's change or the settle timer would be */}
       <button type="button" onClick={() => move("milk", "cart")}>
         milk to cart
       </button>
@@ -57,7 +53,6 @@ function Lists({
   );
 }
 
-/** Focuses a row's tick, then makes the change from outside without moving focus */
 async function focusThen(screen: Awaited<ReturnType<typeof render>>, row: string, change: string) {
   const tick = screen.getByRole("checkbox", { name: row }).element();
   const button = screen.getByRole("button", { name: change }).element();

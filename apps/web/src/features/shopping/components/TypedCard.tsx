@@ -4,22 +4,15 @@ import type { Typed } from "../dock-typing.ts";
 import type { Entry } from "../item-entry.ts";
 import { DockCard } from "./DockCard.tsx";
 
-/** How many of several items the card names before it counts the rest */
 const NAMED = 5;
 
-/**
- * Above the dock's field while typing: what's on the list already that matches, then how what's
- * typed will be read ("Adds Oat milk · 2 to Dairy & Eggs", "Adds 3: milk, bread, eggs · 6").
- */
 export function TypedCard({
   typed,
   goesTo,
   action,
 }: {
   typed: Typed;
-  /** The aisle one item goes to, or on the overview the list; null when neither is worth saying */
   goesTo: string | null;
-  /** On the overview: open or make the list that's named */
   action: ReactNode;
 }) {
   const { entry, several, onList, moreOnList, same } = typed;
@@ -62,7 +55,6 @@ export function TypedCard({
 
 const LINE = "flex flex-wrap items-center gap-x-1.5 gap-y-1";
 
-/** "Oat milk · 2" */
 function Named({ entry }: { entry: Entry }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">

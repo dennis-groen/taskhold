@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { CloudSlashIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
-/** A quiet box saying what waits for a connection */
 export function OfflineNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div

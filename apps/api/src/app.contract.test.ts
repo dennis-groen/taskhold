@@ -1,13 +1,3 @@
-// Keeps the API working for apps already on people's phones (CODING_STANDARDS.md: Older apps).
-// contract/api.json holds every route's request schemas and the response shapes
-// (lib/contract.ts); contract/offline-changes.json holds what each offline change sends
-// (apps/web/src/offline-changes.contract.test.ts). Both are compared with main's copies: a change
-// that would break an older app, or a change waiting on a phone, fails here until
-// contract/accepted-breaks.json lists it with a reason and the test that shows older apps still
-// work. pnpm contract:update rewrites the two files.
-//
-// Main's copies come from git: CONTRACT_BASE (CI sets HEAD^1), else the merge base with
-// origin/main. Without either, only the replay of this branch's requests runs.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -22,7 +12,6 @@ import { apiContract, breakingChanges, type ApiContract } from "./lib/contract.t
 
 declare module "vitest" {
   export interface ProvidedContext {
-    /** CONTRACT_BASE: main's commit to compare with, or "" for the merge base with origin/main */
     contractBase: string;
   }
 }
@@ -70,7 +59,6 @@ function baseRef(): string | null {
   }
 }
 
-/** A file as main has it, or null when there's no base or main doesn't have it yet */
 function atBase(file: string): string | null {
   const ref = baseRef();
   if (!ref) return null;
@@ -81,7 +69,6 @@ function atBase(file: string): string | null {
   }
 }
 
-/** Main's copy of a JSON file, read with `schema`, or null */
 function jsonAtBase<T>(file: string, schema: z.ZodType<T>): T | null {
   const text = atBase(file);
   return text === null ? null : schema.parse(JSON.parse(text));
@@ -99,10 +86,6 @@ function isZod(value: unknown): value is ZodType {
   return isObject(value) && "_zod" in value;
 }
 
-/**
- * Every response schema: the exports of each feature's *.schema.ts named *Schema, except
- * *RecordSchema (rows as the repo reads them) and *InputSchema (part of a request)
- */
 async function responseSchemas(): Promise<Record<string, ZodType>> {
   const features = path.join(import.meta.dirname, "features");
   const schemas: Record<string, ZodType> = {};
@@ -122,7 +105,6 @@ async function currentContract(): Promise<ApiContract> {
   return apiContract(app, await responseSchemas());
 }
 
-/** The shape of a value: its keys and their types, not what they hold */
 function shapeOf(value: unknown): unknown {
   if (Array.isArray(value)) return [value.length > 0 ? shapeOf(value[0]) : "empty"];
   if (value === null) return "null";
@@ -136,21 +118,18 @@ function shapeOf(value: unknown): unknown {
 
 const offlineVersion = (source: string | null) => source?.match(/const VERSION = "([^"]+)";/)?.[1];
 
-/** Changes waiting on phones whose variables no longer look like main's, when VERSION stayed */
 function offlineBreaks(base: OfflineEntry[], current: OfflineEntry[]): string[] {
   const now = readFileSync(path.join(ROOT, OFFLINE_CACHE), "utf8");
   if (offlineVersion(atBase(OFFLINE_CACHE)) !== offlineVersion(now)) return [];
   const entries = new Map(current.map((entry) => [entry.change, entry]));
   return base.flatMap(({ change, vars }) => {
     const entry = entries.get(change);
-    // A change key that goes away is the repo invariants' to catch
     if (!entry) return [];
     const [was, is] = [JSON.stringify(shapeOf(vars)), JSON.stringify(shapeOf(entry.vars))];
     return was === is ? [] : [`offline change ${change}: its variables were ${was}, are ${is}`];
   });
 }
 
-/** Every test file of both apps, to check that accepted breaks name a real test */
 function testFileText(): string {
   return ["apps/api/src", "apps/web/src"]
     .flatMap((dir) =>
@@ -161,7 +140,6 @@ function testFileText(): string {
     .join("\n");
 }
 
-/** The error code in an error response's body; null when it isn't the API's JSON error */
 function errorCodeIn(text: string): string | null {
   try {
     const body: unknown = JSON.parse(text);
@@ -212,7 +190,6 @@ describe("offline changes, as phones send them", () => {
     await householdWith(person);
   });
 
-  /** The requests the API turns down as invalid (or fails on), each as "change: METHOD path" */
   async function refused(entries: OfflineEntry[]): Promise<Map<string, string>> {
     const found = new Map<string, string>();
     for (const { change, requests } of entries) {
@@ -227,7 +204,6 @@ describe("offline changes, as phones send them", () => {
           ...(body !== null && { body: JSON.stringify(body) }),
         });
         const text = await response.text();
-        // An error is fine (the ids are made up) as long as the API understood the request
         const code = response.ok ? null : errorCodeIn(text);
         if (response.status >= 500 || (!response.ok && (!code || code === "INVALID_REQUEST"))) {
           found.set(`${change}: ${method} ${url}`, `${response.status} ${text.slice(0, 200)}`);

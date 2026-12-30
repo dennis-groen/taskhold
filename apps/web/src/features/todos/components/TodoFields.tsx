@@ -9,13 +9,8 @@ import { rowDueLabel } from "@/lib/dates.ts";
 import type { RepeatDraft } from "@/lib/repeat-and-due.ts";
 import { repeatLabel } from "@/lib/repeat-rules.ts";
 
-/** Everything about a to-do but its name, while it's being added or changed */
 export type TodoDraft = { when: RepeatDraft; notes: string };
 
-/**
- * Due, Notes and Repeat as tiles that each open their choices underneath: the same for adding a
- * to-do and changing one, and the same shape as a chore's.
- */
 export function TodoFields({
   value,
   today,
@@ -24,7 +19,6 @@ export function TodoFields({
 }: {
   value: TodoDraft;
   today: string;
-  /** What the due date is called: "First due" for a new to-do, "Next due" for one there already */
   next: "First due" | "Next due";
   onChange: (value: TodoDraft) => void;
 }) {
@@ -35,7 +29,6 @@ export function TodoFields({
   const pick = (picked: RepeatDraft) => onChange({ notes, when: picked });
   const dueTile = useRef<HTMLButtonElement>(null);
   const closeDue = () => {
-    // The panel goes away, so focus goes back to the tile that opened it
     dueTile.current?.focus();
     setOpen(null);
   };

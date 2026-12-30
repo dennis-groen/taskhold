@@ -15,7 +15,6 @@ describe("oneAtATime", () => {
     };
 
     const results = await Promise.all([
-      // Ends only once b1 has, so this would never finish if other keys waited for it
       oneAtATime("a", step("a1", otherKeyDone.promise)),
       oneAtATime("a", step("a2")),
       oneAtATime("b", step("b1")).finally(otherKeyDone.resolve),

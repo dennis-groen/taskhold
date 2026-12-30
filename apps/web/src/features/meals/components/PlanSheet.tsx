@@ -10,13 +10,8 @@ import { shortDate } from "@/lib/dates.ts";
 import { usePlanning } from "../meals.hooks.ts";
 import { planLabel, weekOf } from "../meal-week.ts";
 
-/** Most Cook again chips shown at once */
 const MAX_CHIPS = 8;
 
-/**
- * Plans one day's lunch: Cook again chips for meals cooked before, and a field for any name.
- * Opened by an empty day on the page and by the dock's field.
- */
 export function PlanSheet({
   day: dayNow,
   today,
@@ -28,15 +23,12 @@ export function PlanSheet({
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** With the planned meal's id, so the page can open it for its cook and ingredients */
   onPlanned: (plannedMealId: string) => void;
 }) {
   const [typed, setTyped] = useState("");
-  // The day it opened for, kept while it slides away (the page then picks the next day to plan)
   const [day, setDay] = useState(dayNow);
   if (open && dayNow !== day) setDay(dayNow);
   const nameRef = useRef<HTMLInputElement>(null);
-  // What's planned this week rests, whichever week is on screen
   const { suggestions, replacing, plan } = usePlanning({ typed, day, today, week: weekOf(today) });
   const shown = suggestions.slice(0, MAX_CHIPS);
 
@@ -55,7 +47,6 @@ export function PlanSheet({
         onOpenChange(next);
       }}
     >
-      {/* With Cook again to tap, the keyboard would only push the chips away */}
       <SheetContent initialFocus={shown.length > 0 ? undefined : nameRef}>
         <SheetEyebrow icon={ForkKnifeIcon}>
           Lunch · {day === today ? "Today" : shortDate(day)}

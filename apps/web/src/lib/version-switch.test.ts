@@ -6,7 +6,6 @@ import { createVersionSwitch, type NewVersionWorker } from "./version-switch.ts"
 const minutes = (count: number) => Temporal.Duration.from({ minutes: count });
 const seconds = (count: number) => Temporal.Duration.from({ seconds: count });
 
-/** A promise the test settles by hand, or never */
 function later<T>() {
   let settle!: (value: T) => void;
   let fail!: (reason: unknown) => void;
@@ -17,13 +16,8 @@ function later<T>() {
   return { promise, settle, fail };
 }
 
-/** Lets the switch's awaits run: every promise that can settle has, once this resolves */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/**
- * A service worker as the switch sees it. By default it answers at once, finds nothing new, and a
- * waiting version says it took over as soon as it's told to, like most phones.
- */
 function fakeWorker() {
   const state = {
     asking: Promise.resolve(),
@@ -33,9 +27,7 @@ function fakeWorker() {
       watching: boolean;
     },
     waiting: false,
-    /** Whether the waiting version says it took over when told to: false for a phone that never does */
     saysItTookOver: true,
-    /** What the switch asked to hear when the waiting version takes over, once it told it to */
     tookOver: null as null | (() => void),
   };
   const worker: NewVersionWorker = {
@@ -63,20 +55,17 @@ function fakeWorker() {
   return Object.assign(state, { worker });
 }
 
-/** The page around the switch: a clock the test moves, and what happened, in order */
 function fakePage() {
   let now = Temporal.Instant.from("2026-12-12T09:00:00Z");
   let timers: { at: Temporal.Instant; run: () => void }[] = [];
   const page = {
     inUse: false,
-    /** This build already switched for a missing page */
     missingPageNoted: false,
     canKeepNotes: true,
     happened: [] as ("reloaded" | "remembered" | "noted missing page")[],
     get reloads() {
       return page.happened.filter((each) => each === "reloaded").length;
     },
-    /** Moves the clock on, running each timer that comes due */
     async advance(time: Temporal.Duration) {
       const until = now.add(time);
       for (;;) {
@@ -120,12 +109,10 @@ function setUp() {
   const worker = fakeWorker();
   const page = fakePage();
   const versionSwitch = createVersionSwitch(worker.worker, page.port);
-  /** The hourly check found a new version, downloaded it, and it now waits */
   const newVersionWaits = () => {
     worker.waiting = true;
     versionSwitch.newVersionWaiting();
   };
-  /** The app goes to the background for `time` and comes back */
   const away = async (time: Temporal.Duration) => {
     versionSwitch.hidden();
     await page.advance(time);
@@ -134,7 +121,6 @@ function setUp() {
   return { worker, page, versionSwitch, newVersionWaits, away };
 }
 
-/** Checks by hand, keeping what it answers and the download percentages it reports */
 function checkByHand(versionSwitch: ReturnType<typeof createVersionSwitch>) {
   const check = {
     answer: null as NewVersionCheck | null,
@@ -247,9 +233,9 @@ describe("a switch reloads exactly once", () => {
     worker.saysItTookOver = false;
     newVersionWaits();
     await away(minutes(60));
-    worker.tookOver?.(); // controllerchange
-    worker.tookOver?.(); // the waiting version became activated
-    versionSwitch.tookOver(); // the plugin's onNeedReload
+    worker.tookOver?.();
+    worker.tookOver?.();
+    versionSwitch.tookOver();
     await page.advance(seconds(4));
     expect(page.reloads).toBe(1);
   });
@@ -375,7 +361,6 @@ describe("opening a page the server no longer has", () => {
     worker.asking = Promise.reject(new Error("Offline"));
     worker.asking.catch(() => {});
     expect(await versionSwitch.switchForMissingPage()).toBe("switching");
-    // Not as a switch by hand: nobody asked for one on the What's new page
     expect(page.happened).toEqual(["noted missing page", "reloaded"]);
   });
 

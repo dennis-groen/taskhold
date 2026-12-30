@@ -33,22 +33,14 @@ import { MealForm } from "./MealForm.tsx";
 import { MoveSheet } from "./MoveSheet.tsx";
 import { SendFooter } from "./SendFooter.tsx";
 
-/**
- * A planned lunch: its meal, who's cooking and the ingredients, with sending them to a list at the
- * foot. The pencil changes the meal itself, for every day it's planned; the ⋯ menu moves it to
- * another day of its week, clears the day or takes the meal out of Cook again.
- */
 export function MealSheet({
   planned,
   meal,
   ...rest
 }: Omit<SheetProps, "planned" | "meal"> & {
-  /** The planned meal to show; null keeps the sheet closed */
   planned: PlannedMeal | null;
   meal: Meal | undefined;
 }) {
-  // The day it showed last, which gets focus back when it closes: what opened it may be gone,
-  // like the planning sheet
   const [shownDay, setShownDay] = useState<string | null>(null);
   if (planned && planned.day !== shownDay) setShownDay(planned.day);
   return (
@@ -61,10 +53,7 @@ export function MealSheet({
           document.querySelector<HTMLElement>(`button[data-day="${shownDay ?? ""}"]`) ?? true
         }
       >
-        {planned && meal && (
-          // Fresh state for each planned meal
-          <SheetBody key={planned.id} planned={planned} meal={meal} {...rest} />
-        )}
+        {planned && meal && <SheetBody key={planned.id} planned={planned} meal={meal} {...rest} />}
       </SheetContent>
     </Sheet>
   );
@@ -73,11 +62,8 @@ export function MealSheet({
 type SheetProps = {
   planned: PlannedMeal;
   meal: Meal;
-  /** Every meal, so the form catches a name another one has */
   meals: readonly Meal[];
-  /** The days of the planned meal's week, to move it to */
   weekDays: string[];
-  /** The name of the meal planned on a day, if any */
   plannedOn: (day: string) => string | undefined;
   today: string;
   members: Cook[];
@@ -106,14 +92,12 @@ function SheetBody({
 
   const lunch = lunchSend(sendLists, meal.ingredients);
 
-  /** Opens the form, focused on `field` when given, else as form-focus.ts decides */
   function startEditing(openedBy: ReturnType<typeof openedByOf>, field?: MealField) {
     flushSync(() => setEditing(true));
     const target = field && formRef.current?.querySelector<HTMLElement>(`[name="${field}"]`);
     (target || formFocusTarget(formRef.current, { forTyping: false, openedBy }))?.focus();
   }
 
-  /** Back to the meal, with focus on the pencil the form replaced */
   function stopEditing() {
     flushSync(() => setEditing(false));
     pencilRef.current?.focus();
@@ -239,7 +223,6 @@ function SheetBody({
               {meal.ingredients.length > 0 ? (
                 <ul className="rounded-2xl bg-muted px-4 py-3 text-[0.9375rem] leading-7">
                   {meal.ingredients.map((line, index) => (
-                    // Lines can repeat, and never move on their own
                     <li key={`${index}-${line}`}>{line}</li>
                   ))}
                 </ul>
@@ -304,7 +287,6 @@ function SheetBody({
   );
 }
 
-/** A group of choices, named by its legend */
 function Choices({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="mt-6">
@@ -314,12 +296,10 @@ function Choices({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** "Thursday" */
 function weekdayOf(day: string): string {
   return Temporal.PlainDate.from(day).toLocaleString("en-GB", { weekday: "long" });
 }
 
-/** The note, with a link to a recipe as a link. Only web addresses become links. */
 function Note({ text }: { text: string }) {
   const parts = text.split(/(https?:\/\/\S+)/u);
   return (
@@ -327,7 +307,6 @@ function Note({ text }: { text: string }) {
       {parts.map((part, index) =>
         /^https?:\/\//u.test(part) ? (
           <a
-            // Parts never move on their own
             key={index}
             href={part}
             target="_blank"

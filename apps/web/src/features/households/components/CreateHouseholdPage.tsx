@@ -23,7 +23,6 @@ export function CreateHouseholdPage({ account }: { account: ReactNode }) {
   const [failure, setFailure] = useState<string | null>(null);
   const errors = useFieldErrors<"name">();
 
-  // The page is this one field
   useEffect(() => nameRef.current?.focus(), []);
 
   function changeName(next: string) {

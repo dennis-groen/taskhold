@@ -1,5 +1,3 @@
-// What each thing a person does to House info sends and says, with a real QueryClient. Showing,
-// rolling back and keeping changes on the device are lib/offline-changes.ts's.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,7 +41,6 @@ function appClient(info: HouseInfo = { entries: [door], departure: null }) {
 
 const shown = (queryClient: QueryClient) => queryClient.getQueryData(houseInfoQuery().queryKey);
 
-/** Lets the change's send and what follows it run */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {

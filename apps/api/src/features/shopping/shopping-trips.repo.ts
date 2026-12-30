@@ -1,5 +1,3 @@
-// Data access for shopping trips: who is out shopping for a list, who was told, and what's new on
-// the list since they left. Split from shopping.repo.ts, which holds the lists, items and aisles.
 import { and, asc, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
@@ -14,11 +12,9 @@ export type RunningTrip = {
   startedAt: Temporal.Instant;
   notified: boolean;
   clearedItemIds: string[];
-  /** Who's out now and still in the household, first to join first; never empty */
   shoppers: Shopper[];
 };
 
-/** The trip on the list that someone is on, hasn't ended and started at or after `since`, if any */
 export async function findRunningTrip(
   listId: string,
   since: Temporal.Instant,
@@ -27,7 +23,6 @@ export async function findRunningTrip(
   return (await findRunningTrips([listId], since, executor)).get(listId) ?? null;
 }
 
-/** The trip running on each of these lists (only one can be), by list id */
 export async function findRunningTrips(
   listIds: readonly string[],
   since: Temporal.Instant,
@@ -48,7 +43,6 @@ export async function findRunningTrips(
       shoppingTripStay,
       and(eq(shoppingTripStay.tripId, shoppingTrip.id), isNull(shoppingTripStay.leftAt)),
     )
-    // Someone who has left the household isn't out for its list anymore, also once they're back
     .innerJoin(
       householdMember,
       and(
@@ -75,7 +69,6 @@ export async function findRunningTrips(
   return trips;
 }
 
-/** Ends the list's trip, whoever is on it */
 export async function endTrip(
   listId: string,
   at: Temporal.Instant,
@@ -87,7 +80,6 @@ export async function endTrip(
     .where(and(eq(shoppingTrip.listId, listId), isNull(shoppingTrip.endedAt)));
 }
 
-/** Takes one person off the trip, or everyone still on it when no one is named */
 export async function endStays(
   tripId: string,
   at: Temporal.Instant,
@@ -113,7 +105,6 @@ export type Stay = {
   leftAt: Temporal.Instant | null;
 };
 
-/** Everyone's time on the trip, those who have left included, first to join first */
 export async function findStays(tripId: string, executor: Executor = db): Promise<Stay[]> {
   return executor
     .select({
@@ -148,11 +139,6 @@ export type StayWithNews = {
   toldUntil: Temporal.Instant | null;
 };
 
-/**
- * People out on a trip that's still running (started at or after `since`) with something they
- * haven't been told about: an item still to get that someone else added after they joined and after
- * the last telling, at or before `settledBefore`
- */
 export async function findStaysWithNews(
   since: Temporal.Instant,
   settledBefore: Temporal.Instant,
@@ -187,10 +173,6 @@ export async function findStaysWithNews(
     );
 }
 
-/**
- * What each of these people's phones marks New, up to `settledBefore`, by stay id: items still to
- * get that someone else added after they joined, oldest first, with who added them
- */
 export async function findNewSinceJoining(
   stayIds: readonly string[],
   settledBefore: Temporal.Instant,
@@ -216,11 +198,6 @@ export async function findNewSinceJoining(
   return Map.groupBy(rows, ({ stayId }) => stayId);
 }
 
-/**
- * Moves the person's told mark from `from` to `until`, if they're still out, the trip is still
- * running, they're still in the household and nobody moved the mark first. Returns whether this
- * call did, so two API instances never tell the same news twice.
- */
 export async function claimNews(
   stayId: string,
   from: Temporal.Instant | null,
@@ -255,7 +232,6 @@ export async function claimNews(
   return rows.length > 0;
 }
 
-/** Returns true when the trip was inserted, false when its id was already taken */
 export async function insertTrip(
   values: Pick<
     typeof shoppingTrip.$inferInsert,
@@ -271,7 +247,6 @@ export async function insertTrip(
   return rows.length > 0;
 }
 
-/** Puts someone on the trip. Returns false when the id was already taken, or they're already on it. */
 export async function insertStay(
   values: Pick<typeof shoppingTripStay.$inferInsert, "id" | "tripId" | "userId">,
   executor: Executor = db,
@@ -284,7 +259,6 @@ export async function insertStay(
   return rows.length > 0;
 }
 
-/** A stay by its id, with the trip it was on, running or not */
 export async function findStayById(
   id: string,
   executor: Executor = db,
@@ -308,7 +282,6 @@ export async function findStayById(
   return rows[0] ?? null;
 }
 
-/** Whether a trip on the list that started at or after `since` sent notifications */
 export async function wasNotifiedSince(
   listId: string,
   since: Temporal.Instant,

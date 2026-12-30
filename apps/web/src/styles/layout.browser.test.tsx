@@ -4,9 +4,6 @@ import { render } from "vitest-browser-react";
 
 import "@/styles/globals.css";
 
-// What the stylesheet keeps clear of the bars fixed over a page. The bars stand in for
-// HouseholdShell's, marked with the same attributes. Placed with inline styles: the stylesheet leaves
-// out classes only tests use.
 beforeEach(() => page.viewport(1280, 800));
 afterEach(() => page.viewport(414, 896));
 

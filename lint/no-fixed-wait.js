@@ -1,7 +1,6 @@
 const TIMER_MODULES = new Set(["node:timers/promises", "timers/promises"]);
 const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self"]);
 
-/** The property a member expression reads, as `a.name` or `a["name"]`, else undefined */
 function propertyName(node) {
   if (node.type !== "MemberExpression") return undefined;
   if (!node.computed) return node.property.name;
@@ -17,16 +16,10 @@ function isSetTimeout(callee) {
   );
 }
 
-/** No delay, or a written 0: lets queued work run, however long that takes */
 function yieldsOnly(delay) {
   return delay === undefined || (delay.type === "Literal" && delay.value === 0);
 }
 
-/**
- * Keeps tests from waiting a set time for something to happen (or not to): too short on a busy
- * machine, which fails at random, and wasted on a fast one. See docs/TESTING_STANDARDS.md, "Wait
- * for the thing, not for a time".
- */
 export const noFixedWait = {
   meta: {
     type: "problem",
@@ -41,7 +34,6 @@ export const noFixedWait = {
     return {
       ImportDeclaration(node) {
         if (!TIMER_MODULES.has(node.source.value)) return;
-        // setImmediate only lets queued work run
         const waits = node.specifiers.some(
           (each) => each.type !== "ImportSpecifier" || each.imported.name !== "setImmediate",
         );

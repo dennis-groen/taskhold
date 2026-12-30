@@ -1,11 +1,8 @@
-// How House info is laid out: one group per kind in a fixed order, A to Z within each, with kinds
-// this build doesn't know (added in a later version) at the end, shown read-only from their lines.
 import { ENTRY_KINDS, kindOf, OTHER_KIND } from "./entry-kinds.ts";
 import type { Entry } from "./house-info.api.ts";
 
 export type EntryGroup = {
   heading: string;
-  /** False for kinds from a newer version of the app, which this one only shows */
   known: boolean;
   entries: Entry[];
 };

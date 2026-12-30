@@ -1,4 +1,3 @@
-// Keeps what `pnpm screenshots` captures in step with the app's pages and the README
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -10,17 +9,14 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const ROUTES = path.join(ROOT, "apps/web/src/routes/_household");
 const SCREENSHOTS = path.join(ROOT, "docs/screenshots");
 
-// Git keeps every retake forever, so each stays small; a phone-sized WebP is 70 to 100 KB
 const MAX_KB = 150;
 
-/** Routes that aren't in DEFAULT_PATHS, and why */
 const NOT_LISTED = new Map([
   ["/$", "the page for addresses that aren't one; the wrong-address scene shows it"],
   ["/dashboard", "only redirects to /lists"],
   ["/lists/$listId", "added as the demo's first list, whose id differs every time"],
 ]);
 
-/** "household/index.tsx" as "/household" */
 const routePath = (file: string) =>
   `/${file.replaceAll("\\", "/").replace(/(\/index)?\.tsx$/, "")}`;
 

@@ -1,8 +1,3 @@
-// The last step of `pnpm build`: writes a Brotli copy (`.br`) next to each built script and
-// stylesheet, which the API sends to browsers that take Brotli (apps/api/src/server.ts). Made here
-// rather than by the reverse proxy, so they can have the slowest, smallest setting. A step after
-// Vite rather than a plugin, because Sentry's plugin must stay the last one. Fonts are Brotli
-// inside already, and source maps are never served to browsers.
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";

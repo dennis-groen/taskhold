@@ -17,7 +17,6 @@ import type { WaitingChange } from "@/lib/offline-changes.ts";
 import type { ConnectionStatus as Status } from "@/lib/use-connection-status.ts";
 import { cn } from "cn";
 
-// When the connection went, for "Offline since 9:31". Kept outside React so it survives pages.
 let offlineSince: number | null = null;
 const offlineListeners = new Set<() => void>();
 
@@ -30,7 +29,6 @@ function recordOfflineSince(online: boolean) {
 
 onlineManager.subscribe(recordOfflineSince);
 
-/** The row's fill and icon colour for each phase */
 function tone(status: Status): string {
   switch (status.phase) {
     case "sending":
@@ -41,8 +39,6 @@ function tone(status: Status): string {
     case "hidden":
     case "pending":
     case "offline":
-      // Tinted at first, then a quieter half tint for the rest of a long spell offline. Never the
-      // add field's grey, so it can't read as a second field.
       return status.fresh
         ? "bg-(--warn-tint) [--row-icon:var(--warn)]"
         : "bg-[color-mix(in_oklab,var(--warn-tint)_50%,transparent)] [--row-icon:var(--warn)]";
@@ -74,14 +70,8 @@ function RowIcon({ phase }: { phase: RowPhase }) {
   }
 }
 
-/** Offline and stuck lead to the list of what's waiting; sending and synced only report */
 const opensList = (phase: RowPhase) => phase === "offline" || phase === "stuck";
 
-/**
- * The phone's row, in the dock above the add field (HouseholdShell folds it in and out). Its icon
- * sits over the add field's +, its words line up with the field's placeholder. Opens the list of
- * what's waiting.
- */
 export function ConnectionDockRow({ status, onOpen }: { status: Status; onOpen: () => void }) {
   const { text, phase } = status;
   if (!text) return null;
@@ -92,7 +82,6 @@ export function ConnectionDockRow({ status, onOpen }: { status: Status; onOpen: 
       aria-haspopup="dialog"
       aria-label={text.label}
       className={cn(
-        // Reaches up into the dock's padding, so the tap target is 46px though the row looks 40px
         "relative mb-1.5 flex min-h-10 w-full items-center gap-1 rounded-[22px] py-1.5 pr-3.5 text-left text-[0.9375rem] leading-tight outline-none transition-[background-color,scale] duration-[600ms,150ms] ease-(--ease-out) before:absolute before:inset-x-0 before:-top-1.5 before:bottom-0 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:scale-[0.98] motion-reduce:transition-none",
         tone(status),
       )}
@@ -119,7 +108,6 @@ export function ConnectionDockRow({ status, onOpen }: { status: Status; onOpen: 
   );
 }
 
-/** The sidebar's card on wide screens: the same row, its words on two lines */
 export function ConnectionRailCard({ status, onOpen }: { status: Status; onOpen: () => void }) {
   const { text, phase } = status;
   if (!status.shown || !text) return null;
@@ -154,12 +142,6 @@ export function ConnectionRailCard({ status, onOpen }: { status: Status; onOpen:
   );
 }
 
-/**
- * The parts of the connection status that aren't placed in the dock or sidebar: what a screen
- * reader is told when the state changes (once per change, never per tick), and the list of what's
- * waiting, opened from the row: saved on this phone, sent on their own when the connection is back
- * (TanStack Query pauses them), with "Try now".
- */
 export function ConnectionStatus({
   status,
   open,
@@ -171,7 +153,6 @@ export function ConnectionStatus({
 }) {
   const since = useOfflineSince(status.online);
   const { waiting } = status;
-  // Only once the row says so: while sending normally, they're simply on their way
   const stuck = status.phase === "stuck";
   return (
     <>
@@ -192,7 +173,6 @@ export function ConnectionStatus({
   );
 }
 
-/** When this device went offline (epoch ms), or null while it's online */
 function useOfflineSince(online: boolean): number | null {
   const since = useSyncExternalStore(
     (onChange) => {
@@ -207,7 +187,6 @@ function useOfflineSince(online: boolean): number | null {
   return since;
 }
 
-/** The sheet's title and the line under it: how many changes wait, and that they sync by themselves */
 function WaitingSummary({ count, stuck }: { count: number; stuck: boolean }) {
   const one = count === 1;
   return (
@@ -250,7 +229,6 @@ function WaitingList({ waiting }: { waiting: WaitingChange[] }) {
   );
 }
 
-/** Sends what's waiting now instead of on the next retry, if the connection allows */
 function TryNow({ onTry }: { onTry: () => void }) {
   return (
     <Button variant="secondary" size="xl" className="mt-4 w-full rounded-2xl" onClick={onTry}>
@@ -260,7 +238,6 @@ function TryNow({ onTry }: { onTry: () => void }) {
   );
 }
 
-/** "9:31" */
 function clock(epochMs: number): string {
   return Temporal.Instant.fromEpochMilliseconds(epochMs)
     .toZonedDateTimeISO(Temporal.Now.timeZoneId())

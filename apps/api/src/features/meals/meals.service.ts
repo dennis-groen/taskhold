@@ -1,9 +1,3 @@
-// Business rules for meals: what the household has for lunch each day. Every member can see and
-// change every meal and planned meal; nobody else can, and another household's looks the same as
-// one that doesn't exist.
-//
-// A meal is kept once and planned by reference (docs/adr/0006-a-meal-is-kept-once.md), and a
-// household has one meal per name (meal-name.ts). The wide event only gets ids and counts.
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import { mealKey } from "./meal-name.ts";
@@ -27,18 +21,12 @@ import type {
   UpdatePlannedMealInput,
 } from "./meals.schema.ts";
 
-// Far above what a household cooks; it keeps one account from filling the shared database
 const MAX_MEALS = 500;
 
-/** Planned meals are kept and planned up to a year either side of today */
 const DAYS_KEPT = 366;
 
 const writeHousehold = householdsService.householdWrites("meals");
 
-/**
- * Every write to a household's meals goes through here (see householdWrites). The household's
- * meal writes take turns (holdMeals), since each checks a day or a name before changing it.
- */
 function writeMeals<T>(
   userId: string,
   work: (scope: householdsService.HouseholdScope) => Promise<T>,
@@ -61,11 +49,6 @@ export async function getMeals(
   return { meals: meals.map(toMeal), plannedMeals };
 }
 
-/**
- * Plans `input.day`'s lunch: the household's meal with that name, or a new one. Whatever was
- * planned on that day makes way. Planning a forgotten meal brings it back to Cook again. A retry
- * of a plan that already got in answers with it, whatever has changed since.
- */
 export function planMeal(
   userId: string,
   input: PlanMealInput,
@@ -98,7 +81,6 @@ export function planMeal(
       },
       tx,
     );
-    // Lunches are kept for a year; a plan clears out what's older
     await mealsRepo.deletePlannedMealsBefore(
       householdId,
       utcToday().subtract({ days: DAYS_KEPT }),
@@ -113,10 +95,6 @@ export function planMeal(
   });
 }
 
-/**
- * Moves a planned meal to another day, swapping with whatever is planned there, or changes its
- * cook.
- */
 export function updatePlannedMeal(
   userId: string,
   plannedMealId: string,
@@ -142,7 +120,6 @@ export function updatePlannedMeal(
       }
     }
     if (newCook) await mealsRepo.updatePlannedMeal(ref, { cookId: changes.cookId }, tx);
-    // A change to what's already there tells nobody
     if (moving || newCook) scope.changed();
 
     const record = await mealsRepo.findPlannedMeal(ref, tx);
@@ -151,7 +128,6 @@ export function updatePlannedMeal(
   });
 }
 
-/** Clears a day. The meal itself stays. Clearing one that's already gone succeeds. */
 export async function deletePlannedMeal(userId: string, plannedMealId: string): Promise<void> {
   annotate("meals", { planned_meal_id: plannedMealId });
   await writeMeals(userId, async (scope) => {
@@ -160,10 +136,6 @@ export async function deletePlannedMeal(userId: string, plannedMealId: string): 
   });
 }
 
-/**
- * Renames a meal, changes its ingredients or note, or forgets it (or takes that back). The change
- * shows on every day it's planned. A name another meal has is refused, never merged.
- */
 export function updateMeal(
   userId: string,
   mealId: string,
@@ -199,10 +171,6 @@ export function updateMeal(
   });
 }
 
-/**
- * The household's meal `meal.id` when it has it (an Undo putting a day back, even after a rename),
- * else its meal called `meal.name`, else a new one made with `meal.id`
- */
 async function mealFor(
   householdId: string,
   meal: PlanMealInput["meal"],
@@ -222,7 +190,6 @@ async function mealFor(
   if (await mealsRepo.insertMeal({ id: meal.id, householdId, name: meal.name, nameKey }, tx)) {
     return meal.id;
   }
-  // Not inserted: the name was taken meanwhile, or the id belongs to another meal
   const raced = await mealsRepo.findMealByKey(householdId, nameKey, tx);
   if (raced) return raced.id;
   throw mealIdTaken();

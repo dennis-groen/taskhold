@@ -1,18 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
-/**
- * Keeps keyboard and screen-reader focus on the list when the row holding it goes away (it folded into the cart, came back out of it, or a
- * housemate removed it), instead of letting it drop to <body>.
- *
- * Rows are `li[data-item-id]` inside a `[data-focus-zone]` (the aisles card, the cart). When the
- * focused row goes, focus moves to the next row's tick in the same zone, else the one before, else
- * the same item wherever it is now, else `fallback` (In cart's button, say). It runs after React
- * has changed the page and before the browser paints, so nothing is announced in between.
- */
 export function useKeptFocus(
   rootRef: RefObject<HTMLElement | null>,
   fallback: (root: HTMLElement) => HTMLElement | null,
-  /** Whether the root is on the page now, so listening starts again when it comes back */
   present = true,
 ) {
   const last = useRef<{ id: string; others: string[]; element: Element } | null>(null);
@@ -42,13 +32,10 @@ export function useKeptFocus(
     return () => root.removeEventListener("focusin", onFocusIn);
   }, [rootRef, present]);
 
-  // After every render: did the row with focus just go?
   useLayoutEffect(() => {
     const root = rootRef.current;
     const was = last.current;
     const active = document.activeElement;
-    // Only when the focused control itself left the page: a tap on empty space also leaves focus
-    // on <body>, and that's the person's choice
     if (!root || !was || was.element.isConnected || (active && active !== document.body)) return;
     last.current = null;
     const tickOf = (id: string) =>

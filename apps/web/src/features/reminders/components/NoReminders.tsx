@@ -7,10 +7,6 @@ import { SettingLink, SettingRow } from "@/components/layout/SettingRow.tsx";
 import { InstallSteps } from "./InstallSteps.tsx";
 import type { ReminderPreview } from "./ReminderSample.tsx";
 
-/**
- * Where reminders can't come: why, and what today's would have said, with the way to Chores. In a
- * browser that can't show notifications, also how to get them.
- */
 export function NoReminders({
   why,
   preview,

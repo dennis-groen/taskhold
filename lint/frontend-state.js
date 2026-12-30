@@ -5,7 +5,6 @@ const DEFAULT_MAX_USE_STATE = 4;
 const DEFAULT_MAX_STATEFUL_EFFECTS = 1;
 const DEFAULT_MAX_CARRIED = 1;
 
-/** Hooks and components, where a carried variable is state outside useState: not plain modules */
 const HOOK_OR_COMPONENT = /(\.tsx|\/use-[^/]*\.ts|\.hooks\.ts)$/;
 
 const FUNCTIONS = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
@@ -32,7 +31,6 @@ function toRepoPath(cwd, file) {
   return path.relative(cwd, file).split(path.sep).join("/");
 }
 
-/** Returns the hook name if `node` calls `name(...)` or `React.name(...)`, else undefined */
 function hookCallName(node) {
   if (node.callee.type === "Identifier") return node.callee.name;
   if (
@@ -45,7 +43,6 @@ function hookCallName(node) {
   return undefined;
 }
 
-/** Extracts the setter identifier from `const [value, setValue] = useState(...)` */
 function setterNameFromUseState(callNode) {
   let current = callNode.parent;
   while (
@@ -63,15 +60,10 @@ function setterNameFromUseState(callNode) {
   return setter && setter.type === "Identifier" ? setter.name : undefined;
 }
 
-/** The variables' names, for a message */
 function namesOf(variables) {
   return { names: variables.map((each) => each.name).join(", ") };
 }
 
-/**
- * Reports `found` past its ceiling: the allowlist entry's `key` when it has one, else `defaultMax`.
- * An entry looser than what's found is reported too, so the allowlist only shrinks.
- */
 function checkCeiling(context, { programNode, entry, key, defaultMax, found, messages, data }) {
   const [over, tighten] = messages;
   const cap = typeof entry?.[key] === "number" ? entry[key] : undefined;
@@ -91,7 +83,6 @@ function checkCeiling(context, { programNode, entry, key, defaultMax, found, mes
   }
 }
 
-/** The names a declaration binds, destructuring included */
 function boundNames(pattern, names = []) {
   if (!pattern) return names;
   if (pattern.type === "Identifier") names.push(pattern.name);
@@ -105,14 +96,6 @@ function boundNames(pattern, names = []) {
   return names;
 }
 
-/**
- * Finds carried variables: `let` bindings that a function nested inside their own scope assigns.
- * A flag an effect's listener sets (`let stopped`), the element a click handler remembers (a
- * module-level `let lastShown`): state that lives across events outside useState, where no test
- * reaches it. Scopes are functions (and the module); a name declared again closer in, as a
- * parameter or a const, hides an outer one. Resolved at the end, since a function can assign a
- * module-level `let` declared below it.
- */
 function carriedVariableTracker() {
   const program = { lets: new Set(), others: new Set(), parent: null };
   let scope = program;
@@ -142,7 +125,6 @@ function carriedVariableTracker() {
     UpdateExpression(node) {
       if (node.argument.type === "Identifier") assigned(node, node.argument.name);
     },
-    /** Each carried variable once, at the first assignment that carries it */
     carried() {
       const found = new Map();
       for (const { node, name, scope: at } of assignments) {
@@ -157,15 +139,6 @@ function carriedVariableTracker() {
   };
 }
 
-/**
- * Keeps UI state decisions out of tangled `useState` + `useEffect` chains inside components and
- * hooks, and out of variables their callbacks change (see CODING_STANDARDS.md, "Decisions live in
- * plain modules").
- *
- * Flags files that exceed the `useState`, stateful-`useEffect` or carried-variable ceilings, and
- * enforces that entries in `lint/frontend-state-allowlist.json` are shrink-only (never looser than
- * actual).
- */
 export const frontendState = {
   meta: {
     type: "problem",

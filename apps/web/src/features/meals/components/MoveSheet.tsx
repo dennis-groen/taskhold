@@ -9,7 +9,6 @@ import type { PlannedMeal } from "../meals.api.ts";
 const DAY =
   "relative h-auto flex-col items-center gap-0 rounded-xl px-0 py-1.5 text-[0.8125rem] leading-tight";
 
-/** Moves a planned lunch to another day of its week, stacked on its sheet */
 export function MoveSheet({
   open,
   onOpenChange,
@@ -23,9 +22,7 @@ export function MoveSheet({
   onOpenChange: (open: boolean) => void;
   planned: PlannedMeal;
   mealName: string;
-  /** The days of the planned meal's week */
   weekDays: string[];
-  /** The name of the meal planned on a day, if any */
   plannedOn: (day: string) => string | undefined;
   onMove: (day: string) => void;
 }) {
@@ -54,7 +51,6 @@ export function MoveSheet({
                   <span className="text-[0.9375rem] font-[750] tabular-nums">{day.day}</span>
                 </>
               );
-              // Where it is now: marked, and nothing to tap
               if (here) {
                 return (
                   <span
@@ -71,7 +67,6 @@ export function MoveSheet({
               }
               return (
                 <Button key={date} variant="chip" className={DAY} onClick={() => onMove(date)}>
-                  {/* Read as "Move to Mon 30, swapping with Lasagne": the name holds what shows */}
                   <span className="sr-only">Move to </span>
                   {weekdayAndDate}
                   {other && <span className="sr-only">, swapping with {other}</span>}

@@ -9,7 +9,6 @@ import {
 } from "./chore-board.ts";
 import type { Chore } from "./chores.api.ts";
 
-// Monday 9 November 2026
 const today = "2026-11-09";
 
 function chore(fields: Partial<Chore> & { id: string }): Chore {

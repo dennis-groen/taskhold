@@ -12,10 +12,6 @@ import { heldUntil } from "../chore-dates.ts";
 import type { Chore } from "../chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
-/**
- * One chore: whose it is on the left, the ring on the right marks it done, and tapping the rest
- * opens it. The second line says when it's due, or for a done chore who did it.
- */
 export function ChoreRow({
   chore,
   today,
@@ -32,15 +28,10 @@ export function ChoreRow({
   chore: Chore;
   today: string;
   viewerId: string;
-  /** Not due yet: a lighter name and an empty ring, so today's and late chores stand out */
   soon?: boolean;
-  /** Held, under a heading that already says the day it comes back: the row needn't */
   backShown?: boolean;
-  /** Just ticked or unticked here, and held in place for a moment (lib/settling.ts) */
   settling?: boolean;
-  /** Marked done on this phone and still waiting to sync: its tick says so */
   unsynced?: boolean;
-  /** Marked done here a moment ago: the row says so, and when it's due next */
   justDone?: { dueOn: string | null };
   onComplete: () => void;
   onUndo: () => void;
@@ -60,7 +51,6 @@ export function ChoreRow({
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        // Padding at both ends keeps the focus ring off the circle and the words
         className="-ml-2 -mr-1 pl-2 pr-2 ticks-left:-ml-1 ticks-left:-mr-2 ticks-left:pl-1 ticks-left:pr-2 flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
         <AssigneeMark person={chore.assignee} />
@@ -89,7 +79,6 @@ export function ChoreRow({
           checked={chore.done || Boolean(justDone)}
           onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
           variant="done"
-          // An edge either way, so the control is clear of the card (3:1) in both themes
           className={cn(
             "border-[1.5px] border-area-fg after:-inset-[5px]",
             soon &&
@@ -102,15 +91,10 @@ export function ChoreRow({
   );
 }
 
-/** Lighter for a chore that isn't due yet or is done; one just ticked stays as it was a moment */
 function nameWeight(chore: Chore, soon: boolean, settling: boolean): string {
   return soon || (chore.done && !settling) ? "font-[480]" : "font-[680]";
 }
 
-/**
- * Who did it, tucked against the done tick; while the done is only saved on this phone, its
- * waiting shape. A repeating chore is open again for next time, but its done hasn't gone yet.
- */
 function TickMark({
   doneBy,
   unsynced,
@@ -130,18 +114,12 @@ function TickMark({
   return unsynced ? <MemberMark waiting /> : null;
 }
 
-/**
- * The second line's parts. When it's due (red when late), or for a done chore who did it, then
- * whether it's once or how it repeats; the dashed circle says it's for anyone. A just-done row's line is only about what just
- * happened.
- */
 function choreSubParts(
   chore: Chore,
   { today, viewerId, backShown }: { today: string; viewerId: string; backShown: boolean },
   justDone: { dueOn: string | null } | undefined,
 ): ReactNode[] {
   if (justDone) {
-    // Ticked here a moment ago: when it comes round again (the dot on the tick says who)
     return [
       <span key="done" className="truncate font-[650] text-area-fg">
         Done
@@ -157,7 +135,6 @@ function choreSubParts(
   const sub: ReactNode[] = held ? (backShown ? [] : [held.shown]) : duePart(chore, today);
   if (!chore.repeat) sub.push(<span key="once">Once</span>);
   const parts = [...sub, ...repeatPart(chore)];
-  // Under a heading with the day it comes back, the row only tells screen readers
   if (held && backShown) {
     const [first, ...rest] = parts;
     return [
@@ -193,11 +170,6 @@ function duePart(chore: Chore, today: string): ReactNode[] {
   ];
 }
 
-/**
- * Held while people are away (GLOSSARY.md: Held): a suitcase and the day it comes back, and what
- * screen readers hear in their place, whose return it waits for and that day. The chore's sheet
- * says it in full.
- */
 function heldPart(
   chore: Chore,
   today: string,
@@ -234,7 +206,6 @@ function repeatPart(chore: Chore): ReactNode[] {
   ];
 }
 
-/** The parts of the second line, with a small dot between each */
 function SubLine({ id, parts }: { id: string; parts: ReactNode[] }) {
   return (
     <span

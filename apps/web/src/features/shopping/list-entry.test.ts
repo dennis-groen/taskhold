@@ -1,6 +1,3 @@
-// What putting something on a list does when the list has it already, what a visit remembers,
-// and what a group Undo takes back. Driven through listEntry with a seeded query client and the
-// API mocked, as shopping.changes.test.ts does.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,7 +46,6 @@ function item(fields: Partial<ShoppingItem> & Pick<ShoppingItem, "id" | "name">)
   };
 }
 
-// Milk is ticked, by Sam; Bread is waiting, two of them
 const milk = item({
   id: "milk",
   name: "Milk",
@@ -84,12 +80,10 @@ function shown(queryClient: QueryClient, name: string) {
     ?.items.find((candidate) => candidate.name === name);
 }
 
-/** The changes reach the cache a moment after they're run */
 async function settled(queryClient: QueryClient) {
   await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0), { interval: 1 });
 }
 
-/** A housemate's change, arriving through a refetch */
 function housemate(queryClient: QueryClient, id: string, fields: Partial<ShoppingItem>) {
   queryClient.setQueryData(listQuery("list").queryKey, (list) =>
     list
@@ -156,7 +150,6 @@ describe("putting something on a list", () => {
     expect(entry.put({ name: "Bread", quantity: "2" }, { onClash: "settle" }).kind).toBe(
       "already-there",
     );
-    // The usual amount is for adding, never for changing what's there
     expect(
       entry.put({ name: "Bread", quantity: null }, { onClash: "settle", usualQuantity: "6" }).kind,
     ).toBe("already-there");
@@ -360,7 +353,6 @@ describe("putting several on at once", () => {
       { name: "Bread", quantity: null },
     ]);
 
-    // Bread was waiting already, so it doesn't count
     expect(all.count).toBe(2);
     await settled(queryClient);
     expect(shown(queryClient, "Eggs")).toMatchObject({ quantity: "6" });

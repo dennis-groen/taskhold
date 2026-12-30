@@ -2,7 +2,6 @@ import { CheckIcon } from "@/components/icons.ts";
 import type { TickSide } from "@/lib/tick-side.ts";
 import { cn } from "cn";
 
-/** Three things on a shopping list with their ticks on this side, the first one ticked off */
 export function TickSidePicture({ side }: { side: TickSide }) {
   return (
     <span className="block bg-canvas p-2.5">

@@ -19,7 +19,6 @@ import {
   type TestUser,
 } from "../../../test/harness.ts";
 
-/** Subscribes a made-up device; returns its endpoint */
 async function turnOn(person: TestUser, timeZone = "UTC") {
   const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
   const response = await person.api.reminders.subscription.$put({
@@ -32,7 +31,6 @@ async function turnOn(person: TestUser, timeZone = "UTC") {
   return endpoint;
 }
 
-/** A push sender that records what it would send */
 function recorder(result: PushResult = "sent") {
   const sent: { endpoint: string; message: PushMessage }[] = [];
   const send = async (target: PushTarget, message: PushMessage) => {
@@ -42,7 +40,6 @@ function recorder(result: PushResult = "sent") {
   return { sent, send, to: (endpoint: string) => sent.filter((s) => s.endpoint === endpoint) };
 }
 
-/** Today in UTC at a time of day, as the scheduler's clock would read it */
 function todayAt(time: string): Temporal.Instant {
   return utcToday().toZonedDateTime({ timeZone: "UTC", plainTime: time }).toInstant();
 }
@@ -69,7 +66,6 @@ async function todoOf(person: TestUser, name: string, dueOn?: Temporal.PlainDate
   return (await json(response, 201)).todo;
 }
 
-/** How many queries reading these people's chores, to-dos and time away for a reminder takes */
 function queriesFor(people: TestUser[]) {
   return startEvent("test", async (event) => {
     const due = people.map(({ id }) => ({ userId: id, today: utcToday(), day: utcToday() }));
@@ -89,7 +85,6 @@ describe("turning reminders on", () => {
       "https://fcm.googleapis.com:8443/fcm/send/abc",
       "https://fcm.googleapis.com.evil.example/x",
       "https://localhost/fcm",
-      // Hosts that legacy url.parse (web-push 3) reads as attacker.example or evil.example
       "https://attacker.example%2e.push.apple.com/x",
       "https://127.0.0.1%2E.push.apple.com/x",
       "https://evil.example;.notify.windows.com/",
@@ -154,16 +149,15 @@ describe("the daily summary", () => {
     const person = await signUp();
     await householdWith(person);
     await choreOf(person, { name: "Bins", dueOn: utcToday() });
-    // Tokyo is 9 hours ahead of UTC and doesn't change clocks
     const phone = await turnOn(person, "Asia/Tokyo");
     await json(await person.api.reminders.settings.$patch({ json: { remindAt: "20:00" } }), 200);
 
     const early = recorder();
-    await remindersService.sendDueReminders(todayAt("10:30"), early.send); // 19:30 in Tokyo
+    await remindersService.sendDueReminders(todayAt("10:30"), early.send);
     expect(early.to(phone)).toEqual([]);
 
     const onTime = recorder();
-    await remindersService.sendDueReminders(todayAt("11:00"), onTime.send); // 20:00 in Tokyo
+    await remindersService.sendDueReminders(todayAt("11:00"), onTime.send);
     expect(onTime.to(phone).map((s) => s.message.title)).toEqual(["1 chore today"]);
   });
 
@@ -182,7 +176,6 @@ describe("the daily summary", () => {
       if (target.endpoint === unluckyPhone) throw new Error("The push library blew up");
       return push.send(target, message);
     };
-    // Whatever order people come in, the run finishes and the other person hears
     const result = await remindersService.sendDueReminders(todayAt("09:00"), send);
 
     expect(result.failed).toBeGreaterThanOrEqual(1);
@@ -198,7 +191,6 @@ describe("the daily summary", () => {
     await choreOf(ann, { name: "Plants", dueOn: today, assigneeId: ben.id });
     await choreOf(cas, { name: "Windows", dueOn: today });
     await todoOf(ann, "Call the dentist", today);
-    // Already tomorrow where Cas is, so a to-do due then counts for them and not for Ann
     await todoOf(ann, "Tomorrow's errand", today.add({ days: 1 }));
     await todoOf(cas, "Tomorrow's errand", today.add({ days: 1 }));
     const phones = [await turnOn(ann), await turnOn(ben), await turnOn(cas, "Pacific/Kiritimati")];
@@ -272,8 +264,6 @@ describe("while away", () => {
     const person = await signUp();
     await householdWith(person);
     const today = utcToday();
-    // Away today, with a chore due today. At 20:00 UTC it's already tomorrow in Kiritimati, their
-    // first day home, where the held chore is due today rather than overdue
     await choreOf(person, { name: "Plants", dueOn: today, assigneeId: person.id });
     const trip = { firstDay: today.toString(), lastDay: today.toString(), memberIds: [person.id] };
     await json(await person.api.away.$post({ json: trip }), 201);
@@ -302,7 +292,6 @@ describe("devices", () => {
   it("saved before the endpoint check was strict are never sent to, and are forgotten", async () => {
     const person = await signUp();
     const keep = await turnOn(person);
-    // Passed the old suffix check, but web-push 3 would connect to evil.example
     await remindersRepo.upsertSubscription({
       userId: person.id,
       endpoint: `https://evil.example;.push.apple.com/${randomUUID()}`,
@@ -323,7 +312,6 @@ describe("devices", () => {
     const browser = await turnOn(first);
     const keep = await turnOn(first);
 
-    // Same browser, now signed in as someone else: the same subscription, keys and all
     await json(
       await second.api.reminders.subscription.$put({
         json: {
@@ -336,7 +324,6 @@ describe("devices", () => {
     const firstDevices = await remindersRepo.findSubscriptions(first.id);
     expect(firstDevices.map((device) => device.endpoint)).toEqual([keep]);
 
-    // Someone else's device can't be turned off by its endpoint
     const off = await first.api.reminders.subscription.$delete({ json: { endpoint: browser } });
     expect(off.status).toBe(204);
     const secondPush = recorder();
@@ -398,7 +385,6 @@ describe("devices", () => {
     const oldest = await turnOn(person);
     const second = await turnOn(person);
     for (let device = 0; device < 8; device++) await turnOn(person);
-    // Turning a device on again makes it the newest
     await json(
       await person.api.reminders.subscription.$put({
         json: {
@@ -432,7 +418,6 @@ describe("test notifications", () => {
     const again = await person.api.reminders.test.$post();
     expect(await errorCode(again, 429)).toBe("TEST_SENT_RECENTLY");
 
-    // Only this person is held back
     const other = await signUp();
     await turnOn(other);
     expect(await remindersService.sendTest(other.id, recorder().send)).toBe(1);

@@ -12,17 +12,14 @@ import { deleteAccount } from "../auth.api.ts";
 
 export type HouseholdSummary = {
   name: string;
-  /** Oldest first, the order the API uses to pick the next owner */
   members: { id: string; name: string; role: "owner" | "member" }[];
 };
 
 type AccountToDelete = {
-  /** Null when the person isn't in a household */
   household: HouseholdSummary | null;
   currentUserId: string;
 };
 
-/** The settings row that opens the dialog */
 export function DeleteAccountButton(account: AccountToDelete) {
   return (
     <DeleteAccountDialog
@@ -39,7 +36,6 @@ export function DeleteAccountButton(account: AccountToDelete) {
   );
 }
 
-/** Asks first, spelling out what goes. Opened by its `trigger`, or with `open` from a menu. */
 export function DeleteAccountDialog({
   household,
   currentUserId,
@@ -58,9 +54,7 @@ export function DeleteAccountDialog({
       destructive
       onConfirm={async () => {
         await deleteAccount();
-        // The server removed the account's devices; this unsubscribes the browser too
         await forgetPushDevice();
-        // Nothing from the deleted account should be on screen, in memory or on the device afterwards
         forgetOfflineCache(queryClient);
         await navigate({ to: "/" });
       }}

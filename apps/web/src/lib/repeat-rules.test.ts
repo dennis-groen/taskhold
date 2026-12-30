@@ -12,8 +12,6 @@ import {
 } from "./repeat-rules.ts";
 
 describe("repeat rules", () => {
-  // The rules themselves are the API's (chore-schedule.ts) and tested there
-
   it.each<[RepeatInput, string]>([
     [{ kind: "fixed", unit: "week", every: 1, days: [1, 4] }, "Every Mon and Thu"],
     [{ kind: "fixed", unit: "week", every: 2, days: [2] }, "Every other Tue"],
@@ -42,7 +40,6 @@ describe("repeat rules", () => {
   });
 
   it("offers the next fixed days to start on, any week of a fortnight", () => {
-    // 2026-11-28 is a Saturday
     const rule: FixedRepeatInput = { kind: "fixed", unit: "week", every: 2, days: [1, 6] };
     expect(fixedDayChoices(rule, "2026-11-28", 3)).toEqual([
       "2026-11-28",
@@ -54,7 +51,6 @@ describe("repeat rules", () => {
   });
 
   it("keeps a due date that's one of the rule's days, and otherwise moves to the first one", () => {
-    // 2026-11-28 is a Saturday
     const saturdays: FixedRepeatInput = { kind: "fixed", unit: "week", every: 1, days: [6] };
     expect(fixedDueOn(saturdays, "2026-12-05", "2026-11-28")).toBe("2026-12-05");
     expect(fixedDueOn(saturdays, "2026-12-01", "2026-11-28")).toBe("2026-11-28");
@@ -90,7 +86,6 @@ describe("repeat rules", () => {
   });
 
   it.each([
-    // 2026-12-07 is the first Monday, 2026-12-31 the fifth Thursday
     ["2026-12-07", 1, 1],
     ["2026-12-28", 4, 1],
     ["2026-12-31", -1, 4],

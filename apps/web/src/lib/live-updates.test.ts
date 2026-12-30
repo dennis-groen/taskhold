@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isLive, startLiveUpdates, type LiveStream } from "./live-updates.ts";
 
-/** A stream the test drives: what the server sends, the connection failing, the server closing it */
 class FakeStream implements LiveStream {
   closed = false;
   private messageListeners: ((data: string) => void)[] = [];
@@ -25,11 +24,9 @@ class FakeStream implements LiveStream {
   send(data: string) {
     for (const listener of this.messageListeners) listener(data);
   }
-  /** The connection dropped; the browser keeps trying by itself */
   lose() {
     for (const listener of this.errorListeners) listener();
   }
-  /** The server refused it (say 401), so the browser gave up */
   refuse() {
     this.closed = true;
     for (const listener of this.errorListeners) listener();
@@ -73,7 +70,6 @@ function start() {
   };
 }
 
-/** Everything refetched: one call that isn't limited to an area */
 function refetchedEverything(refetch: ReturnType<typeof start>["refetch"]) {
   return refetch.mock.calls.some(([filters]) => filters !== undefined && "predicate" in filters);
 }
@@ -102,7 +98,6 @@ describe("startLiveUpdates", () => {
   it("stops being live and refetches everything when a live stream is lost", () => {
     const { refetch, reloadRouteData, stream } = start();
     stream().send("ready");
-    // Polling queries read isLive while they refetch, so it must be false by then
     refetch.mockImplementation(() => {
       expect(isLive()).toBe(false);
       return Promise.resolve();

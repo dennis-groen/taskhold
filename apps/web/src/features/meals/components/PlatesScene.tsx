@@ -2,40 +2,32 @@ import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx"
 
 const PLATE: Shape = ["art-paper", "M-19 0a19 19 0 0 1 38 0 19 19 0 0 1-38 0z"];
 
-/** Drawn centred on 0, inside a plate's 15. A week has seven, so no two days look the same. */
 const DISHES: Shape[][] = [
-  // Pasta
   [
     ["art-butter", "M-9 1c2-10 16-10 18 0S-3 10-5 2 5-3 5 2", 3],
     ["art-coral", "M-2-1a3 3 0 0 1 6 0 3 3 0 0 1-6 0z"],
   ],
-  // Curry and rice
   [
     ["art-butter", "M-12 0a12 12 0 0 1 24 0z"],
     ["art-leaf", "M-12 0a12 12 0 0 0 24 0z"],
   ],
-  // Egg on toast
   [
     ["art-coral", "M-6-11H6q5 0 5 5V6q0 5-5 5H-6q-5 0-5-5V-6q0-5 5-5z"],
     ["art-paper", "M-7 0a7 7 0 0 1 14 0A7 7 0 0 1-7 0z"],
     ["art-butter", "M-4 0a4 4 0 0 1 8 0 4 4 0 0 1-8 0z"],
   ],
-  // Lasagne
   [
     ["art-coral", "M-11-9h22v18h-22z"],
     ["art-butter", "M-11-6h22M-11 0h22M-11 6h22", 2.5],
   ],
-  // Fish
   [
     ["art-sky", "M-13 0C-8-9 2-9 6-1l7-6v14L6 1C2 9-8 9-13 0z"],
     ["art-ink", "M-7-1v.1", 2.5],
   ],
-  // Soup
   [
     ["art-coral", "M-12 0a12 12 0 0 1 24 0 12 12 0 0 1-24 0z"],
     ["art-paper", "M-6-2q3-3 6 0t6 0M-6 4q3-3 6 0t6 0", 2.5],
   ],
-  // Salad
   [
     ["art-leaf", "M-12 0a12 12 0 0 1 24 0 12 12 0 0 1-24 0z"],
     ["art-coral", "M-8-3a4 4 0 0 1 8 0 4 4 0 0 1-8 0z"],
@@ -43,10 +35,6 @@ const DISHES: Shape[][] = [
   ],
 ];
 
-/**
- * Meals' scene: the week's table, a plate per day over the day's letter. A planned lunch is
- * served; an empty day is a bare outline. Today's letter is circled.
- */
 export function PlatesScene({
   days,
   today,

@@ -1,6 +1,5 @@
 import type { Outcome } from "./list-entry.ts";
 
-/** What Buy again's sheet says out loud after putting something on the list, or taking it back */
 export function announcementFor(outcome: Outcome, listName: string): string | null {
   switch (outcome.kind) {
     case "added":

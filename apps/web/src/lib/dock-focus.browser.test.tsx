@@ -55,7 +55,6 @@ describe("focus after the connection row folds away", () => {
   });
 });
 
-/** A dock with focus on one part; says where folding or unfolding the field sends it */
 async function foldingDock(field: ReactNode, focusOn: string) {
   const screen = await render(
     <div data-testid="dock">

@@ -12,7 +12,6 @@ import {
 } from "@/lib/repeat-rules.ts";
 import { LAST_DAY } from "@taskhold/api/chore-schedule";
 
-/** Monday first, as ISO numbers them */
 const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const WEEKDAY_NAMES = [
   "Monday",
@@ -23,16 +22,10 @@ const WEEKDAY_NAMES = [
   "Saturday",
   "Sunday",
 ];
-/** The most weeks apart: past a month, a day of the month says it better */
 const MAX_WEEKS = 4;
-/** The most months apart: once a year, as the API takes */
 const MAX_MONTHS = 12;
 const MONTH_DAYS = [...Array.from({ length: 28 }, (_, index) => index + 1), LAST_DAY];
 
-/**
- * Which calendar days a rule on set days falls on: weekdays every week or every few weeks, or a date
- * or weekday of the month, every month or every few months.
- */
 export function FixedRepeatPicker({
   rule,
   onChange,
@@ -41,9 +34,7 @@ export function FixedRepeatPicker({
 }: {
   rule: FixedRepeatInput;
   onChange: (rule: FixedRepeatInput) => void;
-  /** Weekdays or a day of the month: which one it starts on is repeat-and-due.ts's to say */
   onUnit: (unit: FixedRepeatInput["unit"]) => void;
-  /** A date or a weekday of the month: the same */
   onMonthlyOn: (on: MonthlyOn) => void;
 }) {
   function toggleWeekday(day: number) {
@@ -51,7 +42,6 @@ export function FixedRepeatPicker({
     const days = rule.days.includes(day)
       ? rule.days.filter((picked) => picked !== day)
       : [...rule.days, day].toSorted((a, b) => a - b);
-    // At least one day: the last one can't be switched off
     if (days.length > 0) onChange({ ...rule, days });
   }
 
@@ -111,7 +101,6 @@ export function FixedRepeatPicker({
   );
 }
 
-/** "On the [1st]", or "On the [first] [Monday]" */
 function MonthDay({
   rule,
   onChange,
@@ -152,7 +141,6 @@ function MonthDay({
   );
 }
 
-/** The device's own picker, for a list too long for chips */
 function PickOne<T extends number>({
   label,
   value,

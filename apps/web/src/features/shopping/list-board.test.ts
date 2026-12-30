@@ -61,7 +61,6 @@ const ids = (items: ShoppingItem[]) => items.map((entry) => entry.id);
 
 describe("a list's aisles and cart", () => {
   it("put what's left A to Z and the cart latest first, comparing times rather than text", () => {
-    // "…13:00:00Z" sorts after "…13:00:00.5Z" as text, but is earlier
     const { sections, cart } = board(
       list([
         item("milk", { createdAt: "2026-11-01T13:00:00Z" }),
@@ -98,7 +97,6 @@ describe("a list's aisles and cart", () => {
       ["Produce", 0],
       ["Dairy & Eggs", 1],
     ]);
-    // The last aisle keeps its label, so its rows don't jump as the one above goes
     expect(aislesOf(NOTHING_SETTLING)).toEqual([["Dairy & Eggs", 1]]);
   });
 
@@ -106,7 +104,6 @@ describe("a list's aisles and cart", () => {
     const { sections, cart } = board(
       list([
         item("milk"),
-        // Added long ago, so by when it was added it would sink to the bottom
         item("bananas", { createdAt: "2026-10-01T12:00:00Z" }),
         item("eggs", { checkedAt: "2026-11-01T13:04:00Z" }),
       ]),
@@ -283,7 +280,6 @@ describe("other lists' regulars on the launchpad", () => {
   });
 });
 
-/** What the launchpad sees on a render */
 function on(itemCount: number, finished = false, listId = "list") {
   return { listId, itemCount, finished };
 }

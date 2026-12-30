@@ -1,6 +1,3 @@
-// What each thing a person does to House info sends, and what the toast after it says. Each reads
-// House info on the device, does nothing when there's nothing to act on, and runs the change
-// (house-info.changes.ts). The hooks only hand it the QueryClient; components only show the outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { startChange } from "@/lib/offline-changes.ts";
@@ -11,11 +8,8 @@ import { houseInfoQuery } from "./house-info.queries.ts";
 
 export type HouseInfoCommands = {
   add: (content: EntryContent) => void;
-  /** Sends the whole entry when anything in it changed, and nothing when nothing did */
   save: (id: string, content: EntryContent) => void;
-  /** Deletes it, with Undo */
   remove: (id: string) => void;
-  /** "Leave as is": ends the notice about who left, for everyone */
   leaveAsIs: () => void;
 };
 

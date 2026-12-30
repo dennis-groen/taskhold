@@ -1,5 +1,3 @@
-// Data access for private to-dos: the only place that queries the todo table.
-// Every query is scoped to the owner, so someone else's to-do id reads as missing.
 import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
@@ -32,7 +30,6 @@ const fields = {
 const ownedBy = (ref: { userId: string; todoId: string }) =>
   and(eq(todo.id, ref.todoId), eq(todo.userId, ref.userId));
 
-/** Soonest due first, then oldest first; to-dos without a due date last */
 export function findTodos(userId: string, executor: Executor = db): Promise<TodoRecord[]> {
   return executor
     .select(fields)
@@ -41,16 +38,11 @@ export function findTodos(userId: string, executor: Executor = db): Promise<Todo
     .orderBy(sql`${todo.dueOn} asc nulls last`, asc(todo.createdAt), asc(todo.id));
 }
 
-/**
- * Each person's to-dos still to do that are due on or before their own `today`, soonest due
- * first, by user id. Someone with none is left out.
- */
 export async function findDueTodos(
   people: readonly { userId: string; today: Temporal.PlainDate }[],
   executor: Executor = db,
 ): Promise<Map<string, { id: string; name: string; dueOn: Temporal.PlainDate | null }[]>> {
   if (people.length === 0) return new Map();
-  // Time zones put people on two or three dates at once, never more
   const byDate = Map.groupBy(people, ({ today }) => today.toString());
   const dueByTheirDate = [...byDate].map(([today, on]) =>
     and(
@@ -83,7 +75,6 @@ export async function findTodo(
   return rows[0] ?? null;
 }
 
-/** As findTodo, locking the row until the transaction ends, so two taps at once count once */
 export async function lockTodo(
   ref: { userId: string; todoId: string },
   tx: Transaction,
@@ -92,7 +83,6 @@ export async function lockTodo(
   return rows[0] ?? null;
 }
 
-/** Returns false when a to-do with that id already exists, e.g. a retried request */
 export async function insertTodo(
   values: typeof todo.$inferInsert,
   executor: Executor = db,
@@ -105,7 +95,6 @@ export async function insertTodo(
   return rows.length > 0;
 }
 
-/** Returns the to-do as it is now, or null when the user has no to-do with that id */
 export async function updateTodo(
   ref: { userId: string; todoId: string },
   changes: TodoChanges,
@@ -115,7 +104,6 @@ export async function updateTodo(
   return rows[0] ?? null;
 }
 
-/** Returns the deleted to-do, or null when the user had no to-do with that id */
 export async function deleteTodo(
   ref: { userId: string; todoId: string },
   executor: Executor = db,
@@ -124,7 +112,6 @@ export async function deleteTodo(
   return rows[0] ?? null;
 }
 
-/** Returns how many to-dos were removed */
 export async function deleteDoneTodos(userId: string, executor: Executor = db): Promise<number> {
   const rows = await executor
     .delete(todo)

@@ -2,6 +2,16 @@
 
 Rules for reviewing a diff. Each one is a judgement call: anything a fixed pattern can catch belongs in `.oxlintrc.json` or `test/repo-invariants.test.ts` instead, and `pnpm check` already runs those. [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) hold the layout and layer rules; [docs/TESTING_STANDARDS.md](docs/TESTING_STANDARDS.md) holds the testing rules.
 
+## Comments
+
+A comment is allowed only when it contains an external `http://` or `https://` URL: the upstream issue, spec or docs page the code depends on. Everything else is deleted, including explanations, section dividers, TODOs and suppressions (`oxlint-disable`, `@ts-expect-error`) without a URL. Shebangs on line 1 are the only other exception. Our own URLs don't count.
+
+- Say it in the code instead: a name, a type, a test's title. A rule people need goes in [docs/features.md](docs/features.md), a decision in an ADR.
+- Fix what a suppression hides. If an upstream bug is the cause, put its URL in the same comment.
+- Each `//` line is a comment of its own, so each needs a URL.
+
+`pnpm lint:comments` lists every violation, in every language in the repo. `pnpm lint`, `pnpm check` and CI run it. It skips only generated files (`routeTree.gen.ts`, `apps/api/drizzle`, `pnpm-lock.yaml`) and Markdown. A new file type fails until `scripts/check-comments.ts` knows it.
+
 ## Older apps
 
 An open app only switches to a new version when it comes back after a while in the background (see `apps/web/src/lib/version-switch.ts`), so the previous web build keeps talking to the new API for hours, or days on a tab that stays open. Every change to what the API sends or accepts has to work for that **older app**.

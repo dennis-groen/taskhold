@@ -25,10 +25,6 @@ import { todoSheet, type TodoSheetView } from "../todo-sheet.ts";
 import type { Todo, TodoInput } from "../todos.api.ts";
 import { TodoForm } from "./TodoForm.tsx";
 
-/**
- * A to-do, read first: its title and notes, Mark done under the thumb, then moving it to the
- * household's chores. The pencil turns the sheet into the form to change or delete it.
- */
 export function TodoSheet({
   todo,
   today,
@@ -41,20 +37,14 @@ export function TodoSheet({
   onMove,
   onClose,
 }: {
-  /** The to-do to show; null keeps the sheet closed */
   todo: Todo | null;
   today: string;
   onSave: (opened: Todo, input: TodoInput) => void;
-  /** Ticks it, or unticks a done one */
   onDone: (todo: Todo) => void;
-  /** Moves a repeating one to its next time */
   onSkip: (todo: Todo) => void;
-  /** Moves it to tomorrow */
   onPutOff: (todo: Todo) => void;
-  /** Takes back a repeating one's latest tick or skip */
   onTakeBack: (todo: Todo) => void;
   onDelete: () => void;
-  /** Makes the to-do a household chore */
   onMove: (todo: Todo) => void;
   onClose: () => void;
 }) {
@@ -63,7 +53,6 @@ export function TodoSheet({
       <SheetContent>
         {todo && (
           <SheetBody
-            // Fresh state for each to-do
             key={todo.id}
             todo={todo}
             today={today}
@@ -105,7 +94,6 @@ function SheetBody({
   onMove: (todo: Todo) => void;
   onClose: () => void;
 }) {
-  // The to-do as the form opened with it: a tick from another device may move it meanwhile
   const [editing, setEditing] = useState<Todo | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -119,7 +107,6 @@ function SheetBody({
               type="button"
               aria-label={`Change ${todo.name}`}
               onClick={(event) => {
-                // The pencil goes away, so focus moves into the form that takes its place
                 const openedBy = openedByOf(event);
                 flushSync(() => setEditing(todo));
                 formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
@@ -251,13 +238,11 @@ function ReadView({
         onDone={then(onDone)}
         onOther={(action) => then(onOther[action])()}
         onTakeBack={() => {
-          // Its Undo goes away, so focus moves to the name before it does
           titleRef.current?.focus();
           onTakeBack();
           setTakenBack(true);
         }}
       />
-      {/* Always there, so it's read out when it fills */}
       <p aria-live="polite" className="sr-only">
         {takenBack && facts && `Taken back. Due ${onDay(facts.due.text)}.`}
       </p>
@@ -266,7 +251,6 @@ function ReadView({
         variant="secondary"
         size="xl"
         className="mt-5 w-full rounded-2xl"
-        // Gone from the to-dos straight away, and sent once its Undo has passed
         onClick={then(onMove)}
       >
         <BroomIcon aria-hidden />
@@ -277,7 +261,6 @@ function ReadView({
   );
 }
 
-/** Mark done (or that it's done today, with its Undo), the latest skip or tick, then Skip and Put off */
 function TodoActionButtons({
   view: { primary, latest, others, explainer },
   onDone,
@@ -289,7 +272,6 @@ function TodoActionButtons({
   onOther: (action: OtherAction["action"]) => void;
   onTakeBack: () => void;
 }) {
-  // The Undo of today's tick is in the "Done today" row
   const doneNow = primary.kind === "done" && latest?.ticked;
   return (
     <div className="mt-5">

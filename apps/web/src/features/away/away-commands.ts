@@ -1,7 +1,3 @@
-// What each thing a person does to time away sends, and what the toast after it says. Each reads
-// the trips on the device, does nothing when there's nothing to act on, and runs the change
-// (away.changes.ts), which refetches the chores itself. The hooks only hand it the QueryClient;
-// components only show the outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { startChange } from "@/lib/offline-changes.ts";
@@ -11,18 +7,10 @@ import { awayChanges } from "./away.changes.ts";
 import { tripsQuery } from "./away.queries.ts";
 
 export type AwayCommands = {
-  /** Shown straight away; no toast, since the screen shows it */
   plan: (input: TripInput) => void;
-  /** Sends only what's different from the trip, and nothing when nothing is */
   change: (tripId: string, input: TripInput) => void;
-  /** Ends a trip under way: `today` is the first day home. With Undo. */
   comeHome: (tripId: string, today: string) => void;
-  /**
-   * Ends a trip under way for `memberId` alone, the others staying away: their days so far become
-   * a trip of their own. With Undo.
-   */
   comeHomeAlone: (tripId: string, today: string, memberId: string) => void;
-  /** Takes a trip off altogether, with Undo */
   cancel: (tripId: string) => void;
 };
 
@@ -65,7 +53,6 @@ export function awayCommands(queryClient: QueryClient): AwayCommands {
   };
 }
 
-/** Only what's different, so a housemate's change to the rest stays */
 function changedFields(trip: Trip, input: TripInput): Partial<TripInput> {
   const sameMembers =
     trip.memberIds.length === input.memberIds.length &&

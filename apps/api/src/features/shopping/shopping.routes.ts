@@ -1,4 +1,3 @@
-// HTTP layer for shopping lists: validates input, calls the service, picks status codes.
 import { bodyLimit } from "hono/body-limit";
 
 import type { ApiErrorBody } from "../../lib/errors.ts";
@@ -28,19 +27,15 @@ import {
 
 const PHOTO_UPLOAD = /^\/api\/shopping\/lists\/[^/]+\/items\/[^/]+\/photo\/[^/]+$/;
 
-/** The photo upload, which app.ts lets past the API's 64 KB body limit: it has its own */
 export function sendsPhoto(request: { method: string; path: string }): boolean {
   return request.method === "PUT" && PHOTO_UPLOAD.test(request.path);
 }
 
 export const shoppingRoutes = protectedRouter()
-  // A photo of an item on one of the household's lists. Not for the browser to cache, as nothing the
-  // API answers is (app.ts): the app keeps its own copy, which signing out empties
   .get("/photos/:photoId", validate("param", photoParam), async (c) => {
     const photo = await shoppingService.getPhoto(c.get("user").id, c.req.valid("param").photoId);
     return c.body(photo.bytes, 200, { "Content-Type": photo.type });
   })
-  // What the household has bought, for "buy again" suggestions
   .get("/history", async (c) => {
     const items = await shoppingService.getPurchaseHistory(c.get("user").id);
     return c.json({ items }, 200);
@@ -52,7 +47,6 @@ export const shoppingRoutes = protectedRouter()
     );
     return c.json({ removed }, 200);
   })
-  // Items the household keeps in another aisle than their name suggests
   .get("/aisles", async (c) => {
     const choices = await shoppingService.getAisleChoices(c.get("user").id);
     return c.json({ choices }, 200);
@@ -69,7 +63,6 @@ export const shoppingRoutes = protectedRouter()
     const list = await shoppingService.createList(c.get("user").id, c.req.valid("json"));
     return c.json({ list }, 201);
   })
-  // Several lists with their items in one request, for the ones the app loads ahead
   .get("/lists-with-items", validate("query", listsWithItemsQuery), async (c) => {
     const lists = await shoppingService.getListsWithItems(
       c.get("user").id,
@@ -136,12 +129,10 @@ export const shoppingRoutes = protectedRouter()
       return c.json({ item }, 200);
     },
   )
-  // The body is the photo itself (JPEG or WebP), shrunk on the phone
   .put(
     "/lists/:listId/items/:itemId/photo/:photoId",
     bodyLimit({
       maxSize: MAX_PHOTO_BYTES,
-      // Before the body is read, so the service's own check never sees it: the same error, as a 413
       onError: (c) => {
         const { code, message } = photoTooLarge();
         return c.json({ error: { code, message } } satisfies ApiErrorBody, 413);

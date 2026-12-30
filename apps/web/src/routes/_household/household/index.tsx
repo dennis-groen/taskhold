@@ -19,10 +19,6 @@ export const Route = createFileRoute("/_household/household/")({
 
 const THEME_NAMES: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", system: "Auto" };
 
-/**
- * The Household page, with a row per page of settings. Add a setting by adding its row here and a
- * route beside this file.
- */
 function HouseholdRoute() {
   "use no memo";
   const { user, demoEndsAt } = householdRoute.useRouteContext();

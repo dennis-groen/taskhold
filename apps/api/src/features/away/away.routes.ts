@@ -1,4 +1,3 @@
-// HTTP layer for time away: validates input, calls the service, picks status codes.
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as awayService from "./away.service.ts";

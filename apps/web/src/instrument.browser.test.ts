@@ -6,7 +6,6 @@ import { createErrorReporter } from "./instrument.ts";
 
 type Sentry = typeof import("./sentry.ts");
 
-/** A load that waits until the test lets it finish, like a slow connection */
 function heldLoad(load: () => Promise<Sentry> = () => import("./sentry.ts")) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
@@ -19,7 +18,6 @@ function heldLoad(load: () => Promise<Sentry> = () => import("./sentry.ts")) {
   return { load: fn, release };
 }
 
-/** A stand-in for sentry.ts that records what reaches it */
 function fakeSentry() {
   return {
     startSentry: vi.fn(),
@@ -31,7 +29,6 @@ function fakeSentry() {
 }
 
 const options = { dsn: "https://public@o0.ingest.sentry.io/0" };
-// Uncaught errors arrive here instead of on window, which the test runner watches for its own
 const uncaught = () => new EventTarget();
 const never = () => {};
 
@@ -41,8 +38,6 @@ describe("errors before Sentry has loaded", () => {
     const target = uncaught();
     const { load, release } = heldLoad();
     const reporter = createErrorReporter({
-      // No default integrations: nothing of Sentry's own watches the page or sends sessions. Nor
-      // anything over the network, not even its report of the events beforeSend dropped.
       options: {
         ...options,
         defaultIntegrations: false,
@@ -71,7 +66,6 @@ describe("errors before Sentry has loaded", () => {
     );
     reporter.reportReactError(new Error("Render failed"), { componentStack: "\n    at Page" });
 
-    // The first error starts loading Sentry; nothing can be sent before it's there
     expect(load).toHaveBeenCalledOnce();
     await Promise.resolve();
     expect(sent).toEqual([]);
@@ -105,7 +99,6 @@ describe("errors before Sentry has loaded", () => {
     reporter.loadWhenIdle();
     await reporter.loaded();
 
-    // Sentry's own handlers watch for uncaught errors from now on
     target.dispatchEvent(new ErrorEvent("error", { error: new Error("Later") }));
     expect(sentry.captureException).not.toHaveBeenCalled();
     reporter.reportReactError(new Error("Render failed"), { componentStack: "" });

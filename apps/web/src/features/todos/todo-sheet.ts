@@ -1,6 +1,3 @@
-// What a to-do's sheet says and offers: when it's due and how it repeats, Mark done or what stands in
-// for it, Skip this time and Put off, and taking back its latest tick or skip. Pure, with the moment
-// passed in. What can be done comes from todoActions.
 import { momentLabel, pastDateLabel, shortDate, timeLabel } from "@/lib/dates.ts";
 import { repeatLabel } from "@/lib/repeat-rules.ts";
 import {
@@ -16,36 +13,25 @@ import { todoActions } from "./todo-actions.ts";
 import type { Todo } from "./todos.api.ts";
 
 export type TodoSheetView = {
-  /** For one that repeats; a one-off to-do says when it's due under its name instead */
   facts: {
     due: { text: string; late: boolean };
-    /** "Every 3 days", "Monthly on the first Mon" */
     repeat: string;
-    /** "Today", "3 days ago", "Not yet" */
     lastDone: string;
   } | null;
-  /** The big button with its sub ("Next due Tue 29 Dec"), or that it's ticked off today already */
   primary:
     | { kind: "button"; title: string; sub: string | null }
     | { kind: "done"; title: string; detail: string };
-  /** Skip this time and Put off, in that order, only those offered */
   others: OtherAction[];
-  /** How Skip differs from Mark done, which leads to the same date; null when it isn't offered */
   explainer: string | null;
-  /** The latest tick or skip while it can be taken back: "You skipped it.", "Today, 08:14" */
   latest: { ticked: boolean; what: string; when: string } | null;
-  /** What Move to chores makes of it */
   moving: string;
 };
 
 export function todoSheet(
   todo: Todo,
   at: {
-    /** YYYY-MM-DD, the device's date */
     today: string;
-    /** For the undo window */
     now: Temporal.Instant;
-    /** For when the latest tick was */
     timeZone: string;
   },
 ): TodoSheetView {
@@ -86,7 +72,6 @@ function primaryOf(
   }
   return {
     kind: "done",
-    // Skipped where it's a day later already, it can't be ticked for today
     title: todo.lastMove?.skipped ? "Skipped" : "Done today",
     detail: latest?.ticked ? latest.when : "Marking it again changes nothing",
   };
@@ -111,7 +96,6 @@ function latestMove(
       };
 }
 
-/** The API's limit on a chore's name, which a to-do's can be longer than */
 const CHORE_NAME = 60;
 
 function movingLine({ name, repeat, notes, lastDoneOn }: Todo): string {

@@ -2,15 +2,10 @@ import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
-/** Rows on a card, divided by hairlines: the same surface as an open list's aisles */
 export function Group({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("card-group divide-y divide-border", className)}>{children}</div>;
 }
 
-/**
- * The heading above a group, with how many it holds or what can be done with it at the end of the
- * line. Both sit beside the heading, not in it, so screen readers' list of headings stays names.
- */
 export function GroupHeading({
   id,
   children,
@@ -19,14 +14,10 @@ export function GroupHeading({
   action,
   className,
 }: {
-  /** For the section it names (`aria-labelledby`) */
   id?: string;
   children: ReactNode;
-  /** How many, or how many are left: 3, "1 left", "All done" */
   count?: ReactNode;
-  /** `alert` for what's overdue */
   tone?: "plain" | "alert";
-  /** A quiet button at the end, like Clear done */
   action?: ReactNode;
   className?: string;
 }) {

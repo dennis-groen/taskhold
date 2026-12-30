@@ -17,14 +17,8 @@ type WifiFields = {
   security: "WPA" | "WEP" | "nopass";
 };
 
-// Around the code, in modules, so cameras can find its edges
 const QUIET_ZONE = 4;
 
-/**
- * A Wi-Fi network as a QR code a guest's phone camera joins from, made on this phone so it works
- * offline. The sheet is held up for a guest to scan, so the password is only written out once Show
- * password is tapped, for a phone that can't scan or a laptop.
- */
 export function WifiQrSheet({
   wifi: open,
   onClose,
@@ -32,7 +26,6 @@ export function WifiQrSheet({
   wifi: WifiFields | null;
   onClose: () => void;
 }) {
-  // Keeps showing the network while the sheet slides away, instead of collapsing as it goes
   const [wifi, setWifi] = useState(open);
   if (open !== null && open !== wifi) setWifi(open);
   return (
@@ -63,7 +56,6 @@ export function WifiQrSheet({
   );
 }
 
-/** The password to type, once asked for. It starts hidden each time the sheet opens. */
 function Password({ children }: { children: string }) {
   const [shown, setShown] = useShown();
   const ShowIcon = shown ? EyeSlashIcon : EyeIcon;
@@ -73,7 +65,6 @@ function Password({ children }: { children: string }) {
         <ShowIcon aria-hidden weight="bold" />
         {shown ? "Hide password" : "Show password"}
       </Button>
-      {/* Its room is kept, so the code doesn't move under a camera when the password shows */}
       <p
         aria-live="polite"
         className="mt-2 min-h-8 max-w-full text-center text-xl leading-8 font-[650] break-words"
@@ -84,7 +75,6 @@ function Password({ children }: { children: string }) {
   );
 }
 
-/** Dark on white in both themes, as cameras expect */
 function QrCode({ text, label }: { text: string; label: string }) {
   const modules = qrModules(text);
   const size = modules.length + QUIET_ZONE * 2;

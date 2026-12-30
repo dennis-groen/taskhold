@@ -1,28 +1,15 @@
-// A QR code encoder, small enough to keep: the text as UTF-8 bytes (byte mode), error correction
-// level M (a code still scans with about 15% of it smudged or covered), the smallest version that
-// fits, and the mask the standard's penalty rules like best. It follows ISO/IEC 18004 the way
-// Project Nayuki's reference encoder lays it out. Made on the phone, so a Wi-Fi code shows offline
-// and no password goes to a QR service.
-
-/** Error correction codewords per block, for level M, by version (index 0 unused) */
 const ECC_PER_BLOCK = [
   -1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28,
   28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
 ];
 
-/** Error correction blocks, for level M, by version (index 0 unused) */
 const BLOCKS = [
   -1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25,
   26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
 ];
 
-/** Level M's two bits in the format information */
 const LEVEL_M_BITS = 0;
 
-/**
- * The code's modules, row by row: true is dark. Leave a quiet zone of 4 modules around it when
- * drawing. Throws when the text is too long for any QR code.
- */
 export function qrModules(text: string): boolean[][] {
   const bytes = new TextEncoder().encode(text);
   const version = smallestVersion(bytes.length);
@@ -40,7 +27,6 @@ function smallestVersion(length: number): number {
   throw new RangeError("Too long for a QR code");
 }
 
-/** Bits that hold the byte count in byte mode */
 const countBits = (version: number) => (version <= 9 ? 8 : 16);
 
 function rawModuleCount(version: number): number {
@@ -56,7 +42,6 @@ function rawModuleCount(version: number): number {
 const dataCodewordCount = (version: number) =>
   Math.floor(rawModuleCount(version) / 8) - (ECC_PER_BLOCK[version] ?? 0) * (BLOCKS[version] ?? 0);
 
-/** Mode, count, the bytes, then the terminator and padding the standard asks for */
 function dataCodewords(bytes: Uint8Array, version: number): number[] {
   const bits: number[] = [];
   const append = (value: number, length: number) => {
@@ -78,7 +63,6 @@ function dataCodewords(bytes: Uint8Array, version: number): number[] {
   return codewords;
 }
 
-/** Splits the data into blocks, adds each block's Reed-Solomon codewords, and interleaves them */
 function withErrorCorrection(data: number[], version: number): number[] {
   const blockCount = BLOCKS[version] ?? 1;
   const eccLength = ECC_PER_BLOCK[version] ?? 0;
@@ -93,7 +77,6 @@ function withErrorCorrection(data: number[], version: number): number[] {
     const block = data.slice(k, k + length);
     k += length;
     const ecc = reedSolomonRemainder(block, divisor);
-    // A placeholder, so short and long blocks line up when interleaving
     if (i < shortBlocks) block.push(0);
     blocks.push([...block, ...ecc]);
   }
@@ -133,7 +116,6 @@ function reedSolomonRemainder(data: number[], divisor: number[]): number[] {
   return result;
 }
 
-/** Multiplication in GF(2^8), modulo x^8 + x^4 + x^3 + x^2 + 1 */
 function multiply(x: number, y: number): number {
   let z = 0;
   for (let i = 7; i >= 0; i--) {
@@ -159,7 +141,6 @@ const MASKS: ((x: number, y: number) => boolean)[] = [
 class Code {
   readonly size: number;
   readonly modules: boolean[][];
-  /** Finder, timing, alignment, format and version modules, which data and masks leave alone */
   private readonly fixed: boolean[][];
 
   private readonly version: number;
@@ -190,7 +171,6 @@ class Code {
       });
     });
 
-    // Placeholder format bits, so the area counts as fixed; drawn for real with the mask
     this.drawFormatBits(0);
     this.drawVersionBits();
   }
@@ -225,7 +205,6 @@ class Code {
         best = index;
         lowest = score;
       }
-      // Applying a mask twice takes it off again
       this.applyMask(index);
     });
     this.applyMask(best);
@@ -257,7 +236,6 @@ class Code {
 
     for (let i = 0; i < 8; i++) this.setFixed(size - 1 - i, 8, bit(bits, i));
     for (let i = 8; i < 15; i++) this.setFixed(8, size - 15 + i, bit(bits, i));
-    // Always dark
     this.setFixed(8, size - 8, true);
   }
 
@@ -318,7 +296,6 @@ class Code {
   }
 }
 
-// The standard's four penalty rules, for picking the mask that scans most easily
 const FINDER_LIKE = [
   [true, false, true, true, true, false, true, false, false, false, false],
   [false, false, false, false, true, false, true, true, true, false, true],
@@ -331,7 +308,6 @@ function penalty(modules: boolean[][]): number {
   let result = 0;
 
   for (const line of [...modules, ...columns]) {
-    // Runs of five or more of one colour
     let run = 1;
     for (let i = 1; i <= line.length; i++) {
       if (i < line.length && line[i] === line[i - 1]) {
@@ -341,7 +317,6 @@ function penalty(modules: boolean[][]): number {
         run = 1;
       }
     }
-    // Something that looks like a finder pattern
     for (let i = 0; i + 11 <= line.length; i++) {
       if (FINDER_LIKE.some((pattern) => pattern.every((dark, k) => line[i + k] === dark))) {
         result += 40;
@@ -349,7 +324,6 @@ function penalty(modules: boolean[][]): number {
     }
   }
 
-  // 2×2 blocks of one colour
   for (let y = 0; y + 1 < size; y++) {
     for (let x = 0; x + 1 < size; x++) {
       const colour = at(x, y);
@@ -359,7 +333,6 @@ function penalty(modules: boolean[][]): number {
     }
   }
 
-  // Far from half dark
   const dark = modules.flat().filter(Boolean).length;
   const total = size * size;
   result += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;

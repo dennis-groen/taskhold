@@ -1,5 +1,3 @@
-// Several people on one shopping trip: joining, leaving, clearing and what each is told
-// (shopping-trips.ts), and what an app from before it sees.
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
@@ -67,7 +65,6 @@ describe("shopping together", () => {
     await shoppingService.startTrip(housemate.id, list.id, { id }, push.send);
     expect(await whoIsOut(shopper, list.id)).toEqual(["Sam Shopper"]);
 
-    // Tapping again is a new id, and joins
     await shoppingService.startTrip(housemate.id, list.id, { id: randomUUID() }, push.send);
     expect(await whoIsOut(shopper, list.id)).toEqual(["Sam Shopper", "Hannah Home"]);
   });
@@ -114,7 +111,6 @@ describe("shopping together", () => {
     await shoppingService.clearCheckedItems(sam.id, list.id, {}, push.send);
 
     expect(await currentTrip(noor, list.id)).toBeNull();
-    // Noor too: it says why the list emptied
     for (const phone of [phones.noor, phones.hannah]) {
       expect(push.to(phone).map((s) => s.message)).toMatchObject([
         { title: "Sam and Noor are done shopping", body: "Got all 2 things on Groceries." },
@@ -136,7 +132,6 @@ describe("shopping together", () => {
     expect(await whoIsOut(hannah, list.id)).toEqual(["Noor Out"]);
     expect(push.sent).toEqual([]);
 
-    // Undo brings one back, ticked: still one thing got
     await shoppingService.addItem(sam.id, list.id, { id: bread.id, name: "Bread" });
     await tick(sam, list.id, bread.id);
     await tick(noor, list.id, milk.id);
@@ -209,7 +204,6 @@ describe("shopping together", () => {
     expect(await shoppingService.clearCheckedItems(sam.id, list.id, { joinedAt })).toBe(1);
     expect((await currentTrip(sam, list.id))?.shoppers).toHaveLength(2);
 
-    // The one they're on now, as the app got it
     const now = (await currentTrip(sam, list.id))?.shopper;
     const mine = (await currentTrip(sam, list.id))?.shoppers.find((each) => each.id === now?.id);
     await shoppingService.clearCheckedItems(sam.id, list.id, { joinedAt: mine?.joinedAt });
@@ -223,11 +217,9 @@ describe("shopping together", () => {
     await tick(sam, list.id, milk.id);
 
     const clearing = await transaction(async (tx) => {
-      // A tick, in the order it writes: the item, then the purchase, which refers to the list
       await tx.update(shoppingItem).set({ quantity: "2" }).where(eq(shoppingItem.id, milk.id));
       const connection = await connectionOf(tx);
       const cleared = shoppingService.clearCheckedItems(sam.id, list.id);
-      // By now the clear holds the trip, and waits for the item
       await someoneWaitsFor(connection);
       await tx.insert(shoppingPurchase).values({
         id: randomUUID(),
@@ -262,8 +254,6 @@ describe("shopping together", () => {
   });
 });
 
-// An app from before trips could have several people reads only `shopper`, and takes the trip as its
-// own when that's its person
 describe("an app from before shopping together", () => {
   it("clears and leaves the trip for an app that doesn't say which stay it ends", async () => {
     const { shopper: sam, housemate: noor, list } = await tripSetup();
@@ -292,5 +282,3 @@ describe("an app from before shopping together", () => {
     expect((await currentTrip(sam, list.id))?.shopper?.id).toBe(noor.id);
   });
 });
-
-// The scheduler looks at every trip in the database, so each test checks its own shopper's phone

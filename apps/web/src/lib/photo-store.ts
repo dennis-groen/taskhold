@@ -1,26 +1,14 @@
-// Photos kept on this device, as blobs by their id, in IndexedDB: the photos of shopping items on
-// every list the device has, so they show in a shop without signal, and photos taken offline,
-// until they've uploaded. The offline copy (offline-cache.ts) is JSON in localStorage and can't hold
-// a photo, so they live here, and the copy holds only their ids. A photo id never changes what it
-// points to, so a kept photo never goes stale. Tied to the person like the offline copy:
-// forgetOfflineCache empties it.
-//
-// Where IndexedDB isn't there (a private window, an older browser, tests in Node), photos are kept
-// in memory for as long as the app is open.
-
 const DATABASE = "taskhold-photos";
 const STORE = "photos";
 
 export type PhotoStore = {
   get: (id: string) => Promise<Blob | undefined>;
   put: (id: string, photo: Blob) => Promise<void>;
-  /** Every id kept */
   ids: () => Promise<string[]>;
   remove: (ids: readonly string[]) => Promise<void>;
   clear: () => Promise<void>;
 };
 
-/** A store in memory, for when IndexedDB isn't there */
 export function memoryPhotoStore(): PhotoStore {
   const photos = new Map<string, Blob>();
   return {
@@ -32,7 +20,6 @@ export function memoryPhotoStore(): PhotoStore {
   };
 }
 
-/** IndexedDB won't open here at all (a private window, storage switched off) */
 export class NoIndexedDb extends Error {
   constructor(cause: unknown) {
     super("IndexedDB won't open", { cause });
@@ -86,11 +73,7 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-/**
- * IndexedDB when it opens, memory otherwise: a store that won't open (Firefox's private windows used
- * to refuse) falls back for good, keeping what it's given since. Any other failure (a full disk on
- * one put) is that call's alone: the photos already kept, uploads waiting among them, stay readable.
- */
+// https://bugzilla.mozilla.org/show_bug.cgi?id=1639542
 export function fallingBack(primary: PhotoStore): PhotoStore {
   const memory = memoryPhotoStore();
   let current = primary;
@@ -114,7 +97,6 @@ export function fallingBack(primary: PhotoStore): PhotoStore {
   };
 }
 
-/** This device's photos */
 export const photoStore: PhotoStore =
   typeof indexedDB === "undefined"
     ? memoryPhotoStore()

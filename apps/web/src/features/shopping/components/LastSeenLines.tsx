@@ -13,11 +13,6 @@ type Seen = {
   aisles: Aisles;
 };
 
-/**
- * Where the others on your trip last ticked something, a line each, so you can find each other. The
- * place is what you look for, so it's the strongest thing on the line, and wraps before it's cut;
- * with large text the time goes under it. Not a live region: it changes with every tick, and would talk over yours.
- */
 export function LastSeenLines({ others, items, aisles }: Seen) {
   const now = useTickingNow();
   return (

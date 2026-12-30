@@ -28,10 +28,6 @@ import {
 import { WHATS_NEW, byMonth, type WhatsNewEntry } from "@/lib/whats-new.ts";
 import { markWhatsNewRead, unreadWhatsNew } from "@/lib/whats-new-seen.ts";
 
-/**
- * Where checking by hand has got: under way (downloading a new version, with how much of it is
- * there when that can be told), its answer, or how the switch it started went
- */
 type CheckState =
   | NewVersionCheck
   | "checking"
@@ -39,10 +35,8 @@ type CheckState =
   | "switched"
   | "same";
 
-/** "Checking…" stays up at least this long, so a quick answer doesn't look like nothing happened */
 const SHORTEST_CHECK = Temporal.Duration.from({ milliseconds: 800 });
 
-/** Each area's icon and colours, for the tile in front of an entry about it */
 const AREA: Record<NonNullable<WhatsNewEntry["area"]>, { icon: Icon; tile: string }> = {
   shop: { icon: BasketIcon, tile: "bg-(--shop-tint) text-(--shop-fg)" },
   chores: { icon: BroomIcon, tile: "bg-(--cho-tint) text-(--cho-fg)" },
@@ -52,15 +46,9 @@ const AREA: Record<NonNullable<WhatsNewEntry["area"]>, { icon: Icon; tile: strin
 };
 const WHOLE_APP = { icon: SparkleIcon, tile: "bg-muted text-muted-foreground" };
 
-/**
- * What's new: the entries by month, newest first, one line each until it's tapped. At the foot, a
- * way to check for a new version by hand instead of waiting for the app to find it.
- */
 export function WhatsNewPage() {
-  // The marks stay while the page is open, though from now on nothing is unread
   const [unread] = useState(unreadWhatsNew);
   useEffect(markWhatsNewRead, []);
-  // A switch by hand reloads onto this page: start by saying whether the new version came
   const [switched] = useState(takeSwitchByHand);
   const version = <VersionCheck before={switched} />;
 
@@ -87,7 +75,6 @@ export function WhatsNewPage() {
   );
 }
 
-/** One change: its title and the start of its text, which unfolds with a way to see it */
 function Entry({
   entry,
   isNew,
@@ -157,7 +144,6 @@ function Entry({
   );
 }
 
-/** The row that looks for a new version, and says how that's going */
 function VersionCheck({ before }: { before: "switched" | "same" | null }) {
   const [check, setCheck] = useState<CheckState | null>(before);
   const runCheck = async () => {
@@ -192,7 +178,6 @@ function VersionCheck({ before }: { before: "switched" | "same" | null }) {
   );
 }
 
-/** "2026-12" as "December 2026" */
 function monthName(month: string) {
   return Temporal.PlainDate.from(`${month}-01`).toLocaleString("en-GB", {
     month: "long",
@@ -200,11 +185,9 @@ function monthName(month: string) {
   });
 }
 
-/** The check row's second line: how checking by hand is going, or which version this is */
 function checkLine(check: CheckState | null): ReactNode {
   const built = builtTime();
   if (typeof check === "object" && check !== null) {
-    // Screen readers hear "Downloading it…" once, not every new percentage
     return (
       <>
         Found one. Downloading it…{" "}
@@ -230,7 +213,6 @@ function checkLine(check: CheckState | null): ReactNode {
   }
 }
 
-/** When this version was built, "Thu 3 Dec, 14:55", so a developer can tell whether a deploy has arrived */
 function builtTime(): string | undefined {
   if (!BUILT_AT) return undefined;
   const built = Temporal.Instant.from(BUILT_AT).toZonedDateTimeISO(Temporal.Now.timeZoneId());

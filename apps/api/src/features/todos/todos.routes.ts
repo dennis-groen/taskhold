@@ -1,4 +1,3 @@
-// HTTP layer for private to-dos: validates input, calls the service, picks status codes.
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as todosService from "./todos.service.ts";
@@ -19,7 +18,6 @@ export const todoRoutes = protectedRouter()
     const todo = await todosService.createTodo(c.get("user").id, c.req.valid("json"));
     return c.json({ todo }, 201);
   })
-  // Registered before /:todoId so "clear-done" isn't read as a to-do id
   .post("/clear-done", async (c) => {
     const removed = await todosService.clearDoneTodos(c.get("user").id);
     return c.json({ removed }, 200);

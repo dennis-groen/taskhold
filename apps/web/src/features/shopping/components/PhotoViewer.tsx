@@ -10,20 +10,7 @@ import { useItemPhoto } from "../shopping.hooks.ts";
 
 type Photographed = Pick<ShoppingItem, "name" | "quantity" | "photoId">;
 
-/**
- * An item's photo, full screen on a dark ground, with its name and amount under it so the phone
- * can be held up next to the shelf. ✕, Escape, or swiping down closes it. It shows from the device
- * when the photo is kept there, so it opens in a shop without signal.
- */
-export function PhotoViewer({
-  item,
-  onClose,
-}: {
-  /** The item whose photo to show; null keeps it closed */
-  item: Photographed | null;
-  onClose: () => void;
-}) {
-  // Keeps showing the photo while it slides away
+export function PhotoViewer({ item, onClose }: { item: Photographed | null; onClose: () => void }) {
   const [shown, setShown] = useState(item);
   if (item !== null && item !== shown) setShown(item);
 
@@ -79,10 +66,6 @@ function PhotoView({ item }: { item: Photographed & { photoId: string } }) {
   );
 }
 
-/**
- * Never kept here, and the API can't be reached: offline, it waits for the connection; on weak
- * signal (which browsers count as online) or a photo that's gone, it can be tried again
- */
 function NotOnThisPhone({ gone, onRetry }: { gone: boolean; onRetry: () => void }) {
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   if (gone) {

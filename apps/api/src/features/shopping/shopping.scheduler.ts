@@ -1,5 +1,3 @@
-// Tells shoppers what housemates add to their list while they're out: checks every 20 seconds
-// (shopping-trips.ts: tellShoppersWhatsNew). Without push there's nobody to tell, so it stays off.
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured } from "../../lib/push.ts";
 import { describeError } from "../../lib/wide-event.ts";
@@ -11,13 +9,11 @@ const SWEEP_INTERVAL = Temporal.Duration.from({ minutes: 5 });
 
 const shoppingLogger = logger.child({ component: "shopping" });
 
-/** Starts telling shoppers what's new on their list. Returns the function that stops it. */
 export function startTellingShoppers(): () => void {
   if (!pushConfigured) return () => {};
 
   let running = false;
   const run = async () => {
-    // A slow run (slow push services) mustn't overlap the next
     if (running) return;
     running = true;
     try {
@@ -35,10 +31,6 @@ export function startTellingShoppers(): () => void {
   return () => clearInterval(timer);
 }
 
-/**
- * Deletes photos taken off their items a while ago (item-photos.ts: sweepPhotos), every
- * five minutes. Returns the function that stops it.
- */
 export function startSweepingPhotos(): () => void {
   const timer = setInterval(() => void sweepOnce(), SWEEP_INTERVAL.total("milliseconds"));
   void sweepOnce();

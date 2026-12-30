@@ -1,4 +1,3 @@
-// Where focus goes as the button and the bar take each other's place
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRef } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -76,7 +75,6 @@ function renderBar(trip: ShoppingTrip) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // The refetch after a failure gets no further than the leave did
   api.fetchList.mockRejectedValue(new TypeError("Failed to fetch"));
 });
 

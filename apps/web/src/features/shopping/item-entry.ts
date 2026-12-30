@@ -1,14 +1,7 @@
-// What someone typed to add an item: the quantity they wrote into the name ("2 milk",
-// "bananas x6", "500g minced beef") pulled out into its own field, and whether the item is
-// already waiting on the list.
-
-/** The API's limit on a quantity */
 const MAX_QUANTITY = 20;
 
-/** A count, or an amount that may have decimals: "2", "1.5", "1,5", "½" */
 const NUMBER = String.raw`(?:\d+(?:[.,]\d+)?|[½¼¾])`;
 
-/** Measures, which are never an item on their own: "500 g" is a quantity with no name */
 const MEASURES = [
   "g",
   "gr",
@@ -26,7 +19,6 @@ const MEASURES = [
   "oz",
 ].join("|");
 
-/** Measures and containers that belong with the number: "500 g", "2 bags", "3 tins" */
 const UNITS = [
   MEASURES,
   "packs?",
@@ -51,14 +43,11 @@ const UNITS = [
   "bars?",
 ].join("|");
 
-// "2 milk", "2x milk", "2 x milk", "500g beef", "1.5 kg potatoes", "2 bags of rice"
 const LEADING = new RegExp(
   String.raw`^(${NUMBER}(?:\s*(?:${UNITS})\b\.?)?)\s*(?:[x×](?=\s))?\s+(?:of\s+)?(.+)$`,
   "iu",
 );
-// "bananas x6", "bananas x 6", "bananas 6x"
 const TRAILING_COUNT = /^(.+?)\s+(?:[x×]\s*(\d+)|(\d+)\s*[x×])$/iu;
-// "chicken thighs 1kg", "cola 1.5 l"
 const TRAILING_AMOUNT = new RegExp(String.raw`^(.+?)\s+(${NUMBER}\s*(?:${UNITS})\.?)$`, "iu");
 const MEASURE_ONLY = new RegExp(String.raw`^(?:${MEASURES})\.?$`, "iu");
 
@@ -66,7 +55,6 @@ const AMOUNT_ONLY = new RegExp(String.raw`^${NUMBER}(?:\s*(?:${UNITS})\.?)?$`, "
 
 export type Entry = { name: string; quantity: string | null };
 
-/** Ways a quantity can sit in a name, tried in order: each gives the name and the quantity */
 const SPLITS: ((name: string) => [rawName: string, rawQuantity: string] | null)[] = [
   (name) => {
     const match = LEADING.exec(name);
@@ -82,11 +70,6 @@ const SPLITS: ((name: string) => [rawName: string, rawQuantity: string] | null)[
   },
 ];
 
-/**
- * The item's name and quantity from what was typed. A quantity typed into its own field wins and
- * the name is left as it is; otherwise a quantity at the start or end of the name moves out of it.
- * A bare trailing number stays in the name, since it's often part of it ("Pixel 9", "Cola 330").
- */
 export function parseEntry(typedName: string, typedQuantity: string | null = null): Entry {
   const name = typedName.trim();
   const quantity = typedQuantity?.trim() || null;
@@ -100,22 +83,18 @@ export function parseEntry(typedName: string, typedQuantity: string | null = nul
   return { name, quantity: null };
 }
 
-/** Nothing but an amount: "6", "500 g", "2 packs" */
 export function isAmount(text: string): boolean {
   return AMOUNT_ONLY.test(text);
 }
 
-/** The split, unless it leaves no real name or too long a quantity */
 function entry(rawName: string, rawQuantity: string): Entry | null {
   const name = rawName.trim();
   const quantity = rawQuantity.trim();
   if (!/\p{L}/u.test(name) || MEASURE_ONLY.test(name)) return null;
   if (quantity === "" || quantity.length > MAX_QUANTITY) return null;
-  // A count of one is what an item without a quantity means anyway
   return { name, quantity: quantity === "1" ? null : quantity };
 }
 
-/** The item still waiting on the list that's the same thing as `name`, if there is one */
 export function findWaiting<Item extends { name: string; checked: boolean }>(
   items: readonly Item[],
   name: string,
@@ -124,10 +103,6 @@ export function findWaiting<Item extends { name: string; checked: boolean }>(
   return items.find((item) => !item.checked && itemKey(item.name) === wanted);
 }
 
-/**
- * The item on the list that's the same thing as `name`, ticked or not, preferring one still
- * waiting: the dock offers to untick a ticked one instead of adding a second row
- */
 export function findOnList<Item extends { name: string; checked: boolean }>(
   items: readonly Item[],
   name: string,
@@ -136,7 +111,6 @@ export function findOnList<Item extends { name: string; checked: boolean }>(
   return findWaiting(items, name) ?? items.find((item) => itemKey(item.name) === wanted);
 }
 
-/** "Crème fraîche " and "creme fraiche" are the same thing */
 export function foldName(text: string): string {
   return text
     .normalize("NFD")
@@ -146,7 +120,6 @@ export function foldName(text: string): string {
     .trim();
 }
 
-/** Folded, with the last word made singular, so "Bananas" and "banana" match */
 export function itemKey(name: string): string {
   const folded = foldName(name);
   const space = folded.lastIndexOf(" ");
@@ -161,7 +134,6 @@ function singular(word: string): string {
   return word;
 }
 
-/** The list's waiting items by item key, and how many items wait (as the list page counts them) */
 export function waitingOn<Item extends { name: string; checked: boolean }>(
   items: readonly Item[] = [],
 ) {

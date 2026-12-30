@@ -1,4 +1,3 @@
-// How time away is said on screen
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,7 +10,6 @@ import {
   whatWaits,
 } from "./away-text.ts";
 
-// Tuesday 15 December 2026
 const today = "2026-12-15";
 const me = { id: "me", name: "Dennis Groen" };
 const sam = { id: "sam", name: "Sam Lee" };

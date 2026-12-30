@@ -2,11 +2,6 @@ import { Button } from "@/components/ui/button";
 import { shortDate } from "@/lib/dates.ts";
 import { fixedDayChoices, type FixedRepeatInput } from "@/lib/repeat-rules.ts";
 
-/**
- * The next few days a rule on set days could be due, to pick its next due date from. Picking one
- * also picks which weeks "every other week" falls in, or which months "every 3 months" does, and
- * says so. A due date that was put off off its days stays on offer, so it isn't moved by accident.
- */
 export function FixedDayChoices({
   rule,
   value,
@@ -18,7 +13,6 @@ export function FixedDayChoices({
   today: string;
   onChange: (dueOn: string) => void;
 }) {
-  // Enough to cover every week or month of the rhythm, so each one can be the first
   const count =
     rule.unit === "week"
       ? Math.min(Math.max(3, rule.days.length * rule.every), 8)

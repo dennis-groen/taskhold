@@ -16,15 +16,10 @@ import { shoppingChanges } from "./shopping.changes.ts";
 import { useNowSinceForeground } from "./shopping.hooks.ts";
 import { historyQuery, listQuery } from "./shopping.queries.ts";
 
-/** Runs once React has painted, e.g. to move focus onto something it just rendered */
 export function afterPaint(fn: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(fn));
 }
 
-/**
- * Holds a transient value for `durationMs` (e.g. a row flash, inline hint, or typing cue) and
- * clears its timer on unmount.
- */
 export function useTimedValue<T>(durationMs: number): {
   value: T | null;
   show: (next: T) => void;
@@ -49,29 +44,21 @@ export function useTimedValue<T>(durationMs: number): {
   return { value, show, clear };
 }
 
-/**
- * The Buy again sheet's opening (see buy-again-sheet.ts) for a component: what to draw, kept up
- * with the list, the history, this visit's memory and the opening itself. `onEffect` does what the
- * opening asks of the screen. Hidden rows are forgotten when the page is hidden or goes away.
- */
 export function useBuyAgainSheet(
   sheet: BuyAgainSheetOpening,
   onEffect: (effect: SheetEffect) => void,
 ): SheetView {
-  // The React Compiler would keep a view from an earlier render: it reads the list, the history
-  // and the memory from outside React, which it can't see. So this works it out on every render.
+  // https://react.dev/reference/react-compiler/directives/use-no-memo
   "use no memo";
   const queryClient = useQueryClient();
   useQuery(listQuery(sheet.listId));
   useQuery(historyQuery());
-  // The panel beside a list can stay up for days
   useNowSinceForeground();
   useWaitingVars(shoppingChanges.add);
   const visit = listVisit(queryClient, sheet.listId);
   useSyncExternalStore(visit.subscribe, visit.snapshot);
   useEffect(() => listVisit(queryClient, sheet.listId).hold(), [queryClient, sheet]);
   const { query } = useSyncExternalStore(sheet.subscribe, sheet.snapshot);
-  // Results follow typing a moment later, so the field stays quick while the ranking catches up
   const resultsFor = useDeferredValue(query);
 
   const handle = useEffectEvent(onEffect);
@@ -80,7 +67,7 @@ export function useBuyAgainSheet(
   useEffect(() => {
     const commit = () => sheet.commitHides();
     const commitWhenHidden = () => {
-      // iOS often skips pagehide when a home-screen app is swiped away
+      // https://bugs.webkit.org/show_bug.cgi?id=199854
       if (document.visibilityState === "hidden") commit();
     };
     window.addEventListener("pagehide", commit);

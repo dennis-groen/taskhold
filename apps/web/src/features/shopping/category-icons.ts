@@ -15,7 +15,6 @@ import {
 
 import type { Category } from "./categories.ts";
 
-/** The small icon beside each category heading in a list, so aisles are easy to spot */
 export const CATEGORY_ICONS: Record<Category, Icon> = {
   Produce: CarrotIcon,
   Bakery: BreadIcon,

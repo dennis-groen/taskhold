@@ -29,11 +29,6 @@ import { AssigneeMark } from "./AssigneeMark.tsx";
 import type { Member } from "./ChoreFields.tsx";
 import { ChoreForm } from "./ChoreForm.tsx";
 
-/**
- * A chore, read first: when it's due, how it repeats, whose it is and when it was last done, with
- * Mark done under the thumb, Skip and Put off beside each other, and the history below. The
- * pencil turns the sheet into the form to change it.
- */
 export function ChoreSheet({
   chore,
   members,
@@ -43,7 +38,6 @@ export function ChoreSheet({
   onUndo,
   onClose,
 }: {
-  /** The chore to show; null keeps the sheet closed */
   chore: Chore | null;
   members: Member[];
   viewer: PersonSummary;
@@ -57,7 +51,6 @@ export function ChoreSheet({
       <SheetContent>
         {chore && (
           <SheetBody
-            // Fresh state for each chore
             key={chore.id}
             chore={chore}
             members={members}
@@ -104,7 +97,6 @@ function SheetBody({
               type="button"
               aria-label={`Change ${chore.name}`}
               onClick={(event) => {
-                // The pencil goes away, so focus moves into the form that takes its place
                 const openedBy = openedByOf(event);
                 flushSync(() => setEditing(true));
                 formFocusTarget(formRef.current, { forTyping: false, openedBy })?.focus();
@@ -141,7 +133,6 @@ function SheetBody({
                 size="xl"
                 className="mt-2 rounded-2xl"
                 onClick={() => {
-                  // Gone from the list straight away, with a moment to undo before it's deleted
                   remove(chore);
                   onClose();
                 }}
@@ -218,7 +209,6 @@ function ReadView({
   );
 }
 
-/** Due, repeat, who it's for and when it was last done, in four tiles */
 function ChoreFacts({ chore, facts }: { chore: Chore; facts: ChoreSheetView["facts"] }) {
   return (
     <dl className="mt-5 grid grid-cols-2 gap-2">
@@ -246,7 +236,6 @@ function ChoreFacts({ chore, facts }: { chore: Chore; facts: ChoreSheetView["fac
   );
 }
 
-/** Mark done (or that it's done today), then Skip this time and Put off when they apply */
 function ChoreActionButtons({
   chore,
   view,
@@ -291,7 +280,6 @@ function ChoreActionButtons({
   );
 }
 
-/** Who did it or skipped it lately, newest first; the newest can be undone for a short while */
 function ChoreHistory({
   history,
   isPending,

@@ -1,26 +1,21 @@
-# Logs
 logs
 *.log
 npm-debug.log*
 pnpm-debug.log*
 .data
 
-# Dependencies and build output
 node_modules
 dist
 dist-ssr
 *.tsbuildinfo
 
-# Env
 .env
 .env.*
 !.env.example
 *.local
 
-# Claude Code's per-person settings (CLAUDE.md and .claude/settings.json are shared)
 .claude/settings.local.json
 
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
@@ -32,9 +27,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Playwright (pnpm test:e2e)
 test-results
 playwright-report
 
-# Vitest browser mode attachments and failure screenshots
 .vitest/

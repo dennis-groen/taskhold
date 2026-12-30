@@ -25,7 +25,6 @@ describe("adding up the amounts of one thing", () => {
     expect(addAmounts([null, "2", "200 g"])).toBe("3 + 200 g");
     expect(addAmounts([null, "200 g"])).toBe("200 g");
     expect(addAmounts([null, null])).toBeNull();
-    // A one that was written down is kept
     expect(addAmounts(["1", "200 g"])).toBe("1 + 200 g");
   });
 

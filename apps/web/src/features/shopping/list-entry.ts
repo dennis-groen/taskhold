@@ -1,12 +1,7 @@
-// Putting something on a shopping list, from wherever it's asked for: the dock's field and chips,
-// the chips on the list and the overview, and the Buy again sheet. One place decides what that
-// means when the list has it already, remembers what was added or unticked on this visit (so a
-// second tap takes it back and "✓ Added" chips stay put) and which clash card is open, and takes a
-// group of them back as one Undo. Components only show the outcome and the open clash.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { inform, offerUndo } from "@/lib/feedback.ts";
-import { runChange, type Change } from "@/lib/offline-changes.ts";
+import { runChange, waitingVars, type Change } from "@/lib/offline-changes.ts";
 import { summaryOf, type PersonSummary } from "@/lib/shared-with.ts";
 
 import { findOnList, itemKey, type Entry } from "./item-entry.ts";
@@ -15,90 +10,49 @@ import type { ShoppingItem } from "./shopping.api.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
 
-/** What putting something on the list did, or, for a clash, what it could do */
 export type Outcome =
-  /** It wasn't on the list, so it is now */
   | { kind: "added"; itemId: string; name: string; quantity: string | null }
-  /** It was ticked and is waiting again; `amount` is the new amount, when it changed too */
   | { kind: "unticked"; item: ShoppingItem; amount: string | null }
-  /** It was waiting with another amount */
   | { kind: "amount-set"; item: ShoppingItem; amount: string }
-  /** It's waiting already, as asked */
   | { kind: "already-there"; item: ShoppingItem }
-  /** The list has it already, and the caller asks the person what to do (see `settle`) */
   | { kind: "clash"; item: ShoppingItem; entry: Entry; nextAmount: string | null }
-  /** A second tap took back what this visit added */
   | { kind: "taken-off"; itemId: string; name: string }
-  /** A second tap ticked back what this visit unticked, for whoever had ticked it */
   | { kind: "ticked-again"; item: ShoppingItem };
 
 export type Clash = Extract<Outcome, { kind: "clash" }>;
 
-/** How a clash is settled: put it back on the list, change its amount, or add another item */
 export type ClashChoice = "untick" | "set-amount" | "add-another";
 
 export type PutOptions = {
-  /**
-   * When the list has it already: "ask" returns a clash for the person to settle; "settle" acts
-   * straight away (unticks a ticked item, or changes a waiting item's amount to a different one
-   * asked for, else leaves it be)
-   */
   onClash: "ask" | "settle";
-  /** The amount to add it with when the entry gives none. Never changes an item already there. */
   usualQuantity?: string | null;
 };
 
 export type ListEntry = {
   put: (entry: Entry, options: PutOptions) => Outcome;
-  /** Puts each on the list, settling clashes. Undo takes back every one of them. */
   putAll: (entries: readonly { name: string; quantity: string | null }[]) => {
     count: number;
     outcomes: Outcome[];
     undo: () => number;
   };
-  /** Settles a clash the person was asked about, and closes the clash card */
   settle: (clash: Clash, choice: ClashChoice) => Outcome;
-  /**
-   * The clash card that's open on this visit, judged on the item as it is now (a housemate may
-   * have ticked it or changed its amount); null when none is, or the item has left the list. An
-   * asking `put` or `tap` opens it on a clash and closes it otherwise.
-   */
   clash: () => Clash | null;
-  /** Closes the clash card, as typing something new does */
   dismissClash: () => void;
-  /** Takes back what this visit added or unticked; null when it did neither */
   takeBack: (name: string) => Outcome | null;
-  /**
-   * A tap on a chip or a row: takes back what this visit did to it, or else puts it on the list
-   * with its usual amount, settling a clash unless asked to ask
-   */
   tap: (name: string, usualQuantity: string | null, onClash?: PutOptions["onClash"]) => Outcome;
-  /** Whether this visit added or unticked it, and it's still waiting */
   status: (name: string) => "added" | "unticked" | null;
-  /** The items this visit added that are still waiting */
   addedIds: () => ReadonlySet<string>;
-  /**
-   * What undo would still take back: one outcome per item, leaving anything someone has changed
-   * since (a housemate ticked it, changed its amount, or it's gone). For saying how many first.
-   */
   undoable: (outcomes: readonly Outcome[]) => Outcome[];
-  /** Takes back the undoable outcomes. Returns how many it took back. */
   undo: (outcomes: readonly Outcome[]) => number;
-  /**
-   * Keeps this list's memory while held. The memory goes when the last holder lets go: a visit to
-   * the list ends. Returns the release.
-   */
   hold: () => () => void;
 };
 
-/** The amount "Make it …" offers for `item`, or null when there's nothing to offer */
 export function nextAmount(item: ShoppingItem, entry: Entry): string | null {
   if (item.checked) return null;
   if (entry.quantity) return entry.quantity === item.quantity ? null : entry.quantity;
   return stepQuantity(item.quantity ?? "", 1) || null;
 }
 
-/** Putting things on one list, as `viewer` */
 export function listEntry(
   queryClient: QueryClient,
   listId: string,
@@ -116,7 +70,6 @@ export function listEntry(
   }
 
   function run<Vars>(change: Change<Vars>, vars: Vars) {
-    // Failures roll back and say so themselves
     runChange(queryClient, change, vars).catch(() => {});
   }
 
@@ -169,7 +122,6 @@ export function listEntry(
     });
   }
 
-  /** What this visit did to the item at `key`, while that item is still waiting */
   function remembered(
     key: string,
   ):
@@ -181,7 +133,6 @@ export function listEntry(
     const addedId = memory.added.get(key);
     if (addedId !== undefined) {
       const item = list?.find((candidate) => candidate.id === addedId);
-      // Not on the list yet while its add waits behind a refetch; not cached at all on the overview
       if (item ? !item.checked : list === undefined || waitingAddIds().has(addedId)) {
         return { kind: "added", id: addedId };
       }
@@ -199,12 +150,10 @@ export function listEntry(
       queryClient
         .getMutationCache()
         .findAll({ mutationKey: shoppingChanges.add.key, status: "pending" })
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved by this change
-        .map((mutation) => (mutation.state.variables as { id: string }).id),
+        .map((mutation) => waitingVars(shoppingChanges.add, mutation).id),
     );
   }
 
-  /** Only asking opens or closes the clash card: settling straight away leaves it as it is */
   function recorded(outcome: Outcome, onClash: PutOptions["onClash"]): Outcome {
     if (onClash === "ask") openClash(outcome.kind === "clash" ? outcome : null);
     return outcome;
@@ -223,8 +172,6 @@ export function listEntry(
     const existing = list && findOnList(list, entry.name);
     if (!existing) return add(entry.name, entry.quantity ?? usualQuantity);
     if (onClash === "ask") {
-      // Asking, the usual amount is what the person picked: "Make it …" offers it, and another
-      // item gets it
       const asked = { name: entry.name, quantity: entry.quantity ?? usualQuantity };
       return {
         kind: "clash",
@@ -236,12 +183,10 @@ export function listEntry(
     return settleExisting(existing, entry.quantity);
   }
 
-  /** What takes `outcome` back, or null when someone has changed it since (or it's gone) */
   function undoFor(outcome: Outcome): (() => void) | null {
     switch (outcome.kind) {
       case "added": {
         const now = itemById(outcome.itemId);
-        // Only while it's still waiting: a housemate may have ticked it meanwhile
         if (now?.checked) return null;
         if (items() !== undefined && !now && !waitingAddIds().has(outcome.itemId)) return null;
         return () => {
@@ -282,7 +227,6 @@ export function listEntry(
     }
   }
 
-  /** Ticks `item` again for whoever had ticked it, or the viewer when nobody's known */
   function tickBack(item: ShoppingItem, checkedBy: PersonSummary | null) {
     run(shoppingChanges.toggle, {
       listId,
@@ -292,10 +236,6 @@ export function listEntry(
     });
   }
 
-  /**
-   * The outcomes undo would still take back, one per item (the latest), so adding something,
-   * taking it back and adding it again counts once
-   */
   function undoable(outcomes: readonly Outcome[]): Outcome[] {
     const latest = new Map<string, Outcome>();
     for (const outcome of outcomes) {
@@ -341,7 +281,6 @@ export function listEntry(
 
     settle: (clash, choice) => {
       openClash(null);
-      // The item as it is now: a housemate may have changed it while the card was up
       const item = itemById(clash.item.id) ?? clash.item;
       switch (choice) {
         case "untick":
@@ -394,10 +333,6 @@ export function listEntry(
   };
 }
 
-/**
- * "Added 3 to Groceries · Undo" for what was put on the list, counting only what Undo would still
- * take back. Says so afterwards when someone had changed some of them meanwhile.
- */
 export function offerUndoAll(
   entry: Pick<ListEntry, "undoable" | "undo">,
   outcomes: readonly Outcome[],
@@ -416,7 +351,6 @@ export function offerUndoAll(
   });
 }
 
-/** The item an outcome changed, if it changed one */
 function outcomeItemId(outcome: Outcome): string | null {
   switch (outcome.kind) {
     case "added":
@@ -432,13 +366,9 @@ function outcomeItemId(outcome: Outcome): string | null {
   }
 }
 
-/** A visit to `listId`, for a component to follow (see useListVisit) */
 export type ListVisit = {
-  /** Keeps the visit's memory while held, as ListEntry's `hold` does. Returns the release. */
   hold: () => () => void;
-  /** Calls `onChange` when any visit's memory on this query client changes */
   subscribe: (onChange: () => void) => () => void;
-  /** The visit's memory as it is now; a new object each time it changes */
   snapshot: () => ListMemory;
 };
 
@@ -451,7 +381,6 @@ export function listVisit(queryClient: QueryClient, listId: string): ListVisit {
   };
 }
 
-/** What one visit to a list remembers: what it added and unticked, by item key, and the open clash */
 type ListMemory = {
   readonly added: ReadonlyMap<string, string>;
   readonly unticked: ReadonlyMap<string, { id: string; checkedBy: PersonSummary | null }>;
@@ -467,7 +396,6 @@ type Store = {
   subscribe: (onChange: () => void) => () => void;
 };
 
-/** One store per query client, so each test (and each app) starts with nothing remembered */
 const stores = new WeakMap<QueryClient, Store>();
 
 function storeFor(queryClient: QueryClient): Store {

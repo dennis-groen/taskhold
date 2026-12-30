@@ -6,10 +6,6 @@ import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import type { Household } from "../households.api.ts";
 import { canShare, useInvite } from "../invite.hooks.ts";
 
-/**
- * Under the only person in a household: sends the invite link without a page in between. Where the
- * browser blocks copying, opens the invite page, which shows the code.
- */
 export function ShareInviteRow({ household }: { household: Household }) {
   "use no memo";
   const navigate = useNavigate();

@@ -1,5 +1,3 @@
-// Buy again through the item routes: what ticking, unticking, editing, deleting and clearing an
-// item does to its purchase (bought-items.ts), and what GET /api/shopping/history sends.
 import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
@@ -9,7 +7,6 @@ import { db } from "../../db/db.ts";
 import { shoppingPurchase } from "./shopping.table.ts";
 import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
 
-/** A fresh list for the person, with shorthand for adding, ticking, renaming and clearing */
 async function shop(person: TestUser, name = "Groceries") {
   const { list } = await json(await person.api.shopping.lists.$post({ json: { name } }), 201);
   const items = person.api.shopping.lists[":listId"].items;
@@ -108,14 +105,12 @@ describe("buy again", () => {
       .set({ boughtAt: firstBought })
       .where(eq(shoppingPurchase.id, item.id));
 
-    // Ticked again without being unticked: the purchase follows the name but keeps its time
     await json(await list.patch(item.id, { name: "Milk" }), 200);
     await json(await list.patch(item.id, { checked: true }), 200);
     const history = await historyOf(owner);
     expect(history).toMatchObject([{ name: "Milk", trips: 1 }]);
     expect(Temporal.Instant.from(history[0]?.lastBoughtAt ?? "").equals(firstBought)).toBe(true);
 
-    // Unticking takes it back, so ticking afterwards is a new purchase, still one entry
     await json(await list.patch(item.id, { checked: false }), 200);
     await json(await list.patch(item.id, { checked: true }), 200);
     const after = await historyOf(owner);
@@ -157,7 +152,6 @@ describe("buy again", () => {
     const theirHousehold = await householdWith(outsider);
     const itemId = randomUUID();
     const boughtAt = Temporal.Now.instant().subtract({ hours: 24 });
-    // Their item has since been cleared, so the id is free on the lists but not in purchases
     await db.insert(shoppingPurchase).values({
       id: itemId,
       householdId: theirHousehold.id,
@@ -192,12 +186,10 @@ describe("buy again", () => {
       await json(await target.patch(item.id, { checked: true }), 200);
     };
 
-    // Milk: bought twice with "2" and once without quantity -> usual quantity is "2"
     await buy(groceries, "Milk", "2");
     await buy(groceries, "Milk", "2");
     await buy(market, "Milk");
 
-    // Bread: bought twice without quantity and once with "2" -> usual quantity is null
     await buy(groceries, "Bread");
     await buy(groceries, "Bread");
     await buy(groceries, "Bread", "2");
@@ -210,7 +202,6 @@ describe("buy again", () => {
     expect(bread?.quantity).toBeNull();
     expect(bread?.listIds).toEqual([groceries.id]);
 
-    // Deleting a list keeps the purchase history and clears its list id
     expect((await market.removeList()).status).toBe(204);
     const afterDelete = await historyOf(owner);
     expect(afterDelete.find((entry) => entry.name === "Milk")?.listIds).toEqual([groceries.id]);
@@ -233,7 +224,6 @@ describe("buy again", () => {
       }
     };
 
-    // 6 trips: Milk on every trip; Pasta + Passata together on 2 trips
     await buyOnDay(1, ["Milk", "Pasta", "Passata"]);
     await buyOnDay(8, ["Milk", "Pasta", "Passata"]);
     await buyOnDay(15, ["Milk", "Bread"]);
@@ -245,7 +235,6 @@ describe("buy again", () => {
     const byName = new Map(history.map((entry) => [entry.name, entry]));
     expect(byName.get("Passata")?.pairedWith).toEqual(["Pasta"]);
     expect(byName.get("Pasta")?.pairedWith).toEqual(["Passata"]);
-    // Milk is bought on every trip (lift = 1), so it doesn't pair with Pasta
     expect(byName.get("Milk")?.pairedWith).toEqual([]);
   });
 
@@ -269,7 +258,6 @@ describe("buy again", () => {
     });
     expect(await json(forgot, 200)).toEqual({ removed: 2 });
     expect((await historyOf(owner)).map(({ name }) => name)).toEqual(["Milk"]);
-    // Outsider's history is untouched, and forgetting again is a safe no-op
     expect((await historyOf(outsider)).map(({ name }) => name)).toEqual(["Paint roller"]);
     const again = await owner.api.shopping.history.forget.$post({
       json: { names: ["Paint roller"] },
@@ -288,7 +276,6 @@ describe("buy again", () => {
       const item = await list.add(name);
       await json(await list.patch(item.id, { checked: true }), 200);
     }
-    // Ticking again, or putting a cleared item back and ticking it, records nothing new
     const again = await list.add("Eggs");
     await json(await list.patch(again.id, { checked: true }), 200);
     await json(await list.clear(), 200);

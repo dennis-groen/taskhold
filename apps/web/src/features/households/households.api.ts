@@ -35,12 +35,9 @@ export type InviteLookup =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "found"; invite: InvitePreview }
-  /** No household uses this code */
   | { status: "wrong"; message: string }
-  /** The code couldn't be checked: no connection, or too many tries. It may well be right. */
   | { status: "failed"; message: string };
 
-/** Looks up an invite code without throwing, so the result can go straight into UI state */
 export async function lookUpInvite(code: string): Promise<InviteLookup> {
   try {
     const { invite } = await parseResponse(
@@ -52,7 +49,6 @@ export async function lookUpInvite(code: string): Promise<InviteLookup> {
   }
 }
 
-/** Whether the code is wrong, or only couldn't be checked */
 export function lookupProblem(error: unknown): InviteLookup {
   return {
     status: errorCode(error) === "INVITE_NOT_FOUND" ? "wrong" : "failed",
@@ -60,17 +56,14 @@ export function lookupProblem(error: unknown): InviteLookup {
   };
 }
 
-/** Leaves the household. If you were the last member, the household is deleted. */
 export async function leaveHousehold(): Promise<{ householdDeleted: boolean }> {
   return parseResponse(households.current.leave.$post());
 }
 
-/** Owner only: replaces the invite code, so the old code and link stop working */
 export async function regenerateInviteCode(): Promise<Household> {
   return (await parseResponse(households.current["invite-code"].$post())).household;
 }
 
-/** Owner only */
 export async function removeMember(userId: string): Promise<Household> {
   return (
     await parseResponse(

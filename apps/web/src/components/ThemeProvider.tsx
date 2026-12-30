@@ -3,14 +3,9 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { readStorage, removeStorage, writeStorage } from "@/lib/device-storage.ts";
 import { syncStatusBar, ThemeContext, type Theme, type ThemeChoice } from "@/lib/theme.ts";
 
-// Must match the inline script in index.html, which applies the theme before the first paint
 const STORAGE_KEY = "taskhold-theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/**
- * Light or dark. Follows the system setting, live, until the person picks one; their pick is
- * remembered on this device and wins from then on.
- */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [chosen, setChosen] = useState<Theme | null>(readChoice);
   const systemTheme = useSyncExternalStore(subscribeToSystem, readSystemTheme);
@@ -20,7 +15,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyTheme(theme);
   }, [theme]);
 
-  // "system" forgets the pick, so the device's setting leads again (index.html reads the same key)
   function setChoice(next: ThemeChoice) {
     setChosen(next === "system" ? null : next);
     if (next === "system") removeStorage(STORAGE_KEY);
@@ -50,8 +44,6 @@ function subscribeToSystem(onChange: () => void) {
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
-  // Native controls (date pickers, scrollbars) follow too
   root.style.colorScheme = theme;
-  // index.html picks the status bar color from the system setting; a choice made here wins
   syncStatusBar();
 }

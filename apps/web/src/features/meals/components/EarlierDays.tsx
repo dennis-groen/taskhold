@@ -4,19 +4,7 @@ import { CaretDownIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
 import { cn } from "cn";
 
-/**
- * The days gone by this week, folded under one row at the top of the week, so today stays in
- * reach. They can still be opened and changed.
- */
-export function EarlierDays({
-  planned,
-  children,
-}: {
-  /** Lunches planned on those days */
-  planned: number;
-  /** The days' rows */
-  children: ReactNode;
-}) {
+export function EarlierDays({ planned, children }: { planned: number; children: ReactNode }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   return (

@@ -33,10 +33,6 @@ import { ENTRY_ICONS } from "../entry-icons.ts";
 import { ENTRY_KINDS, kindInfo } from "../entry-kinds.ts";
 import type { Entry, EntryContent, EntryKind } from "../house-info.api.ts";
 
-/**
- * What the sheet is open for: choosing a kind to add (with the form for the one picked stacked on
- * top, so Back returns to the list), adding a kind picked already, or changing an entry
- */
 export type EntrySheetFor =
   | { choosing: EntryKind | null }
   | { adding: EntryKind }
@@ -47,14 +43,9 @@ type Handlers = {
   onAdd: (content: EntryContent) => void;
   onSave: (id: string, content: EntryContent) => void;
   onDelete: (id: string) => void;
-  /** Who changed an entry last and when: "Changed by Sam yesterday" */
   changed: (entry: Entry) => string;
 };
 
-/**
- * Adds an entry or changes one. Closes straight away on Save, offline too; a failure the API
- * reports rolls back with a notice. Each sheet keeps showing what it showed while it slides away.
- */
 export function EntrySheet({
   open,
   onOpen,
@@ -68,7 +59,6 @@ export function EntrySheet({
       <Sheet open={choosing !== undefined} onOpenChange={(isOpen) => !isOpen && close()}>
         <SheetContent>
           <ChooseKind onKind={(kind) => onOpen({ choosing: kind })} />
-          {/* Inside the list's sheet, so it stacks on it: closing it goes back to the list */}
           <FormDrawer
             open={choosing ? { adding: choosing } : null}
             stacked
@@ -83,7 +73,6 @@ export function EntrySheet({
   );
 }
 
-/** The entry form in a sheet of its own */
 function FormDrawer({
   open,
   stacked = false,
@@ -95,10 +84,8 @@ function FormDrawer({
   changed,
 }: {
   open: FormFor | null;
-  /** On top of the list of kinds, with Back instead of ✕ */
   stacked?: boolean;
   onClose: () => void;
-  /** After Add, Save or Delete: closes every sheet */
   onDone: () => void;
 } & Handlers) {
   const [shown, setShown] = useState(open);
@@ -149,7 +136,6 @@ function FormDrawer({
 
 type FormFor = { adding: EntryKind } | { entry: Entry };
 
-// By what it's for, since the stacked sheet gets a new object each render
 function sameForm(a: FormFor, b: FormFor | null): boolean {
   if (b === null) return false;
   if ("adding" in a) return "adding" in b && a.adding === b.adding;
@@ -217,7 +203,6 @@ function EntryForm({
   const errors = useFieldErrors<EntryField>();
   const meta = kindInfo(kind);
   const hide = hideSwitch(kind, draft);
-  // Typing again clears the last complaint; Save checks afresh
   const set = (changes: Partial<EntryDraft>) => {
     setDraft({ ...draft, ...changes });
     errors.clear();
@@ -280,7 +265,6 @@ function EntryForm({
   );
 }
 
-/** The fields a problem can be in; each input carries its name, so focus can find it */
 type EntryField = DraftError["field"];
 
 function KindFields({
@@ -297,7 +281,6 @@ function KindFields({
   adding: boolean;
 }) {
   const field = (name: EntryField) => ({ name, errors });
-  // A secret is masked on a line set to show as dots, but readable while it's first typed in
   const secret = { secret: draft.sensitive, startShown: adding };
   switch (kind) {
     case "wifi":
@@ -312,7 +295,6 @@ function KindFields({
             placeholder="Fernhill-5G"
             keep
           />
-          {/* Before the password, so what it shows or hides sits below it and nothing jumps */}
           <SecurityPicker
             value={draft.security}
             onChange={(security) => set(withSecurity(draft, security))}
@@ -429,11 +411,8 @@ function TextField({
   placeholder?: string;
   type?: "text" | "tel";
   multiline?: boolean;
-  /** No autocorrect or capitals, for a network name, password or code typed exactly */
   keep?: boolean;
-  /** Shown as dots, with an eye to show it, for a line set to show as dots on the page */
   secret?: boolean;
-  /** A secret starts readable, for typing one in (as it does when there's none yet) */
   startShown?: boolean;
 }) {
   const id = useId();
@@ -478,7 +457,6 @@ type SharedProps = {
   onChange: (event: { target: { value: string } }) => void;
 };
 
-/** A one-line field, with an eye at its end when it holds a secret */
 function LineInput({
   shared,
   type,
@@ -494,8 +472,6 @@ function LineInput({
   startShown: boolean;
   what: string;
 }) {
-  // Readable while it's first typed in: when adding, or when there was none yet (a network that
-  // had no password), so a typo shows
   const [revealed, setRevealed] = useState(startShown || shared.value === "");
   const masked = secret && !revealed;
   return (
@@ -503,8 +479,7 @@ function LineInput({
       <Input
         {...shared}
         {...(keep && EXACTLY)}
-        // Dots without type="password" where the browser can, so password managers don't offer to
-        // save a door code; Firefox can't, so it gets a password field
+        // https://bugzilla.mozilla.org/show_bug.cgi?id=1826629
         type={masked && !CAN_MASK ? "password" : type}
         className={cn(
           "h-12 rounded-xl px-4 text-base md:text-base",
@@ -521,10 +496,8 @@ function LineInput({
 
 const CAN_MASK = globalThis.CSS?.supports("-webkit-text-security", "disc") ?? false;
 
-/** For text typed exactly: no capitals, autocorrect or spellcheck */
 const EXACTLY = { autoCapitalize: "off", autoCorrect: "off", spellCheck: false } as const;
 
-/** The eye at the end of a secret field */
 function RevealButton({
   what,
   revealed,
@@ -620,7 +593,6 @@ function HiddenSwitch({
         checked={checked}
         disabled={disabled}
         onCheckedChange={onChange}
-        // Reaches 44px down
         className="after:-inset-y-3"
       />
     </div>

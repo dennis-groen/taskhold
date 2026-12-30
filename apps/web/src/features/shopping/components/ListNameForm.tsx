@@ -12,10 +12,6 @@ import { cn } from "cn";
 import { listNamed, MAX_LIST_NAME } from "../dock-typing.ts";
 import { listsQuery } from "../shopping.queries.ts";
 
-/**
- * A sheet's field for a list's name, new or changed. Two lists may share a name, but it's usually a
- * slip, so it says when the household has one called that, and can open it instead.
- */
 export function ListNameForm({
   formRef,
   listId = null,
@@ -25,12 +21,10 @@ export function ListNameForm({
   onOpen,
 }: {
   formRef: RefObject<HTMLFormElement | null>;
-  /** The list being renamed, whose own name doesn't count; null for a new one */
   listId?: string | null;
   initialName?: string;
   saveLabel: string;
   onSave: (name: string) => void;
-  /** Opens the list that has the name already */
   onOpen?: (listId: string) => void;
 }) {
   const nameId = useId();

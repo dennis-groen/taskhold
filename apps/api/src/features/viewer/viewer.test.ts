@@ -21,7 +21,6 @@ describe("deleting an account", () => {
       /better-auth\.session_token=;.*Max-Age=0/,
     );
 
-    // The old cookie no longer works
     expect(await json(await person.api.viewer.$get(), 200)).toMatchObject({
       user: null,
       household: null,

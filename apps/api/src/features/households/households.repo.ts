@@ -1,5 +1,3 @@
-// Data access for households: the only place that queries household tables.
-// Functions return plain records and take an optional executor so services can run them in a transaction.
 import {
   and,
   asc,
@@ -47,7 +45,6 @@ export async function findMembershipByUserId(
   return rows[0] ?? null;
 }
 
-/** The household each of these people is in, by user id; someone in none is left out */
 export async function findHouseholdIds(
   userIds: readonly string[],
   executor: Executor = db,
@@ -60,7 +57,6 @@ export async function findHouseholdIds(
   return new Map(rows.map((row) => [row.userId, row.householdId]));
 }
 
-/** The user ids of each household's members, first to join first, by household id */
 export async function findMemberIds(
   householdIds: readonly string[],
   executor: Executor = db,
@@ -75,7 +71,6 @@ export async function findMemberIds(
   return new Map([...members].map(([id, of]) => [id, of.map((row) => row.userId)]));
 }
 
-/** Whether the user is currently a member of this household */
 export async function isMember(
   ref: { householdId: string; userId: string },
   executor: Executor = db,
@@ -128,7 +123,6 @@ async function findHousehold(
   };
 }
 
-/** Returns null when the invite code is already taken, so the caller can try another */
 export async function insertHousehold(
   values: Pick<typeof household.$inferInsert, "name" | "inviteCode" | "demo">,
   executor: Executor = db,
@@ -141,7 +135,6 @@ export async function insertHousehold(
   return rows[0] ?? null;
 }
 
-/** Returns false when the user already belongs to a household (one per user, enforced by the database) */
 export async function insertMember(
   values: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">,
   executor: Executor = db,
@@ -149,7 +142,6 @@ export async function insertMember(
   return (await insertMembers([values], executor)) > 0;
 }
 
-/** Returns how many were added: anyone who already belongs to a household isn't */
 export async function insertMembers(
   members: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">[],
   executor: Executor = db,
@@ -163,10 +155,6 @@ export async function insertMembers(
   return rows.length;
 }
 
-/**
- * Locks the household row until the transaction ends, so membership changes to one household
- * happen one at a time. Returns null when the household no longer exists.
- */
 export async function lockHousehold(
   householdId: string,
   tx: Transaction,
@@ -179,11 +167,6 @@ export async function lockHousehold(
   return rows[0] ?? null;
 }
 
-/**
- * Holds the household row until the transaction ends, so nobody can leave or be removed (which
- * takes lockHousehold) meanwhile. Holders don't wait for each other. Returns false when the
- * household no longer exists.
- */
 export async function shareHousehold(householdId: string, tx: Transaction): Promise<boolean> {
   const rows = await tx
     .select({ id: household.id })
@@ -193,14 +176,6 @@ export async function shareHousehold(householdId: string, tx: Transaction): Prom
   return rows.length > 0;
 }
 
-/**
- * Holds the household the user is in until the transaction ends, as shareHousehold ("share") or
- * lockHousehold ("update") does, without knowing its id first. Returns the id of the household it
- * holds, or null when they're in none. The subselect reads the membership from before any wait
- * for the lock, so it can be stale by then: the caller must read the membership again and compare
- * ids. Keep it a scalar `=`: a join (or `in`, which Postgres plans as one) has other rules for what
- * is locked and checked again after a wait.
- */
 export async function holdHouseholdOf(
   userId: string,
   mode: "share" | "update",
@@ -218,7 +193,6 @@ export async function holdHouseholdOf(
   return rows[0]?.id ?? null;
 }
 
-/** The member who joined first, or null when nobody is left */
 export async function findEarliestMember(
   householdId: string,
   executor: Executor = db,
@@ -232,7 +206,6 @@ export async function findEarliestMember(
   return rows[0] ?? null;
 }
 
-/** Returns false when the user wasn't a member of that household */
 export async function deleteMember(
   values: { householdId: string; userId: string },
   executor: Executor = db,
@@ -264,19 +237,16 @@ export async function setMemberRole(
     );
 }
 
-/** Deletes the household; its memberships go with it (ON DELETE CASCADE) */
 export async function deleteHousehold(householdId: string, executor: Executor = db): Promise<void> {
   await executor.delete(household).where(eq(household.id, householdId));
 }
 
-/** Returns false when another household already uses the new code, so the caller can try another */
 export async function updateInviteCode(
   householdId: string,
   inviteCode: string,
   executor: Executor = db,
 ): Promise<boolean> {
   try {
-    // A savepoint, so a duplicate code doesn't abort the caller's transaction
     await executor.transaction(async (savepoint) => {
       await savepoint.update(household).set({ inviteCode }).where(eq(household.id, householdId));
     });
@@ -287,15 +257,10 @@ export async function updateInviteCode(
   }
 }
 
-/**
- * Takes a lock on one person's invite guesses until the transaction ends, so their concurrent
- * lookups count and record misses one at a time instead of all reading the same count
- */
 export async function lockInviteAttempts(identity: string, tx: Transaction): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identity}, 0))`);
 }
 
-/** How many codes this person tried since `since` that matched no household */
 export async function countFailedInviteAttempts(
   identity: string,
   since: Temporal.Instant,
@@ -310,10 +275,6 @@ export async function countFailedInviteAttempts(
   return rows[0]?.count ?? 0;
 }
 
-/**
- * Records a code that matched no household, and drops this person's attempts older than
- * `prunedBefore` (and old rows from before attempts had an identity)
- */
 export async function recordFailedInviteAttempt(
   identity: string,
   prunedBefore: Temporal.Instant,
@@ -330,7 +291,6 @@ export async function recordFailedInviteAttempt(
     );
 }
 
-/** Records that the user left the household now, under the name they have at this moment */
 export async function insertDeparture(
   values: { householdId: string; userId: string },
   executor: Executor = db,
@@ -342,7 +302,6 @@ export async function insertDeparture(
   await executor
     .insert(householdDeparture)
     .values({ householdId: values.householdId, name: rows[0]?.name ?? "Someone" });
-  // Only the latest few matter, and names shouldn't pile up after people delete their accounts
   const kept = executor
     .select({ id: householdDeparture.id })
     .from(householdDeparture)
@@ -359,10 +318,8 @@ export async function insertDeparture(
     );
 }
 
-/** How many departures a household keeps, latest first */
 const DEPARTURES_KEPT = 10;
 
-/** Who left the household after the user joined it, and when, latest first */
 export function findDeparturesSince(
   ref: { userId: string; householdId: string },
   executor: Executor = db,
@@ -386,7 +343,6 @@ export function findDeparturesSince(
     .orderBy(desc(householdDeparture.leftAt));
 }
 
-/** Forgets the household's departures up to and including `upTo` */
 export async function deleteDepartures(
   householdId: string,
   upTo: Temporal.Instant,

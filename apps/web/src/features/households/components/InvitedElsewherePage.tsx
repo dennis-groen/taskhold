@@ -8,11 +8,6 @@ import type { InviteLookup } from "../households.api.ts";
 import { inviteForMember } from "../invite-for-member.ts";
 import { SetupSlab } from "./SetupSlab.tsx";
 
-/**
- * An invite link opened by someone who is in a household already. It moves nobody: they stay, or
- * leave from Household themselves and open the link again. A demo visitor gets `signIn` instead,
- * since a demo can't join anything.
- */
 export function InvitedElsewherePage({
   lookup,
   mine,

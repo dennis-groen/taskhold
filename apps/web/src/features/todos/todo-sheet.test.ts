@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { todoSheet } from "./todo-sheet.ts";
 import type { Todo } from "./todos.api.ts";
 
-// Monday 7 December 2026, just after eight in the morning
 const at = {
   today: "2026-12-07",
   now: Temporal.Instant.from("2026-12-07T08:20:00Z"),
@@ -65,7 +64,6 @@ describe("a repeating to-do's sheet", () => {
   });
 
   it("reads one saved by an app from before to-dos repeated as a one-off", () => {
-    // Its saved copy has none of the fields
     const saved = structuredClone(plain);
     for (const field of ["repeat", "lastDoneOn", "lastMove"]) Reflect.deleteProperty(saved, field);
     expect(todoSheet(saved, at)).toEqual(todoSheet(plain, at));

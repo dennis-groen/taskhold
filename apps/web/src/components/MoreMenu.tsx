@@ -14,11 +14,6 @@ import { cn } from "cn";
 
 import { formatMenuLabel, groupMenuItems, type MoreMenuItem } from "./more-menu-groups.ts";
 
-/**
- * The ⋯ button and its menu: the actions on a row or a page that don't deserve a button of their
- * own. Items declare their semantic `group` (`open`, `edit`, `create`, `move`, `copy`, `danger`)
- * so ordering, separators, destructive styling, and dialog ellipses stay consistent everywhere.
- */
 export function MoreMenu({
   label,
   items,
@@ -27,14 +22,10 @@ export function MoreMenu({
   onSlab = false,
   className,
 }: {
-  /** Names the button for screen readers: "More for Groceries" */
   label: string;
   items: MoreMenuItem[];
-  /** In place of the ⋯, e.g. whose menu it is */
   face?: ReactNode;
-  /** Above the actions, e.g. who is signed in */
   heading?: ReactNode;
-  /** Sits on an area's colour, so it takes the slab's text colour */
   onSlab?: boolean;
   className?: string;
 }) {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { inBatches } from "./in-batches.ts";
 
-/** Runs numbers through inBatches, noting what was read together, handled and failed */
 async function run(items: number[], { unreadable = -1, unhandled = -1 } = {}) {
   const reads: number[][] = [];
   const handled: number[] = [];

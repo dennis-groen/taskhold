@@ -1,12 +1,9 @@
-// An invite link opened by someone who is in a household already. Nobody is moved: the page says
-// what the invite is for, and what to do to accept it.
 import type { InviteLookup } from "./households.api.ts";
 
 export type InviteForMember = { title: string; line: string; canSwitch: boolean };
 
 export function inviteForMember(
   lookup: InviteLookup,
-  /** The household they're in, and whether the invite is for that one */
   mine: { name: string; invited: boolean },
 ): InviteForMember {
   const title = `You're already in ${mine.name}`;

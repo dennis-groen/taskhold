@@ -1,6 +1,3 @@
-// Business rules for time away (GLOSSARY.md: Away). Any member can see the household's trips; a
-// trip is set by someone on it, and only the people on it can change it. What a trip does to
-// chores is chore-schedule.ts's (heldDueOn).
 import type { Executor, Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -31,20 +28,10 @@ import {
   newTripProblem,
 } from "./trip-days.ts";
 
-// Far more than a household plans ahead; it keeps one account from filling the database
 const MAX_TRIPS = 50;
 
-/**
- * Trips change when chores come due, so a change to one is announced as a change to chores too:
- * every app refetches its chores, older ones included, and sees the held due dates
- */
 const writeHousehold = householdsService.householdWrites("away", "chores");
 
-/**
- * A write to time away. Each checks the household's other trips before it writes (no one away
- * twice, the ceiling), so they take turns per household: householdWrites alone lets housemates'
- * writes run at once.
- */
 function writeAway<T>(userId: string, work: (scope: HouseholdScope) => Promise<T>): Promise<T> {
   return writeHousehold(userId, async (scope) => {
     await awayRepo.holdTrips(scope.householdId, scope.tx);
@@ -57,12 +44,10 @@ export async function getTrips(userId: string): Promise<Trip[]> {
   return awayRepo.findTrips(household.id);
 }
 
-/** The household's trips, for working out which chores are held */
 export function findTripsOf(householdId: string, executor?: Executor): Promise<Trip[]> {
   return awayRepo.findTrips(householdId, executor);
 }
 
-/** Each household's trips, by household id; one without trips is left out */
 export function findTripsOfAll(
   householdIds: readonly string[],
   executor?: Executor,
@@ -92,7 +77,6 @@ export function createTrip(userId: string, input: CreateTripInput): Promise<Trip
   });
 }
 
-/** Moves a trip's days or changes who's on it. Only someone on it can. */
 export function updateTrip(userId: string, tripId: string, edit: UpdateTripInput): Promise<Trip> {
   annotate("away", { trip_id: tripId });
   return writeAway(userId, async (scope) => {
@@ -118,10 +102,6 @@ export function updateTrip(userId: string, tripId: string, edit: UpdateTripInput
   });
 }
 
-/**
- * Comes home early: `today` becomes the first day home. A trip that hasn't started yet goes
- * altogether, and answers null.
- */
 export function endTrip(
   userId: string,
   tripId: string,
@@ -158,11 +138,6 @@ async function endTripIn(
   }
 }
 
-/**
- * Comes home early alone (GLOSSARY.md: Away): the asker comes off a trip others are still on, and
- * their days away so far become a trip of their own, `ownTripId`, which it answers. Alone on the
- * trip, it's ending it. Sent again, it answers the trip it made.
- */
 export function comeHomeAlone(
   userId: string,
   tripId: string,
@@ -177,7 +152,6 @@ export function comeHomeAlone(
     const own = { householdId, tripId: ownTripId };
     const current = await awayRepo.findTrip(ref, tx);
     if (!current?.memberIds.includes(userId)) {
-      // Already done: the trip it made, if it made one
       const made = await awayRepo.findTrip(own, tx);
       if (made?.memberIds.includes(userId)) return made;
       throw current ? notOnThisTrip() : tripNotFound();
@@ -187,7 +161,6 @@ export function comeHomeAlone(
 
     await awayRepo.setMembers(ref, plan.others, tx);
     scope.changed();
-    // Not started yet: they're simply not going
     if (!plan.ownDays) return null;
     await checkRoom(scope);
     const mine = { id: ownTripId, ...plan.ownDays, memberIds: [userId] };
@@ -196,10 +169,6 @@ export function comeHomeAlone(
   });
 }
 
-/**
- * Takes back coming home alone: the trip it made goes, and the asker is on `tripId` again. Only
- * a trip of theirs alone that started with it, as coming home alone makes, can be folded back.
- */
 export function rejoinTrip(userId: string, tripId: string, ownTripId: string): Promise<Trip> {
   annotate("away", { trip_id: tripId });
   return writeAway(userId, async (scope) => {
@@ -210,7 +179,6 @@ export function rejoinTrip(userId: string, tripId: string, ownTripId: string): P
     if (!current) throw tripNotFound();
     const made = await awayRepo.findTrip(own, tx);
     if (!made) {
-      // Already taken back
       if (current.memberIds.includes(userId)) return current;
       throw notOnThisTrip();
     }
@@ -224,7 +192,6 @@ export function rejoinTrip(userId: string, tripId: string, ownTripId: string): P
   });
 }
 
-/** Deleting a trip that's already gone, or isn't the household's, does nothing, like for chores */
 export async function deleteTrip(userId: string, tripId: string): Promise<void> {
   annotate("away", { trip_id: tripId });
   await writeAway(userId, async (scope) => {
@@ -240,14 +207,12 @@ function utcToday(): Temporal.PlainDate {
   return Temporal.Now.plainDateISO("UTC");
 }
 
-/** The trip, for someone on it */
 async function tripOn(scope: HouseholdScope, tripId: string, userId: string): Promise<Trip> {
   const trip = await tripOnIfAny(scope, tripId, userId);
   if (!trip) throw tripNotFound();
   return trip;
 }
 
-/** The trip, for someone on it, or null when the household has no such trip */
 async function tripOnIfAny(
   scope: HouseholdScope,
   tripId: string,
@@ -258,7 +223,6 @@ async function tripOnIfAny(
   return trip;
 }
 
-/** Everyone on it is in the household, and on no other trip on any of its days */
 async function checkTrip(scope: HouseholdScope, trip: Trip): Promise<void> {
   const members = new Set(await householdsService.memberIdsOf(scope.householdId, scope.tx));
   if (!trip.memberIds.every((memberId) => members.has(memberId))) throw memberNotInHousehold();
@@ -266,14 +230,12 @@ async function checkTrip(scope: HouseholdScope, trip: Trip): Promise<void> {
   if (clashingTrip(trip, others)) throw overlaps();
 }
 
-/** The household has room for another trip */
 async function checkRoom(scope: HouseholdScope): Promise<void> {
   if ((await awayRepo.countTrips(scope.householdId, scope.tx)) >= MAX_TRIPS) {
     throw tripLimitReached();
   }
 }
 
-/** Inserts the trip and who's on it; false when its id is already taken */
 async function insertTripWithMembers(scope: HouseholdScope, trip: Trip): Promise<boolean> {
   const { householdId, tx } = scope;
   const { id, firstDay, lastDay, memberIds } = trip;
@@ -282,7 +244,6 @@ async function insertTripWithMembers(scope: HouseholdScope, trip: Trip): Promise
   return inserted;
 }
 
-/** Which of these people are on a trip on `day` (their own date): they get no reminders then */
 export async function findAway(
   people: readonly { userId: string; day: Temporal.PlainDate }[],
 ): Promise<Set<string>> {
@@ -294,7 +255,6 @@ export async function findAway(
   return new Set(away.map(({ userId }) => userId));
 }
 
-/** For writing held dates into chores: trips over before `day` everywhere, and trips nobody's on */
 export function findTripsEndedBefore(day: Temporal.PlainDate) {
   return awayRepo.findTripsEndedBefore(day);
 }

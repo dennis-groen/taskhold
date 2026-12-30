@@ -1,5 +1,3 @@
-// Whether this device gets notifications, what turning them on does, and what the settings' writes
-// send and say. A fake PushDevice stands in for the browser.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +13,6 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./reminders.api.ts", () => ({ ...api, fetchReminderStatus: vi.fn() }));
 
-// "AQID" is base64url for the bytes 1, 2, 3
 const KEY = "AQID";
 
 const defaultSettings = {
@@ -33,11 +30,14 @@ const status: ReminderStatus = {
 
 function subscription(key: number[] = [1, 2, 3]) {
   const unsubscribe = vi.fn(async () => true);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the module reads
-  const made = {
-    options: { applicationServerKey: new Uint8Array(key).buffer },
+  const made: PushSubscription = {
+    endpoint: "https://push.example/this-device",
+    expirationTime: null,
+    options: { applicationServerKey: new Uint8Array(key).buffer, userVisibleOnly: true },
+    getKey: () => null,
+    toJSON: () => ({}),
     unsubscribe,
-  } as unknown as PushSubscription;
+  };
   return Object.assign(made, { unsubscribed: unsubscribe });
 }
 

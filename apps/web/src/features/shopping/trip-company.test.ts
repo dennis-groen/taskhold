@@ -20,7 +20,6 @@ describe("who's on the trip with you", () => {
   const together = companyAt({ trip: on([noor]), ticks: 3 });
 
   it("says who left, until your next tick", () => {
-    // Clearing took your ticks with it
     const gone = companyFor(together, { trip: on([]), ticks: 0 });
     expect(gone).toMatchObject({ leftNote: "Noor left the trip", said: "Noor left the trip" });
     expect(companyFor(gone, { trip: on([]), ticks: 0 })).toBe(gone);

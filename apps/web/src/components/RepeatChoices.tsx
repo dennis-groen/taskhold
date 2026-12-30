@@ -13,7 +13,6 @@ import {
 } from "@/lib/repeat-and-due.ts";
 import { repeatLabel, type FixedRepeatInput, type RepeatInput } from "@/lib/repeat-rules.ts";
 
-/** Once, every so many days or weeks, or on set days, with what that means for the due date */
 export function RepeatChoices({
   when,
   today,
@@ -26,7 +25,6 @@ export function RepeatChoices({
   onChange: (when: RepeatDraft) => void;
 }) {
   const { repeat, dueOn } = when;
-  // The due date follows the rule picked (repeat-and-due.ts)
   const choose = (rule: RepeatInput) => onChange(pickRepeat(when, rule, today));
   const due = dueOn && `${next} ${dueOn === today ? "today, " : ""}${shortDate(dueOn)}.`;
   return (
@@ -50,7 +48,6 @@ export function RepeatChoices({
         />
       )}
       {repeat && repeat.kind !== "fixed" && <RollingRepeat repeat={repeat} onChange={choose} />}
-      {/* Always there, so the date a change leads to is read out */}
       <p
         aria-live="polite"
         className={repeat ? "text-sm text-pretty text-muted-foreground" : "sr-only"}
@@ -68,7 +65,6 @@ export function RepeatChoices({
   );
 }
 
-/** "Every [−] 2 [+] days | weeks", up to a year */
 function RollingRepeat({
   repeat,
   onChange,

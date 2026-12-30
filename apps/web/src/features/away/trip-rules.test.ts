@@ -30,7 +30,6 @@ describe("whatsWrong", () => {
   it("keeps the planner on their own time away, until they come off one still to come", () => {
     const input = { firstDay: "2026-12-22", lastDay: "2026-12-24", memberIds: ["sam"] };
     expect(whatsWrong(input, context)?.field).toBe("who");
-    // Under way, coming off it is I'm home; before it starts, they're simply not going
     const edited = { ...ours, memberIds: ["sam"] };
     expect(whatsWrong(edited, { ...context, trip: ours })).toEqual({
       field: "who",

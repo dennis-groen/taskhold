@@ -27,11 +27,6 @@ import { whatsWrong, type TripField } from "../trip-rules.ts";
 
 export type Member = { id: string; name: string; image: string | null };
 
-/**
- * Plans time away, or changes it: the first and last day away and who's going, with what that does
- * to the chores said as it's picked. A trip under way can be ended ("I'm home"), one still to come
- * called off. `trip` is "new" to plan one; null keeps the sheet closed.
- */
 export function TripSheet({
   trip,
   trips,
@@ -41,7 +36,6 @@ export function TripSheet({
   onClose,
 }: {
   trip: Trip | "new" | null;
-  /** All the household's trips, to catch someone being away twice */
   trips: Trip[];
   members: Member[];
   viewerId: string;
@@ -52,14 +46,12 @@ export function TripSheet({
   return (
     <Sheet open={trip !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
-        // Picking days and people is tapping, not typing: on a phone the keyboard stays down
         initialFocus={(openedBy) =>
           formFocusTarget(formRef.current, { forTyping: false, openedBy })
         }
       >
         {trip !== null && (
           <TripForm
-            // Fresh state for each trip
             key={trip === "new" ? "new" : trip.id}
             trip={trip === "new" ? null : trip}
             trips={trips}
@@ -114,7 +106,6 @@ function TripForm({
       errors.show(problem, event.currentTarget.querySelector(`[name="${problem.field}"]`));
       return;
     }
-    // Shows straight away; a failure shows as a notice (away.changes.ts)
     if (trip) commands.change(trip.id, input);
     else commands.plan(input);
     onDone();
@@ -176,10 +167,8 @@ function TripForm({
           </fieldset>
         )}
 
-        {/* Said as people are picked, so it's always there to be read out */}
         <p
           aria-live="polite"
-          // sr-only rather than hidden while empty, so the first thing said in it is read out
           className={cn(
             memberIds.length > 0 ? "rounded-xl bg-muted px-4 py-3 text-sm text-pretty" : "sr-only",
           )}
@@ -199,7 +188,6 @@ function TripForm({
   );
 }
 
-/** The first and last day away, and the day home they make */
 function DaysFields({
   firstDay,
   lastDay,
@@ -222,7 +210,6 @@ function DaysFields({
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-3">
         {underWay ? (
-          // Days gone by can't change; I'm home ends it
           <dl className="flex min-w-0 flex-col gap-2">
             <dt className="text-sm leading-none font-semibold">First day away</dt>
             <dd className="flex h-12 items-center text-base text-muted-foreground tabular-nums">
@@ -240,7 +227,6 @@ function DaysFields({
               min={today}
               onChange={(picked) => {
                 const first = picked ?? "";
-                // The last day follows when it would be before the first
                 onChange({
                   firstDay: first,
                   lastDay: lastDay && first > lastDay ? first : lastDay,
@@ -260,7 +246,6 @@ function DaysFields({
             min={firstDay || today}
             onChange={(picked) => onChange({ firstDay, lastDay: picked ?? "" })}
             {...errors.describe("lastDay")}
-            // The day home is read with the last day, after any message about it
             aria-describedby={[errors.describe("lastDay")["aria-describedby"], ids.home]
               .filter(Boolean)
               .join(" ")}
@@ -268,7 +253,6 @@ function DaysFields({
         </div>
       </div>
       <FieldError error={problem} />
-      {/* What's wrong says what to pick, so the hint isn't there to say it twice */}
       {(days > 0 || !problem) && (
         <p id={ids.home} className="text-sm text-muted-foreground">
           {days > 0
@@ -280,7 +264,6 @@ function DaysFields({
   );
 }
 
-/** Save, and for a trip already set, the ways to end it */
 function FormActions({
   trip,
   underWay,
@@ -329,11 +312,6 @@ function FormActions({
   );
 }
 
-/**
- * Under way: I'm home, which ends it today for the viewer (the others stay away; We're all home
- * ends it for all). Still to come: call it off, for everyone on it (one person not going unticks
- * themselves). Both with Undo.
- */
 function EndButton({
   trip,
   underWay,

@@ -6,13 +6,6 @@ import { cn } from "cn";
 
 import type { BuyAgainChip } from "../buy-again-chips.ts";
 
-/**
- * Past buys as 44px chips, in one scrolling row or wrapped. What a tap does is the caller's (see
- * buy-again-chips.ts). An added chip stays in place as "✓ Name" so neighbouring chips don't jump
- * under the thumb (with fixed font weight so width never shifts); with `toggles` it also says it's
- * pressed. A tap doesn't take focus from a field nearby, so the keyboard stays up. A row's edges
- * only fade when more is scrolled off that side.
- */
 export function BuyAgainChips({
   chips,
   onTap,
@@ -23,15 +16,11 @@ export function BuyAgainChips({
 }: {
   chips: readonly BuyAgainChip[];
   onTap: (name: string) => void;
-  /** Says each chip is pressed or not: added, or not yet */
   toggles?: boolean;
-  /** Wrap onto several lines instead of scrolling sideways */
   wrap?: boolean;
-  /** Names the row for screen readers */
   label: string;
   className?: string;
 }) {
-  // Callback ref state so observers re-attach cleanly when the chip row unmounts and remounts
   const [listEl, setListEl] = useState<HTMLUListElement | null>(null);
   const [fade, setFade] = useState({ left: false, right: false });
 
@@ -82,9 +71,7 @@ export function BuyAgainChips({
         "flex gap-2",
         wrap
           ? "flex-wrap"
-          : // py-1 is room for a chip's focus ring, which the scroller would clip (callers take it
-            // back from their spacing)
-            "overflow-x-auto overscroll-x-contain scroll-px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          : "overflow-x-auto overscroll-x-contain scroll-px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         maskClass,
         className,
       )}
@@ -97,11 +84,9 @@ export function BuyAgainChips({
           <Button
             type="button"
             variant="chip"
-            // One fixed name; "pressed" alone says it's been added (a changing name would contradict it)
             aria-pressed={toggles ? added : undefined}
             aria-label={quantity ? `Add ${quantity} ${name}` : `Add ${name}`}
             onMouseDown={(event) => event.preventDefault()}
-            // Focus alone doesn't scroll a half-hidden chip in; scroll-px-4 keeps it clear of the fade
             onFocus={(event) =>
               event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
             }

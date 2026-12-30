@@ -18,7 +18,6 @@ describe("the warning that saving clears a chore's history", () => {
     expect(clearsHistory({ repeat, lastCompletion }, null)).toBe(true);
     expect(clearsHistory({ repeat, lastCompletion }, SATURDAYS)).toBe(false);
     expect(clearsHistory({ repeat, lastCompletion: null }, null)).toBe(false);
-    // A one-off keeps its history when it's changed
     expect(clearsHistory({ repeat: null, lastCompletion }, null)).toBe(false);
   });
 });

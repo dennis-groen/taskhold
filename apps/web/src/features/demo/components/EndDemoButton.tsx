@@ -7,7 +7,6 @@ import { notify } from "@/lib/feedback.ts";
 
 import { endDemo } from "../demo.api.ts";
 
-/** In place of Leave and Delete account in the demo: deletes it now and goes back to sign-in */
 export function EndDemoButton() {
   const navigate = useNavigate();
   return (

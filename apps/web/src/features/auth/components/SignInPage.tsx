@@ -10,12 +10,6 @@ import { GoogleSignInButton } from "./GoogleSignInButton.tsx";
 
 const routeApi = getRouteApi("/");
 
-/**
- * The first screen: one card for each thing the app does, in that area's colour, stacked like a
- * hand of cards. Round ticks for shared things, a square one for what's yours alone. The stack
- * gives way on a short phone, so both buttons are on the first screen; wide screens put it beside
- * the words.
- */
 export function SignInPage({ demo }: { demo?: ReactNode }) {
   const { redirect } = routeApi.useSearch();
   const joining = redirect?.startsWith("/join/") ?? false;
@@ -88,9 +82,7 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
               : "Shared shopping, chores and meals for everyone you live with, plus to-dos only you can see."}
           </p>
 
-          {/* Back to the page that asked for sign-in, e.g. an invite link */}
           <GoogleSignInButton callbackURL={redirect ?? "/lists"} className="mt-5" />
-          {/* Trying it without an account; the route passes it in when the server offers it */}
           {demo && !joining && <div className="mt-2.5">{demo}</div>}
           <p className="mt-2.5 text-center text-[0.8125rem] text-muted-foreground">
             {joining
@@ -105,7 +97,6 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
   );
 }
 
-/** One card in the stack. They settle in one after another, the first time the page opens. */
 function AreaCard({
   index,
   className,
@@ -119,7 +110,6 @@ function AreaCard({
   icon: Icon;
   label: string;
   title: string;
-  /** The tick, top right */
   children: ReactNode;
 }) {
   return (
@@ -148,7 +138,6 @@ function AreaCard({
   );
 }
 
-/** The first card's tick fills in shortly after the stack has settled */
 function useTickAfterAMoment() {
   const [ticked, setTicked] = useState(false);
   useEffect(() => {

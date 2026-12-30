@@ -24,7 +24,7 @@ describe("encryption", () => {
     const sealed = seal("4471", "entry:1");
     const [version, keyId, encoded = ""] = sealed.split(".");
     const payload = Buffer.from(encoded, "base64url");
-    payload[14] = (payload[14] ?? 0) ^ 1; // a bit of the ciphertext
+    payload[14] = (payload[14] ?? 0) ^ 1;
     const changed = [version, keyId, payload.toString("base64url")].join(".");
     expect(() => unseal(changed, "entry:1")).toThrow();
   });

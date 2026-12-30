@@ -65,18 +65,10 @@ import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const routeApi = getRouteApi("/_household/lists/$listId");
 
-/** How many past buys an empty list's launchpad offers */
 const LAUNCHPAD_CHIPS = 10;
 
-/**
- * One list, made for the aisle: a compact bar keeps rows on screen, what's to get sits on one card
- * under slim aisle labels that stay in view, and the tick is on the right under the thumb. A ticked
- * item folds away into In cart below, where the list is cleared. Adding happens in the dock's
- * field below.
- */
 export function ShoppingListPage({ hasHousemates }: { hasHousemates: boolean }) {
   const { listId } = routeApi.useParams();
-  // Afresh for each list, so what's held and said on one never carries over to the next
   return <OpenList key={listId} listId={listId} hasHousemates={hasHousemates} />;
 }
 
@@ -93,14 +85,9 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
       root.querySelector<HTMLElement>("[role='checkbox']"),
     list.items.length > 0,
   );
-  // The slab cheers when this person ticks the list's last item
   const { cheer, ticked: cheerOn } = useCheer(list.items, isOpen);
-  // Ticks saved here and not yet synced, so their mark can say so
   const unsynced = usePendingToggleIds();
-  // The item open in the edit sheet. Looked up on each render, so the sheet closes by itself if a
-  // housemate removes the item while it's open.
   const [editingId, setEditingId] = useState<string | null>(null);
-  // Buy again's full sheet, Sort aisles, or an item's photo: one at a time
   const [sheet, setSheet] = useState<"restock" | "aisles" | { photoOf: string } | null>(null);
   const sheetOpener = (name: "restock" | "aisles") => (open: boolean) =>
     setSheet(open ? name : null);
@@ -111,7 +98,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   const historyCount = useBuyAgainHistoryCount();
   const beside = useBuyAgainBeside();
 
-  // The household's moved items, in this list's own aisle order, unless it's a plain list
   const aisles = useListAisles(list);
   const { board, settling, tapped, listRef, announcement } = useShoppingCard(list, aisles, user.id);
   const { finished, finishedSays, finish } = useFinish({
@@ -120,14 +106,12 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   });
   const launchpad = useLaunchpad(listId, list.items.length, finished !== null);
   const company = useCompany(board.trip, list.items);
-  // Once the trip bar has scrolled under the header, the header says where the others were last seen
   const barRef = useRef<HTMLDivElement>(null);
   const barScrolledAway = usePassedUnderHeader(barRef, board.shopping);
   const canvas = listCanvas(
     { itemCount: list.items.length },
     {
       finished: finished !== null,
-      // The panel beside the list offers what the launchpad would
       historyCount: beside ? 0 : historyCount,
       launchpadOpen: launchpad.open,
       borrowedUnused: chipRow.fromOtherLists && !chipRow.chips.some((chip) => chip.added),
@@ -150,7 +134,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
       viewerId={user.id}
       showAddedBy={showsAddedBy({ onMyTrip: shopping, isNew: newIds.has(item.id) })}
       onToggle={(isChecked) => {
-        // While you're out shopping each tick buzzes, so you can tick without looking twice
         if (shopping && isChecked) tapFeedback();
         if (isChecked) cheerOn(item);
         tapped(item, isChecked);
@@ -197,7 +180,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
         }}
       />
 
-      {/* Always there, so screen readers hear each change (see useShoppingCard) */}
       <output className="sr-only">{announcement}</output>
       <output className="sr-only">{finished === "together" ? finishedSays : company.said}</output>
 
@@ -217,7 +199,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
               barRef={barRef}
             />
 
-            {/* Room at the sides and below for the card's lift, which the Fold would clip */}
             <Fold
               open={canvas.launchpad}
               speed="slow"
@@ -236,7 +217,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
 
             {list.items.length > 0 ? (
               <AislesAndCart
-                // Fades in again when the list switches between aisles and A to Z
                 key={String(aisles.sorted)}
                 pageRef={pageRef}
                 listRef={listRef}
@@ -297,7 +277,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
         waiting={waitingByAisle(list.items, aisles.of)}
         onSave={(order) => {
           sortAisles(order);
-          // The cards to look at are at the top: there, in their new order
           window.scrollTo({
             top: 0,
             behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -329,7 +308,6 @@ function OpenList({ listId, hasHousemates }: { listId: string; hasHousemates: bo
   );
 }
 
-/** What's to get on one card, aisle by aisle, and In cart (the children) below it */
 function AislesAndCart({
   pageRef,
   listRef,
@@ -352,7 +330,6 @@ function AislesAndCart({
         <div
           ref={listRef}
           data-focus-zone
-          // Clipped without becoming a scroller, which would stop the labels sticking
           className="overflow-clip rounded-[20px] bg-card shadow-card [&>div:first-child>h2]:border-t-0"
         >
           {sections.map(({ category, items, left }) => (
@@ -367,7 +344,6 @@ function AislesAndCart({
   );
 }
 
-/** After Done shopping, the way on to the next list with something to get */
 function NextList({ doneId }: { doneId: string }) {
   const { data: lists = [] } = useQuery(listsQuery());
   const next = nextToShop(lists, doneId);
@@ -385,13 +361,11 @@ function NextList({ doneId }: { doneId: string }) {
   );
 }
 
-/** The item whose photo is open; null once a housemate removes it, or its photo, while it's open */
 function photoShown(items: ShoppingItem[], sheet: string | { photoOf: string } | null) {
   if (typeof sheet !== "object" || sheet === null) return null;
   return items.find((item) => item.id === sheet.photoOf && item.photoId) ?? null;
 }
 
-/** Under the list, where someone who just walked them in the wrong order looks next */
 function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void }) {
   if (!shown) return null;
   return (
@@ -409,7 +383,6 @@ function SortAislesLink({ shown, onOpen }: { shown: boolean; onOpen: () => void 
   );
 }
 
-/** Holds the empty-list launchpad's open state across renders; list-board.ts decides it */
 function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
   const now = { listId, itemCount, finished };
   const [state, setState] = useState<Launchpad>(() => launchpadFor(null, now));
@@ -421,11 +394,6 @@ function useLaunchpad(listId: string, itemCount: number, finished: boolean) {
   };
 }
 
-/**
- * Inside In cart: the button that clears the ticked ones. Clearing takes you off the trip too (the API
- * does both), so on your trip with everything ticked it's the one step that finishes the shop:
- * "Done shopping". The names are for screen readers; the rows above show them.
- */
 function ClearTicked({
   ticked,
   allTicked,
@@ -437,18 +405,14 @@ function ClearTicked({
 }: {
   ticked: ShoppingItem[];
   allTicked: boolean;
-  /** The viewer is out shopping for this list */
   shopping: boolean;
-  /** What clearing does, said under the button (clearTicked) */
   hint: string;
-  /** Clearing now ends the viewer's trip with everything ticked: "Done shopping" */
   finishesTrip: boolean;
   listName: string;
   onClear: () => void;
 }) {
   return (
     <>
-      {/* On your trip the bar above says it already */}
       {allTicked && !shopping && (
         <p className="mb-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <CheckCircleIcon aria-hidden weight="fill" className="size-4 text-area-fg" />
@@ -474,10 +438,6 @@ function ClearTicked({
   );
 }
 
-/**
- * Empty-list launchpad: lets you kick off a weekly shop right on the canvas with wrapped regulars,
- * a one-tap "Add all" shortcut, or the full aisle-grouped Buy again sheet.
- */
 function EmptyListRestock({
   listName,
   hasItems,
@@ -578,7 +538,6 @@ function EmptyListRestock({
   );
 }
 
-/** Still to buy */
 function isOpen(item: ShoppingItem) {
   return !item.checked;
 }

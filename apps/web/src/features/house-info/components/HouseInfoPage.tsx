@@ -22,10 +22,6 @@ import { WifiQrSheet } from "./WifiQrSheet.tsx";
 
 const householdRoute = getRouteApi("/_household");
 
-/**
- * House info: the practical facts the household needs to know, grouped by kind, each line one tap
- * to copy. Works offline from the copy kept on the device, changes included.
- */
 export function HouseInfoPage() {
   const { user } = householdRoute.useRouteContext();
   const household = householdRoute.useLoaderData();
@@ -37,7 +33,6 @@ export function HouseInfoPage() {
 
   const names = new Map(household.members.map((member) => [member.id, member.name]));
   const on = today();
-  // "Changed by Sam on 14 Nov", or just "Changed yesterday" for the viewer's own
   const changed = (entry: Entry) => {
     const when = pastDayPhrase(localDate(entry.updatedAt), on);
     if (entry.updatedBy === user.id) return `Changed ${when}`;
@@ -103,7 +98,6 @@ export function HouseInfoPage() {
   );
 }
 
-/** A kind's name with its icon, once over all its entries */
 function Heading({ group }: { group: EntryGroup }) {
   const known = kindOf(group.entries[0]?.kind ?? "");
   const KindIcon = known ? ENTRY_ICONS[known.kind] : OTHER_ICON;
@@ -115,10 +109,6 @@ function Heading({ group }: { group: EntryGroup }) {
   );
 }
 
-/**
- * After someone left: which hidden entries they knew, until each changes or it's left as is. Leaving
- * it as is ends the notice for everyone and can't be undone, so it asks first.
- */
 function Departure({
   notice,
   householdName,

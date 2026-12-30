@@ -15,9 +15,7 @@ const statusByKind = {
   unavailable: 503,
 } as const satisfies Record<ErrorKind, ContentfulStatusCode>;
 
-/** Turns any thrown error into a JSON error response */
 export const errorHandler: ErrorHandler = (err, c) => {
-  // The request's wide event carries the error, stack included for unexpected ones
   recordError(err);
 
   if (err instanceof AppError) {
@@ -26,7 +24,6 @@ export const errorHandler: ErrorHandler = (err, c) => {
       statusByKind[err.kind],
     );
   }
-  // Raised by Hono itself, e.g. a malformed JSON body
   if (err instanceof HTTPException) {
     return c.json<ApiErrorBody>(
       { error: { code: "HTTP_ERROR", message: err.message } },

@@ -1,8 +1,3 @@
-// Two devices on one chore, or one to-do, in sequences fast-check makes up: one follows along online,
-// the other makes changes without a connection that arrive later. They go through the API and its
-// database, sent as the web app sends them: with the day they were made and what they were made
-// against. The examples are in late-changes.test.ts and todos.test.ts. Try more sequences with
-// FC_RUNS=20000 pnpm test late-changes.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -15,17 +10,12 @@ type Rule =
   | { kind: "rolling"; unit: "day" | "week"; every: number }
   | { kind: "fixed"; unit: "week"; every: number; days: number[] };
 
-/** One chore or to-do, and what a device can send about it. Everything but `read` answers nothing. */
 type Thing = {
-  /** All the API says about it, to compare */
   read: () => Promise<Shown & { all: unknown }>;
   tick: (device: Device, on: Day, seen: Shown) => Promise<unknown>;
   skip: (device: Device, on: Day, seen: Shown) => Promise<unknown>;
-  /** Takes back what the device sent last */
   undo: (device: Device, on: Day, skipped: boolean) => Promise<unknown>;
-  /** Moves the date from what the device saw */
   move: (device: Device, dueOn: string, seen: Shown) => Promise<unknown>;
-  /** A date picked in the form, which always counts */
   setDate: (dueOn: string) => Promise<unknown>;
 };
 type Device = "online" | "offline";
@@ -72,7 +62,6 @@ async function choreMaker() {
 }
 
 async function todoMaker() {
-  // One person's two devices
   const { api } = await signUp();
   const todo = api.todos[":todoId"];
   return async (repeat: Rule, dueOn: string): Promise<Thing & { remove: () => unknown }> => {
@@ -90,7 +79,6 @@ async function todoMaker() {
         json(await todo.complete.$post({ param, json: { today: on.toString() } }), 200),
       skip: async (_device, on) =>
         json(await todo.skip.$post({ param, json: { today: on.toString() } }), 200),
-      // 409 when there's nothing to take back, which changes nothing either
       undo: (_device, on, skipped) =>
         todo.undo.$post({ param, json: { on: on.toString(), skipped } }),
       move: async (_device, to, seen) =>
@@ -105,9 +93,7 @@ async function todoMaker() {
 }
 
 const actions = fc.constantFrom("tick", "skip", "putOff", "setDate");
-/** What has an Undo in the app: a date picked in the form has none */
 const undoable = fc.constantFrom("tick", "skip", "putOff");
-/** Something done, maybe with its Undo tapped straight after */
 const steps = fc.record({
   action: actions,
   undone: fc.boolean(),
@@ -129,8 +115,7 @@ const things = fc
     repeat:
       kind === "rolling"
         ? { kind, unit, every }
-        : // It has to be due on one of its days
-          {
+        : {
             kind,
             unit: "week" as const,
             every,
@@ -138,7 +123,6 @@ const things = fc
           },
   }));
 
-/** Sends a step as the web app would, by a device that shows `seen` on the day `on` */
 async function send(thing: Thing, device: Device, step: Step, on: Day, seen: Shown) {
   const { action, undone } = step;
   if (action === "setDate") {
@@ -152,13 +136,11 @@ async function send(thing: Thing, device: Device, step: Step, on: Day, seen: Sho
     if (undone) await thing.move(device, seen.dueOn, { ...seen, dueOn: tomorrow });
     return;
   }
-  // Ticked or skipped that day already as far as it knows, so the app offers neither
   if (seen.lastOn === on.toString()) return;
   await thing[action](device, on, seen);
   if (undone) await thing.undo(device, on, action === "skip");
 }
 
-/** Plays steps online from `from`, a day at most `until`. Returns the day it got to. */
 async function playOnline(
   thing: Thing,
   played: readonly (Step & { daysLater: number })[],
@@ -174,13 +156,10 @@ async function playOnline(
   return on;
 }
 
-// Each sequence is some twenty requests, so far fewer than the pure rules' properties try
 const numRuns = Math.ceil(propertyRuns / 20);
 const some = fc.array(steps, { maxLength: 3 });
 const waiting = fc.array(steps, { minLength: 1, maxLength: 2 });
 
-// Side by side, as each property mostly waits on the database and makes its own people and things.
-// One after another, this file alone set how long the API's tests took.
 describe.concurrent.each([
   ["chore", choreMaker],
   ["to-do", todoMaker],
@@ -195,7 +174,6 @@ describe.concurrent.each([
           await playOnline(thing, before, ago(6), ago(4));
           const seen = await thing.read();
           await playOnline(thing, meanwhile, ago(3), ago(1));
-          // It ends with a tick or skip that stands, on a later day than anything that waited
           await thing[last.action === "skip" ? "skip" : "tick"](
             "online",
             today,

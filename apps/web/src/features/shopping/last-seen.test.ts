@@ -18,13 +18,11 @@ function seen(items: Parameters<typeof lastSeen>[1], aisles = USUAL_AISLES) {
   return lastSeen([sam], items, aisles, now)[0];
 }
 
-/** What the line says about a tick at this time */
 function agoAt(time: string) {
   const tick = seen([ticked("Milk", sam, time)])?.tick;
   return tick && [agoInWords(tick.minutesAgo), tick.faded];
 }
 
-/** What screen readers hear for the line */
 function said(items: Parameters<typeof lastSeen>[1]) {
   const shown = seen(items);
   return shown && seenInWords(shown);
@@ -43,7 +41,6 @@ describe("last seen", () => {
       name: "Sam",
       tick: { place: "Dairy & Eggs", isAisle: true, minutesAgo: 1, faded: false },
     });
-    // Unticked again: the one before it
     expect(seen([ticked("Bananas", sam, "12:20:00"), waiting("Milk")])?.tick?.place).toBe(
       "Produce",
     );

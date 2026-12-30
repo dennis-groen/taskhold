@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { todoBoard, todoDue } from "./todo-board.ts";
 import type { Todo } from "./todos.api.ts";
 
-// Monday 9 November 2026
 const today = "2026-11-09";
 const none: ReadonlySet<string> = new Set();
 

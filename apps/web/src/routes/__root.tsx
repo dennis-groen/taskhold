@@ -16,13 +16,11 @@ import "@/styles/globals.css";
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ context, location }) => {
     const path = location.pathname;
-    // Household pages open with who was signed in a moment ago, and check in the background
     const { viewer, offline, unconfirmed } = await whoIsSignedIn(context.queryClient, {
       wait: !isHouseholdPath(path),
     });
 
     const to = whereToSend(viewer, path);
-    // Signing in brings people back to the page they asked for
     if (to === "/") throw redirect({ to, search: { redirect: location.href } });
     if (to) throw redirect({ to });
 
@@ -43,10 +41,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   ),
 });
 
-/**
- * Before anything is known about the person there's no page shape to show. A quick answer shows
- * plain canvas; after a moment the wait says what it's for.
- */
 function Connecting() {
   return (
     <output className="flex min-h-dvh animate-in flex-col items-center justify-center gap-3 bg-canvas text-muted-foreground delay-600 duration-300 fade-in fill-mode-both">
@@ -56,7 +50,6 @@ function Connecting() {
   );
 }
 
-// Toasts come after the first paint: Sonner isn't in the chunks the first paint waits for
 const Toaster = lazy(async () => {
   const [{ Toaster: SonnerToaster }] = await Promise.all([
     import("@/components/ui/sonner"),
@@ -65,15 +58,8 @@ const Toaster = lazy(async () => {
   return { default: SonnerToaster };
 });
 
-// How often to ask again while open from the device and the browser says it's online: the server
-// may have been down rather than the connection
 const RECHECK = Temporal.Duration.from({ seconds: 30 });
 
-/**
- * While the app is open from the copy on the device, asks again who is signed in once the
- * connection is back, or the app is opened again. Then pages load from the API again, and the
- * copy is dropped if the person was signed out in the meantime.
- */
 function useRecheckWhenOnline() {
   const { offline } = Route.useRouteContext();
   const router = useRouter();
@@ -95,7 +81,6 @@ function useRecheckWhenOnline() {
   }, [offline, router]);
 }
 
-/** Loads the pages again when a check in the background finds someone else signed in, or none */
 function useFollowSignedIn() {
   const router = useRouter();
   useEffect(() => onSignedInChange(() => void router.invalidate()), [router]);
@@ -108,8 +93,6 @@ function RootLayout() {
     <>
       <Outlet />
       <NewVersionSwitch />
-      {/* Brief notices after an action: undo, failed saves, What's new. Not for form errors.
-          Shown through lib/feedback.ts, one at a time, as wide as the dock (styles/globals.css). */}
       <Suspense fallback={null}>
         <Toaster
           position="bottom-center"

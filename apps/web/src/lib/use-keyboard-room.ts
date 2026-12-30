@@ -4,7 +4,6 @@ import { keyboardTakesRoom, tallestSeen } from "./keyboard-room.ts";
 
 const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight });
 
-/** Whether a touch device's keyboard is up and has made the page shorter (keyboard-room.ts) */
 export function useKeyboardTakesRoom(): boolean {
   const [takesRoom, setTakesRoom] = useState(false);
   useEffect(() => {

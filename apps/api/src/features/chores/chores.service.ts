@@ -1,9 +1,3 @@
-// Business rules for chores. Every member of a household can see, change and do all of its chores;
-// nobody else can, and a chore from another household looks the same as one that doesn't exist.
-//
-// What marking done, skipping, putting off and taking back do to a chore once they arrive, late
-// ones included, is chore-moves.ts's, shared with the web app, and reading a chore as it's sent,
-// held by time away, is shown-chores.ts's. This file decides who may do it, locks, and writes.
 import type { Executor, Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -45,16 +39,12 @@ import type {
   UpdateChoreInput,
 } from "./chores.schema.ts";
 
-// Far above what a household uses; it keeps one account from filling the shared database
 const MAX_CHORES = 200;
 
-/** How many past completions a chore's detail shows */
 const HISTORY_LENGTH = 10;
 
-/** Every write to a household's chores goes through here (see householdWrites) */
 export const writeChores = householdsService.householdWrites("chores");
 
-/** Writes the server makes to a household's chores on its own */
 const upkeepChores = householdsService.householdUpkeep("chores", "away");
 
 export async function getChores(userId: string): Promise<Chore[]> {
@@ -74,11 +64,6 @@ export function createChore(userId: string, input: CreateChoreInput): Promise<Ch
   return writeChores(userId, (scope) => createChoreIn(scope, input));
 }
 
-/**
- * Creates a chore inside a write another feature opened with writeChores (moving a to-do). A fixed
- * rule it comes with keeps `anchor`, so it stays in its rhythm when it was put off; otherwise it's
- * anchored on the due date.
- */
 export async function createChoreIn(
   scope: HouseholdScope,
   input: CreateChoreInput,
@@ -120,15 +105,12 @@ export async function updateChore(
   return writeChores(userId, async (scope) => {
     const { householdId, tx } = scope;
     const ref = { householdId, choreId };
-    // Locked, so the merged result is checked against what's actually there
     const current = await choresRepo.lockChore(ref, tx);
     if (!current) throw choreNotFound();
     if (await overtaken(ref, edit, tx)) {
       annotate("chores", { overtaken: true });
       return loadDetail(householdId, choreId, tx);
     }
-    // An app from before fixed repeats shows a fixed rule as a rolling one, and sends that back
-    // with any edit (a monthly one even as weekly). It can't mean to change a rule it can't show.
     const fromOlderApp = edit.repeat != null && edit.repeat.kind === undefined;
     const changes =
       fromOlderApp && current.repeatKind === "fixed" ? { ...edit, repeat: undefined } : edit;
@@ -140,12 +122,8 @@ export async function updateChore(
       assigneeId: changes.assigneeId ?? null,
     };
     await checkChore(householdId, merged, tx);
-    // Setting a fixed rule anchors it on the due date. Moving only the date, as putting it off
-    // does, keeps the anchor: the chore is back on its days once it's next done.
     if (changes.repeat !== undefined) checkFixedDay(changes.repeat, merged.dueOn);
 
-    // A one-off chore is done when the newest entry in its history is a completion. Entries from
-    // when it repeated would make it done the moment it stops, so it starts over without them.
     const stopsRepeating = current.repeatEvery !== null && merged.repeat === null;
     if (stopsRepeating) await choresRepo.deleteCompletions(choreId, tx);
 
@@ -164,10 +142,6 @@ export async function updateChore(
   });
 }
 
-/**
- * Whether a put-off, or its Undo, comes after the chore moved on. The device saw a held chore's day
- * home, while the date it was just put off to is the stored one, so either will do.
- */
 async function overtaken(
   { householdId, choreId }: { householdId: string; choreId: string },
   { ifDueOn, ifLastOn }: UpdateChoreInput,
@@ -179,12 +153,10 @@ async function overtaken(
   return lateMove(read.chore, { ifDueOn, ifLastOn });
 }
 
-/** The chore as chore-moves.ts takes it */
 function stateOf({ stored, shown, heldFrom, latest }: ShownChore): ChoreState {
   return { stored, shown, heldFrom, lastFrom: latest?.previousDueOn ?? null };
 }
 
-/** Deleting a chore that's already gone, or isn't the household's, does nothing, like for to-dos */
 export async function deleteChore(userId: string, choreId: string): Promise<void> {
   annotate("chores", { chore_id: choreId });
   await writeChores(userId, async (scope) => {
@@ -196,13 +168,6 @@ export async function deleteChore(userId: string, choreId: string): Promise<void
   });
 }
 
-/**
- * Records that the user did the chore today, `today` being the date where they are. A repeating
- * chore is next due one interval after today. Doing it again the same day changes nothing, so a
- * double tap or two people at once count once, and neither does one that waited offline while someone
- * did or skipped it on a later day. When a housemate skipped it today and the person's app didn't
- * know (`lastOn`), it was done for the time that was skipped, not the one after.
- */
 export async function completeChore(
   userId: string,
   choreId: string,
@@ -243,13 +208,6 @@ export async function completeChore(
   });
 }
 
-/**
- * Skips a repeating chore this time: its due date moves one repeat on (see chore-schedule.ts) and
- * the skip goes in its history, so Undo can put the date back and nobody's credited with doing it.
- * Skipping twice the same day changes nothing, so a double tap counts once, and neither does a skip
- * that waited offline while someone did or skipped it on a later day, or the same day without the
- * person's app knowing (`lastOn`).
- */
 export async function skipChore(
   userId: string,
   choreId: string,
@@ -290,11 +248,6 @@ export async function skipChore(
   });
 }
 
-/**
- * Removes the chore's most recent completion or skip and puts its due date back to what it was.
- * `entryId` says which one is meant: when it's no longer the newest, someone did or skipped the chore
- * since, or took it back already, and nothing changes. A due date someone changed since stays.
- */
 export async function undoLastCompletion(
   userId: string,
   choreId: string,
@@ -322,7 +275,6 @@ export async function undoLastCompletion(
   });
 }
 
-/** Removes the chores that are done (see isDone). Returns how many went. */
 export async function clearDoneChores(userId: string): Promise<number> {
   return writeChores(userId, async (scope) => {
     const { householdId, tx } = scope;
@@ -340,15 +292,10 @@ export async function clearDoneChores(userId: string): Promise<number> {
   });
 }
 
-/**
- * For reminders: the chores of each person's household as they're shown (held by time away), by
- * user id. `pickDailyReminder` decides which the reminder lists. Someone in no household is left out.
- */
 export async function findChoresToRemind(
   userIds: readonly string[],
 ): Promise<Map<string, Chore[]>> {
   const households = await householdsService.householdIdsOf(userIds);
-  // Held against the UTC date, like the list, not the person's own
   const chores = await readChoresOfAll([...new Set(households.values())]);
   const shown = new Map([...chores].map(([householdId, ofIt]) => [householdId, ofIt.map(toChore)]));
   return new Map(
@@ -356,12 +303,6 @@ export async function findChoresToRemind(
   );
 }
 
-/**
- * Writes the due dates ended trips held into their chores, then deletes the trips, so nothing has
- * to remember finished trips (docs/adr/0007). A trip counts as ended once its last day is over in
- * every time zone. The dates written are the ones the API was already sending, so nobody sees a
- * change. Runs from chores.scheduler.ts.
- */
 export async function settleEndedTrips(
   utcToday: Temporal.PlainDate,
 ): Promise<{ trips: number; chores: number }> {
@@ -373,7 +314,6 @@ export async function settleEndedTrips(
   let moved = 0;
   let failed = 0;
   for (const [householdId, endedIds] of households) {
-    // One household's failure is logged, and the others are still settled
     try {
       moved += (await settleHousehold(householdId, endedIds, utcToday)) ?? 0;
     } catch (error) {
@@ -385,11 +325,6 @@ export async function settleEndedTrips(
   return { trips: ended.length, chores: moved };
 }
 
-/**
- * Writes the dates `endedIds` held into the household's chores and deletes those trips. A chore
- * is written only where the ended trips change its date: worked out with every trip, then with
- * the ones still to come or under way, which hold it as before.
- */
 function settleHousehold(
   householdId: string,
   endedIds: ReadonlySet<string>,
@@ -401,7 +336,6 @@ function settleHousehold(
     const withAll = { trips, memberIds, today: utcToday };
     const withRest = { ...withAll, trips: trips.filter((trip) => !endedIds.has(trip.id)) };
     const moves: { choreId: string; dueOn: Temporal.PlainDate }[] = [];
-    // Locked like any other write to a chore, so a tap at the same time can't be lost
     for (const current of await choresRepo.lockChores(householdId, tx)) {
       const chore = { ...scheduleOf(current, null), assigneeId: current.assigneeId };
       const { dueOn } = heldDueOn(chore, withAll);
@@ -411,7 +345,6 @@ function settleHousehold(
     }
     await choresRepo.updateDueDates(householdId, moves, tx);
     await awayService.deleteTrips([...endedIds], tx);
-    // Trips went, so time away changed whether or not a chore did
     announce();
     return moves.length;
   });
@@ -435,7 +368,6 @@ async function checkChore(
   }
 }
 
-/** A fixed rule is set on one of its own days, which becomes its anchor */
 function checkFixedDay(repeat: RepeatInput | null, dueOn: Temporal.PlainDate | null) {
   if (repeat?.kind !== "fixed" || !dueOn) return;
   if (!isFixedDay({ ...repeat, anchor: dueOn }, dueOn)) throw notAFixedDay();

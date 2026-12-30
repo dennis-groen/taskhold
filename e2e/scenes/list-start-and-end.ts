@@ -1,5 +1,3 @@
-// A list's first and last screens: a new list offering what the household often gets elsewhere, with
-// nothing to go shopping for yet, and the Drugstore done, with the way on to the next list.
 import type { Scene } from "../scenes.ts";
 
 export const listStartAndEnd: Scene = async (page, { shot }) => {
@@ -26,7 +24,6 @@ export const listStartAndEnd: Scene = async (page, { shot }) => {
   const waiting = page.getByRole("checkbox", { checked: false });
   while ((await waiting.count()) > 0) await waiting.first().click();
   await page.getByRole("button", { name: "Done shopping" }).waitFor();
-  // Ticks settle, then fold into In cart
   await page.waitForTimeout(3_200);
   await shot("all-ticked", { viewport: true });
   await page.getByRole("button", { name: "Done shopping" }).click();

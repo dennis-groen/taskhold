@@ -11,7 +11,6 @@ import { stepQuantity } from "../item-quantity.ts";
 import { addedByOther } from "../shopping-items.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 
-/** A small Return key on whatever Enter in the filter would act on */
 export function EnterKeyHint() {
   return (
     <kbd
@@ -23,10 +22,6 @@ export function EnterKeyHint() {
   );
 }
 
-/**
- * One past buy row inside the Buy again sheet: taps to add/untick/undo, shows inline quantity
- * steppers once on the list, or turns into a hide-with-Undo row in Edit mode.
- */
 export function BuyAgainCatalogRow({
   entry,
   now,
@@ -53,9 +48,7 @@ export function BuyAgainCatalogRow({
   addedHere: boolean;
   untickedHere: boolean;
   hinted: boolean;
-  /** Just changed from the filter's Enter: light up once */
   fresh: boolean;
-  /** What Enter in the filter would act on right now */
   enterTarget: boolean;
   editing: boolean;
   pendingHide: boolean;
@@ -67,8 +60,6 @@ export function BuyAgainCatalogRow({
   onUndoHide: () => void;
 }) {
   const onListItem = entry.onList ? listItem : undefined;
-  // Paired rows lead with "Goes with your list", and rows on the list make room for the stepper,
-  // so both drop the cycle to stay on one line
   const lastBought = lastBoughtCue(
     entry.lastBoughtAt,
     onListItem || entry.paired ? null : entry.usualDays,
@@ -85,7 +76,6 @@ export function BuyAgainCatalogRow({
     <li
       data-row-key={itemKey(entry.name)}
       className={cn(
-        // Reduced motion keeps the tint, just without the fade
         fresh &&
           "animate-[row-fresh_1.4s_var(--ease-out)] motion-reduce:animate-none motion-reduce:bg-primary-soft/60",
         enterTarget && "bg-area-tint ring-1 ring-area/45 ring-inset last:rounded-b-[20px]",
@@ -96,7 +86,6 @@ export function BuyAgainCatalogRow({
       )}
     >
       <div className="min-h-0 overflow-hidden" inert={collapsing}>
-        {/* Stays the "hidden" strip while it folds away, so it never flashes back to the item */}
         {pendingHide || collapsing ? (
           <HiddenStrip name={entry.name} onUndo={onUndoHide} />
         ) : (
@@ -129,10 +118,6 @@ export function BuyAgainCatalogRow({
   );
 }
 
-/**
- * Pop the check and stepper in only when this row goes onto the list while you watch. A row that
- * mounts already on the list (opening, filtering, switching lists) appears as it is.
- */
 function usePoppedOn(onList: boolean): boolean {
   const [shownOnList, setShownOnList] = useState(onList);
   const [justAdded, setJustAdded] = useState(false);
@@ -143,10 +128,6 @@ function usePoppedOn(onList: boolean): boolean {
   return justAdded;
 }
 
-/**
- * The line under the name: ticked, just put back, who else added it, already on the list, goes
- * with the list, or else when it was last bought.
- */
 function rowCue({
   entry,
   lastBought,
@@ -156,9 +137,7 @@ function rowCue({
   viewerId,
 }: {
   entry: BuyAgainCatalogItem;
-  /** When it was last bought (lastBoughtCue) */
   lastBought: string;
-  /** The item, when this past buy is on the list */
   listItem: ShoppingItem | undefined;
   addedHere: boolean;
   untickedHere: boolean;
@@ -178,7 +157,6 @@ function rowCue({
   return addedByOther(listItem, viewerId) ?? "Already on list";
 }
 
-/** The past buy itself: tapping it adds it to the list, or takes it off again */
 function PastBuyButton({
   entry,
   cue,
@@ -224,7 +202,6 @@ function PastBuyButton({
   );
 }
 
-/** What's left of a row hidden in Edit mode, with Undo */
 function HiddenStrip({ name, onUndo }: { name: string; onUndo: () => void }) {
   return (
     <div className="flex min-h-14 items-center justify-between gap-3 bg-muted/50 pr-2 pl-4 transition-opacity duration-180 ease-(--ease-out) starting:opacity-0 motion-reduce:transition-none">
@@ -242,7 +219,6 @@ function HiddenStrip({ name, onUndo }: { name: string; onUndo: () => void }) {
   );
 }
 
-/** The row in Edit mode: a red minus that hides it from Buy again */
 function HideRow({
   name,
   lastBought,
@@ -270,7 +246,6 @@ function HideRow({
   );
 }
 
-/** The round mark on the left: a plus, or a check once it's on the list */
 function ToggleMark({
   onList,
   enterTarget,
@@ -305,7 +280,6 @@ function ToggleMark({
   );
 }
 
-/** Fewer and more for an item on the list, or just its amount when that can't be stepped */
 function Stepper({
   name,
   listItem,
@@ -364,7 +338,6 @@ function Stepper({
   );
 }
 
-/** The amount it'd be added with, for a past buy that isn't on the list */
 function QuantityChip({ quantity }: { quantity: string | null }) {
   if (!quantity) return null;
   return (

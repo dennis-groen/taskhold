@@ -2,16 +2,11 @@ import { useId } from "react";
 
 import { cn } from "cn";
 
-/**
- * The app's mark, a house built from the three area colours stacked like a filling meter
- * (household on top, then chores, then shopping), and its lowercase name in the wide cut.
- */
 export function Wordmark({
   className,
   compact = false,
 }: {
   className?: string;
-  /** The mark above a small name, for the sidebar */
   compact?: boolean;
 }) {
   return (
@@ -28,10 +23,7 @@ export function Wordmark({
   );
 }
 
-// favicon.svg, the PWA icons and the push badge in apps/web/public are drawn from this: after
-// changing it, run `pnpm icons` (the repo invariants fail until you do)
 export function LogoMark({ className }: { className?: string }) {
-  // useId gives characters url(#…) can trip on; keep letters and digits
   const clip = `logo-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={className}>

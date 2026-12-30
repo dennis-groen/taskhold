@@ -1,4 +1,3 @@
-// What each thing a person does to time away sends and says, with a real QueryClient.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +20,6 @@ const api = vi.hoisted(() => ({
 vi.mock("./away.api.ts", () => ({ ...api, fetchTrips: vi.fn() }));
 vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn(), offerUndo: vi.fn() }));
 
-// Tuesday 15 December 2026
 const today = "2026-12-15";
 const christmas: Trip = {
   id: "christmas",
@@ -40,10 +38,8 @@ function appClient(trips: Trip[] = [christmas]) {
 
 const trips = (queryClient: QueryClient) => queryClient.getQueryData(tripsQuery().queryKey);
 
-/** Lets the change's send and what follows it run */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** Runs the Undo of the last toast */
 function undoLast() {
   const onUndo = vi.mocked(offerUndo).mock.lastCall?.[1];
   if (!onUndo) throw new Error("No Undo offered");

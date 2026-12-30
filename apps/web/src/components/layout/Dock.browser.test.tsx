@@ -53,7 +53,6 @@ it("folds the add field while a toast shows, so the toast covers no row, until i
   notify("Water the plants is done");
   await expect.poll(() => dock?.hasAttribute("data-folded")).toBe(true);
 
-  // The + brings the field back and puts focus on it, the toast still up
   dock?.querySelector<HTMLElement>("li > button")?.click();
   await expect.element(field).toHaveFocus();
   expect(dock?.hasAttribute("data-folded")).toBe(false);

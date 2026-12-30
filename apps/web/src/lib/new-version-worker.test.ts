@@ -7,7 +7,6 @@ describe("how far a new version has downloaded", () => {
   const app = { url: "assets/index-a1b2.js", revision: null, size: 300 };
   const page = { url: "index.html", revision: "abc", size: 699 };
   const icon = { url: "assets/icon-c3d4.svg", revision: null, size: 1 };
-  // Where Workbox keeps each: by address, with the revision when the name doesn't change
   const appKey = "https://taskhold.example/assets/index-a1b2.js";
   const pageKey = "https://taskhold.example/index.html?__WB_REVISION__=abc";
   const iconKey = "https://taskhold.example/assets/icon-c3d4.svg";

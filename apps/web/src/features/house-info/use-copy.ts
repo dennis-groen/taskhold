@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 const COPIED_FOR_MS = 1500;
 
-/** Copies `value`, and says for a moment how it went */
 export function useCopy(value: string): {
   copied: "copied" | "failed" | null;
   copy: () => Promise<void>;

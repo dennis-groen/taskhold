@@ -1,40 +1,25 @@
-// "Buy again": which of the household's past buys to offer as one-tap chips, and how to organize
-// the full purchase history for the Restock sheet. Ranked here, not in the API, so suggestions
-// follow what's on the list and what's being typed, offline too.
 import { inAisles, USUAL_AISLES, type Aisles } from "./aisles.ts";
 import type { Category } from "./categories.ts";
 import { foldName as fold, itemKey } from "./item-entry.ts";
 import type { BoughtItem, ShoppingList } from "./shopping.api.ts";
 
-/** How many chips to offer with nothing typed, and while typing */
 const REGULARS_LIMIT = 12;
 const MATCHES_LIMIT = 8;
 
-/** A regular bought within this share of its usual gap is probably still in the cupboard */
 const JUST_BOUGHT = 0.25;
 
-/**
- * "Running low" in the Buy again sheet (and its "Add all" and the dock's count) is a promise,
- * so it waits until most of the usual gap has passed. Chips can suggest earlier than that.
- */
 const RUNNING_LOW = 0.8;
-/** Something often bought with what's on the list joins "Running low" from half its usual gap */
 const PAIRED_RUNNING_LOW = 0.5;
 
-/** Overdue urgency plateaus here, then tapers off so abandoned or seasonal items don't linger */
 const PEAK_LATENESS = 1.5;
 const DECAY_AFTER = 2.5;
 
-/** Floor for typing matches so frequent items still outrank one-offs even when recently bought */
 const TYPING_FLOOR = 0.5;
 
-/** Boost for items previously bought on the open list over legacy or other-list items */
 const LIST_BOOST = 1.25;
 
-/** Score added per item currently in the basket that's frequently bought with this candidate */
 const PAIR_BOOST = 3;
 
-/** Cold-start fallback for new households with few regulars: recent one-offs in this window */
 const COLD_START_REGULARS = 3;
 const COLD_START_LIMIT = 6;
 const COLD_START_MIN_HOURS = 2 * 24;
@@ -44,35 +29,13 @@ const DAY_HOURS = 24;
 
 export type BuyAgainSuggestion = {
   name: string;
-  /** Usual quantity for this item, or null when usually bought without one */
   quantity: string | null;
-  /** Raw history spellings folded into this suggestion (passed to forgetHistory) */
   variants: string[];
-  /** True when boosted because an item it's often bought with is already waiting on the list */
   paired: boolean;
 };
 
 type MergedBoughtItem = BoughtItem & { variants: string[] };
 
-/**
- * Suggestions to offer, best first.
- *
- * Variants that only differ in case, accents or a trailing plural ("Banana" and "Bananas") are
- * folded into one entry spelled the way it was last bought.
- *
- * With nothing typed: regulars (bought on two days or more) that are running low, scoped to `listId` when
- * given (legacy items with no list stay eligible anywhere), with a boost for items often bought
- * on the same trip as something already in `inBasket`. Items far past their usual cycle decay and
- * eventually drop off so abandoned or seasonal buys don't clog the row. Lists with fewer than
- * three regulars yet also see recent one-off buys (2–30 days ago) so the row is useful right away.
- *
- * While typing: anything bought in the last year across all lists with a word starting with what's
- * typed, names that start with it first (preferring items from `listId`), ignoring case and
- * accents. The exact name typed isn't repeated.
- *
- * What's already waiting on the list (`onList`) is always left out; what's ticked (`checkedOnList`)
- * is treated as just bought so it stays out of idle suggestions without hiding from typed searches.
- */
 export function suggestBuyAgain(
   history: BoughtItem[],
   {
@@ -87,7 +50,6 @@ export function suggestBuyAgain(
     typed?: string;
     listId?: string;
     onList?: readonly string[];
-    /** All open items on the list (including pinned chips), used for co-purchase boosting */
     inBasket?: readonly string[];
     checkedOnList?: readonly string[];
   },
@@ -133,7 +95,6 @@ export function suggestBuyAgain(
       .filter(({ isChecked, otherList, lateness, pairMatches }) => {
         if (isChecked || otherList) return false;
         if (lateness !== null && urgency(lateness) >= JUST_BOUGHT) return true;
-        // Co-purchased items surface even if they decayed, unless literally just bought
         return pairMatches > 0 && (lateness === null || lateness >= JUST_BOUGHT);
       })
       .toSorted((a, b) => byScore(a.idleScore, b.idleScore, a.name, b.name))
@@ -191,11 +152,9 @@ function toSuggestion({
   };
 }
 
-/** Combines singular/plural and accent variants into one entry, keeping the latest spelling */
 function mergeVariants(history: BoughtItem[]): MergedBoughtItem[] {
   const byKey = new Map<string, MergedBoughtItem & { quantityTrips: number; quantityAt: string }>();
   for (const raw of history) {
-    // Guard against cached or older-API entries missing fields added after v1
     const item: BoughtItem = {
       ...raw,
       quantity: raw.quantity ?? null,
@@ -256,17 +215,12 @@ function mergeVariants(history: BoughtItem[]): MergedBoughtItem[] {
   return [...byKey.values()];
 }
 
-/** 0 when the name starts with the query, 1 when a later word does, null when it doesn't match */
 function match(name: string, query: string): 0 | 1 | null {
   if (name === query) return null;
   if (name.startsWith(query)) return 0;
   return name.split(/[\s-]+/).some((word) => word.startsWith(query)) ? 1 : null;
 }
 
-/**
- * How far into its usual gap a regular is: 1 means it runs out today, 1.5 that it's half a gap late.
- * Null for something bought only once, which has no usual gap.
- */
 function howLate({ trips, firstBoughtAt, lastBoughtAt }: BoughtItem, now: Temporal.Instant) {
   if (trips < 2) return null;
   const last = Temporal.Instant.from(lastBoughtAt);
@@ -275,16 +229,11 @@ function howLate({ trips, firstBoughtAt, lastBoughtAt }: BoughtItem, now: Tempor
   return last.until(now).total("hours") / gap;
 }
 
-/** Late enough to buy again, or a little late and often bought with what's on the list */
 function lateOrPaired(lateness: number | null, pairMatches: number): boolean {
   if (lateness !== null && urgency(lateness) >= RUNNING_LOW) return true;
   return pairMatches > 0 && (lateness === null || lateness >= PAIRED_RUNNING_LOW);
 }
 
-/**
- * Rises with lateness up to a plateau once it's running low, then decays once an item is far past its
- * usual cycle so abandoned or seasonal buys fade out instead of staying pinned at the front.
- */
 function urgency(lateness: number): number {
   if (lateness < JUST_BOUGHT) return 0;
   if (lateness <= PEAK_LATENESS) return lateness;
@@ -309,37 +258,22 @@ export type BuyAgainCatalogItem = {
   variants: string[];
   trips: number;
   lastBoughtAt: string;
-  /** Approximate usual cycle in whole days, or null for one-offs */
   usualDays: number | null;
-  /** True when running low, or boosted by an item currently in the basket */
   runningLow: boolean;
-  /** True when boosted because an item it's often bought with is already waiting on the list */
   paired: boolean;
-  /** True when currently waiting (unchecked) on the target list */
   onList: boolean;
-  /** True when currently ticked on the target list */
   checked: boolean;
-  /** True when bought on this list or has no list affinity yet */
   forThisList: boolean;
-  /** How the filter matched it: 0 the name's start, 1 a word's start, 2 inside a word; null unfiltered */
   match: 0 | 1 | 2 | null;
 };
 
 export type BuyAgainCatalog = {
-  /** Regulars running low and basket-paired items for this list (empty while filtering by search) */
   runningLow: BuyAgainCatalogItem[];
-  /** Remaining past buys by aisle, in walking order; a plain list's in one, with none */
   sections: { category: Category | null; items: BuyAgainCatalogItem[] }[];
-  /** True when the household also has past buys tied exclusively to other lists */
   hasOtherLists: boolean;
-  /** Total visible items across Running low and the aisle sections */
   total: number;
 };
 
-/**
- * Full purchase history organized for the Buy again sheet: a "Running low" group at the top (when
- * not searching), followed by every remaining past buy grouped by supermarket aisle.
- */
 export function browseBuyAgain(
   history: BoughtItem[],
   {
@@ -361,12 +295,7 @@ export function browseBuyAgain(
     onList?: readonly string[];
     inBasket?: readonly string[];
     checkedOnList?: readonly string[];
-    /** Frozen itemKey order for "Running low" so rows never jump sections while tapping */
     stickyRunningLowOrder?: readonly string[];
-    /**
-     * itemKeys that were waiting on the list when the sheet opened: they go after what can still be
-     * added, in their aisle and aisle by aisle. Not what's added since, so rows stay put.
-     */
     waitingAtOpen?: ReadonlySet<string>;
     aisles?: Aisles;
   },
@@ -414,7 +343,6 @@ export function browseBuyAgain(
         lastBoughtAt: item.lastBoughtAt,
         usualDays: usualGapDays(item),
         runningLow: isRunningLow,
-        // "Goes with your list" only when it isn't still in the cupboard from last time
         paired: pairMatches > 0 && (lateness === null || lateness >= JUST_BOUGHT),
         onList: isOnList,
         checked: isChecked,
@@ -467,7 +395,6 @@ export function browseBuyAgain(
     });
     return { category, items: bucket.map(({ entry }) => entry), nothingToAdd: bucket.every(last) };
   });
-  // While filtering, the aisle with the best match comes first (then walking order)
   if (searching) {
     const bestFit = (items: BuyAgainCatalogItem[]) => Math.min(...items.map((i) => i.match ?? 2));
     sections.sort((a, b) => bestFit(a.items) - bestFit(b.items));
@@ -483,24 +410,13 @@ export function browseBuyAgain(
   };
 }
 
-/**
- * Running low, and not on the list yet: neither waiting nor ticked. What "Add all" in the Buy again
- * sheet adds and the dock counts, so the two never disagree.
- */
 export function runningLowToAdd(catalog: BuyAgainCatalog): BuyAgainCatalogItem[] {
   return catalog.runningLow.filter((item) => !item.onList && !item.checked);
 }
 
-/** Buy again for one list, read from the history and the list once, judged at `now` */
 export type BuyAgainFor = {
-  /** The history and the list are both on the device */
   loaded: boolean;
-  /**
-   * Chips: regulars, or past buys matching what's typed, leaving out what's waiting on the list
-   * except the `pinned` items added this visit, so their chips stay put while nothing is typed
-   */
   offer: (typed: string, pinned?: ReadonlySet<string>) => BuyAgainSuggestion[];
-  /** The sheet: Running low and the aisles */
   browse: (options?: {
     query?: string;
     includeOtherLists?: boolean;
@@ -552,10 +468,8 @@ export function buyAgainFor(
   };
 }
 
-/** Below this many letters, a filter only matches the start of a name or word ("i" isn't in everything) */
 const SUBSTRING_MIN = 3;
 
-/** 0 prefix match, 1 word-start match, 2 substring match, null no match */
 function catalogMatch(name: string, query: string): 0 | 1 | 2 | null {
   if (name.startsWith(query)) return 0;
   if (name.split(/[\s-]+/).some((word) => word.startsWith(query))) return 1;
@@ -567,13 +481,6 @@ export type FilterEnterTarget =
   | { kind: "add" }
   | { kind: "ambiguous"; count: number };
 
-/**
- * What Enter in the Buy again filter acts on, given the past buys it shows. The exact name first.
- * Else the one past buy the typed text abbreviates: it starts a word there and stops part-way
- * through it ("pepp" → "3 color bell pepper"). A whole word inside a longer name is a different
- * thing ("milk" isn't "Oat milk"), and a match inside a word is a coincidence. With none of those,
- * Enter adds what was typed; with several, it waits for more typing.
- */
 export function filterEnterTarget(
   items: readonly BuyAgainCatalogItem[],
   typedName: string,
@@ -588,7 +495,6 @@ export function filterEnterTarget(
   return { kind: "add" };
 }
 
-/** True when `typed` starts a word of `name` and ends part-way through a word */
 function abbreviates(name: string, typed: string): boolean {
   if (typed === "") return false;
   for (let at = name.indexOf(typed); at !== -1; at = name.indexOf(typed, at + 1)) {

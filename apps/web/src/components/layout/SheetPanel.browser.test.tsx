@@ -9,7 +9,6 @@ import { Sheet, SheetContent } from "./Sheet.tsx";
 
 afterEach(() => page.viewport(414, 896));
 
-/** Where a dialog has come to rest, once it stops moving */
 async function restingBox(name: string): Promise<DOMRect> {
   const dialog = page.getByRole("dialog", { name });
   await expect.element(dialog).toBeVisible();
@@ -71,7 +70,6 @@ it("stacks a second panel on the first, and Escape goes back one at a time", asy
   );
   const front = await restingBox("Wi-Fi");
   expect([front.right, front.width]).toEqual([1280, 440]);
-  // The first one peeks out beside the one on top, once it has moved over
   await expect.poll(leftOfPanelBehind).toBeLessThan(front.left - 10);
 
   await userEvent.keyboard("{Escape}");

@@ -1,5 +1,3 @@
-// What the web build leaves out to stay small (apps/web/icon-weights.ts, color-mix-fallbacks.ts):
-// only what can't be missed
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 

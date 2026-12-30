@@ -60,7 +60,7 @@ A sixth job, **All checks passed**, waits for the five and fails unless each one
 
 `test/workflows.test.ts` (part of `pnpm check`) keeps that job's list complete. It also fails if a job that runs the repo's code, its packages or Claude could write to the repository, or is given a secret that can push or deploy: what such a job makes is handed to a job of its own, as the publish job and `agent-implement.yml` do.
 
-On a push to `main`, a deploy job runs once all five pass (see [Deploying](operations.md#deploying)), so a red build never reaches production. Actions are pinned to commit SHAs, with the tag in a comment; update both together.
+On a push to `main`, a deploy job runs once all five pass (see [Deploying](operations.md#deploying)), so a red build never reaches production. Actions are pinned to commit SHAs, with a link to the release in a comment; update both together.
 
 ## Scripts
 

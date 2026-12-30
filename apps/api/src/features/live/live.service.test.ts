@@ -28,7 +28,6 @@ describe("following changes", () => {
     );
     expect(stop).toHaveBeenCalledOnce();
 
-    // Slot was freed: sam can still open MAX_STREAMS_PER_USER streams
     vi.mocked(findMembership).mockResolvedValue(null);
     for (let i = 0; i < MAX_STREAMS_PER_USER; i++) {
       cleanups.push(await followChanges("sam", { send: vi.fn(), close: vi.fn() }));
@@ -52,10 +51,8 @@ describe("following changes", () => {
     expect(rejected).toHaveLength(2);
     for (const err of rejected) expect(err).toMatchObject({ code: "TOO_MANY_STREAMS" });
 
-    // Another user has their own budget
     cleanups.push(await followChanges("alex", { send: vi.fn(), close: vi.fn() }));
 
-    // Stopping one frees a slot for sam
     opened.pop()?.();
     cleanups.push(await followChanges("sam", { send: vi.fn(), close: vi.fn() }));
   });

@@ -1,4 +1,3 @@
-// Picking a layout on Appearance: by keyboard, so its focus ring shows, and then the list it changes
 import type { Scene } from "../scenes.ts";
 
 export const appearance: Scene = async (page, { firstList, shot }) => {
@@ -10,7 +9,6 @@ export const appearance: Scene = async (page, { firstList, shot }) => {
   await page.waitForTimeout(300);
   await shot("left-handed");
 
-  // A tap anywhere on a tile picks it, and the choice outlives a reload
   await page.getByRole("radio", { name: "Right-handed" }).click();
   await page.locator("html:not([data-ticks])").waitFor();
   await page.getByRole("radio", { name: "Left-handed" }).click();

@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// A stand-in for Sonner that keeps what's on screen. Like Sonner, dismissing a toast (or all of
-// them) calls its onDismiss.
 type Options = {
   id: string;
   description?: string;
@@ -44,21 +42,17 @@ const last = () => {
   return item;
 };
 
-/** The person taps its button */
 function tap(toast: Shown) {
   toast.open = false;
   toast.options.action?.onClick();
 }
 
-// Each test starts with nothing on screen
 let feedback: typeof import("./feedback.ts");
 beforeEach(async () => {
   vi.useFakeTimers();
   sonner.shown.length = 0;
   vi.resetModules();
   feedback = await import("./feedback.ts");
-  // Sonner loads on first use in the app; here it's there before the first toast, as once the
-  // Toaster has loaded
   await feedback.loadToasts();
 });
 afterEach(() => vi.useRealTimers());
@@ -134,7 +128,6 @@ describe("one toast at a time", () => {
 });
 
 describe("pausing while someone reads it", () => {
-  // Just enough of a browser for the listeners: a toast element and the events that reach it
   class FakeElement {
     readonly inToast: boolean;
     constructor(inToast: boolean) {

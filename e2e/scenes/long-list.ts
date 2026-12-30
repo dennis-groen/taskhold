@@ -1,5 +1,3 @@
-// A big weekly shop, 40 items over 10 aisles, to measure the page and the first screen at a size
-// where density matters most.
 import type { Scene } from "../scenes.ts";
 
 const MORE = [

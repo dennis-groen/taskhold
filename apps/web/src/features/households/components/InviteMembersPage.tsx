@@ -17,8 +17,6 @@ const routeApi = getRouteApi("/_household/invite");
 
 export function InviteMembersPage() {
   const household = householdRoute.useLoaderData();
-  // The invite code is never kept on the device: it comes with the whole household, a moment
-  // after the app opens, or once there's a connection
   if (household.whole) return <Invite household={household.whole} />;
   if (!household.offline) return <PageSkeleton />;
   return <NeedsConnection title="Invite people" householdName={household.name} />;
@@ -45,7 +43,6 @@ function Invite({ household }: { household: Household }) {
         <InviteCodeCard household={household} viewerId={user.id} reveal={created} />
       </div>
 
-      {/* Right after creating: the obvious next step, before the members list */}
       {created && (
         <Link to="/lists" className={cn(buttonVariants({ size: "xl" }), STRONG, "mt-4 w-full")}>
           Start your first list

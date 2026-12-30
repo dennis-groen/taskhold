@@ -4,7 +4,6 @@ import { dayToPlan, planLabel, shiftWeek, shownWeek, weekDays, weekOf } from "./
 
 describe("the week", () => {
   it("runs Monday to Sunday", () => {
-    // Thursday 3 December 2026
     expect(weekOf("2026-12-03")).toBe("2026-11-30");
     expect(weekDays("2026-11-30")).toEqual([
       "2026-11-30",
@@ -37,7 +36,6 @@ describe("the week shown", () => {
       week: "2026-11-30",
       day: "2026-12-04",
     });
-    // A day the address picks stays picked, planned or not
     expect(shownWeek({ day: "2026-12-03" }, "2026-12-03", ["2026-12-03"]).day).toBe("2026-12-03");
   });
 
@@ -54,7 +52,6 @@ describe("the week shown", () => {
 });
 
 describe("the day a week opens on", () => {
-  // Thursday 3 December 2026
   const today = "2026-12-03";
 
   it("is the first day from today on with nothing planned", () => {

@@ -5,11 +5,6 @@ import { useEffect } from "react";
 import { notify, notifyAction } from "@/lib/feedback.ts";
 import { takeWhatsNew, whatsNewToastText } from "@/lib/whats-new-seen.ts";
 
-/**
- * After the app moves to a new version that has What's new entries this device hasn't seen, says so
- * once in a toast that leads to the What's new page. Most new versions have none, and say nothing.
- * Offline it only says so (whatsNewToastText), or waits for the next start if the notes aren't here.
- */
 export function WhatsNewToast() {
   const navigate = useNavigate();
   useEffect(() => {
@@ -29,7 +24,6 @@ export function WhatsNewToast() {
           toast.detail,
         );
       },
-      // No connection, and not fetched before: the next start says it
       () => undefined,
     );
     return () => {

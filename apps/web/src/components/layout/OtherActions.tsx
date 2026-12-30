@@ -1,10 +1,6 @@
 import { Button } from "@/components/ui/button";
 import type { OtherAction } from "@/lib/sheet-words.ts";
 
-/**
- * A chore's or to-do's sheet's second choices, each with what it does under its name ("Skip this
- * time", "Next due Fri 1 Jan"), and a line on how they differ. Side by side while they fit.
- */
 export function OtherActions({
   others,
   explainer,

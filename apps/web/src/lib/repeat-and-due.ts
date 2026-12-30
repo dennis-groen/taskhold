@@ -1,6 +1,3 @@
-// A chore's or to-do's repeat rule and its due date change together (GLOSSARY.md: a repeating one
-// always has a due date, and a fixed one is due on one of its fixed days). Adding one and changing
-// it both go through here, by way of the same choices (components/RepeatChoices.tsx, DueChoices.tsx).
 import {
   fixedDueOn,
   monthlyAround,
@@ -11,19 +8,12 @@ import {
   type RepeatInput,
 } from "./repeat-rules.ts";
 
-/** A repeat rule and due date, which change together. `dueOn: null` is "no date". */
 export type RepeatAndDue = { repeat: RepeatInput | null; dueOn: string | null };
 
-/**
- * A rule and due date being picked. `tried` holds what was picked before, newest first, so looking
- * at another rule and coming back changes nothing.
- */
 export type RepeatDraft = RepeatAndDue & { tried: readonly RepeatAndDue[] };
 
-/** The three ways to repeat, as the form offers them */
 export type RepeatKind = "once" | "every" | "fixed";
 
-/** How far a rolling repeat goes: up to a year, in days or weeks */
 export const MAX_EVERY = { day: 365, week: 52 };
 
 export function draftOf({ repeat, dueOn }: RepeatAndDue): RepeatDraft {
@@ -35,10 +25,6 @@ export function repeatKind(repeat: RepeatInput | null): RepeatKind {
   return repeat.kind === "fixed" ? "fixed" : "every";
 }
 
-/**
- * Switches between once, every so often and set days, back to the rule picked there before. The
- * first time, that's every week, or weekly on the due date's weekday (or today's).
- */
 export function pickKind(draft: RepeatDraft, kind: RepeatKind, today: string): RepeatDraft {
   if (repeatKind(draft.repeat) === kind) return draft;
   if (kind === "once") return pickRepeat(draft, null, today);
@@ -50,7 +36,6 @@ export function pickKind(draft: RepeatDraft, kind: RepeatKind, today: string): R
   return pickRepeat(draft, before ?? first, today);
 }
 
-/** Switches set days between weekdays and a day of the month, back to what was picked before */
 export function pickFixedUnit(
   draft: RepeatDraft,
   unit: FixedRepeatInput["unit"],
@@ -66,17 +51,12 @@ export function pickFixedUnit(
   return pickRepeat(draft, before?.repeat ?? first, today);
 }
 
-/** Which day of the month a monthly rule names: a date ("the 1st") or a weekday ("first Monday") */
 export type MonthlyOn = "date" | "weekday";
 
 export function monthlyOn(repeat: FixedRepeatInput): MonthlyOn {
   return "weekday" in repeat ? "weekday" : "date";
 }
 
-/**
- * Switches a monthly rule between a date and a weekday, back to what was picked before. The first
- * time it's the due date said the other way, every as many months.
- */
 export function pickMonthlyOn(draft: RepeatDraft, on: MonthlyOn, today: string): RepeatDraft {
   const { repeat } = draft;
   if (repeat?.kind === "fixed" && repeat.unit === "month" && monthlyOn(repeat) === on) return draft;
@@ -90,16 +70,6 @@ export function pickMonthlyOn(draft: RepeatDraft, on: MonthlyOn, today: string):
   return pickRepeat(draft, before?.repeat ?? { ...first, every }, today);
 }
 
-/**
- * The rule the person picked (null for once), with the due date it takes:
- * - a rule picked before gets back the date it had, a late one included;
- * - switching from rolling to fixed starts on the rule's first fixed day from today, whatever date
- *   was there;
- * - otherwise a fixed rule keeps the due date while it's one of its days and not past, so a date
- *   picked before it repeats is where it starts, or moves to the first of its days from today;
- * - a rolling rule or once keeps the due date, or after set days, the one from before them. A
- *   rolling rule without one starts today.
- */
 export function pickRepeat(
   { tried, ...current }: RepeatDraft,
   next: RepeatInput | null,
@@ -130,10 +100,6 @@ function dueWith(
   return next ? (dueOn ?? today) : dueOn;
 }
 
-/**
- * A due date picked by hand. It holds whatever rule is looked at next, so the dates from before go;
- * a set-days rule takes it only when it's one of its days. One that repeats always has a date.
- */
 export function pickDue(draft: RepeatDraft, picked: string | null, today: string): RepeatDraft {
   const { repeat } = draft;
   const tried = draft.tried.map((one) => ({
@@ -143,7 +109,6 @@ export function pickDue(draft: RepeatDraft, picked: string | null, today: string
   return { repeat, dueOn: picked ?? (repeat ? today : null), tried };
 }
 
-/** What's typed as "every N", or null when it isn't a whole number from 1 to `max` */
 export function everyFrom(typed: string, max: number): number | null {
   if (!/^\d+$/.test(typed.trim())) return null;
   const every = Number(typed);

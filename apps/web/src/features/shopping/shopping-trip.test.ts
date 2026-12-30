@@ -1,5 +1,3 @@
-// Going shopping on this device: what a start and an end do to the cached list and what they say.
-// The API's side (retries, the push to housemates) is shopping.test.ts's.
 import { QueryClient } from "@tanstack/react-query";
 import { DetailedError } from "@taskhold/api/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +31,6 @@ const kim = { id: "kim", name: "Kim Jansen" };
 
 const out = (person: typeof sam) => ({ ...person, joinedAt: trip.startedAt });
 
-/** A trip these people are on, as the API sends it to the first of them */
 function tripBy(shopper: typeof sam, ...others: (typeof sam)[]): ShoppingTrip {
   return {
     id: `trip-${shopper.id}`,
@@ -186,7 +183,6 @@ describe("starting a trip", () => {
     );
   });
 
-  // Issue #5: in a shop with no signal, the old message read as if notifying people had failed
   it("says there's no connection when the server couldn't be reached", async () => {
     const queryClient = appClient();
     const err = new TypeError("Failed to fetch");

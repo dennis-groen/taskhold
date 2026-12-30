@@ -7,7 +7,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** In the overview's dock field: "Groceries ▾", the list it adds to; nothing with only one */
 export function ListPicker({
   lists,
   value,

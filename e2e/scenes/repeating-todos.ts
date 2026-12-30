@@ -1,5 +1,3 @@
-// To-dos that repeat: adding one for every first Monday of the month, ticking it off so it moves to
-// its next time, and its sheet before and after, with the form to change it.
 import type { Scene } from "../scenes.ts";
 
 export const repeatingTodos: Scene = async (page, { shot }) => {
@@ -30,7 +28,6 @@ export const repeatingTodos: Scene = async (page, { shot }) => {
   await sheet.getByRole("button", { name: "More" }).tap();
   await settled();
   await shot("add-monthly-weekday");
-  // The longest a rule gets
   await sheet.getByLabel("Which one in the month").selectOption({ label: "second" });
   await sheet.getByLabel("Weekday").selectOption({ label: "Wednesday" });
   await sheet.getByLabel("Every how many months").fill("12");

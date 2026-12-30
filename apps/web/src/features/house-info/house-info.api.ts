@@ -5,7 +5,6 @@ const houseInfo = api["house-info"];
 export type HouseInfo = InferResponseType<typeof houseInfo.$get, 200>;
 export type Entry = HouseInfo["entries"][number];
 
-/** What an entry says, as the app sends it: its kind, that kind's fields, and whether it's hidden */
 export type EntryContent = Entry extends infer Each
   ? Each extends Entry
     ? Pick<Each, "kind" | "fields" | "sensitive">
@@ -35,7 +34,6 @@ export async function deleteEntry(entryId: string): Promise<void> {
   await parseResponse(houseInfo[":entryId"].$delete({ param: { entryId: pathParam(entryId) } }));
 }
 
-/** "Leave as is": stop listing what everyone who left up to `leftAt` knew */
 export async function acknowledgeDeparture(leftAt: string): Promise<void> {
   await parseResponse(houseInfo.departure.acknowledge.$post({ json: { leftAt } }));
 }

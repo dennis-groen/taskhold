@@ -5,17 +5,12 @@ import { cn } from "cn";
 
 export type PictureChoice<T extends string> = { value: T; label: string; picture: ReactNode };
 
-/**
- * One choice out of a few, each shown as a picture of what it does with its name underneath. Radio
- * buttons underneath, so arrow keys move between them and screen readers hear "1 of 3".
- */
 export function PictureChoices<T extends string>({
   legend,
   choices,
   value,
   onChange,
 }: {
-  /** What is being chosen, for screen readers: the heading above says it on screen */
   legend: string;
   choices: readonly PictureChoice<T>[];
   value: T;
@@ -38,7 +33,6 @@ export function PictureChoices<T extends string>({
             onChange={() => onChange(choice.value)}
             className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
           />
-          {/* The ring of the one picked sits a hair outside its picture, so it never covers it */}
           <span
             aria-hidden
             className={cn(

@@ -14,7 +14,6 @@ export type AuthEnv = {
   };
 };
 
-/** Rejects requests without a session with 401; otherwise puts the user and session on the context */
 export const requireAuth = createMiddleware<AuthEnv>(async (c, next) => {
   const session = await getSession(c.req.raw.headers);
   if (!session) {
@@ -26,10 +25,5 @@ export const requireAuth = createMiddleware<AuthEnv>(async (c, next) => {
   await next();
 });
 
-/**
- * A router where every route requires a signed-in user, so `c.get("user")` is always set,
- * and every state-changing request must come from the app's own origin. A demo visitor's changes
- * also count against their demo's budget.
- */
 export const protectedRouter = () =>
   new Hono<AuthEnv>().use(requireSameOrigin).use(requireAuth).use(limitDemoWrites);

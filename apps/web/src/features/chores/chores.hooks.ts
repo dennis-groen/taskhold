@@ -17,43 +17,28 @@ import {
 import { choreChanges } from "./chores.changes.ts";
 import { choresQuery } from "./chores.queries.ts";
 
-/** The household's chores, waiting for them to load */
 export function useChores(): Chore[] {
   const { data: all } = useSuspenseQuery(choresQuery());
   return useOnScreen(deletedChores, all);
 }
 
-/**
- * Doing a chore: marking it done, skipping it this time, putting it off to tomorrow, and taking
- * the newest of those back (chore-commands.ts decides what each sends and what the toast says).
- */
 export function useChoreActions(viewer: PersonSummary): ChoreActionCommands {
   return choreActionCommands(useQueryClient(), viewer);
 }
 
-/** Chore ids marked done on this device whose completion is still waiting to reach the server */
 export function usePendingCompletionIds(): Set<string> {
   return new Set(useWaitingVars(choreChanges.complete).map((vars) => vars.choreId));
 }
 
-/** The household's chores once they've loaded, for pages that don't wait for them (empty until then) */
 export function useChoreList(): Chore[] {
   const { data: all = [] } = useQuery(choresQuery());
   return useOnScreen(deletedChores, all);
 }
 
-/**
- * How many chores are late, for the badge on the Chores tab: the Chores page header's number
- * (chore-board.ts). Zero until they've loaded.
- */
 export function useOverdueCount(): number {
   return overdueCount(useChoreList(), today());
 }
 
-/**
- * Making, changing and removing chores (chore-commands.ts). They show on screen straight away,
- * wait for a connection, and survive a restart. `members` is who a chore can be assigned to.
- */
 export function useManageChores(members: NonNullable<Chore["assignee"]>[]): ManageChoreCommands {
   return manageChoreCommands(useQueryClient(), members);
 }

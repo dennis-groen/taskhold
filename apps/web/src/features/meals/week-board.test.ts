@@ -4,7 +4,6 @@ import { shiftWeek, weekDays } from "./meal-week.ts";
 import type { Meal, PlannedMeal } from "./meals.api.ts";
 import { mealOn, weekBoard } from "./week-board.ts";
 
-// Monday 14 to Sunday 20 December 2026, today Wednesday 16
 const WEEK = "2026-12-14";
 const TODAY = "2026-12-16";
 
@@ -98,7 +97,6 @@ describe("what the week is called", () => {
 });
 
 describe("shopping for the week", () => {
-  // Monday 30 November to Sunday 6 December 2026, today Wednesday 2
   const week = "2026-11-30";
   const today = "2026-12-02";
 
@@ -133,7 +131,6 @@ describe("shopping for the week", () => {
 });
 
 describe("the week starter", () => {
-  // Cooked before, so Cook again has something to offer
   const cooked = on("2026-11-02", "Soup");
   const open = weekDays(WEEK).filter((day) => day >= TODAY);
 
@@ -151,7 +148,6 @@ describe("the week starter", () => {
   });
 
   it("opens on an empty week, stays while it fills, and closes for good when it's full", () => {
-    // Two meals cooked before, so a chip is left once one is planned this week
     let planned = [cooked, on("2026-11-03", "Lasagne")];
     const opened = board(WEEK, planned);
     expect(opened.starterOn).toBe(WEEK);
@@ -164,7 +160,6 @@ describe("the week starter", () => {
     const full = board(WEEK, planned, { starterOn: filling.starterOn });
     expect(full.starterOn).toBeNull();
 
-    // A day cleared again doesn't open it in that week
     planned = planned.filter((plan) => plan.day !== open.at(-1));
     expect(board(WEEK, planned, { starterOn: full.starterOn }).starterOn).toBeNull();
   });

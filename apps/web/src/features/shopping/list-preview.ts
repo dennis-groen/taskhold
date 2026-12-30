@@ -1,21 +1,15 @@
-// What the Shopping overview says about a list without opening it: the first things to get, in the
-// order the list shows them, and who's out shopping for it. Pure, so the row only draws it.
 import type { Aisles } from "./aisles.ts";
 import { listBoard } from "./list-board.ts";
 import type { ShoppingList, ShoppingListSummary } from "./shopping.api.ts";
 import { shoppingWith } from "./shopping-trip.ts";
 
-/** More names than a phone's row has room for; the row cuts the line off where it ends */
 const NAMES_SHOWN = 6;
 
 const NOTHING_HELD: ReadonlySet<string> = new Set();
 
 export type ListPreview = {
-  /** The next things to get, as the list orders them */
   next: string[];
-  /** How many more there are after those */
   more: number;
-  /** "Noor is out shopping", or null when nobody is */
   trip: string | null;
 };
 
@@ -32,7 +26,6 @@ export function listPreview(list: ShoppingList, aisles: Aisles, viewerId: string
   };
 }
 
-/** The next list with something to get, offered once this one's shopping is done; null for none */
 export function nextToShop(
   lists: readonly ShoppingListSummary[],
   doneId: string,

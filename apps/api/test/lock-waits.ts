@@ -1,11 +1,8 @@
-// Tests of what waits for what: Postgres says when a query is waiting on someone's lock, so a test
-// doesn't have to guess how long that takes.
 import { sql } from "drizzle-orm";
 import { expect, vi } from "vitest";
 
 import { db, type Transaction } from "../src/db/db.ts";
 
-/** Which database connection a transaction runs on, to pass to `someoneWaitsFor` */
 export async function connectionOf(tx: Transaction): Promise<number> {
   const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
   const pid = rows[0]?.pid;
@@ -13,7 +10,6 @@ export async function connectionOf(tx: Transaction): Promise<number> {
   return pid;
 }
 
-/** Resolves once one other connection is waiting for a lock this one holds */
 export async function someoneWaitsFor(connection: number): Promise<void> {
   await vi.waitFor(
     async () => {

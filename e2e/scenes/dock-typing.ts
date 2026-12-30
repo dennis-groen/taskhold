@@ -1,6 +1,3 @@
-// Adding from the dock: on the overview to the list picked in the field, with a typed name that's a
-// list's own offering to open it and a new list named twice, then on Groceries what's there already,
-// several things at once, and an item whose aisle is out of sight.
 import type { Scene } from "../scenes.ts";
 
 export const dockTyping: Scene = async (page, { firstList, shot }) => {
@@ -49,7 +46,6 @@ export const dockTyping: Scene = async (page, { firstList, shot }) => {
   await field.fill("olive oil, 6 lemons, 1,5 kg potatoes");
   await settle();
   await shot("list-several", { viewport: true });
-  // Its aisle is at the foot of the list, under the dock
   await field.fill("Toothpaste");
   await field.press("Enter");
   await page.getByText("Added Toothpaste to Personal care").waitFor();

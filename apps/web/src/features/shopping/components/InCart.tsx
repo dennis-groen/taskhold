@@ -4,12 +4,6 @@ import { CaretDownIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
 import { cn } from "cn";
 
-/**
- * Everything ticked, in one place under the aisles instead of crossed out inside each of them. Folded to its 48px header by default, so it
- * costs one row however much is in the trolley, and the header says what went in last and who
- * ticked it. A tap opens it to untick something. The clear button shows only while it's open, or
- * once everything is ticked, so a stray thumb mid-shop can't clear the list.
- */
 export function InCart({
   count,
   last,
@@ -17,14 +11,10 @@ export function InCart({
   children,
   action,
 }: {
-  /** Everything ticked, including ticks still settling in their aisle */
   count: number;
-  /** The tick to show under the name (cartPreview): a housemate's latest, or off a trip your own */
   last: { name: string; by: string | null } | null;
   allTicked: boolean;
-  /** The ticked rows, latest first */
   children: ReactNode;
-  /** Clear N ticked, or Done shopping */
   action: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

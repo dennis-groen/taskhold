@@ -2,7 +2,6 @@ import { api, parseResponse, pathParam, type InferResponseType } from "@/lib/api
 
 const away = api.away;
 
-/** One time away: its first and last day, both included, and who's on it (user ids) */
 export type Trip = InferResponseType<typeof away.$get, 200>["trips"][number];
 export type TripInput = Omit<Trip, "id">;
 
@@ -22,7 +21,6 @@ export async function updateTrip(tripId: string, changes: Partial<TripInput>): P
   ).trip;
 }
 
-/** Comes home early: `today`, the date on this device, is the first day home */
 export async function endTrip(tripId: string, today: string): Promise<Trip | null> {
   return (
     await parseResponse(
@@ -31,10 +29,6 @@ export async function endTrip(tripId: string, today: string): Promise<Trip | nul
   ).trip;
 }
 
-/**
- * Comes home early alone, off a trip others are still on: the days so far become a trip of the
- * person's own, `ownTripId`
- */
 export async function comeHomeAlone(
   tripId: string,
   today: string,
@@ -50,7 +44,6 @@ export async function comeHomeAlone(
   ).trip;
 }
 
-/** Takes back coming home alone: back on `tripId`, and `ownTripId` goes */
 export async function rejoinTrip(tripId: string, ownTripId: string): Promise<Trip> {
   return (
     await parseResponse(

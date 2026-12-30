@@ -8,6 +8,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 
 - `pnpm dev`: run the API (port 3000) and web app (port 5173); tees ANSI-stripped logs to `.data/logs/dev-latest.log` (`dev:api` and `dev:web` log to `dev-api-latest.log` and `dev-web-latest.log`)
 - `pnpm check`: format check, lint, typecheck, repo invariants and dead-code check (`knip`). Run it before finishing any task (`pnpm check:fix` formats first). A hook refuses `git push` until it has passed on what's pushed, and refuses its output piped into a filter
+- `pnpm lint:comments`: fails on any comment without an external URL, suppressions included (part of `pnpm lint` and `pnpm check`; see [CODING_STANDARDS.md](CODING_STANDARDS.md#comments))
 - `pnpm test`: all tests (the API's need Postgres: `pnpm db:up`)
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
 - `pnpm test:browser`: Vitest Browser Mode tests in headless Chromium for DOM-only wiring (`*.browser.test.tsx`)

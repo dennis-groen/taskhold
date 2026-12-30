@@ -8,7 +8,6 @@ export async function fetchReminderStatus(): Promise<ReminderStatus> {
   return parseResponse(reminders.$get());
 }
 
-/** Registers this device's push subscription, with the time zone the device is in now */
 export async function saveDevice(subscription: PushSubscription): Promise<ReminderStatus> {
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth)
@@ -31,7 +30,6 @@ export async function updateReminderSettings(changes: {
   return parseResponse(reminders.settings.$patch({ json: changes }));
 }
 
-/** Returns how many devices got the test notification */
 export async function sendTestReminder(): Promise<number> {
   return (await parseResponse(reminders.test.$post())).sent;
 }

@@ -1,10 +1,6 @@
-/** What the top of a page looks like, for the skeleton that stands in for it while it loads */
 export type PageShape =
-  /** A tab's first page: the tall slab with a scene. The title is known before the page is. */
   | { slab: "overview"; title: string }
-  /** A page inside an area: the compact bar, with a line of counts under it on a list */
   | { slab: "compact"; counts: boolean }
-  /** No slab */
   | { slab: "none" };
 
 const OVERVIEWS: Record<string, string | undefined> = {
@@ -12,7 +8,6 @@ const OVERVIEWS: Record<string, string | undefined> = {
   "/chores": "Chores",
   "/meals": "Meals",
   "/personal": "To-dos",
-  // The household's own name, which only the page has
   "/household": "",
 };
 

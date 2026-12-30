@@ -1,5 +1,3 @@
-// Data access for shopping lists: with shopping-trips.repo.ts, the only place that queries shopping tables.
-// Every list query is scoped to a household, so a list id from another household reads as missing.
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -52,7 +50,6 @@ const listFields = {
   sortByAisle: shoppingList.sortByAisle,
 };
 
-/** The household's lists, oldest first */
 export function findLists(householdId: string, executor: Executor = db): Promise<ListRecord[]> {
   return executor
     .select(listFields)
@@ -61,7 +58,6 @@ export function findLists(householdId: string, executor: Executor = db): Promise
     .orderBy(asc(shoppingList.createdAt));
 }
 
-/** The household's lists among these ids, oldest first */
 export function findListsById(
   ref: { householdId: string; listIds: readonly string[] },
   executor: Executor = db,
@@ -97,7 +93,6 @@ export type ListRecord = {
   sortByAisle: boolean | null;
 };
 
-/** Returns false when a list with that id already exists, e.g. a retried request */
 export async function insertList(
   values: Pick<typeof shoppingList.$inferInsert, "id" | "householdId" | "name">,
   executor: Executor = db,
@@ -110,7 +105,6 @@ export async function insertList(
   return rows.length > 0;
 }
 
-/** Returns false when the household has no list with that id */
 export async function renameList(
   ref: { householdId: string; listId: string },
   name: string,
@@ -124,7 +118,6 @@ export async function renameList(
   return rows.length > 0;
 }
 
-/** Sets how the list's aisles show (see shopping.table.ts). False when the household has no such list. */
 export async function setListAisles(
   ref: { householdId: string; listId: string },
   aisles: { aisleOrder: string[] | null } | { sortByAisle: boolean | null },
@@ -138,7 +131,6 @@ export async function setListAisles(
   return rows.length > 0;
 }
 
-/** Deletes the list and its items (ON DELETE CASCADE). Returns false when there was no such list. */
 export async function deleteList(
   ref: { householdId: string; listId: string },
   executor: Executor = db,
@@ -173,10 +165,6 @@ function selectItems(executor: Executor) {
     .leftJoin(checkedBy, eq(checkedBy.id, shoppingItem.checkedById));
 }
 
-/**
- * What selectItems reads, for a write to return. RETURNING can't join, so the names are subselects:
- * fine for one item, slower than the joins for a whole list.
- */
 function writtenItem(executor: Executor) {
   const addedByName = executor
     .select({ name: addedBy.name })
@@ -211,17 +199,14 @@ function toItemRecord(row: ItemRow): ItemRecord {
   };
 }
 
-/** An item as the API sends it */
 export function asShownItem(record: ItemRecord): ShoppingItem {
   return { ...record, checked: record.checkedAt !== null };
 }
 
-/** Newest first */
 export async function findItems(listId: string, executor: Executor = db): Promise<ItemRecord[]> {
   return (await findItemsOfAll([listId], executor)).get(listId) ?? [];
 }
 
-/** The items of each of these lists, newest first, by list id; an empty list is left out */
 export async function findItemsOfAll(
   listIds: readonly string[],
   executor: Executor = db,
@@ -244,7 +229,6 @@ export async function findItem(
   return rows[0] ? toItemRecord(rows[0]) : null;
 }
 
-/** Returns false when an item with that id already exists, e.g. a retried request */
 export async function insertItem(
   values: {
     id?: typeof shoppingItem.$inferInsert.id;
@@ -265,7 +249,6 @@ export async function insertItem(
 
 export type PurchaseHistoryRow = Omit<BoughtItem, "pairedWith">;
 
-/** Returns the item after the change, or null when missing */
 export async function updateItem(
   ref: { listId: string; itemId: string },
   changes: ItemChanges,
@@ -279,7 +262,6 @@ export async function updateItem(
   return rows[0] ? toItemRecord(rows[0]) : null;
 }
 
-/** Returns the photos the removed item had: none when the list has no item with that id */
 export async function deleteItem(
   ref: { listId: string; itemId: string },
   executor: Executor = db,
@@ -291,7 +273,6 @@ export async function deleteItem(
   return { photoIds: rows.map((row) => row.photoId) };
 }
 
-/** Returns how many items were removed, and the photos they had */
 export async function deleteCheckedItems(
   listId: string,
   executor: Executor = db,
@@ -303,11 +284,6 @@ export async function deleteCheckedItems(
   return { removed: rows.length, photoIds: rows.map((row) => row.photoId) };
 }
 
-/**
- * Inserts the item's purchase, or updates its name, quantity and list but not its time when the
- * household already has one. A row with the id from another household is left as it is. The
- * rules are in bought-items.ts, the only caller.
- */
 export async function recordPurchase(
   ref: { householdId: string; listId: string; itemId: string },
   values: { name: string; quantity: string | null; boughtAt: Temporal.Instant },
@@ -323,7 +299,6 @@ export async function recordPurchase(
     });
 }
 
-/** Deletes the household's purchase with the item's id (bought-items.ts) */
 export async function forgetPurchase(
   ref: { householdId: string; itemId: string },
   executor: Executor = db,
@@ -335,7 +310,6 @@ export async function forgetPurchase(
     );
 }
 
-/** Updates the name and quantity of the household's purchase with the item's id, if any (bought-items.ts) */
 export async function updatePurchase(
   ref: { householdId: string; itemId: string },
   values: { name: string; quantity: string | null },
@@ -349,7 +323,6 @@ export async function updatePurchase(
     );
 }
 
-/** Deletes the household's purchases whose `lower(name)` matches any of `names` (bought-items.ts) */
 export async function forgetPurchasesByName(
   householdId: string,
   names: readonly string[],
@@ -369,11 +342,6 @@ export async function forgetPurchasesByName(
   return rows.length;
 }
 
-/**
- * Everything bought since `since`, one entry per name (ignoring case), spelled the way it was
- * last bought, with its usual quantity and the lists it was bought on. Two of the same on one day
- * count as one trip. Most trips first.
- */
 export async function findPurchaseHistory(
   householdId: string,
   { since, limit }: { since: Temporal.Instant; limit: number },
@@ -385,8 +353,6 @@ export async function findPurchaseHistory(
   const rows = await executor
     .select({
       name: sql<string>`(array_agg(${shoppingPurchase.name} order by ${shoppingPurchase.boughtAt} desc))[1]`,
-      // Most common quantity across buys, counting no-quantity as '' so one occasional amount
-      // doesn't override usually buying it without one
       quantity: sql<
         string | null
       >`nullif(mode() within group (order by coalesce(${shoppingPurchase.quantity}, '')), '')`,
@@ -407,7 +373,6 @@ export async function findPurchaseHistory(
   return rows;
 }
 
-/** Distinct (lowercased item name, calendar day) pairs since `since`, for co-purchase detection */
 export async function findPurchaseTripDays(
   householdId: string,
   { since }: { since: Temporal.Instant },
@@ -440,11 +405,6 @@ export async function countItems(listId: string, executor: Executor = db): Promi
   return rows[0]?.total ?? 0;
 }
 
-/**
- * Locks the list row until the transaction ends, so people starting, joining and leaving a trip take
- * turns. Not "update", which would also hold up a tick: its purchase refers to the list, and a tick
- * holding an item that a clear waits for would then wait for the clear.
- */
 export async function lockList(
   ref: { householdId: string; listId: string },
   executor: Executor,
@@ -458,7 +418,6 @@ export async function lockList(
   return rows[0] ?? null;
 }
 
-/** Every item the household keeps in another aisle, by its matching name */
 export async function findAisleChoices(
   householdId: string,
   executor: Executor = db,
@@ -470,7 +429,6 @@ export async function findAisleChoices(
     .orderBy(asc(shoppingAisleChoice.name));
 }
 
-/** Returns false when it was in that aisle already */
 export async function saveAisleChoice(
   values: { householdId: string; name: string; aisle: string },
   executor: Executor = db,
@@ -480,7 +438,6 @@ export async function saveAisleChoice(
     .values(values)
     .onConflictDoUpdate({
       target: [shoppingAisleChoice.householdId, shoppingAisleChoice.name],
-      // The database's clock, as for a new row, so trimming compares like with like
       set: { aisle: values.aisle, updatedAt: sql`now()` },
       setWhere: sql`${shoppingAisleChoice.aisle} <> excluded.aisle`,
     })
@@ -488,7 +445,6 @@ export async function saveAisleChoice(
   return rows.length > 0;
 }
 
-/** Returns false when there was no choice to remove */
 export async function deleteAisleChoice(
   ref: { householdId: string; name: string },
   executor: Executor = db,
@@ -505,7 +461,6 @@ export async function deleteAisleChoice(
   return rows.length > 0;
 }
 
-/** Keeps the household's `keep` most recent choices and deletes the rest */
 export async function trimAisleChoices(
   householdId: string,
   keep: number,

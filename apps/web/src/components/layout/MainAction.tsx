@@ -1,14 +1,12 @@
 import { CheckIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
-/** A chore's or to-do's sheet's main button, with what it leads to under its name: "Mark done" */
 export function MainAction({
   title,
   sub,
   onClick,
 }: {
   title: string;
-  /** "Next due Fri 1 Jan" */
   sub: string | null;
   onClick: () => void;
 }) {
@@ -27,10 +25,6 @@ export function MainAction({
   );
 }
 
-/**
- * In the main button's place once there's nothing left to mark: "Done today". With `onUndo`, it's a
- * row with Undo at its end.
- */
 export function MainActionDone({
   title,
   detail,
@@ -65,17 +59,9 @@ export function MainActionDone({
   );
 }
 
-/** Takes back a tick or skip, at the end of the line that says when it was made */
 export function UndoButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      // A little more than sm's 44px: the row can sit on a fraction of a pixel, which costs the hit
-      // area its edge (pnpm screenshots --tap-targets)
-      className="after:-inset-y-2"
-      onClick={onClick}
-    >
+    <Button variant="outline" size="sm" className="after:-inset-y-2" onClick={onClick}>
       Undo
     </Button>
   );

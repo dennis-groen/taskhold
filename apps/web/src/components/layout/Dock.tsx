@@ -22,10 +22,8 @@ import { cn } from "cn";
 
 import { NAV, type NavItem } from "./nav-items.ts";
 
-/** The `short:` variant in styles/globals.css: a phone on its side, or a window zoomed in a lot */
 const SHORT_WINDOW = "(width >= 40rem) and (height < 31.25rem)";
 
-// The fade over the rows grows with the connection row, as the page's foot does (HouseholdShell.tsx)
 const FADE_HEIGHT: Record<string, string> = {
   "false/false": "h-[calc(9.5rem+env(safe-area-inset-bottom))]",
   "false/true": "h-[calc(12.375rem+env(safe-area-inset-bottom))]",
@@ -33,7 +31,6 @@ const FADE_HEIGHT: Record<string, string> = {
   "true/true": "h-[calc(8.375rem+env(safe-area-inset-bottom))]",
 };
 
-/** The phone's dock: the connection row, the area's add field and the tabs */
 export function Dock({
   addButton,
   addLabel,
@@ -54,20 +51,15 @@ export function Dock({
   onAddFocused: (focused: boolean) => void;
 }) {
   const addRef = useRef<HTMLDivElement>(null);
-  // Focus in an add field you type in (or a sheet it opened) holds the dock open, and so does text
-  // typed but not added yet. Only that counts: a tab, or a field that's a button, keeps focus after
-  // it's tapped on some browsers, which mustn't keep the dock from folding.
   const [addHeld, setAddHeld] = useState(false);
   const canFold = Boolean(addButton) && !addHeld;
   const [scrolledAway, expand] = useScrollCollapse(canFold);
-  // A short window has no room for the field until it's asked for
   const short = useMediaQuery(SHORT_WINDOW);
   const [unfolded, setUnfolded] = useState(false);
   const [makesRoom, askForField] = useRoomForToast();
   const folded = canFold && (short ? !unfolded : scrolledAway || makesRoom);
   const typing = useKeyboardTakesRoom() && addFocused;
   const plusRef = useRef<HTMLButtonElement>(null);
-  // Before paint: once a part is inert the browser would drop focus to the page
   useLayoutEffect(() => {
     const field = addRef.current;
     const plus = plusRef.current;
@@ -80,8 +72,7 @@ export function Dock({
   function add() {
     const input = addRef.current?.querySelector<HTMLInputElement>("input");
     const button = addRef.current?.querySelector("button");
-    // Committed before focusing: the field is inert while folded, and iOS only raises the keyboard
-    // for a focus made inside the tap itself
+    // https://bugs.webkit.org/show_bug.cgi?id=195884
     flushSync(() => {
       expand();
       setUnfolded(Boolean(input));
@@ -91,15 +82,12 @@ export function Dock({
       input.focus({ preventScroll: true });
       return;
     }
-    // The field is a button that opens the area's add sheet. Focus is on it as the sheet opens, so
-    // that's where it comes back to; in a short window it stays folded, and focus stays on the +.
     if (!short) button?.focus({ preventScroll: true });
     button?.click();
   }
 
   return (
     <>
-      {/* Rows fade out above the dock instead of being cut off behind it */}
       <div
         aria-hidden
         className={cn(
@@ -122,7 +110,6 @@ export function Dock({
           )}
           inert={!rowShown}
         >
-          {/* Reaches into the dock's top padding, so the row's taller tap area isn't clipped */}
           <div className="-mt-1.5 min-h-0 overflow-hidden pt-1.5">
             <ConnectionDockRow status={connection} onOpen={onOpenWaiting} />
           </div>
@@ -134,7 +121,6 @@ export function Dock({
               folded ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
             )}
           >
-            {/* Reaches into the dock's padding on every side, so the field's focus ring isn't clipped */}
             <div
               ref={addRef}
               className="-m-1.5 min-h-0 overflow-hidden p-1.5"
@@ -170,10 +156,6 @@ export function Dock({
   );
 }
 
-/**
- * The five tabs, and the + the add field folds into. They make room for the page while you type,
- * and come back when the keyboard goes.
- */
 function DockTabs({
   badges,
   hidden,
@@ -186,7 +168,6 @@ function DockTabs({
   badges: Partial<Record<ShellArea, number>>;
   hidden: boolean;
   folded: boolean;
-  /** The area has an add field, over the tabs */
   underField: boolean;
   addLabel: string;
   plusRef: Ref<HTMLButtonElement>;
@@ -199,7 +180,6 @@ function DockTabs({
         hidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
       )}
     >
-      {/* Reaches into the dock's padding for the focus rings, without taking the field's taps */}
       <nav
         aria-label="Main"
         className="pointer-events-none -m-1.5 min-h-0 overflow-hidden p-1.5"
@@ -208,7 +188,6 @@ function DockTabs({
         <ul
           className={cn(
             "pointer-events-auto grid h-14 transition-[grid-template-columns,margin] duration-240 ease-(--ease-in-out) motion-reduce:transition-none",
-            // One column per tab, plus the + the add field folds into
             folded
               ? "grid-cols-[repeat(5,minmax(0,1fr))_3.5rem]"
               : "grid-cols-[repeat(5,minmax(0,1fr))_0rem]",
@@ -220,7 +199,6 @@ function DockTabs({
               <NavLink {...item} badge={badges[item.area] ?? 0} />
             </li>
           ))}
-          {/* Kept in the grid at zero width when unfolded, so the tabs slide instead of jump */}
           <li
             className="-mr-1.5 flex min-w-0 items-center justify-end overflow-hidden pr-1.5"
             inert={!folded}
@@ -244,11 +222,6 @@ function DockTabs({
   );
 }
 
-/**
- * Whether the add field folds for a toast, which takes its place: it would lie over the next row to
- * tick otherwise. Once the field is asked for it stays until that toast goes, so focus can come back
- * to it from its sheet.
- */
 function useRoomForToast(): [makesRoom: boolean, askForField: () => void] {
   const shown = useToastShown();
   const [askedFor, setAskedFor] = useState(false);
@@ -256,10 +229,6 @@ function useRoomForToast(): [makesRoom: boolean, askForField: () => void] {
   return [shown && !askedFor, () => setAskedFor(shown)];
 }
 
-/**
- * A row folding away while it has focus hands focus on (lib/dock-focus.ts). Before paint: once the
- * row is inert the browser would drop focus to the page.
- */
 function useFocusAfterFold(shown: boolean) {
   const rowRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -271,10 +240,6 @@ function useFocusAfterFold(shown: boolean) {
   return rowRef;
 }
 
-/**
- * A tab: its icon sits in a pill of its area's colour when it's the page you're on. In the rail
- * the label sits beside the pill instead of under it.
- */
 function NavLink({
   to,
   label,
@@ -295,8 +260,6 @@ function NavLink({
         .join(", ")}
       className={cn(
         "group/nav flex flex-1 items-center text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/80 aria-[current=page]:text-foreground data-[status=active]:text-foreground",
-        // With large text the label grows only as far as five fit side by side, or each would cover
-        // the next one's taps
         "min-h-11 min-w-0 flex-col justify-center gap-[3px] rounded-2xl text-[max(12px,min(0.75rem,3.4vw))]",
       )}
     >
@@ -328,7 +291,6 @@ function NavLink({
             >
               {label}
               {isPrivate && (
-                // Beside the + there's no room for it on the narrowest phones
                 <LockIcon
                   aria-hidden
                   weight="bold"

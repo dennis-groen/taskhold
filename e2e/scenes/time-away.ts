@@ -1,6 +1,3 @@
-// Going away (GLOSSARY.md: Away): the Away page with nothing planned, the sheet that plans time
-// away with Noor, the trip under way and its row on Household, the Chores page with its banner
-// and held chores, a held chore's sheet, and the sheet to change it or come home early.
 import type { Scene } from "../scenes.ts";
 
 export const timeAway: Scene = async (page, { shot }) => {

@@ -5,7 +5,6 @@ import { SettingLink } from "@/components/layout/SettingRow.tsx";
 
 import { houseInfoQuery } from "../house-info.queries.ts";
 
-/** The Household page's way into House info, with how many entries it holds once they've loaded */
 export function HouseInfoLink() {
   const { data } = useQuery(houseInfoQuery());
   const count = data?.entries.length;

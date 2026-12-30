@@ -43,7 +43,6 @@ describe("stepping a quantity", () => {
     expect(stepQuantity("500 gr", 1)).toBeNull();
     expect(stepQuantity("1 gal", 1)).toBeNull();
     expect(stepQuantity("2 cups", -1)).toBeNull();
-    // Words that only start like a unit still count
     expect(stepQuantity("2 large", 1)).toBe("3 large");
     expect(stepQuantity("2 loaves", 1)).toBe("3 loaves");
     expect(stepQuantity("3 glasses", -1)).toBe("2 glasses");

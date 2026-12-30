@@ -1,21 +1,12 @@
-// What's new: short notes about changes people can see, shown once per device after it switches to
-// the new version that has them (whats-new-seen.ts). Glossary: "What's new". Import WHATS_NEW with
-// a dynamic import, except on the What's new page: the notes aren't kept for offline.
-
 export type WhatsNewEntry = {
-  /** Never changes once shipped: devices remember the newest one they've seen by it */
   id: string;
-  /** When it shipped, as a plain date (YYYY-MM-DD) */
   date: string;
   title: string;
   body: string;
-  /** The area it's about, for its icon and colour. Left out for the app as a whole. */
   area?: "shop" | "chores" | "meals" | "todos" | "home";
-  /** The page where people can see it, for Show me */
   link?: WhatsNewLink;
 };
 
-/** Pages an entry can lead to */
 export type WhatsNewLink =
   | "/lists"
   | "/chores"
@@ -29,7 +20,6 @@ export type WhatsNewLink =
   | "/household/account"
   | "/invite";
 
-/** Entries by the month they shipped, "2026-12" first, both in the order given (newest first) */
 export function byMonth(
   entries: readonly WhatsNewEntry[],
 ): { month: string; entries: WhatsNewEntry[] }[] {
@@ -43,7 +33,6 @@ export function byMonth(
   return months;
 }
 
-/** Every What's new entry, newest first. What gets one: CODING_STANDARDS.md ("What's new") */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
     id: "late-chore-changes",

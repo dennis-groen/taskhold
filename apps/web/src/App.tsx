@@ -1,5 +1,3 @@
-// The app, loaded by main.tsx once Temporal is there: the router and everything under it make
-// Temporal values as their modules load
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 

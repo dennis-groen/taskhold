@@ -12,10 +12,6 @@ import type { Chore, ChoreInput } from "../chores.api.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
 import { choreDraftOf, clearsHistory } from "../chore-draft.ts";
 
-/**
- * Changing a chore: its name, then who it's for, when it's due and how it repeats with the same
- * tiles as adding one. Says so before Save when saving would clear the chore's history.
- */
 export function ChoreForm({
   chore,
   members,
@@ -27,10 +23,8 @@ export function ChoreForm({
   chore: Chore;
   members: Member[];
   viewerId: string;
-  /** For the sheet to put focus in when the form opens (lib/form-focus.ts) */
   formRef: RefObject<HTMLFormElement | null>;
   onSubmit: (input: ChoreInput) => void;
-  /** Under Save, set apart: Delete */
   footer: ReactNode;
 }) {
   const nameId = useId();
@@ -56,7 +50,6 @@ export function ChoreForm({
       );
       return;
     }
-    // Shows straight away; a failure shows as a notice (see chores.changes.ts)
     onSubmit({ name: name.trim(), repeat: when.repeat, dueOn: when.dueOn, assigneeId });
   }
 
@@ -96,7 +89,6 @@ export function ChoreForm({
         />
       </div>
 
-      {/* Always there, so it's read out when it fills */}
       <p
         aria-live="polite"
         className={cn(

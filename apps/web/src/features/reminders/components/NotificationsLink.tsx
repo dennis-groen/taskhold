@@ -6,7 +6,6 @@ import { SettingLink } from "@/components/layout/SettingRow.tsx";
 import { useDeviceReminders, type DeviceState } from "../reminders.hooks.ts";
 import { reminderStatusQuery } from "../reminders.queries.ts";
 
-// Short, so the line under the title keeps to one line on a phone. The page says why.
 const VALUE: Record<DeviceState, string | undefined> = {
   loading: undefined,
   unsupported: "Off",
@@ -16,15 +15,9 @@ const VALUE: Record<DeviceState, string | undefined> = {
   on: "On",
 };
 
-/**
- * The Household page's way into the notification settings, saying whether they're on here. It
- * shows straight away, so the Settings group doesn't shift when the status arrives.
- */
 export function NotificationsLink() {
   const { data: status, isError, fetchStatus } = useQuery(reminderStatusQuery());
-  // The server has no push keys: nothing to offer
   if (status && !status.available) return null;
-  // A query made offline waits rather than fails
   if (!status) {
     return (
       <Row value={fetchStatus === "paused" ? "Offline" : isError ? "Unavailable" : undefined} />

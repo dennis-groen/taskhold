@@ -13,7 +13,6 @@ import {
 } from "./repeat-and-due.ts";
 import type { FixedRepeatInput, RepeatInput } from "./repeat-rules.ts";
 
-// 2026-11-28 is a Saturday
 const TODAY = "2026-11-28";
 const WEEKLY: RepeatInput = { kind: "rolling", every: 1, unit: "week" };
 const EVERY_3_DAYS: RepeatInput = { kind: "rolling", every: 3, unit: "day" };
@@ -27,7 +26,6 @@ const pick = (from: RepeatAndDue, next: RepeatInput | null) =>
 
 describe("changing a chore's repeat rule and due date together", () => {
   it("switching to fixed starts on the first fixed day from today, whatever the date was", () => {
-    // 2026-12-05 is a Saturday too, but switching kind ignores the old date
     expect(pick({ repeat: WEEKLY, dueOn: "2026-12-05" }, SATURDAYS)).toEqual({
       repeat: SATURDAYS,
       dueOn: "2026-11-28",
@@ -40,11 +38,9 @@ describe("changing a chore's repeat rule and due date together", () => {
 
   it("changing a fixed rule keeps a due date still on its days and not past, and moves one that isn't", () => {
     const saturdaysAndMondays: FixedRepeatInput = { ...SATURDAYS, days: [1, 6] };
-    // 2026-12-07 is a Monday
     const monday = { repeat: MONDAYS, dueOn: "2026-12-07" };
     expect(pick(monday, saturdaysAndMondays).dueOn).toBe("2026-12-07");
     expect(pick(monday, SATURDAYS).dueOn).toBe("2026-11-28");
-    // A past Monday moves on
     expect(pick({ repeat: MONDAYS, dueOn: "2026-11-23" }, saturdaysAndMondays).dueOn).toBe(TODAY);
   });
 
@@ -97,7 +93,6 @@ describe("looking at another rule and coming back", () => {
 
 describe("making something with a picked date repeat on set days", () => {
   it("starts on that date, whichever way it's said", () => {
-    // 2027-03-01 is March's first Monday
     const dueOn = "2027-03-01";
     const weekly = pickKind(draftOf({ repeat: null, dueOn }), "fixed", TODAY);
     const monthly = pickFixedUnit(weekly, "month", TODAY);
@@ -108,7 +103,6 @@ describe("making something with a picked date repeat on set days", () => {
 });
 
 describe("switching a monthly rule between a date and a weekday", () => {
-  // 2026-11-28 is the month's fourth Saturday
   const on28th: FixedRepeatInput = { kind: "fixed", unit: "month", every: 3, days: [28] };
 
   it("says the due date the other way, keeping the date and how many months", () => {
@@ -121,7 +115,6 @@ describe("switching a monthly rule between a date and a weekday", () => {
   });
 
   it("calls a month's fifth weekday its last, as not every month has one", () => {
-    // 2026-11-30 is November's fifth Monday
     const draft = draftOf({ repeat: { ...on28th, days: [-1] }, dueOn: "2026-11-30" });
     expect(pickMonthlyOn(draft, "weekday", TODAY).repeat).toMatchObject({ week: -1, weekday: 1 });
   });
@@ -141,7 +134,6 @@ describe("a due date picked by hand", () => {
 
   it("never leaves a set-days rule due off its days", () => {
     const weekly = pickKind(draftOf({ repeat: MONDAYS, dueOn: "2026-12-07" }), "every", TODAY);
-    // A Thursday, so Mondays start on their first from today
     const chosen = pickDue(weekly, "2026-12-10", TODAY);
     expect(picked(pickKind(chosen, "fixed", TODAY))).toEqual({
       repeat: MONDAYS,

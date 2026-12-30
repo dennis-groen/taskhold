@@ -26,7 +26,6 @@ it("shows a page as soon as its data arrives, however briefly the skeleton was u
   const { container } = await render(<RouterProvider router={router} />);
 
   await vi.waitFor(() => expect(container.textContent).toBe("Loading"), { interval: 10 });
-  // By default the router keeps the skeleton up for 500 ms
   data.arrives();
   await vi.waitFor(() => expect(container.textContent).toBe("Lists"), {
     timeout: 350,

@@ -9,7 +9,6 @@ import {
   whatsNewToastText,
 } from "./whats-new-seen.ts";
 
-// Newest first, as the list is written
 const setDays: WhatsNewEntry = {
   id: "set-days",
   date: "2026-11-20",
@@ -80,7 +79,6 @@ describe("what's unread", () => {
 
   it("stays unread after its toast, until the page has been opened", () => {
     expect(takeWhatsNew(entries)).toEqual([houseInfo]);
-    // The next start has no toast for it, and it's still unread
     expect(takeWhatsNew(entries)).toEqual([]);
     expect(unreadWhatsNew()).toEqual(["house-info"]);
 

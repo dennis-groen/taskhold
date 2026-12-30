@@ -1,5 +1,3 @@
-// What shopping's changes do to a list. Showing, rolling back, ordering and keeping changes on the
-// device are lib/offline-changes.ts's, and tested there.
 import { QueryClient, hydrate, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -120,7 +118,6 @@ describe("shopping changes", () => {
     const tick = runChange(queryClient, shoppingChanges.toggle, { ...item, checked: true });
     const untick = runChange(queryClient, shoppingChanges.toggle, { ...item, checked: false });
     await vi.waitFor(() => expect(api.updateItem).toHaveBeenCalled(), { interval: 1 });
-    // The untick waits for the tick's answer
     expect(api.updateItem).toHaveBeenCalledTimes(1);
 
     answers[0]?.({});
@@ -216,7 +213,6 @@ describe("shopping changes", () => {
     const queryClient = appClient();
     api.createList.mockRejectedValueOnce(new Error("LIST_LIMIT_REACHED"));
     const made = runChange(queryClient, shoppingChanges.createList, { id: "new", name: "Market" });
-    // Seeded synchronously so navigating to the new list straight away sees it
     expect(queryClient.getQueryData(listQuery("new").queryKey)).toEqual({
       id: "new",
       name: "Market",
@@ -286,7 +282,6 @@ describe("shopping changes", () => {
     });
     expect(summary()).toMatchObject({ itemCount: 3, openCount: 1 });
 
-    // Removing a checked item drops itemCount only, leaving openCount intact
     await runChange(
       queryClient,
       shoppingChanges.remove,
@@ -295,7 +290,6 @@ describe("shopping changes", () => {
     );
     expect(summary()).toMatchObject({ itemCount: 2, openCount: 1 });
 
-    // Undoing via restore brings the checked item back into itemCount only
     vi.mocked(offerUndo).mock.lastCall?.[1]();
     await vi.waitFor(() => expect(summary()).toMatchObject({ itemCount: 3, openCount: 1 }), {
       interval: 1,
@@ -363,7 +357,6 @@ describe("shopping changes", () => {
   it("still sends a tick that an earlier version of the app saved on the device", async () => {
     onlineManager.setOnline(false);
     const queryClient = appClient();
-    // As the app saved it before changes had their own module: same key, same variables
     hydrate(queryClient, {
       queries: [],
       mutations: [
@@ -402,7 +395,6 @@ describe("shopping changes", () => {
       photoId: "cover",
     });
 
-    // As an app from before photos saved it on the device: its items have no photoId
     const { photoId: _none, ...saved } = bread;
     onlineManager.setOnline(false);
     hydrate(queryClient, {

@@ -46,7 +46,6 @@ describe("whether a list sorts into aisles", () => {
     const list = { ...named("Milk", "Outlet cover", "Wall plugs"), aisleOrder: ["Dairy & Eggs"] };
     expect(sortsIntoAisles(list, categorize)).toBe(true);
     expect(sortsIntoAisles({ ...list, aisleOrder: null }, categorize)).toBe(false);
-    // Refilled with things the word list doesn't know: no lone Other heading
     const refilled = { ...named("Screws", "Sandpaper"), aisleOrder: ["Dairy & Eggs"] };
     expect(sortsIntoAisles(refilled, categorize)).toBe(false);
   });
@@ -76,7 +75,6 @@ describe("whether a list sorts into aisles", () => {
       trip,
     };
     expect(sortsIntoAisles(after, categorize)).toBe(false);
-    // Once the trip is over, the items decide again
     expect(sortsIntoAisles({ ...after, trip: null }, categorize)).toBe(true);
   });
 

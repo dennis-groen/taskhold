@@ -1,4 +1,3 @@
-// Who is using the app right now: composes the auth and households features through their services.
 import { transaction } from "../../db/db.ts";
 import { announce } from "../live/live-changes.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -21,27 +20,16 @@ export async function getViewer(headers: Headers) {
   };
 }
 
-/**
- * Deletes the person's account and everything that was only theirs. Their household carries on
- * as if they left: the earliest member becomes owner, or it's deleted if they were the last one.
- */
 export async function deleteAccount(userId: string): Promise<void> {
-  // A demo account takes its whole demo with it
   if (await isAnonymous(userId)) return endDemo(userId);
   await transaction(async (tx) => {
     await leaveAnyHousehold(userId, tx);
     await deleteUser(userId, tx);
-    // Closes the person's live streams on every device
     await announce({ userId, topic: "account" }, tx);
   });
   annotate("account", { deleted: true });
 }
 
-/**
- * Signs the person out of every other device, for when one is lost. Those devices are refused at
- * their next request and get no more notifications, which show chores and private to-dos; a live
- * stream they have open ends within its usual lifetime. `here` is the device that asks.
- */
 export async function signOutElsewhere(
   userId: string,
   here: { sessionId: string; endpoint?: string | undefined },

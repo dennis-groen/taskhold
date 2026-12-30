@@ -6,11 +6,6 @@ import { cn } from "cn";
 
 import type { UndoBar } from "../buy-again-sheet.ts";
 
-/**
- * Bottom controls of the Buy again sheet: the transient "Added x · Undo" bar after quick-adding
- * something new from the filter, and the folding "Done" footer showing how many items are on the
- * list.
- */
 export function BuyAgainFooter({
   undoBar,
   lastUndoBar,
@@ -28,12 +23,10 @@ export function BuyAgainFooter({
   openCount: number;
   listName: string;
   ready: boolean;
-  /** Beside the list there's nothing to close, so only the Undo bar */
   panel: boolean;
 }) {
   return (
     <>
-      {/* "Added x · Undo" after adding something new from the filter; folds in and out */}
       <div
         className={cn(
           "grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-(--ease-out) motion-reduce:transition-none",
@@ -69,7 +62,6 @@ export function BuyAgainFooter({
             <div className="border-t border-border bg-canvas px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <DrawerClose
                 render={
-                  // A word space between "3" and "on Groceries", not the button's icon gap
                   <Button size="xl" className="w-full min-w-0 max-w-full gap-[0.28em] tabular-nums">
                     {openCount > 0 ? (
                       <>

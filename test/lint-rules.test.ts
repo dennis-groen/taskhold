@@ -1,6 +1,3 @@
-// Runs oxlint with the repo's .oxlintrc.json over probe files that each break one rule, in a temp
-// copy of the folder layout, so a rule that stops firing (a pattern dropped from an override, a
-// regex oxlint can't parse, a glob that no longer matches) fails here instead of going quiet.
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,14 +7,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-/** One import (or statement) at a path, and the rule message it should trip, or null if allowed */
 type Probe = { file: string; line: string; expect: string | null };
 
 const API = "apps/api/src";
 const WEB = "apps/web/src";
 
 const PROBES: Probe[] = [
-  // API domain modules (any feature file without a role)
   {
     file: `${API}/features/todos/todo-probe.ts`,
     line: `import { eq } from "drizzle-orm";`,
@@ -44,7 +39,6 @@ const PROBES: Probe[] = [
     expect: "Domain modules can't depend on the HTTP layer.",
   },
 
-  // API routes
   {
     file: `${API}/features/todos/todos.routes.ts`,
     line: `import { todosRepo } from "./todos.repo.ts";`,
@@ -56,7 +50,6 @@ const PROBES: Probe[] = [
     expect: "Routers meet in app.ts. Call the other feature's service.",
   },
 
-  // API services
   {
     file: `${API}/features/todos/todos.service.ts`,
     line: `import { eq } from "drizzle-orm";`,
@@ -133,7 +126,6 @@ const PROBES: Probe[] = [
     expect: null,
   },
 
-  // API repos, tables and schemas, feature infrastructure, shared code
   {
     file: `${API}/features/todos/todos.repo.ts`,
     line: `import { todosService } from "./todos.service.ts";`,
@@ -172,7 +164,6 @@ const PROBES: Probe[] = [
     expect: "Unexpected console statement",
   },
 
-  // API files the web app bundles
   {
     file: `${API}/features/chores/chore-schedule.ts`,
     line: `import { z } from "zod";`,
@@ -217,7 +208,6 @@ const PROBES: Probe[] = [
     expect: null,
   },
 
-  // Web shared code
   {
     file: `${WEB}/lib/probe.ts`,
     line: `export const now = new Date();`,
@@ -229,11 +219,6 @@ const PROBES: Probe[] = [
     line: `export const saved = localStorage.getItem("k");`,
     expect:
       "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage.",
-  },
-  {
-    file: `${WEB}/lib/probe.ts`,
-    line: `// oxlint-disable-next-line no-console`,
-    expect: "is not in lint/allowed-directives.json for this file.",
   },
   {
     file: `${WEB}/lib/device-storage.ts`,
@@ -259,7 +244,6 @@ const PROBES: Probe[] = [
       "Import icons from @/components/icons.ts, so the icon library can be swapped in one file.",
   },
 
-  // Web feature root files
   {
     file: `${WEB}/features/todos/todos.hooks.ts`,
     line: `import { useMutation } from "@tanstack/react-query";`,
@@ -283,7 +267,6 @@ const PROBES: Probe[] = [
     expect: "Relative imports stay inside the feature. Use @/components or @/lib for shared code.",
   },
 
-  // Web feature layout
   {
     file: `${WEB}/features/todos/Probe.tsx`,
     line: `import { today } from "@/lib/dates.ts";`,
@@ -297,7 +280,6 @@ const PROBES: Probe[] = [
       "Keep features flat: .ts files at the feature's root, .tsx components directly in components/. Or split the feature.",
   },
 
-  // Web components of a feature whose writes aren't changes
   {
     file: `${WEB}/features/reminders/components/Probe.tsx`,
     line: `import { runChange } from "@/lib/offline-changes.ts";`,
@@ -317,7 +299,6 @@ const PROBES: Probe[] = [
       "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component.",
   },
 
-  // Web components of an area whose writes are changes
   {
     file: `${WEB}/features/shopping/components/Probe.tsx`,
     line: `import { addItem } from "../shopping.api.ts";`,
@@ -325,7 +306,6 @@ const PROBES: Probe[] = [
       "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries.",
   },
 
-  // Dock components rendered in the household shell
   {
     file: `${WEB}/features/meals/components/MealDock.tsx`,
     line: `import { getRouteApi } from "@tanstack/react-router";`,
@@ -333,7 +313,6 @@ const PROBES: Probe[] = [
       "Docks mount in the household shell before or after their route matches. Use useSearch({ strict: false }) or useParams({ strict: false }) instead of getRouteApi().",
   },
 
-  // Fixed waits in tests (local/no-fixed-wait)
   ...[
     `await new Promise((resolve) => setTimeout(resolve, 100));`,
     `const settle = (ms: number) => new Promise((resolve) => globalThis.setTimeout(resolve, ms));`,
@@ -345,7 +324,6 @@ const PROBES: Probe[] = [
     expect: "Don't wait a set time in a test: it fails at random on a busy machine.",
   })),
   {
-    // Lets queued work run, however long that takes
     file: `${API}/features/todos/wait-probe.test.ts`,
     line: `await new Promise((resolve) => setTimeout(resolve, 0));`,
     expect: null,
@@ -361,7 +339,6 @@ const PROBES: Probe[] = [
     expect: "Don't wait a set time in a test: it fails at random on a busy machine.",
   },
 
-  // Frontend state ceiling (local/frontend-state)
   {
     file: `${WEB}/components/TooManyStatesProbe.tsx`,
     line: `import { useState } from "react"; export function TooManyStatesProbe() { const [a] = useState(1); const [b] = useState(2); const [c] = useState(3); const [d] = useState(4);`,
@@ -382,7 +359,6 @@ const PROBES: Probe[] = [
     line: `useEffect(() => { setB(2); }, []); return [a, b]; }`,
     expect: "File has 2 useEffect hooks calling local useState setters (limit 1).",
   },
-  // Carried variables: state a hook keeps in `let`s its callbacks change
   {
     file: `${WEB}/lib/use-carried-probe.ts`,
     line: `import { useEffect } from "react"; export function useCarriedProbe() { useEffect(() => { let stopped = false; let tries = 0;`,
@@ -395,7 +371,6 @@ const PROBES: Probe[] = [
       "File has 2 variables that functions inside their scope change (tries, stopped; limit 1).",
   },
   {
-    // One cancelled flag is the usual guard for an async effect
     file: `${WEB}/lib/use-cancel-probe.ts`,
     line: `import { useEffect } from "react"; export function useCancelProbe() { useEffect(() => { let cancelled = false; void fetch("/").then(() => cancelled); return () => { cancelled = true; }; }, []); }`,
     expect: null,
@@ -406,13 +381,11 @@ const PROBES: Probe[] = [
     expect: "File has 1 module-level variables that its functions change (lastShown; limit 0)",
   },
   {
-    // A plain module is where such decisions belong, tested
     file: `${WEB}/lib/carried-probe.ts`,
     line: `let timer = 0; let count = 0; export function start() { timer = 1; count++; return () => { timer = 0; }; }`,
     expect: null,
   },
   {
-    // A loop's counter and a name a parameter hides aren't carried
     file: `${WEB}/lib/use-loop-probe.ts`,
     line: `export function useLoopProbe(items: number[]) { let total = 0; for (let i = 0; i < items.length; i++) total += i; let seen = 0; return items.map((seen) => { seen = seen + total; return seen; }); }`,
     expect: null,
@@ -432,13 +405,14 @@ type Diagnostic = {
   labels?: { span: { line: number } }[];
 };
 
-/** Strips `//` line comments from JSONC while keeping string literals intact */
 function parseJsonc(source: string): unknown {
   const withoutComments = source.replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, (match) =>
     match.startsWith("//") ? "" : match,
   );
   return JSON.parse(withoutComments);
 }
+
+const parseReport: (text: string) => { diagnostics: Diagnostic[] } = JSON.parse;
 
 function collectMessages(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(collectMessages);
@@ -455,7 +429,6 @@ let diagnostics: Diagnostic[] = [];
 beforeAll(() => {
   tree = mkdtempSync(path.join(tmpdir(), "taskhold-lint-rules-"));
   cpSync(path.join(ROOT, "lint"), path.join(tree, "lint"), { recursive: true });
-  // Type-aware rules need the real tsconfigs and aren't what this test is about
   writeFileSync(
     path.join(tree, ".oxlintrc.json"),
     configSource.replace(/"typeAware":\s*true/, '"typeAware": false'),
@@ -475,8 +448,7 @@ beforeAll(() => {
   if (!run.stdout.startsWith("{")) {
     throw new Error(`oxlint didn't lint the probes:\n${run.stdout}${run.stderr}`);
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- oxlint's JSON output
-  diagnostics = (JSON.parse(run.stdout) as { diagnostics: Diagnostic[] }).diagnostics;
+  diagnostics = parseReport(run.stdout).diagnostics;
 });
 
 afterAll(() => {

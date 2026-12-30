@@ -1,5 +1,3 @@
-// A change's secondary queries (`also`): updated with its target and rolled back with it.
-// The rest of defineChange is offline-changes.test.ts's.
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +20,6 @@ const api = vi.hoisted(() => ({
 const milk: Note = { id: "milk", text: "Buy milk" };
 const bread: Note = { id: "bread", text: "Buy bread" };
 
-/** A request that answers when the test says so */
 function deferred() {
   const answer = { resolve: (_value: unknown) => {} };
   const promise = new Promise<unknown>((resolve) => {
@@ -66,7 +63,6 @@ describe("secondary queries (also)", () => {
     api.add.mockRejectedValueOnce(new Error("Rejected"));
 
     const sent = runChange(queryClient, addWithCount, bread);
-    // Synchronous: visible before the first microtask yields
     expect(queryClient.getQueryData(notesQuery().queryKey)).toEqual([milk, bread]);
     expect(queryClient.getQueryData(countQuery().queryKey)).toBe(2);
 
@@ -140,12 +136,10 @@ describe("secondary queries (also)", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(notesQuery().queryKey, [milk]);
 
-    // Absent + returns undefined -> stays absent
     api.add.mockRejectedValueOnce(new Error("Rejected"));
     await expect(runChange(queryClient, addMaybeCount, bread)).rejects.toThrow("Rejected");
     expect(queryClient.getQueryData(countQuery().queryKey)).toBeUndefined();
 
-    // Present + returns previous unchanged -> rollback doesn't clobber later writes
     queryClient.setQueryData(countQuery().queryKey, 1);
     const request = deferred();
     api.add.mockReturnValueOnce(request.promise);

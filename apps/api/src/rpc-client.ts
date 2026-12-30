@@ -3,8 +3,6 @@ import { hc } from "hono/client";
 
 import type { app } from "./app.ts";
 
-// Computing the client type here lets tsc do the heavy inference once when this
-// project builds, instead of every editor keystroke on the web side
 const client = hc<typeof app>("");
 export type Client = typeof client;
 

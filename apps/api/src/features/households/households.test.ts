@@ -19,14 +19,12 @@ import { householdUpkeep, householdWrites, regenerateInviteCode } from "./househ
 
 afterAll(() => stopFeed());
 
-/** Collects every change announced until `stop`, which waits for those already on their way */
 async function listen() {
   const heard: LiveChange[] = [];
   const unwatch = await watch((event) => {
     if (event.type === "change") heard.push(event.change);
   });
   const stop = async () => {
-    // Announcements arrive in the order they're committed, so this one comes after the rest
     const last: LiveChange = { userId: randomUUID(), topic: "todos" };
     await announce(last);
     await vi.waitFor(() => expect(heard).toContainEqual(last));
@@ -35,7 +33,6 @@ async function listen() {
   return { heard, stop };
 }
 
-/** Makes `change` with the household locked, and commits it once `act` is waiting for that lock */
 async function whileWaiting<T>(
   householdId: string,
   change: (tx: Transaction) => Promise<unknown>,
@@ -47,7 +44,6 @@ async function whileWaiting<T>(
     const connection = await connectionOf(tx);
     const outcome = Promise.allSettled([act()]);
     await someoneWaitsFor(connection);
-    // In an object, so the transaction commits without waiting for it
     return { outcome };
   });
   const [settled] = await acting.outcome;
@@ -123,7 +119,6 @@ describe("guessing invite codes", () => {
     });
     expect(await errorCode(real, 429)).toBe("TOO_MANY_INVITE_ATTEMPTS");
 
-    // Only the guesser is stopped
     const someoneElse = await signUp();
     const joined = await someoneElse.api.households.invites[":code"].accept.$post({
       param: { code: inviteCode },
@@ -283,7 +278,6 @@ describe("managing members", () => {
 describe("household writes", () => {
   const write = householdWrites("chores");
 
-  /** A write by this person that has begun, and holds the household until `finish` */
   async function writeInProgress(userId: string) {
     const begun = deferred<number>();
     const held = deferred();

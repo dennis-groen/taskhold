@@ -1,4 +1,3 @@
-// Deletes demos once they've run their course: checks every few minutes.
 import { env } from "../../env.ts";
 import { logger } from "../../lib/logger.ts";
 import { describeError } from "../../lib/wide-event.ts";
@@ -8,7 +7,6 @@ const INTERVAL = Temporal.Duration.from({ minutes: 10 });
 
 const demoLogger = logger.child({ component: "demo" });
 
-/** Starts deleting expired demos. Returns the function that stops it. */
 export function startDemoCleanup(): () => void {
   if (!env.DEMO_MODE) return () => {};
 

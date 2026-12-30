@@ -10,11 +10,6 @@ import { kindOf } from "../entry-kinds.ts";
 import type { Entry } from "../house-info.api.ts";
 import { CopyLine } from "./CopyLine.tsx";
 
-/**
- * One entry on the House info page: its title and what someone came for (entry-card.ts), each one
- * tap to copy. A kind from a newer version of the app shows as the API's plain lines instead,
- * without the pencil.
- */
 export function EntryCard({
   entry,
   onEdit,
@@ -71,7 +66,6 @@ export function EntryCard({
           {pencil}
         </CopyLine>
       )}
-      {/* Under a title of its own, the answer's Show ends where the QR code's button does */}
       {answerLine && <div className={cn(titleLine && "pr-12")}>{answerLine}</div>}
       {!answerLine && !titleLine && (
         <div className="flex min-h-11 items-center gap-1">
@@ -87,13 +81,11 @@ export function EntryCard({
   );
 }
 
-/** A kind this app doesn't know: every line the API sends, as it names them */
 function PlainCard({ entry, titleId }: { entry: Entry; titleId: string }) {
   return (
     <article aria-labelledby={titleId} className="py-2.5 pr-1.5 pl-4">
       <Title id={titleId}>{entry.title}</Title>
       {entry.lines.map((line, index) => (
-        // Lines don't change order within an entry, and a newer kind may repeat a label
         <CopyLine key={index} line={line} name={`${entry.title} ${line.label}`} />
       ))}
       <p className="pt-0.5 pb-1 text-[0.8125rem] text-muted-foreground">

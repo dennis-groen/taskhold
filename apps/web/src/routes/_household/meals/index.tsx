@@ -22,7 +22,6 @@ import { today } from "@/lib/dates.ts";
 
 const householdRoute = getRouteApi("/_household");
 
-/** A day in the page's address, "2026-12-03", or nothing */
 function dayParam(value: unknown): string | undefined {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return undefined;
   try {
@@ -36,14 +35,12 @@ export const Route = createFileRoute("/_household/meals/")({
   validateSearch: (search): { week?: string; day?: string; plan?: true } => ({
     week: dayParam(search.week),
     day: dayParam(search.day),
-    // The planning sheet is open, from the dock or an empty day
     plan: search.plan === true || search.plan === "true" ? true : undefined,
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(mealsQuery()),
   component: MealsRoute,
 });
 
-// Meals and shopping meet here: a lunch's ingredients, or a whole week's, go on a shopping list
 function MealsRoute() {
   const household = householdRoute.useLoaderData();
   const { user } = householdRoute.useRouteContext();
@@ -78,7 +75,6 @@ function MealsRoute() {
   );
 }
 
-/** The row under the week that opens its lunches' ingredients, held against a shopping list */
 function ShopForWeek({
   lunches,
   weekName,

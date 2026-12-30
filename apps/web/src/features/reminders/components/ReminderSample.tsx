@@ -1,9 +1,7 @@
 import { BellIcon } from "@/components/icons.ts";
 
-/** What today's reminder would say, from what's due now. The route works it out. */
 export type ReminderPreview = { title: string; body: string };
 
-/** The reminder as the phone would show it: today's, or a made-up one when nothing is due */
 export function ReminderSample({
   time,
   preview,

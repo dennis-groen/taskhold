@@ -1,43 +1,17 @@
-// What the connection row in the dock says, and when (components/ConnectionStatus.tsx). A plain
-// state machine, judged at an explicit `now`, so its timing is tested without a browser.
-//
-// It keeps quiet about a connection that drops for a moment, says plainly when changes are only
-// waiting, settles down on a long flight instead of shouting for hours, and once the connection is
-// back shows the waiting changes going out before it folds away.
-
-/** Offline this long before the row shows, so a flaky connection doesn't make the dock jump */
 export const SHOW_AFTER_MS = 2_000;
-/** Once shown, kept at least this long, so it never flickers past unread */
 export const MIN_SHOWN_MS = 1_500;
-/** The first stretch offline is tinted; after it the row settles to a quieter fill */
 export const FRESH_MS = 10_000;
-/** "All synced" stays this long, then the row folds away */
 export const SYNCED_MS = 2_000;
-/** Back online but changes still not sent after this long: the row says they're still waiting */
 export const STUCK_AFTER_MS = 15_000;
 
-export type RowPhase =
-  /** Nothing to say */
-  | "hidden"
-  /** Offline, but not long enough to say so yet */
-  | "pending"
-  | "offline"
-  /** Back online, sending what waited */
-  | "sending"
-  | "synced"
-  /** Online, but changes still haven't gone */
-  | "stuck";
+export type RowPhase = "hidden" | "pending" | "offline" | "sending" | "synced" | "stuck";
 
 export type ConnectionRow = {
   phase: RowPhase;
-  /** When the phase began (epoch ms) */
   since: number;
-  /** When the row last appeared, or null while it's hidden */
   shownAt: number | null;
   online: boolean;
-  /** Changes waiting on this device right now */
   waiting: number;
-  /** The most that were waiting when the connection came back, for "3 changes sent" */
   sending: number;
 };
 
@@ -45,7 +19,6 @@ export function startRow(online: boolean, waiting: number, now: number): Connect
   return advance({ phase: "hidden", since: now, shownAt: null, online, waiting, sending: 0 }, now);
 }
 
-/** The connection or the number of waiting changes changed */
 export function updateRow(
   row: ConnectionRow,
   { online, waiting }: { online: boolean; waiting: number },
@@ -55,12 +28,10 @@ export function updateRow(
   return advance(same ? row : { ...row, online, waiting }, now);
 }
 
-/** Time passed (a deadline from nextDeadline came due) */
 export function tickRow(row: ConnectionRow, now: number): ConnectionRow {
   return advance(row, now);
 }
 
-/** "Try now" while stuck: say it's sending again, and wait the full time before calling it stuck */
 export function retryRow(row: ConnectionRow, now: number): ConnectionRow {
   return row.phase === "stuck" ? advance(enter(row, "sending", now), now) : row;
 }
@@ -73,17 +44,14 @@ function phaseShows(phase: RowPhase): boolean {
   return phase !== "hidden" && phase !== "pending";
 }
 
-/** The dock shows the row unless the add field is in use, to leave room above the keyboard */
 export function dockRowShown(rowShown: boolean, addFieldInUse: boolean): boolean {
   return rowShown && !addFieldInUse;
 }
 
-/** The first stretch offline, shown in the stronger tint */
 export function isFresh(row: ConnectionRow, now: number): boolean {
   return row.phase === "offline" && now - row.since < FRESH_MS;
 }
 
-/** When the row next changes by itself, or null if only a new event can change it */
 export function nextDeadline(row: ConnectionRow, now: number): number | null {
   switch (row.phase) {
     case "pending":
@@ -107,7 +75,6 @@ function enter(row: ConnectionRow, phase: RowPhase, now: number): ConnectionRow 
 }
 
 function advance(row: ConnectionRow, now: number): ConnectionRow {
-  // Each step moves at most one phase; a few in a row settle where the inputs lead
   for (let step = 0; step < 6; step++) {
     const next = step1(row, now);
     if (next === row) return row;
@@ -116,7 +83,6 @@ function advance(row: ConnectionRow, now: number): ConnectionRow {
   return row;
 }
 
-/** One step from each phase, given what's true now */
 const STEPS: Record<RowPhase, (row: ConnectionRow, now: number) => ConnectionRow> = {
   hidden: (row, now) => (row.online ? row : enter(row, "pending", now)),
   pending: (row, now) => {
@@ -126,7 +92,6 @@ const STEPS: Record<RowPhase, (row: ConnectionRow, now: number) => ConnectionRow
   offline: (row, now) => {
     if (!row.online) return row;
     if (row.waiting > 0) return { ...enter(row, "sending", now), sending: row.waiting };
-    // Nothing waited: fold away quietly, once it's been seen
     return now - (row.shownAt ?? now) >= MIN_SHOWN_MS ? enter(row, "hidden", now) : row;
   },
   sending: (row, now) => {
@@ -142,7 +107,6 @@ const STEPS: Record<RowPhase, (row: ConnectionRow, now: number) => ConnectionRow
   },
 };
 
-/** Sending or stuck: offline again, all sent, or one more waiting to count */
 function whileSending(row: ConnectionRow, now: number): ConnectionRow {
   if (!row.online) return enter(row, "offline", now);
   if (row.waiting === 0) return enter(row, "synced", now);
@@ -153,15 +117,10 @@ function step1(row: ConnectionRow, now: number): ConnectionRow {
   return STEPS[row.phase](row, now);
 }
 
-/** "1 change", "3 changes" */
 export function changesLabel(count: number): string {
   return count === 1 ? "1 change" : `${count} changes`;
 }
 
-/**
- * What the row says: a bold title, the detail after it, and the whole of it as one sentence for
- * its accessible name. `null` while it's hidden.
- */
 export function rowText(
   row: ConnectionRow,
 ): { title: string; detail: string; label: string } | null {
@@ -203,10 +162,6 @@ export function rowText(
   }
 }
 
-/**
- * What a screen reader hears when the phase changes (never on each tick or count change), or
- * null when there's nothing new to say
- */
 export function announcement(before: ConnectionRow, after: ConnectionRow): string | null {
   if (before.phase === after.phase || !isShown(after)) return null;
   switch (after.phase) {
@@ -226,13 +181,10 @@ export function announcement(before: ConnectionRow, after: ConnectionRow): strin
   }
 }
 
-/** What the shell shows: the row, when it was judged, its words, and what was last said aloud */
 export type RowSnapshot = {
   row: ConnectionRow;
   now: number;
-  /** What it says; kept while it folds away, so the words don't vanish mid-fold */
   text: ReturnType<typeof rowText>;
-  /** What a screen reader was last told */
   said: string;
 };
 
@@ -245,11 +197,6 @@ function snapshot(previous: RowSnapshot | null, row: ConnectionRow, now: number)
   };
 }
 
-/**
- * What the live region holds after this change. Saying the same sentence again (offline, back,
- * offline again) wouldn't change the region, so nothing would be read: a no-break space added or
- * taken away makes it a change.
- */
 function spoken(previous: RowSnapshot | null, row: ConnectionRow): string {
   const said = previous?.said ?? "";
   const next = previous && announcement(previous.row, row);
@@ -259,31 +206,22 @@ function spoken(previous: RowSnapshot | null, row: ConnectionRow): string {
 
 export type RowClock = {
   now: () => number;
-  /** Runs `run` after `ms`; returns what cancels it */
   after: (run: () => void, ms: number) => () => void;
 };
 
 export type RowStore = {
-  /** The connection or the number of waiting changes changed */
   update: (online: boolean, waiting: number) => void;
-  /** "Try now" */
   retry: () => void;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => RowSnapshot;
-  /** Stops its timer */
   stop: () => void;
 };
 
-/**
- * Keeps the row and wakes itself at each deadline (showing after the delay, settling, folding
- * away), so a component only reads it. The clock is passed in, so tests run it on their own time.
- */
 export function createRowStore(online: boolean, waiting: number, clock: RowClock): RowStore {
   let current = snapshot(null, startRow(online, waiting, clock.now()), clock.now());
   let cancel: (() => void) | null = null;
   const listeners = new Set<() => void>();
 
-  /** `woke`: the timer fired, so time itself moved on (the tint settling) even if the row didn't */
   function set(next: (row: ConnectionRow, now: number) => ConnectionRow, woke = false) {
     const now = clock.now();
     const before = current;

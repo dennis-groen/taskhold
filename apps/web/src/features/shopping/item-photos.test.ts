@@ -70,7 +70,6 @@ describe("photos kept on the device", () => {
     await keepPhotosOf(queryClient, photosOn(groceries), store);
 
     expect((await store.ids()).toSorted()).toEqual(["p1", "p2"]);
-    // p1 was on the device, so only p2 came from the API
     expect(api.fetchPhoto).toHaveBeenCalledExactlyOnceWith("p2");
     expect(queryClient.getQueryData(photoQuery("p2").queryKey)).toBeInstanceOf(Blob);
   });
@@ -78,7 +77,6 @@ describe("photos kept on the device", () => {
   it("keep what they have when the API can't be reached", async () => {
     api.fetchPhoto.mockRejectedValue(new TypeError("Failed to fetch"));
     const queryClient = new QueryClient({
-      // The query still tries again, without waiting seconds in between
       defaultOptions: { queries: { retryDelay: 0 } },
     });
     const store = memoryPhotoStore();
@@ -93,7 +91,6 @@ describe("photos kept on the device", () => {
   it("are fetched for every list on the device, and for a list as a housemate's photo arrives", async () => {
     const queryClient = new QueryClient();
     const store = memoryPhotoStore();
-    // A list loaded ahead, never opened
     queryClient.setQueryData(
       listQuery("hardware").queryKey,
       listWith("hardware", item("cover", "p1")),
@@ -102,7 +99,6 @@ describe("photos kept on the device", () => {
     followListPhotos(queryClient, store);
     await vi.waitFor(() => expect(api.fetchPhoto).toHaveBeenCalledWith("p1"), { interval: 1 });
 
-    // A refetch after a live update brings a housemate's new photo
     queryClient.setQueryData(
       listQuery("hardware").queryKey,
       listWith("hardware", item("cover", "p1"), item("lamp", "p2")),
@@ -113,7 +109,6 @@ describe("photos kept on the device", () => {
   });
 });
 
-/** A client following its lists' photos, with `lists` on it and their photos kept */
 async function following(...lists: ShoppingList[]) {
   const queryClient = new QueryClient();
   const store = memoryPhotoStore();
@@ -135,7 +130,6 @@ describe("a photo that leaves a list on the device", () => {
       listWith("groceries", item("cover", "p1"), item("milk", null)),
     );
 
-    // The item removed (a change shown here, or a housemate's removal refetched)
     queryClient.setQueryData(
       listQuery("groceries").queryKey,
       listWith("groceries", item("milk", null)),
@@ -173,7 +167,6 @@ describe("a photo that leaves a list on the device", () => {
     await store.put("p1", photo("p1"));
     await store.put("gone", photo("gone"));
 
-    // What hydrating the offline copy does: the query arrives with its list
     queryClient.getQueryCache().build(queryClient, {
       queryKey: listQuery("groceries").queryKey,
       initialData: listWith("groceries", item("cover", "p1")),
@@ -181,7 +174,6 @@ describe("a photo that leaves a list on the device", () => {
     await keepPhotosOf(queryClient, []);
     expect(await store.ids()).toEqual(["p1"]);
 
-    // The refetch says the item went meanwhile
     queryClient.setQueryData(listQuery("groceries").queryKey, listWith("groceries"));
     await keepPhotosOf(queryClient, []);
     expect(await store.ids()).toEqual(["p1"]);

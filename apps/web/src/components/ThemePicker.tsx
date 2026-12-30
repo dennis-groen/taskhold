@@ -8,7 +8,6 @@ const CHOICES: PictureChoice<ThemeChoice>[] = [
   { value: "system", label: "Auto", picture: <ThemePicture choice="system" /> },
 ];
 
-/** Light, dark, or Auto: follow the device's setting, which is where everyone starts */
 export function ThemePicker() {
   const { choice, setChoice } = useTheme();
   return <PictureChoices legend="Theme" choices={CHOICES} value={choice} onChange={setChoice} />;

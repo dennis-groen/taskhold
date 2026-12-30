@@ -1,11 +1,3 @@
-// Renders the app's mark (`LogoMark` in apps/web/src/components/Wordmark.tsx) into the icons people
-// see outside the app: `pnpm icons`. Run it after changing the mark or its light slab colours, and
-// commit what it writes to apps/web/public. test/repo-invariants.test.ts fails until you do.
-//
-// It reads the mark's shape from Wordmark.tsx and the colours from styles/globals.css, writes
-// favicon.svg, and has Chromium draw the PNGs: the app icons on the canvas colour, small enough to
-// stay inside the maskable safe zone, and the push badge as a white silhouette (Android reads its
-// alpha only).
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -26,7 +18,6 @@ function readMark(): { house: string; slabs: Slab[] } {
   return { house, slabs };
 }
 
-/** A custom property's light value: its first declaration in globals.css */
 function lightToken(name: string): string {
   const css = readFileSync(path.join(ROOT, "apps/web/src/styles/globals.css"), "utf8");
   const value = new RegExp(`--${name}:\\s*(#[0-9a-f]{3,8});`, "i").exec(css)?.[1];
@@ -51,8 +42,6 @@ ${slabRects(lightToken, "    ")}
 </svg>
 `;
 
-// The house spans x 2.9–29.1 and y 2.4–29.1 of its 32 box: centre (16, 15.75), 26.2 wide.
-// `size` is the house's width as a share of the image.
 function iconSvg(px: number, size: number, background: string | null, fill: string | null) {
   const scale = (px * size) / 26.2;
   const tx = px / 2 - 16 * scale;
@@ -65,7 +54,6 @@ ${slabRects((token) => fill ?? lightToken(token), "  ")}
   </g></g></svg>`;
 }
 
-/** 0.57 keeps the house's corners inside the 80% circle a maskable icon promises to show */
 const APP_ICON_SIZE = 0.57;
 
 const PNGS: { file: string; svg: string; px: number }[] = [

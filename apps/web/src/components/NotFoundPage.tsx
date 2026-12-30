@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { MagnifyingGlassIcon } from "@/components/icons.ts";
 import { buttonVariants } from "@/components/ui/button";
 
-/** For an address that isn't a page: an old link, or one typed wrong */
 export function NotFoundPage({ inHousehold }: { inHousehold: boolean }) {
   "use no memo";
   return (

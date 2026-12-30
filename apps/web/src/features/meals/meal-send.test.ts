@@ -13,7 +13,6 @@ const groceries = { id: "groceries", name: "Groceries" };
 const market = { id: "market", name: "Market" };
 const corner = { id: "corner", name: "Corner shop" };
 
-/** Device memory that starts with `last` and keeps what's remembered */
 function memoryOf(last: string | null = null) {
   const memory = {
     kept: last,
@@ -25,7 +24,6 @@ function memoryOf(last: string | null = null) {
   return memory;
 }
 
-/** Lists where `holding` answers for every set of lines, recording what's sent */
 function listsOf(lists: readonly ListChoice[], holding: AlreadyOn | null = null) {
   const sent: { list: string; lines: readonly string[] }[] = [];
   const sendLists: SendLists = {
@@ -150,7 +148,6 @@ describe("the list a week's review adds to", () => {
         expect(send.pickOnOpen()).toBe(send.list?.id);
       }
     }
-    // Even while another is picked, opening again starts from the rules
     const { sendLists } = listsOf(lists);
     expect(weekSend(sendLists, { ...week, picked: "market" }, memoryOf()).pickOnOpen()).toBe(
       "groceries",
@@ -231,7 +228,6 @@ describe("sending a week", () => {
   });
 });
 
-/** What the week's row says for `lunchCount` lunches */
 function weekRow(lunchCount: number, holding: AlreadyOn | null) {
   const lunches = Array.from({ length: lunchCount }, () => lasagne);
   const { sendLists } = listsOf([groceries, market], holding);

@@ -2,8 +2,6 @@ import { afterAll, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
-// Better Auth's client takes the page's fetch as it loads, so it loads after the stub. Out here
-// because loading it can take longer than a test may on a busy machine.
 const { GoogleSignInButton } = await import("./GoogleSignInButton.tsx");
 
 afterAll(() => vi.unstubAllGlobals());

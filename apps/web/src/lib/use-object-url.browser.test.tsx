@@ -14,7 +14,6 @@ const svg = (width: number) =>
     type: "image/svg+xml",
   });
 
-/** The picture's own width, which is 0 while its URL doesn't load */
 function widthOf(element: Element): number {
   return element instanceof HTMLImageElement ? element.naturalWidth : 0;
 }

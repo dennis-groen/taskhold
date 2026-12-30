@@ -1,6 +1,3 @@
-// The Buy again chips on a list (the dock, the empty-list launchpad, the overview): which chips
-// show with what amount, and what a tap or "Add these N" puts on the list. Driven through
-// buyAgainChips with a seeded query client and the API mocked, as list-entry.test.ts does.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,7 +37,6 @@ const sam = { id: "sam", name: "Sam Field" };
 const now = Temporal.Instant.from("2026-11-05T12:00:00Z");
 const daysAgo = (days: number) => now.subtract({ hours: 24 * days }).toString();
 
-/** Bought `trips` times, every `every` days, the last time `last` days ago */
 function bought(name: string, trips: number, every: number, last: number, quantity?: string) {
   return {
     name,
@@ -66,7 +62,6 @@ function item(fields: Partial<ShoppingItem> & Pick<ShoppingItem, "id" | "name">)
   };
 }
 
-// Milk (usually 2), Bread and Butter are all due again
 const history = [
   bought("Milk", 10, 4, 5, "2"),
   bought("Bread", 6, 7, 7),
@@ -89,7 +84,6 @@ function setup(items: ShoppingItem[] = []) {
     { id: "list", name: "Groceries", itemCount: items.length, openCount: 0 },
   ]);
   queryClient.setQueryData(historyQuery().queryKey, history);
-  /** The chips as a component would draw them now */
   const row = (options: Omit<ChipOptions, "now"> = {}) =>
     buyAgainChips(queryClient, "list", me, { now, ...options });
   return { queryClient, row };
@@ -101,7 +95,6 @@ function onList(queryClient: QueryClient, name: string) {
     ?.items.find((candidate) => candidate.name === name);
 }
 
-/** The changes reach the cache a moment after they're run */
 async function settled(queryClient: QueryClient) {
   await vi.waitFor(() => expect(queryClient.isMutating()).toBe(0), { interval: 1 });
 }
@@ -146,7 +139,6 @@ describe("the Buy again chips", () => {
     const { queryClient, row } = setup();
     row().tap("Bread");
     await settled(queryClient);
-    // Bread is waiting now, so it isn't offered while typing, and a tap on it settles as "there"
     expect(row({ typed: "bread" }).tap("Bread")).toMatchObject({ kind: "already-there" });
     expect(onList(queryClient, "Bread")).toBeDefined();
   });
@@ -160,7 +152,6 @@ describe("the Buy again chips", () => {
       item: { id: "milk" },
       entry: { name: "Milk", quantity: "2" },
     });
-    // The dock's clash card shows it
     expect(listEntry(queryClient, "list", me).clash()).toEqual(outcome);
   });
 
@@ -186,7 +177,6 @@ describe("the Buy again chips", () => {
     expect(row().addable).toBe(0);
     expect(offerUndo).toHaveBeenCalledExactlyOnceWith("Added 2 to Groceries", expect.any(Function));
 
-    // Undo takes back the two it added, not Milk from before
     const undo = vi.mocked(offerUndo).mock.calls[0]?.[1];
     undo?.();
     await settled(queryClient);
@@ -215,7 +205,6 @@ describe("the Buy again chips", () => {
     expect(buyAgainChips(queryClient, "list", me, { now }).chips).toEqual([]);
     expect(names()).toEqual({ from: true, names: ["Bread", "Butter", "Milk"] });
 
-    // Once something was bought from it, it has regulars of its own to go by
     const own = { ...bought("Screws", 3, 7, 7), listIds: ["list"] };
     queryClient.setQueryData(historyQuery().queryKey, [...elsewhere, own]);
     expect(names()).toEqual({ from: false, names: ["Screws"] });

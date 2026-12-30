@@ -5,11 +5,6 @@ import { cn } from "cn";
 
 import type { Cook, Meal } from "../meals.api.ts";
 
-/**
- * One day's lunch in the week: the day, what's planned, and who's cooking. Tapping it opens the
- * meal, or plans an empty day. The day the dock plans is tinted; today is marked; past days are
- * muted.
- */
 export function DayRow({
   day,
   today,
@@ -22,7 +17,6 @@ export function DayRow({
   day: string;
   today: string;
   picked: boolean;
-  /** The day after the picked one, whose line would touch the picked day's tint */
   afterPicked: boolean;
   meal: Meal | undefined;
   cook: Cook | null;
@@ -87,7 +81,6 @@ export function DayRow({
   );
 }
 
-/** "Thursday 3 December: Lasagne, Sam Lee cooking", and ", past" for a day gone by */
 function dayLabel({
   day,
   past,
@@ -110,7 +103,6 @@ function dayLabel({
   return `${date}${past ? ", past" : ""}: ${what}${cook ? `, ${cook.name} cooking` : ""}`;
 }
 
-/** The weekday over the date's number, with today's number in a circle */
 function DayDate({
   date,
   isToday,

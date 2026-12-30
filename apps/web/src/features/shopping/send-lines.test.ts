@@ -1,5 +1,3 @@
-// Putting a meal's ingredients on a list (Send to list on the meals page): each line read as quick
-// add reads it, anything already waiting left as it is, ticked things unticked, one Undo for all.
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

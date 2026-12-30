@@ -1,4 +1,3 @@
-// HTTP layer for meals: validates input, calls the service, picks status codes.
 import { validate } from "../../lib/validation.ts";
 import { protectedRouter } from "../auth/auth.middleware.ts";
 import * as mealsService from "./meals.service.ts";

@@ -1,7 +1,3 @@
-// Keeps the web app's first load small: builds it, and fails if what a phone downloads before the
-// first paint, or what the service worker keeps on the device, grows past its budget.
-// lint/bundle-size-allowlist.json lets a measure stay over its ceiling, shrink-only: once one drops
-// a step below its cap, tighten the cap; once it's under the ceiling, remove the entry.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,11 +12,6 @@ const ALLOWLIST = "lint/bundle-size-allowlist.json";
 
 type Measure = "entry-chunk" | "first-load-js" | "precache";
 
-/**
- * Each measure's ceiling, and how far it must fall below an allowlisted cap before the cap is
- * tightened. Gzipped JavaScript is in kB (1,000 bytes) as Vite reports it; the precache in KiB as
- * vite-plugin-pwa reports it.
- */
 const BUDGETS: Record<Measure, { ceiling: number; step: number; unit: string; what: string }> = {
   "entry-chunk": {
     ceiling: 110,
@@ -59,7 +50,6 @@ function read(file: string): Buffer {
 const gzippedKb = (files: string[]) =>
   files.reduce((sum, file) => sum + gzipSync(read(file)).length, 0) / 1000;
 
-/** What the build measures, the way a phone meets it */
 function measure(): Record<Measure, number> {
   const html = read("index.html").toString("utf8");
   const entry = [...html.matchAll(/<script\b[^>]*\bsrc="\/([^"]+\.js)"/g)].map((m) => m[1] ?? "");
@@ -67,7 +57,6 @@ function measure(): Record<Measure, number> {
     (m) => m[1] ?? "",
   );
   expect(entry, "index.html loads one entry script").toHaveLength(1);
-  // What the service worker precaches, as vite.config.ts writes it for the What's new page
   const precached: unknown = JSON.parse(read("sw-files.json").toString("utf8"));
   if (!Array.isArray(precached)) throw new Error("sw-files.json must be a JSON array");
   const precacheBytes = precached.reduce<number>(
@@ -119,12 +108,9 @@ function allowlistProblems(actual: Record<Measure, number>, caps: Map<Measure, n
 describe("web app bundle size", () => {
   beforeAll(() => {
     dist = mkdtempSync(path.join(tmpdir(), "taskhold-bundle-size-"));
-    // The production build, as the Docker image makes it; into a folder of its own, so a stale
-    // apps/web/dist is never measured
     execFileSync(
       path.join(WEB, "node_modules/.bin/vite"),
       ["build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"],
-      // Vitest sets NODE_ENV to test, which would bundle React's development build
       {
         cwd: WEB,
         stdio: ["ignore", "ignore", "inherit"],
@@ -159,7 +145,6 @@ describe("web app bundle size", () => {
 });
 
 describe("icon weights", () => {
-  // Each weight an icon is drawn in is a whole drawing more to keep (apps/web/icon-weights.ts)
   it("draws no icon in a weight that is not part of the design", () => {
     const files = readdirSync(path.join(WEB, "src"), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))

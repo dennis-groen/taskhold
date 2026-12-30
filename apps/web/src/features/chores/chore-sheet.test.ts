@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Chore, ChoreDetail } from "./chores.api.ts";
 import { choreSheet } from "./chore-sheet.ts";
 
-// Monday 9 November 2026, in London (GMT in November)
 const today = "2026-11-09";
 const now = Temporal.Instant.from("2026-11-09T12:00:00Z");
 const viewer = { id: "me", name: "Alex Doe", image: null };
@@ -94,7 +93,6 @@ describe("when the sheet says a chore was last done", () => {
 });
 
 describe("a held chore", () => {
-  // Away from Sat 14 Nov until Sun 22 Nov: the chore comes back Mon 23 Nov
   const held: Chore = { ...weekly, dueOn: "2026-11-23", held: true, heldFrom: "2026-11-14" };
 
   it("says whose return it waits for", () => {
@@ -115,7 +113,6 @@ describe("a held chore", () => {
       kind: "markDone",
       sub: "Next due Mon 23 Nov, when Sam's back",
     });
-    // Before the trip, a date before it isn't held
     expect(sheet({ ...held, heldFrom: "2026-11-20" }).primary).toEqual({
       kind: "markDone",
       sub: "Next due Mon 16 Nov",

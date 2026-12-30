@@ -3,10 +3,6 @@ import type { FormEvent, KeyboardEvent, RefObject } from "react";
 import { MagnifyingGlassIcon, XIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
-/**
- * Filter input and list-scope chips at the top of the Buy again sheet. Pressing Enter submits the
- * highlighted match or quick-add card; Escape clears a non-empty filter before closing the sheet.
- */
 export function BuyAgainSearchBar({
   searchRef,
   query,
@@ -77,8 +73,6 @@ export function BuyAgainSearchBar({
           </button>
         )}
         {typingHint && (
-          // The live region already says this; this is the visible version. It sits inside the
-          // field, next to what was typed, so it covers no results and never shifts the layout
           <p
             aria-hidden
             className="pointer-events-none absolute top-1/2 right-11 max-w-[60%] -translate-y-1/2 truncate rounded-full bg-area-tint px-2.5 py-1 text-xs font-semibold text-area-fg transition-[opacity,translate] duration-150 ease-(--ease-out) starting:translate-x-1 starting:opacity-0 motion-reduce:transition-none"

@@ -20,14 +20,6 @@ import { BuyAgainFooter } from "./BuyAgainFooter.tsx";
 import { BuyAgainQuickAddCard } from "./BuyAgainQuickAddCard.tsx";
 import { BuyAgainSearchBar } from "./BuyAgainSearchBar.tsx";
 
-/**
- * Full "Buy again" restock sheet: "Running low" regulars and basket-paired items at the top,
- * followed by every past buy grouped by supermarket aisle in cards matching the list page.
- *
- * Tap any row to add it (or take back something added on this visit), adjust amounts inline
- * with 44px steppers, or switch into Edit mode to hide old items with inline Undo. What all of
- * that does is buy-again-sheet.ts's; this draws it.
- */
 export function BuyAgainSheet({
   open,
   onOpenChange,
@@ -45,8 +37,6 @@ export function BuyAgainSheet({
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const openSheet = () => openBuyAgainSheet(queryClient, { listId, listName, viewer });
-  // One opening per time the sheet opens, or per list if the list changes under it (a housemate
-  // deleted it); content stays mounted until the exit animation ends
   const [opening, setOpening] = useState(() => ({
     mounted: open,
     id: open ? 1 : 0,
@@ -89,11 +79,8 @@ export function BuyAgainSheet({
       }}
     >
       <SheetContent
-        // On phones, keep the keyboard closed so you can rapid-tap straight away; on desktop,
-        // land keyboard focus in the filter field (matching EditItemSheet).
         initialFocus={(type) => (type === "touch" ? bodyRef.current : searchRef.current)}
         style={sheetStyle}
-        // Rise and settle with the keyboard instead of snapping (bottom and max-height follow --kb)
         className="bg-canvas transition-[transform,height,opacity,filter,bottom,max-height] after:bg-canvas [--drawer-content-max-height:min(86dvh,46rem)] data-[swipe-direction=down]:bottom-(--kb,0px) motion-reduce:transition-[transform,height,opacity,filter]"
       >
         {opening.mounted && opening.sheet && (
@@ -111,7 +98,6 @@ export function BuyAgainSheet({
   );
 }
 
-/** What's in the sheet, and in the panel beside a list (BuyAgainPanel), which has no Done or ✕ */
 export function BuyAgainBody({
   sheet,
   viewerId,
@@ -127,21 +113,14 @@ export function BuyAgainBody({
   bodyRef: RefObject<HTMLDivElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
 }) {
-  // Gate row animations until after first paint so arrival/filter never fires a burst of pops
   const [ready, setReady] = useState(false);
-  // Transient visual cues: pre-existing row hint, ambiguous-Enter hint, and Enter-changed highlight
   const hinted = useTimedValue<string>(1_500);
   const typingHint = useTimedValue<string>(2_500);
   const fresh = useTimedValue<string>(1_400);
-  // What the always-mounted live region says after each change, for screen readers
   const [announcement, setAnnouncement] = useState("");
   const undoBarRef = useRef<HTMLDivElement>(null);
-  // Capture the whole sheet's height (and its distance from the popup's top) before searching, so
-  // filtering never makes it shrink under the user, even when the footer folds away for Edit
   const sheetRef = useRef<HTMLDivElement>(null);
   const [lockedSheet, setLockedSheet] = useState<{ height: number; top: number } | null>(null);
-  // The search field has focus on a touch device: treat the keyboard as up even where
-  // visualViewport can't tell (Android resizes the layout viewport along with it)
   const [touchTyping, setTouchTyping] = useState(false);
 
   useEffect(() => {
@@ -153,7 +132,6 @@ export function BuyAgainBody({
     return bodyRef.current?.querySelector(`[data-row-key="${CSS.escape(key)}"]`) ?? null;
   }
 
-  /** If focus is inside something about to vanish, park it on the list instead of the page */
   function rescueFocusFrom(element: Element | null | undefined) {
     if (element?.contains(document.activeElement)) bodyRef.current?.focus({ preventScroll: true });
   }
@@ -161,7 +139,6 @@ export function BuyAgainBody({
   function onEffect(effect: SheetEffect) {
     switch (effect.kind) {
       case "announce":
-        // Cleared first, so saying the same thing twice is heard twice
         setAnnouncement("");
         afterPaint(() => setAnnouncement(effect.message));
         break;
@@ -194,7 +171,6 @@ export function BuyAgainBody({
         typingHint.show(effect.message);
         break;
       case "blur-search":
-        // Close the phone keyboard to show the result; on a computer, stay ready for the next one
         if (window.matchMedia("(pointer: coarse)").matches) searchRef.current?.blur();
         break;
       default:
@@ -205,7 +181,6 @@ export function BuyAgainBody({
   const view = useBuyAgainSheet(sheet, onEffect);
   const { trimmedQuery, listName } = view;
 
-  /** Measure the sheet while no filter is applied (its natural size, in whatever mode it's in) */
   function lockHeightIfNeeded() {
     const element = sheetRef.current;
     if (!element || (lockedSheet !== null && trimmedQuery)) return;
@@ -247,8 +222,6 @@ export function BuyAgainBody({
       style={
         lockedSheet !== null && trimmedQuery
           ? {
-              // Never taller than the sheet can be now (the keyboard may have come up since),
-              // so the last results always stay reachable
               minHeight: `min(${lockedSheet.height}px, calc(var(--drawer-content-max-height) - ${lockedSheet.top}px))`,
             }
           : undefined
@@ -285,7 +258,6 @@ export function BuyAgainBody({
         includeOtherLists={view.includeOtherLists}
         onQueryChange={(value) => {
           lockHeightIfNeeded();
-          // New results start at the top, where the best matches are
           if (value.trim() !== trimmedQuery && bodyRef.current) bodyRef.current.scrollTop = 0;
           sheet.type(value);
           typingHint.clear();
@@ -312,7 +284,6 @@ export function BuyAgainBody({
         aria-busy={view.loadingList || undefined}
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 outline-none",
-          // The panel ends over the page, so its rows fade out rather than stop mid-card
           panel && "mask-b-from-[calc(100%-2rem)] pb-8",
         )}
       >
@@ -350,7 +321,6 @@ export function BuyAgainBody({
         />
       </div>
 
-      {/* Always mounted, so screen readers hear each change of its text */}
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>

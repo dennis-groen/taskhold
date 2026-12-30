@@ -4,7 +4,6 @@ import { PageHeading } from "@/components/layout/PageHeading.tsx";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
-/** For a list someone deleted, or a link to a list from another household */
 export function ListNotFound() {
   return (
     <>

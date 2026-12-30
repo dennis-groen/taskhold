@@ -13,11 +13,6 @@ import { forgetsLastDone } from "../todo-actions.ts";
 import type { Todo, TodoInput } from "../todos.api.ts";
 import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
 
-/**
- * Changing a to-do: its name, then when it's due, its notes and how it repeats with the same tiles as
- * adding one (NewTodoForm).
- * `onSubmit` throws when saving fails; the form shows the message and keeps what was typed.
- */
 export function TodoForm({
   todo,
   submitLabel,
@@ -25,13 +20,10 @@ export function TodoForm({
   onSubmit,
   footer,
 }: {
-  /** The to-do to change, as it was when the form opened */
   todo: Todo;
   submitLabel: string;
-  /** For the sheet to put focus in when the form opens (lib/form-focus.ts) */
   formRef: RefObject<HTMLFormElement | null>;
   onSubmit: (input: TodoInput) => void;
-  /** Under Save, set apart: Delete */
   footer: ReactNode;
 }) {
   const nameId = useId();
@@ -53,7 +45,6 @@ export function TodoForm({
       );
       return;
     }
-    // Shows straight away; a failure shows as a notice (see todos.changes.ts)
     const { when, notes } = draft;
     onSubmit({
       name: name.trim(),
@@ -90,7 +81,6 @@ export function TodoForm({
 
       <div>
         <TodoFields value={draft} today={today} next="Next due" onChange={setDraft} />
-        {/* Always there, so it's read out when it fills */}
         <p
           aria-live="polite"
           className={cn(

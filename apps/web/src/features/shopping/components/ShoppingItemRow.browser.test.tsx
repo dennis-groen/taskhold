@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-// Laid out as in the app: where a tap lands depends on it
 import "@/styles/globals.css";
 
 import type { ShoppingItem } from "../shopping.api.ts";
@@ -37,8 +36,6 @@ describe("ShoppingItemRow", () => {
     expect(onShowPhoto).toHaveBeenCalledOnce();
     expect(onEdit).not.toHaveBeenCalled();
 
-    // The amount sits under the name's button, which reaches across the row: a tap there is the
-    // button's, wherever the browser finds it
     await screen.getByText("4", { exact: true }).click({ force: true });
     expect(onEdit).toHaveBeenCalledOnce();
 

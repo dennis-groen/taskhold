@@ -1,7 +1,3 @@
-// Data access for House info: the only place that queries the house_info_entry table. Every query
-// is scoped to a household, so an entry id from another household reads as missing. An entry's
-// fields are sealed on the way in and opened on the way out, so the rest of the app sees plain
-// fields and the database only sealed ones.
 import { and, asc, count, eq } from "drizzle-orm";
 
 import { db, type Executor } from "../../db/db.ts";
@@ -72,7 +68,6 @@ export async function findEntry(
   return rows[0] ? opened(ref.householdId, rows[0]) : null;
 }
 
-/** Returns false when an entry with that id already exists, e.g. a retried request */
 export async function insertEntry(values: NewEntry, executor: Executor = db): Promise<boolean> {
   const rows = await executor
     .insert(houseInfoEntry)
@@ -82,7 +77,6 @@ export async function insertEntry(values: NewEntry, executor: Executor = db): Pr
   return rows.length > 0;
 }
 
-/** Returns false when the household has no entry with that id */
 export async function updateEntry(
   ref: EntryRef,
   { fields, ...values }: EntryValues,
@@ -96,7 +90,6 @@ export async function updateEntry(
   return rows.length > 0;
 }
 
-/** Returns false when the household had no entry with that id */
 export async function deleteEntry(ref: EntryRef, executor: Executor = db): Promise<boolean> {
   const rows = await executor
     .delete(houseInfoEntry)

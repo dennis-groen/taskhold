@@ -20,9 +20,6 @@ import { errorHandler } from "./lib/error-handler.ts";
 import type { ApiErrorBody } from "./lib/errors.ts";
 import { requestLogger } from "./lib/request-logger.ts";
 
-// Every request body the API accepts is a few hundred bytes of JSON; refuse anything that
-// would make the process buffer megabytes before a handler sees it. The one exception, a photo on
-// a shopping item, has a limit of its own on its route.
 const MAX_BODY_BYTES = 64 * 1024;
 
 const limitBodies = bodyLimit({
@@ -36,26 +33,19 @@ const limitBodies = bodyLimit({
     ),
 });
 
-// Each feature owns a path prefix and decides its own auth (see protectedRouter)
 export const app = new Hono()
   .basePath("/api")
   .onError(errorHandler)
   .use(requestId())
   .use(requestLogger())
-  // What the API answers is one person's or one household's: no browser, proxy or CDN may keep
-  // it. A response that already says how to cache itself (the live stream) keeps its own header.
   .use(async (c, next) => {
     await next();
     if (!c.res.headers.has("Cache-Control")) c.res.headers.set("Cache-Control", "no-store");
   })
-  // API responses are JSON or redirects, never pages: nothing in them may load or run anything,
-  // and they may not be framed. The web app's own policy is in apps/web/content-security-policy.ts.
   .use(
     secureHeaders({
       contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
       xFrameOptions: "DENY",
-      // HTTPS only, for this host. Hono's default adds includeSubDomains, which would also force
-      // HTTPS on every other subdomain of the production domain.
       strictTransportSecurity: "max-age=15552000",
     }),
   )

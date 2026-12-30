@@ -5,15 +5,6 @@ import { CalendarBlankIcon } from "@/components/icons.ts";
 import { Input } from "@/components/ui/input";
 import { pickedDate } from "@/lib/dates.ts";
 
-/**
- * A date, picked with the device's own picker and shown the way the rest of the app writes dates
- * ("Tue 29 Dec"), where the browser would write 12/29/2026 or 29/12/2026. The real input lies over
- * those words with its own text hidden, so it takes the taps, the focus and the label. With a mouse
- * and keyboard its day, month and year show while it has focus, as that's where they're typed.
- *
- * A date half typed reads as none, and as year 2 on the way to 2027. It's kept here until it's a
- * date, so the form can't write over it; `required` never reports none.
- */
 export function DateField({
   value,
   today,
@@ -21,7 +12,6 @@ export function DateField({
   className,
   ...props
 }: Omit<ComponentProps<typeof Input>, "type" | "value" | "onChange" | "onBlur" | "className"> & {
-  /** "YYYY-MM-DD", or null while there's none */
   value: string | null;
   today: string;
   onChange: (date: string | null) => void;

@@ -4,7 +4,6 @@ import { errorCode } from "@/lib/api.ts";
 
 import { deleteItem, fetchList, updateItem } from "./shopping.api.ts";
 
-/** Records the request the RPC client makes, answering it with an empty success */
 function recordRequests() {
   const requests: { method: string; path: string }[] = [];
   vi.stubGlobal(
@@ -26,8 +25,6 @@ afterEach(() => {
 });
 
 describe("list and item ids in request paths", () => {
-  // A crafted link like /lists/<id>%3F hands the page a list id ending in "?". Unencoded, removing
-  // an item would send DELETE /lists/<id>?/items/<item>, which the API reads as deleting the list.
   it("stay inside their own path segment", async () => {
     const id = "list?";
     const requests = recordRequests();
@@ -50,7 +47,6 @@ const ask = (...ids: string[]) => Promise.allSettled(ids.map((id) => fetchList(i
 
 const TOGETHER = "/api/shopping/lists-with-items?ids=";
 
-/** An API with these lists; `together` answers in place of the route for several */
 function api(kept: string[], together?: () => Response) {
   const paths: string[] = [];
   vi.stubGlobal(

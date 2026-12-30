@@ -3,13 +3,8 @@ import type { ReactNode } from "react";
 import { CrownSimpleIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 
-/** The role comes with the whole household, a moment after the names kept on the device */
 type Member = { id: string; name: string; image: string | null; role?: "owner" | "member" };
 
-/**
- * Member rows, for inside a Group: a face in their colour, their name, and whether they own it.
- * Without roles the rows keep their height, so nothing moves when those arrive.
- */
 export function HouseholdMembers<T extends Member>({
   members,
   currentUserId,
@@ -17,7 +12,6 @@ export function HouseholdMembers<T extends Member>({
 }: {
   members: T[];
   currentUserId: string;
-  /** Optional control at the end of a member's row, e.g. a remove button */
   renderAction?: (member: T) => ReactNode;
 }) {
   return (

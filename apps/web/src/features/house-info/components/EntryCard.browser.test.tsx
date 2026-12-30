@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-// Laid out as in the app: where a tap lands depends on it
 import "@/styles/globals.css";
 
 import type { Entry } from "../house-info.api.ts";
@@ -38,7 +37,6 @@ describe("EntryCard", () => {
     const { screen } = await card(wifi);
     await expect.element(screen.getByText("kettle-on")).not.toBeInTheDocument();
 
-    // A tap on the title lands on its copy button, which reaches over it
     await screen.getByRole("heading", { name: "Fernhill" }).click({ force: true });
     expect(copied).toHaveBeenLastCalledWith("Fernhill");
     await expect.element(screen.getByText("Copied")).toBeInTheDocument();
@@ -50,14 +48,15 @@ describe("EntryCard", () => {
   });
 
   it("shows a kind from a newer version as its plain lines, without a pencil", async () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a kind this app doesn't know
-    const bins = {
-      ...wifi,
-      kind: "bins",
-      title: "Bin day",
-      fields: {},
-      lines: [{ label: "Day", value: "Tuesday", sensitive: false }],
-    } as unknown as Entry;
+    const bins = Object.assign(
+      { ...wifi },
+      {
+        kind: "bins",
+        title: "Bin day",
+        fields: {},
+        lines: [{ label: "Day", value: "Tuesday", sensitive: false }],
+      },
+    );
     const { screen } = await card(bins);
 
     await expect.element(screen.getByText("Tuesday")).toBeVisible();

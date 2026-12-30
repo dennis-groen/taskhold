@@ -33,7 +33,6 @@ import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";
 import { WashingScene } from "./WashingScene.tsx";
 
-/** What most households share, offered while there are no chores yet */
 const STARTERS = [
   { name: "Take out the bins", repeat: { every: 1, unit: "week" as const } },
   { name: "Clean the bathroom", repeat: { every: 1, unit: "week" as const } },
@@ -43,11 +42,6 @@ const STARTERS = [
   { name: "Feed the cat", repeat: { every: 1, unit: "day" as const } },
 ];
 
-/**
- * The household's chores, grouped by when they're due. The slab counts what's late and what's due
- * today; the ring on the right of each row marks it done. Adding happens in the dock's field. A
- * chore held while people are away waits in its own group, with the day it comes back.
- */
 export function ChoresPage({
   viewer,
   members,
@@ -55,7 +49,6 @@ export function ChoresPage({
 }: {
   viewer: { id: string; name: string };
   members: Member[];
-  /** Under the slab, over the list: time away, which another feature owns */
   notice?: ReactNode;
 }) {
   const chores = useChores();
@@ -65,19 +58,14 @@ export function ChoresPage({
   const [filter, setFilter] = useState<ChoreFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const today = todayOnDevice();
-  // A just-ticked chore shows done in its old place for a moment (its look is held). A repeating
-  // chore is never "done" in the data: ticking it moves its due date on, so without the held
-  // look it would jump straight to another group and the tick would never be seen.
   const { settling, touched, letGo, shown, isHeld, listRef } = useSettlingItems<Chore>();
 
   const onScreen = filterChores(shown(chores), filter, viewer.id);
   const open = onScreen.filter((chore) => !chore.done || settling.has(chore.id));
   const done = onScreen.filter((chore) => chore.done && !settling.has(chore.id));
 
-  // The slab counts what the filter shows, as the list under it does
   const inFilter = filterChores(chores, filter, viewer.id);
   const counts = choreCounts(inFilter, today, viewer.id);
-  // The slab cheers when this person ticks off the household's last chore due (away ones wait)
   const dueNow = dueBy(today);
   const { cheer, ticked: cheerOn } = useCheer(
     chores,
@@ -87,13 +75,11 @@ export function ChoresPage({
   function tick(chore: Chore) {
     cheerOn(chore);
     const after = actions.markDone(chore, today, () => letGo(chore.id));
-    // Its old place and due date, but done, with this completion ("Done by you today")
     touched(chore.id, { ...chore, done: true, lastCompletion: after.lastCompletion });
   }
 
   const rowProps = (chore: Chore) => ({
     chore,
-    // Held after a tick here: the chore as it is now says when it's next due
     justDone: isHeld(chore.id)
       ? {
           dueOn: chore.repeat ? (chores.find((now) => now.id === chore.id)?.dueOn ?? null) : null,
@@ -185,7 +171,6 @@ export function ChoresPage({
 
       {notice}
 
-      {/* One list for the folding after a tick, whichever column a chore is in */}
       <div ref={listRef} className="pt-1">
         <TwoColumns
           main={
@@ -196,8 +181,6 @@ export function ChoresPage({
                 />
               ) : (
                 dueGroups.length === 0 && (
-                  // With chores further down, a phone goes straight to them; beside them on a wide
-                  // screen this column would otherwise be bare
                   <EmptyState
                     className={cn("mt-6", laterGroups.length > 0 && "max-xl:hidden")}
                     icon={CheckCircleIcon}
@@ -219,7 +202,6 @@ export function ChoresPage({
                 {laterGroups.map(section)}
                 {done.length > 0 && (
                   <section aria-labelledby="chores-done" className="mt-2">
-                    {/* Every done one-off chore goes, for everyone, not only the ones this filter shows */}
                     <DoneHeading
                       id="chores-done"
                       onClear={() => clearDone(chores.filter((chore) => chore.done))}
@@ -253,7 +235,6 @@ export function ChoresPage({
   );
 }
 
-/** No chores yet: one tap shares a common one, due today and for anyone */
 function Starters({ onPick }: { onPick: (starter: (typeof STARTERS)[number]) => void }) {
   return (
     <section aria-labelledby="chore-starters" className="mt-6">

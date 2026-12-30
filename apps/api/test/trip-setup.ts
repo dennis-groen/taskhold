@@ -1,4 +1,3 @@
-// What the shopping trip tests share: a household with a list, phones, and a push recorder
 import { randomUUID } from "node:crypto";
 
 import * as shoppingService from "../src/features/shopping/shopping.service.ts";
@@ -10,7 +9,6 @@ export async function listOf(person: TestUser, name = "Groceries") {
   return list;
 }
 
-/** Subscribes a made-up device; returns its endpoint */
 export async function turnOn(person: TestUser) {
   const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
   const response = await person.api.reminders.subscription.$put({
@@ -23,7 +21,6 @@ export async function turnOn(person: TestUser) {
   return endpoint;
 }
 
-/** A push sender that records what it would send */
 export function recorder() {
   const sent: { endpoint: string; message: PushMessage }[] = [];
   const send = async (target: PushTarget, message: PushMessage) => {
@@ -60,12 +57,10 @@ export async function tick(person: TestUser, listId: string, itemId: string) {
   await json(await item.$patch({ param: { listId, itemId }, json: { checked: true } }), 200);
 }
 
-/** A run of the scheduler once what was added so far has settled */
 export function settled() {
   return Temporal.Now.instant().add({ seconds: 30 });
 }
 
-/** A shopper out for Groceries, with phones on for both them and their housemate */
 export async function outShopping() {
   const shopper = await signUp("Sam Shopper");
   const housemate = await signUp("Hannah Home");
@@ -87,7 +82,6 @@ export async function outShopping() {
   return { shopper, housemate, list, trip, shopperPhone, housematePhone, push };
 }
 
-/** Sam and Noor out for Groceries together, with Hannah at home; every phone is on */
 export async function outTogether() {
   const sam = await signUp("Sam Shopper");
   const noor = await signUp("Noor Out");

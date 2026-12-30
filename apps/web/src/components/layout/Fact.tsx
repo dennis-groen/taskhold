@@ -2,14 +2,12 @@ import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
-/** One thing a sheet says about what it shows, in a tile inside a <dl>: "Due", "Today" */
 export function Fact({
   label,
   wide = false,
   children,
 }: {
   label: string;
-  /** A row of its own, for a longer value */
   wide?: boolean;
   children: ReactNode;
 }) {

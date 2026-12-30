@@ -1,16 +1,10 @@
 import { useEffect, useState } from "react";
 
 type KeyboardOffset = {
-  /** Pixels from the bottom of the layout viewport to the top of the software keyboard */
   offset: number;
-  /** Usable height above the software keyboard, clamped to keep sheets legible */
   available: number;
 };
 
-/**
- * Tracks iOS/mobile software keyboard lift through `window.visualViewport` while `active` is true,
- * so a bottom sheet can rise above the keyboard instead of shrinking underneath it.
- */
 export function useKeyboardOffset(active: boolean): KeyboardOffset | null {
   const [keyboard, setKeyboard] = useState<KeyboardOffset | null>(null);
   if (!active && keyboard !== null) setKeyboard(null);
@@ -25,7 +19,6 @@ export function useKeyboardOffset(active: boolean): KeyboardOffset | null {
       const next = keyboardUp
         ? { offset, available: Math.max(220, Math.floor(vv.height - 32)) }
         : null;
-      // visualViewport fires on every pan; only re-render when the lift actually changes
       setKeyboard((prev) =>
         prev?.offset === next?.offset && prev?.available === next?.available ? prev : next,
       );

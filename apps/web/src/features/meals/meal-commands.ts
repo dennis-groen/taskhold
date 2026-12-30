@@ -1,7 +1,3 @@
-// What each thing a person does to the household's meals sends, and what the toast after it says.
-// Each reads the meals on the device, does nothing when there's nothing to act on, and runs the
-// change (meals.changes.ts). The hooks only hand it the QueryClient; components only show the
-// outcome.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { mealKey } from "@taskhold/api/meal-name";
@@ -14,19 +10,11 @@ import { mealChanges } from "./meals.changes.ts";
 import { mealsQuery } from "./meals.queries.ts";
 
 export type MealCommands = {
-  /**
-   * Plans `day`'s lunch: the household's meal called `name`, or a new one. Offers Undo when it
-   * takes another meal's place. Returns the planned meal's id, or null for an empty name.
-   */
   plan: (day: string, name: string) => string | null;
-  /** Moves it to `day`, swapping with whatever is planned there, with Undo */
   move: (plannedMealId: string, day: string) => void;
   setCook: (plannedMealId: string, cook: Cook | null) => void;
-  /** Clears its day, with Undo. The meal stays. */
   clear: (plannedMealId: string) => void;
-  /** Sends only what's different from the meal, and nothing when nothing is */
   edit: (mealId: string, input: MealInput) => void;
-  /** Takes it out of Cook again, with Undo */
   forget: (mealId: string) => void;
 };
 
@@ -114,12 +102,10 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
   };
 }
 
-/** "Tuesday" */
 export function weekday(day: string): string {
   return Temporal.PlainDate.from(day).toLocaleString("en-GB", { weekday: "long" });
 }
 
-/** Only what's different from the meal, so an edit from another device to the rest stays */
 function changedFields(
   current: { name: string; ingredients: string[]; note: string | null },
   input: MealInput,

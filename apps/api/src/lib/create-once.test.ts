@@ -8,16 +8,11 @@ type Row = { id: string; name: string };
 const taken = () => new AppError("conflict", "THING_ID_TAKEN", "That id is taken");
 const gone = () => new AppError("not_found", "THING_NOT_FOUND", "That thing is gone");
 
-/**
- * In-memory steps for one id: `rows` is what the caller can see, `elsewhere` holds ids that belong
- * to someone else. `log` records which steps ran.
- */
 function fakeSteps(
   setup: {
     rows?: Map<string, Row>;
     elsewhere?: Set<string>;
     check?: () => Promise<void>;
-    /** Runs instead of the insert, for races and rows that vanish */
     insert?: () => Promise<boolean>;
   } = {},
 ) {
@@ -53,7 +48,6 @@ describe("createOnce", () => {
     const rows = new Map<string, Row>();
     const { steps } = fakeSteps({
       rows,
-      // The twin's insert lands between this call's look and its insert
       insert: async () => {
         rows.set("a", twin);
         return false;

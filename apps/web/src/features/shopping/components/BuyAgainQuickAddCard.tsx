@@ -5,10 +5,6 @@ import type { Category } from "../categories.ts";
 import type { ShoppingItem } from "../shopping.api.ts";
 import { EnterKeyHint } from "./BuyAgainCatalogRow.tsx";
 
-/**
- * "Add what I typed" as a card: for something never bought before, or when no past buy has that
- * exact name. Says what tapping it will do when the name is already on the list.
- */
 export function BuyAgainQuickAddCard({
   name,
   quantity,
@@ -21,10 +17,8 @@ export function BuyAgainQuickAddCard({
   name: string;
   quantity: string | null;
   existing: ShoppingItem | undefined;
-  /** The aisle it would go in; null on a plain list */
   aisle: Category | null;
   listName: string;
-  /** Enter in the filter would do this */
   enterTarget: boolean;
   onAdd: () => void;
 }) {
@@ -63,7 +57,6 @@ export function BuyAgainQuickAddCard({
   );
 }
 
-/** What tapping the card does, and the line under it: add, untick, change the amount, or nothing */
 function quickAddWords(
   name: string,
   quantity: string | null,
@@ -72,7 +65,6 @@ function quickAddWords(
   aisle: string | null,
 ): { title: string; sub: string | null } {
   if (!existing) {
-    // A plain list names no aisle, and the title says it all
     return { title: `Add ${quantity ? `${quantity} ` : ""}"${name}" to ${listName}`, sub: aisle };
   }
   if (existing.checked) {

@@ -12,8 +12,8 @@ const base = {
 };
 
 function entry(id: string, kind: string, title: string): Entry {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only kind and title matter here
-  return { ...base, id, kind, title, fields: {} } as unknown as Entry;
+  const known: Entry = { ...base, id, kind: "code", title, fields: { label: title, code: "1" } };
+  return Object.assign(known, { kind, fields: {} });
 }
 
 describe("grouping House info", () => {

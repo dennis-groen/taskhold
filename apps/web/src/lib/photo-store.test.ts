@@ -4,7 +4,6 @@ import { NoIndexedDb, fallingBack, memoryPhotoStore, type PhotoStore } from "./p
 
 const photo = new Blob(["bulb"], { type: "image/webp" });
 
-/** IndexedDB that holds photos but refuses one put, as a full disk does */
 function fullOnce(kept: PhotoStore): PhotoStore {
   let refused = false;
   return {
@@ -19,7 +18,6 @@ function fullOnce(kept: PhotoStore): PhotoStore {
   };
 }
 
-/** IndexedDB that won't open, as in some private windows */
 const unopenable: PhotoStore = {
   get: async () => Promise.reject(new NoIndexedDb(new Error("blocked"))),
   put: async () => Promise.reject(new NoIndexedDb(new Error("blocked"))),

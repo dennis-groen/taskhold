@@ -1,6 +1,5 @@
 import { ExportIcon, PlusSquareIcon } from "@/components/icons.ts";
 
-/** Putting taskhold on an iPhone's Home Screen, which is the only place it can notify from */
 export function InstallSteps() {
   const steps = [
     <>

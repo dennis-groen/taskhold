@@ -7,10 +7,6 @@ import type { PersonSummary } from "@/lib/shared-with.ts";
 import { isOver, tripHeadline, tripWhen } from "../away-text.ts";
 import { useTrips } from "../away.hooks.ts";
 
-/**
- * The Household page's way into time away, saying what's planned: the viewer's own next trip, or
- * else anyone's ("Sam is away · Back Mon 4 Jan"), or what it's for while there's none
- */
 export function AwayLink({ viewerId, members }: { viewerId: string; members: PersonSummary[] }) {
   const today = todayOnDevice();
   const coming = useTrips().filter((trip) => !isOver(trip, today));

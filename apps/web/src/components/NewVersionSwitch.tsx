@@ -5,19 +5,11 @@ import { provideNewVersionCheck } from "@/lib/new-version.ts";
 import { browserNewVersionWorker, browserVersionSwitchPage } from "@/lib/new-version-worker.ts";
 import { createVersionSwitch, type VersionSwitch } from "@/lib/version-switch.ts";
 
-// An app left open for days still hears about new versions. Phones pause this timer while the app
-// is in the background, so it also checks each time the app comes back to the front.
 const NEW_VERSION_CHECK_INTERVAL = Temporal.Duration.from({ hours: 1 });
 
-/**
- * Registers the service worker and passes the page's events to the version switch
- * (`lib/version-switch.ts`), which decides when to move to a new version. Also lets the What's new
- * page check by hand.
- */
 export function NewVersionSwitch() {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
   const [versionSwitch, setVersionSwitch] = useState<VersionSwitch | null>(null);
-  // The plugin keeps the callbacks it was first given, so they reach the switch through a ref
   const tookOver = useRef<() => void>(() => {});
   const {
     needRefresh: [needRefresh],
@@ -32,8 +24,6 @@ export function NewVersionSwitch() {
       setRegistration(registered);
       setVersionSwitch(created);
     },
-    // The new version took over. Left to itself the plugin reloads here, also when another tab
-    // switched: the switch decides instead
     onNeedReload() {
       tookOver.current();
     },
@@ -48,14 +38,11 @@ export function NewVersionSwitch() {
   return null;
 }
 
-/** Asks the server for a new version every hour and whenever the app comes back to the front */
 function useNewVersionChecks(registration: ServiceWorkerRegistration | null) {
   useEffect(() => {
     if (!registration) return undefined;
-    // Offline or the server is down: the next check will do
     const check = () => void registration.update().catch(() => {});
     const timer = setInterval(check, NEW_VERSION_CHECK_INTERVAL.total("milliseconds"));
-    // An installed app is rarely reloaded: reopening it on a phone resumes the page as it was
     const checkWhenVisible = () => {
       if (document.visibilityState === "visible") check();
     };
@@ -67,7 +54,6 @@ function useNewVersionChecks(registration: ServiceWorkerRegistration | null) {
   }, [registration]);
 }
 
-/** Tells the switch when the app goes away, comes back and is touched, and offers checking by hand */
 function useVersionSwitchEvents(versionSwitch: VersionSwitch | null) {
   useEffect(() => {
     if (!versionSwitch) return undefined;

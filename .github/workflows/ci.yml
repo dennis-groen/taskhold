@@ -1,16 +1,3 @@
-# Runs the same checks as `pnpm check` and `pnpm test` on every pull request and on main, checks the
-# app in a browser, builds the Docker image and drives it in one, then deploys main to production
-# through Coolify once all five pass (the `passed` job says whether they did) and waits until the
-# live site runs the new commit.
-# Coolify's own auto-deploy is off, so a red build never ships. On main the image job pushes the
-# image it tested to GHCR, and Coolify pulls that image (Dockerfile.prebuilt) instead of building
-# the app again (docs/operations.md). Actions are pinned to commit SHAs (tag in the comment).
-#
-# The five jobs run side by side and none waits on another, so a run takes as long as the slowest.
-# Each one does its waiting in the background: Postgres and the image build start first and come up
-# while Node, pnpm and Chromium are set up. A pull request that changes only docs skips the tests,
-# browser checks and image; format, lint and the repo invariants still run. .github/ci/scope.sh
-# decides.
 name: CI
 
 on:
@@ -18,7 +5,6 @@ on:
   push:
     branches: [main]
 
-# A new push to a pull request cancels its previous run; runs on main always finish
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -28,24 +14,18 @@ permissions:
 
 jobs:
   check:
-    # The build itself runs in the image job, as production builds it.
     name: Format, lint, typecheck, build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
-          # The merge commit and its base, for scope.sh
           fetch-depth: 2
       - id: scope
         run: .github/ci/scope.sh
       - uses: ./.github/actions/setup
-      # Format, lint, typecheck, repo invariants and knip. Not `pnpm build`: the image job builds
-      # the app exactly as production does, so a build that breaks fails there.
       - run: pnpm check
-      # A *.table.ts change without its migration would reach production unmigrated.
-      # drizzle-kit generate doesn't connect; it only needs DATABASE_URL to be set.
       - name: Migrations match the tables
         env:
           DATABASE_URL: postgres://unused@localhost/unused
@@ -56,12 +36,8 @@ jobs:
             git status --porcelain apps/api/drizzle
             exit 1
           fi
-      # Workflow mistakes (bad expressions, unknown inputs, shellcheck findings in run: scripts)
-      # otherwise only show up when the workflow runs. Go is on the runner; the version is pinned
-      # and checked against sum.golang.org.
       - name: Lint the workflows
         if: steps.scope.outputs.workflows == 'true'
-        # shellcheck's info and style notes (like SC2016 on a deliberate '`code`' string) don't fail CI
         env:
           SHELLCHECK_OPTS: --severity=warning
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
@@ -71,12 +47,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # The API tests create, migrate and empty this database themselves
       TEST_DATABASE_URL: postgres://taskhold:taskhold@localhost:5432/taskhold_test
-      # What the contract test compares with: main before this pull request, or before this push
       CONTRACT_BASE: HEAD^1
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -88,8 +62,6 @@ jobs:
         uses: ./.github/actions/setup
       - if: steps.scope.outputs.app == 'true'
         run: .github/ci/postgres.sh wait
-      # Not `pnpm test:ci`: the repo invariants it starts with already run in the check job, and they
-      # build the web app
       - if: steps.scope.outputs.app == 'true'
         run: pnpm --recursive run test:ci
 
@@ -98,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -110,13 +82,10 @@ jobs:
         uses: ./.github/actions/setup
       - if: steps.scope.outputs.app == 'true'
         uses: ./.github/actions/playwright
-      # Vitest Browser Mode: DOM-only wiring (focus, visualViewport, keyboard) in real Chromium
       - if: steps.scope.outputs.app == 'true'
         run: pnpm --filter @taskhold/web test:browser:ci
       - if: steps.scope.outputs.app == 'true'
         run: .github/ci/postgres.sh wait
-      # A focus ring is drawn outside its control, so a container that clips cuts it off. Builds the
-      # web app and serves it from the API's source, as the image does, against its own database.
       - if: steps.scope.outputs.app == 'true'
         run: pnpm screenshots --focus-rings
 
@@ -125,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -139,9 +108,6 @@ jobs:
         uses: ./.github/actions/playwright
       - if: steps.scope.outputs.app == 'true'
         run: .github/ci/postgres.sh wait
-      # A control a finger can't reach across 44px, on every page and at each shot of every scene in
-      # e2e/scenes: a box can be big enough while something drawn over it takes its taps. Its own
-      # job, since it's the longest check and grows with every scene.
       - if: steps.scope.outputs.app == 'true'
         run: pnpm screenshots --tap-targets
 
@@ -149,40 +115,27 @@ jobs:
     name: Docker image and browser test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Read-only, also on main: on a pull request this job runs the branch's own files, so it must
-    # hold nothing that can change what production runs. The publish job pushes the image.
     env:
       PUBLISH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'dennis-groen/taskhold' }}
-      # The image is the one production runs, so on main it's built with production's Sentry
-      # settings (repository variables, and a secret for uploading source maps). Empty elsewhere.
       VITE_SENTRY_DSN: ${{ github.event_name == 'push' && (vars.VITE_SENTRY_DSN || secrets.VITE_SENTRY_DSN) || '' }}
       VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'push' && vars.VITE_SENTRY_ENVIRONMENT || '' }}
       SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
       - id: scope
         run: .github/ci/scope.sh
-      # The Dockerfile is its own build: its COPY list and pnpm deploy aren't run by the other jobs,
-      # and Coolify would only find a mistake in them after the merge. It builds in the background
-      # while the browser test's tooling is set up below; "Wait for the image" collects it.
-      # No layer cache: restoring the cached node_modules layers (~280MB) from the Actions cache
-      # took longer than reinstalling them, so it only paid off when the app hadn't changed.
       - name: Start Postgres and the image build
         if: steps.scope.outputs.app == 'true'
         run: |
           set -euo pipefail
           .github/ci/postgres.sh start
-          # Every output goes to files: the step only ends once nothing holds its stdout. The status
-          # is written whether the build passes or fails (errexit would skip it), and moved into
-          # place whole, so "Wait for the image" never reads a half-written file.
           {
             status=0
             release=""
             if [ "$PUBLISH_IMAGE" = true ]; then release="$GITHUB_SHA"; fi
-            # The Sentry token as a build secret: build arguments can be recorded with the image
             secret=()
             if [ -n "$SENTRY_AUTH_TOKEN" ]; then
               secret=(--secret "id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN")
@@ -198,7 +151,6 @@ jobs:
             mv "$RUNNER_TEMP/image.status.tmp" "$RUNNER_TEMP/image.status"
           } > /dev/null 2>&1 < /dev/null &
 
-      # Only the browser test's own tooling; the app is the image
       - if: steps.scope.outputs.app == 'true'
         uses: ./.github/actions/setup
       - if: steps.scope.outputs.app == 'true'
@@ -216,8 +168,6 @@ jobs:
           if [ "$status" != 0 ]; then echo "::error::docker build failed; its output is above."; fi
           exit "$status"
 
-      # The image as it ships, on an empty database: it migrates on start and serves the web build.
-      # Throwaway values for what the demo doesn't use.
       - name: Start the image
         if: steps.scope.outputs.app == 'true'
         run: |
@@ -234,8 +184,6 @@ jobs:
             taskhold:ci
           for _ in $(seq 1 60); do
             if health=$(curl --silent --fail http://localhost:3000/api/health); then
-              # The deploy job waits for the live site to report its commit, so a build that
-              # doesn't would fail every deploy
               if jq -e '.commit == env.GITHUB_SHA' <<< "$health" > /dev/null; then exit 0; fi
               echo "::error::/api/health should report commit $GITHUB_SHA, but answered: $health"
               exit 1
@@ -246,18 +194,16 @@ jobs:
           docker logs taskhold
           exit 1
 
-      # Against the image started above, instead of the one Playwright builds locally
       - if: steps.scope.outputs.app == 'true'
         run: pnpm test:e2e
         env:
           CI: true
           E2E_BASE_URL: http://localhost:3000
 
-      # The image that just passed, handed to the publish job
       - name: Save the image
         if: steps.scope.outputs.app == 'true' && env.PUBLISH_IMAGE == 'true'
         run: docker save --output "$RUNNER_TEMP/taskhold-image.tar" taskhold:ci
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # https://github.com/actions/upload-artifact/releases/tag/v7.0.2
         if: steps.scope.outputs.app == 'true' && env.PUBLISH_IMAGE == 'true'
         with:
           name: taskhold-image
@@ -267,22 +213,16 @@ jobs:
       - name: Server logs
         if: failure()
         run: docker logs taskhold || true
-      # A trace of the failed run (open with `pnpm exec playwright show-trace`): a throwaway demo
-      # in a throwaway database, so nothing in it is secret
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # https://github.com/actions/upload-artifact/releases/tag/v7.0.2
         if: failure()
         with:
           name: playwright-traces
           path: e2e/test-results
           retention-days: 7
 
-  # The one check the main ruleset requires, so a job added here is required without changing the
-  # ruleset. Its name is what the ruleset knows it by; rename both together. test/workflows.test.ts
-  # fails if a job is missing from `needs`.
   passed:
     name: All checks passed
     needs: [check, test, browser, tap-targets, image]
-    # Without this, a failed job would skip this one, and GitHub counts a skipped check as passed
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -297,9 +237,6 @@ jobs:
             exit 1
           fi
 
-  # Pushes the image the image job tested to GHCR under its commit. Coolify's Dockerfile.prebuilt
-  # pulls it by that commit, so the server never builds and runs exactly what was tested. Its own
-  # job, so that only main's code ever holds a token that can write the image.
   publish:
     name: Publish the image
     needs: image
@@ -315,7 +252,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # https://github.com/actions/download-artifact/releases/tag/v8.0.2
         with:
           name: taskhold-image
           path: ${{ runner.temp }}
@@ -338,18 +275,13 @@ jobs:
       github.repository == 'dennis-groen/taskhold'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # One deploy at a time; a newer one waits instead of cancelling a deploy halfway
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     env:
-      # Repository secrets: the app's deploy webhook URL from Coolify (Webhooks tab), and an API
-      # token with the Deploy and Read permissions. See docs/operations.md, "Deploying".
       COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
       COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
     steps:
-      # Coolify builds the head of main, not this exact commit. If main moved on while CI ran,
-      # deploying now would ship commits whose CI hasn't passed; their own run deploys them instead.
       - name: Check this commit is still the head of main
         id: head
         env:
@@ -370,13 +302,10 @@ jobs:
             echo "::error::Set the COOLIFY_WEBHOOK and COOLIFY_TOKEN repository secrets."
             exit 1
           fi
-          # The token travels in a header, so never over plain HTTP
           if [[ "$COOLIFY_WEBHOOK" != https://* ]]; then
             echo "::error::COOLIFY_WEBHOOK must be an https:// URL."
             exit 1
           fi
-          # Logs are public. GitHub masks only the whole webhook URL, and curl's errors ("Could not
-          # resolve host ...") name the Coolify host on its own, so mask that too.
           api="${COOLIFY_WEBHOOK%%/api/v1/*}/api/v1"
           host="${api#https://}"
           host="${host%%/*}"
@@ -395,8 +324,6 @@ jobs:
           fi
           echo "Coolify deployment $deployment queued"
 
-          # Fails the job when the build fails or the container never becomes healthy (for
-          # example a migration that errors on start), so main shows red in GitHub too.
           for _ in $(seq 1 100); do
             sleep 15
             status=$(curl --silent --show-error --fail --max-time 30 --header "$auth" \
@@ -413,9 +340,6 @@ jobs:
           echo "::error::Coolify deployment $deployment didn't finish within 25 minutes."
           exit 1
 
-      # Coolify's word covers its own container. This asks what people reach, through DNS,
-      # Cloudflare and the proxy, and only the image built from this commit gives the right answer.
-      # In this job, so its concurrency group keeps a newer deploy from replacing the commit first.
       - name: Wait for the live site to run this commit
         if: steps.head.outputs.current == 'true'
         env:
