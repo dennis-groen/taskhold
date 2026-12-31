@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { instantSchema, plainDateInputSchema, plainDateSchema } from "../../db/zod.ts";
 import { user } from "../auth/auth.table.ts";
+import { CHORE_NAME_LENGTH } from "./chore-from-todo.ts";
 import { chore, choreCompletion } from "./chores.table.ts";
 
 const choreColumns = createSelectSchema(chore, {
@@ -150,7 +151,10 @@ export type Chore = z.infer<typeof choreSchema>;
 export type ChoreDetail = z.infer<typeof choreDetailSchema>;
 
 const choreName = (schema: z.ZodString) =>
-  schema.trim().min(1, "Give the chore a name.").max(60, "Keep the name under 60 characters.");
+  schema
+    .trim()
+    .min(1, "Give the chore a name.")
+    .max(CHORE_NAME_LENGTH, `Keep the name under ${CHORE_NAME_LENGTH} characters.`);
 
 export const notesField = (schema: z.ZodString) =>
   schema

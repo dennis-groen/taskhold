@@ -3,6 +3,7 @@ import { announce } from "../live/live-changes.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
+import { choreFromTodo } from "../chores/chore-from-todo.ts";
 import * as choresService from "../chores/chores.service.ts";
 import { isFixedDay, type RepeatRule } from "../chores/chore-schedule.ts";
 import type { ChoreDetail, RepeatInput } from "../chores/chores.schema.ts";
@@ -203,14 +204,15 @@ export async function moveToChores(
   return choresService.writeChores(userId, async (scope) => {
     const removed = await todosRepo.deleteTodo({ userId, todoId }, scope.tx);
     if (!removed) throw todoNotFound();
-    if (sharedNotes !== undefined && sharedNotes !== removed.notes) throw notesChanged();
+    const chore = choreFromTodo(removed, sharedNotes);
+    if (chore === "notes-changed") throw notesChanged();
     await announce({ userId, topic: "todos" }, scope.tx);
     const repeat = repeatOf(removed);
     return choresService.createChoreIn(
       scope,
       {
-        name: removed.name.slice(0, 60),
-        notes: sharedNotes ?? null,
+        name: chore.name,
+        notes: chore.notes,
         repeat,
         dueOn: removed.dueOn,
         assigneeId: null,

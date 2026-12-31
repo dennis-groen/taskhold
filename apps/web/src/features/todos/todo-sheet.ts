@@ -1,3 +1,9 @@
+import {
+  CHORE_NAME_LENGTH,
+  choreFromTodo,
+  type ChoreFromTodo,
+} from "@taskhold/api/chore-from-todo";
+
 import { momentLabel, pastDateLabel, shortDate, timeLabel } from "@/lib/dates.ts";
 import { repeatLabel } from "@/lib/repeat-rules.ts";
 import {
@@ -40,6 +46,7 @@ export function todoSheet(
   const actions = todoActions(todo, today);
   const others = otherActions(actions);
   const latest = latestMove(todo, at);
+  const move = choreMove(todo, at.shareNotes ?? false);
   return {
     facts: todo.repeat
       ? {
@@ -56,7 +63,7 @@ export function todoSheet(
       ? explainOthers(others, "Skip moves it on without counting as done.")
       : null,
     latest,
-    moving: movingLine(todo, at.shareNotes ?? false),
+    moving: move === "notes-changed" ? "" : movingLine(todo, move),
   };
 }
 
@@ -97,19 +104,24 @@ function latestMove(
       };
 }
 
-const CHORE_NAME = 60;
+export function choreMove(
+  { name, notes, lastDoneOn }: Todo,
+  shareNotes: boolean,
+): ReturnType<typeof choreFromTodo> {
+  const sharedNotes = shareNotes ? (notes ?? undefined) : undefined;
+  return choreFromTodo({ name, notes, lastDoneOn: lastDoneOn ?? null }, sharedNotes);
+}
 
-function movingLine({ name, repeat, notes, lastDoneOn }: Todo, shareNotes: boolean): string {
+function movingLine({ repeat }: Todo, { notes, loses }: ChoreFromTodo): string {
   const says = [
     `It becomes a ${repeat ? "repeating" : "one-off"} chore for anyone in the household.`,
   ];
-  if (name.length > CHORE_NAME) says.push(`Its name is cut to ${CHORE_NAME} characters.`);
-  if (notes && shareNotes) says.push("Everyone in it can read the notes.");
-  const deleted = notes && !shareNotes;
-  if (deleted && lastDoneOn) {
+  if (loses.nameCut) says.push(`Its name is cut to ${CHORE_NAME_LENGTH} characters.`);
+  if (notes !== null) says.push("Everyone in it can read the notes.");
+  if (loses.notes && loses.lastDone) {
     says.push("Its notes and when it was last done are deleted, after a moment to undo.");
-  } else if (deleted) {
+  } else if (loses.notes) {
     says.push("Notes aren't shared: they're deleted, after a moment to undo.");
-  } else if (lastDoneOn) says.push("When it was last done isn't kept.");
+  } else if (loses.lastDone) says.push("When it was last done isn't kept.");
   return says.join(" ");
 }
