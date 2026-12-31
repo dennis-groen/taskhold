@@ -5,9 +5,9 @@ import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
-import { entryCardContent } from "../entry-card.ts";
-import { kindOf } from "../entry-kinds.ts";
-import type { Entry } from "../house-info.api.ts";
+import { entryCardContent } from "@taskhold/core/features/house-info/entry-card.ts";
+import { kindOf } from "@taskhold/core/features/house-info/entry-kinds.ts";
+import type { Entry } from "@taskhold/core/features/house-info/house-info.api.ts";
 import { CopyLine } from "./CopyLine.tsx";
 
 export function EntryCard({

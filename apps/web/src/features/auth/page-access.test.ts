@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Viewer } from "./auth.api.ts";
+import type { Viewer } from "@taskhold/core/features/auth/auth.api.ts";
 import { whereToSend } from "./page-access.ts";
 
 const user = { id: "sam", name: "Sam", email: "sam@example.test", image: null };

@@ -9,8 +9,8 @@ import { expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import { notify } from "@/lib/feedback.ts";
-import { useConnectionStatus } from "@/lib/use-connection-status.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
+import { useConnectionStatus } from "@taskhold/core/lib/use-connection-status.ts";
 import "@/styles/globals.css";
 
 import { Dock } from "./Dock.tsx";

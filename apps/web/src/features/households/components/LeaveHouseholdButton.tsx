@@ -3,10 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { DoorOpenIcon } from "@/components/icons.ts";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
-import { notify } from "@/lib/feedback.ts";
-import { firstName } from "@/lib/shared-with.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
+import { firstName } from "@taskhold/core/lib/shared-with.ts";
 
-import { leaveHousehold, type Household } from "../households.api.ts";
+import {
+  leaveHousehold,
+  type Household,
+} from "@taskhold/core/features/households/households.api.ts";
 
 export function LeaveHouseholdButton({
   household,

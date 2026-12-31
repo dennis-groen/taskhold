@@ -6,7 +6,7 @@ import { CopyIcon, EyeIcon, EyeSlashIcon } from "@/components/icons.ts";
 import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 
-import type { Entry } from "../house-info.api.ts";
+import type { Entry } from "@taskhold/core/features/house-info/house-info.api.ts";
 import { useCopy } from "../use-copy.ts";
 import { useShown } from "../use-shown.ts";
 

@@ -2,7 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { notify, notifyAction } from "@/lib/feedback.ts";
+import { notify, notifyAction } from "@taskhold/core/lib/feedback.ts";
 import { takeWhatsNew, whatsNewToastText } from "@/lib/whats-new-seen.ts";
 
 export function WhatsNewToast() {

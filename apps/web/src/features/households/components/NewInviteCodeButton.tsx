@@ -4,7 +4,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { ArrowsClockwiseIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
-import { regenerateInviteCode } from "../households.api.ts";
+import { regenerateInviteCode } from "@taskhold/core/features/households/households.api.ts";
 
 export function NewInviteCodeButton({ onReplaced }: { onReplaced: () => void }) {
   const router = useRouter();

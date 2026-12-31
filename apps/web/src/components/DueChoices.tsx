@@ -1,6 +1,6 @@
 import { DuePicker } from "@/components/DuePicker.tsx";
 import { FixedDayChoices } from "@/components/FixedDayChoices.tsx";
-import { pickDue, type RepeatDraft } from "@/lib/repeat-and-due.ts";
+import { pickDue, type RepeatDraft } from "@taskhold/core/lib/repeat-and-due.ts";
 
 export function DueChoices({
   when,

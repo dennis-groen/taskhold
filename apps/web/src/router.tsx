@@ -2,13 +2,13 @@ import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 
 import { PageSkeleton } from "./components/PageSkeleton.tsx";
-import { choreChanges } from "./features/chores/chores.changes.ts";
-import { houseInfoChanges } from "./features/house-info/house-info.changes.ts";
-import { mealChanges } from "./features/meals/meals.changes.ts";
-import { shoppingChanges } from "./features/shopping/shopping.changes.ts";
-import { todoChanges } from "./features/todos/todos.changes.ts";
-import { awayChanges } from "./features/away/away.changes.ts";
-import { registerAllChanges } from "./lib/offline-changes.ts";
+import { choreChanges } from "@taskhold/core/features/chores/chores.changes.ts";
+import { houseInfoChanges } from "@taskhold/core/features/house-info/house-info.changes.ts";
+import { mealChanges } from "@taskhold/core/features/meals/meals.changes.ts";
+import { shoppingChanges } from "@taskhold/core/features/shopping/shopping.changes.ts";
+import { todoChanges } from "@taskhold/core/features/todos/todos.changes.ts";
+import { awayChanges } from "@taskhold/core/features/away/away.changes.ts";
+import { registerAllChanges } from "@taskhold/core/lib/offline-changes.ts";
 import { PAGE_PENDING } from "./lib/page-pending.ts";
 import { routeTree } from "./routeTree.gen";
 

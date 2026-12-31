@@ -20,7 +20,8 @@ const ROOT = path.resolve(import.meta.dirname, "../../..");
 const API_FILE = "contract/api.json";
 const OFFLINE_FILE = "contract/offline-changes.json";
 const ACCEPTED_FILE = "contract/accepted-breaks.json";
-const OFFLINE_CACHE = "apps/web/src/lib/offline-cache.ts";
+const OFFLINE_CACHE = "packages/core/src/lib/offline-cache.ts";
+const OFFLINE_CACHE_BEFORE_CORE = "apps/web/src/lib/offline-cache.ts";
 
 const offlineEntries = z.array(
   z.object({
@@ -119,8 +120,10 @@ function shapeOf(value: unknown): unknown {
 const offlineVersion = (source: string | null) => source?.match(/const VERSION = "([^"]+)";/)?.[1];
 
 function offlineBreaks(base: OfflineEntry[], current: OfflineEntry[]): string[] {
-  const now = readFileSync(path.join(ROOT, OFFLINE_CACHE), "utf8");
-  if (offlineVersion(atBase(OFFLINE_CACHE)) !== offlineVersion(now)) return [];
+  const now = offlineVersion(readFileSync(path.join(ROOT, OFFLINE_CACHE), "utf8"));
+  const before = offlineVersion(atBase(OFFLINE_CACHE) ?? atBase(OFFLINE_CACHE_BEFORE_CORE));
+  if (!now || !before) throw new Error(`No VERSION in ${OFFLINE_CACHE}, here or on main`);
+  if (before !== now) return [];
   const entries = new Map(current.map((entry) => [entry.change, entry]));
   return base.flatMap(({ change, vars }) => {
     const entry = entries.get(change);
@@ -131,7 +134,7 @@ function offlineBreaks(base: OfflineEntry[], current: OfflineEntry[]): string[] 
 }
 
 function testFileText(): string {
-  return ["apps/api/src", "apps/web/src"]
+  return ["apps/api/src", "apps/web/src", "packages/core/src"]
     .flatMap((dir) =>
       readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
         .filter((file) => /\.test\.tsx?$/.test(file))

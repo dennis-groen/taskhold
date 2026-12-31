@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { toneFor } from "@/lib/member-tone.ts";
+import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 
 function initial(name: string) {
   return (name.trim()[0] ?? "?").toUpperCase();

@@ -1,8 +1,8 @@
 import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { cn } from "cn";
 
-import type { Category } from "../categories.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
+import type { Category } from "@taskhold/core/features/shopping/categories.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
 import { EnterKeyHint } from "./BuyAgainCatalogRow.tsx";
 
 export function BuyAgainQuickAddCard({

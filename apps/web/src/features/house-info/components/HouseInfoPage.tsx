@@ -8,14 +8,17 @@ import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { GroupNote, SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { Button } from "@/components/ui/button";
-import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
+import { localDate, pastDayPhrase, today } from "@taskhold/core/lib/dates.ts";
 
-import { departureNotice, type DepartureNotice } from "../departure-notice.ts";
-import { groupEntries, type EntryGroup } from "../entry-groups.ts";
+import {
+  departureNotice,
+  type DepartureNotice,
+} from "@taskhold/core/features/house-info/departure-notice.ts";
+import { groupEntries, type EntryGroup } from "@taskhold/core/features/house-info/entry-groups.ts";
 import { ENTRY_ICONS, OTHER_ICON } from "../entry-icons.ts";
-import { ENTRY_KINDS, kindOf } from "../entry-kinds.ts";
-import type { Entry } from "../house-info.api.ts";
-import { useHouseInfo } from "../house-info.hooks.ts";
+import { ENTRY_KINDS, kindOf } from "@taskhold/core/features/house-info/entry-kinds.ts";
+import type { Entry } from "@taskhold/core/features/house-info/house-info.api.ts";
+import { useHouseInfo } from "@taskhold/core/features/house-info/house-info.hooks.ts";
 import { EntryCard } from "./EntryCard.tsx";
 import { EntrySheet, type EntrySheetFor } from "./EntrySheet.tsx";
 import { WifiQrSheet } from "./WifiQrSheet.tsx";

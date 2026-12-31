@@ -1,7 +1,7 @@
 import { remindsAbout } from "@taskhold/api/reminder-summary";
 
 import type { PushDevice } from "./browser-push-device.ts";
-import type { ReminderStatus } from "./reminders.api.ts";
+import type { ReminderStatus } from "@taskhold/core/features/reminders/reminders.api.ts";
 
 export type DeviceOffer = "install" | "ask";
 

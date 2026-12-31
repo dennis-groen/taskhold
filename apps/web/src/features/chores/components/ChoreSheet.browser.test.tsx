@@ -2,15 +2,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import type { Chore } from "../chores.api.ts";
-import { choresQuery } from "../chores.queries.ts";
+import type { Chore } from "@taskhold/core/features/chores/chores.api.ts";
+import { choresQuery } from "@taskhold/core/features/chores/chores.queries.ts";
 import { ChoreSheet } from "./ChoreSheet.tsx";
 import "@/styles/globals.css";
 
 const api = vi.hoisted(() => ({
   updateChore: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
-vi.mock("../chores.api.ts", () => ({
+vi.mock("@taskhold/core/features/chores/chores.api.ts", () => ({
   ...api,
   fetchChores: vi.fn(() => new Promise(() => {})),
   fetchChore: vi.fn(() => new Promise(() => {})),

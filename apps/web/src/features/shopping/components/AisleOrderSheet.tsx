@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
-import { isUsualOrder, moveAisle } from "../aisles.ts";
-import { CATEGORIES, type Category } from "../categories.ts";
+import { isUsualOrder, moveAisle } from "@taskhold/core/features/shopping/aisles.ts";
+import { CATEGORIES, type Category } from "@taskhold/core/features/shopping/categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 
 export function AisleOrderSheet({

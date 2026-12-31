@@ -2,7 +2,7 @@ import { Link, getRouteApi, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { CaretRightIcon, HouseLineIcon, KeyIcon, type Icon } from "@/components/icons.ts";
-import { firstName } from "@/lib/shared-with.ts";
+import { firstName } from "@taskhold/core/lib/shared-with.ts";
 
 import { SetupSlab } from "./SetupSlab.tsx";
 

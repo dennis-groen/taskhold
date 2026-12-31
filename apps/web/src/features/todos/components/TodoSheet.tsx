@@ -18,13 +18,13 @@ import { BroomIcon, LockIcon, PencilSimpleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Switch } from "@/components/ui/switch";
-import { onDay } from "@/lib/dates.ts";
-import type { OtherAction } from "@/lib/sheet-words.ts";
+import { onDay } from "@taskhold/core/lib/dates.ts";
+import type { OtherAction } from "@taskhold/core/lib/sheet-words.ts";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
 
-import { todoDue } from "../todo-board.ts";
-import { todoSheet, type TodoSheetView } from "../todo-sheet.ts";
-import type { Todo, TodoInput } from "../todos.api.ts";
+import { todoDue } from "@taskhold/core/features/todos/todo-board.ts";
+import { todoSheet, type TodoSheetView } from "@taskhold/core/features/todos/todo-sheet.ts";
+import type { Todo, TodoInput } from "@taskhold/core/features/todos/todos.api.ts";
 import { TodoForm } from "./TodoForm.tsx";
 
 export function TodoSheet({

@@ -3,9 +3,9 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage } from "@/lib/api.ts";
+import { errorMessage } from "@taskhold/core/lib/api.ts";
 
-import { startDemo } from "../demo.api.ts";
+import { startDemo } from "@taskhold/core/features/demo/demo.api.ts";
 
 export function TryDemoButton() {
   const router = useRouter();

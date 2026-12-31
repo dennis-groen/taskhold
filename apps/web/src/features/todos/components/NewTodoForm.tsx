@@ -5,12 +5,12 @@ import { LockIcon } from "@/components/icons.ts";
 import { NameField } from "@/components/NameField.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
-import { today as todayOnDevice } from "@/lib/dates.ts";
-import { draftOf } from "@/lib/repeat-and-due.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import { draftOf } from "@taskhold/core/lib/repeat-and-due.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import { useTodos } from "../todos.hooks.ts";
+import { useTodos } from "@taskhold/core/features/todos/todos.hooks.ts";
 import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
 
 export function NewTodoForm({

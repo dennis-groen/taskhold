@@ -1,7 +1,7 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { SettingsPage } from "@/components/layout/SettingsPage.tsx";
-import { tripsQuery } from "@/features/away/away.queries.ts";
+import { tripsQuery } from "@taskhold/core/features/away/away.queries.ts";
 import { AwayPage } from "@/features/away/components/AwayPage.tsx";
 
 const householdRoute = getRouteApi("/_household");

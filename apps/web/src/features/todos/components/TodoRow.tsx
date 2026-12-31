@@ -3,13 +3,13 @@ import { useId } from "react";
 import { RepeatIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { midSentence, rowDueLabel } from "@/lib/dates.ts";
-import { firstNoteLine } from "@/lib/first-note-line.ts";
-import { repeatLabel } from "@/lib/repeat-rules.ts";
+import { midSentence, rowDueLabel } from "@taskhold/core/lib/dates.ts";
+import { firstNoteLine } from "@taskhold/core/lib/first-note-line.ts";
+import { repeatLabel } from "@taskhold/core/lib/repeat-rules.ts";
 import { cn } from "cn";
 
-import { todoDue } from "../todo-board.ts";
-import type { Todo } from "../todos.api.ts";
+import { todoDue } from "@taskhold/core/features/todos/todo-board.ts";
+import type { Todo } from "@taskhold/core/features/todos/todos.api.ts";
 
 export function TodoRow({
   todo,

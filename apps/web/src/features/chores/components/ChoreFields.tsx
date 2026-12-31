@@ -7,13 +7,13 @@ import { NotesField } from "@/components/NotesField.tsx";
 import { RepeatChoices } from "@/components/RepeatChoices.tsx";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { rowDueLabel } from "@/lib/dates.ts";
-import { firstNoteLine } from "@/lib/first-note-line.ts";
-import type { RepeatDraft } from "@/lib/repeat-and-due.ts";
-import { repeatLabel } from "@/lib/repeat-rules.ts";
-import { youOrFirstName } from "@/lib/shared-with.ts";
+import { rowDueLabel } from "@taskhold/core/lib/dates.ts";
+import { firstNoteLine } from "@taskhold/core/lib/first-note-line.ts";
+import type { RepeatDraft } from "@taskhold/core/lib/repeat-and-due.ts";
+import { repeatLabel } from "@taskhold/core/lib/repeat-rules.ts";
+import { youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
 
-import type { ChoreDraft } from "../chore-draft.ts";
+import type { ChoreDraft } from "@taskhold/core/features/chores/chore-draft.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
 export type Member = { id: string; name: string; image: string | null };

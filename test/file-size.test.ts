@@ -8,7 +8,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const MAX_TOKENS = 5500;
 const RATCHET_STEP = 500;
 
-const SCAN_ROOTS = ["apps", "test", "e2e", "lint", "scripts"];
+const SCAN_ROOTS = ["apps", "packages", "test", "e2e", "lint", "scripts"];
 const SOURCE_EXT = /\.(?:ts|tsx|js|mjs|cjs|sh)$/;
 const SKIP_DIRS = new Set(["node_modules", "dist", ".data", "drizzle", "public", "test-results"]);
 

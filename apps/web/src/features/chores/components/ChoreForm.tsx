@@ -4,13 +4,17 @@ import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { today as todayOnDevice } from "@/lib/dates.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import type { Chore, ChoreInput } from "../chores.api.ts";
+import type { Chore, ChoreInput } from "@taskhold/core/features/chores/chores.api.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
-import { choreDraftOf, choreInputOf, clearsHistory } from "../chore-draft.ts";
+import {
+  choreDraftOf,
+  choreInputOf,
+  clearsHistory,
+} from "@taskhold/core/features/chores/chore-draft.ts";
 
 export function ChoreForm({
   chore,

@@ -4,11 +4,11 @@ import { CameraIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { firstName, youOrFirstName } from "@/lib/shared-with.ts";
+import { firstName, youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
 import { cn } from "cn";
 
-import type { ShoppingItem } from "../shopping.api.ts";
-import { addedByOther } from "../shopping-items.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import { addedByOther } from "@taskhold/core/features/shopping/shopping-items.ts";
 
 export function ShoppingItemRow({
   item,

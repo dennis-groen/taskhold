@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [],
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "node_modules/.tmp/types",
+    "tsBuildInfoFile": "node_modules/.tmp/tsconfig.build.tsbuildinfo",
+    "composite": true,
+    "declarationMap": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"],
+  "references": [{ "path": "../../apps/api/tsconfig.build.json" }]
+}

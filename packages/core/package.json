@@ -1,0 +1,31 @@
+{
+  "name": "@taskhold/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -b",
+    "test": "vitest run --passWithNoTests",
+    "test:ci": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@tanstack/query-persist-client-core": "5.109.0",
+    "@tanstack/react-query": "^5.109.0",
+    "@taskhold/api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "temporal-polyfill": "^1.0.9",
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}

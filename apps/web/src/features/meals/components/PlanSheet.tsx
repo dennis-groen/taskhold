@@ -5,10 +5,10 @@ import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layo
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { shortDate } from "@/lib/dates.ts";
+import { shortDate } from "@taskhold/core/lib/dates.ts";
 
-import { usePlanning } from "../meals.hooks.ts";
-import { planLabel, weekOf } from "../meal-week.ts";
+import { usePlanning } from "@taskhold/core/features/meals/meals.hooks.ts";
+import { planLabel, weekOf } from "@taskhold/core/features/meals/meal-week.ts";
 
 const MAX_CHIPS = 8;
 

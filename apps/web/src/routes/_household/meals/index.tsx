@@ -12,13 +12,16 @@ import {
   weekSend,
   type SendLists,
   type ShopMeal,
-} from "@/features/meals/meal-send.ts";
-import { shownWeek } from "@/features/meals/meal-week.ts";
-import { mealsQuery } from "@/features/meals/meals.queries.ts";
-import { listHolding, neededItems } from "@/features/shopping/send-lines.ts";
-import { useListsWithItems, useSendLines } from "@/features/shopping/shopping.hooks.ts";
-import { listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
-import { today } from "@/lib/dates.ts";
+} from "@taskhold/core/features/meals/meal-send.ts";
+import { shownWeek } from "@taskhold/core/features/meals/meal-week.ts";
+import { mealsQuery } from "@taskhold/core/features/meals/meals.queries.ts";
+import { listHolding, neededItems } from "@taskhold/core/features/shopping/send-lines.ts";
+import {
+  useListsWithItems,
+  useSendLines,
+} from "@taskhold/core/features/shopping/shopping.hooks.ts";
+import { listQuery, listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
+import { today } from "@taskhold/core/lib/dates.ts";
 
 const householdRoute = getRouteApi("/_household");
 

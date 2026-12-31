@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { readStorage, writeStorage } from "./device-storage.ts";
+import { readStorage, writeStorage } from "@taskhold/core/lib/device-storage.ts";
 
 export type TickSide = "right" | "left";
 

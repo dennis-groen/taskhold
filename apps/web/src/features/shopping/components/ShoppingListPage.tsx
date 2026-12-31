@@ -17,36 +17,36 @@ import { Fold } from "@/components/layout/Fold.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { tapFeedback } from "@/lib/haptics.ts";
-import { useCheer } from "@/lib/use-cheer.ts";
+import { useCheer } from "@taskhold/core/lib/use-cheer.ts";
 import { useKeptFocus } from "@/lib/use-kept-focus.ts";
 import { usePassedUnderHeader } from "@/lib/use-passed-under-header.ts";
 
 import { cn } from "cn";
 
-import type { BuyAgainChipRow } from "../buy-again-chips.ts";
-import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
+import type { BuyAgainChipRow } from "@taskhold/core/features/shopping/buy-again-chips.ts";
+import { useBuyAgainChips } from "@taskhold/core/features/shopping/buy-again-chips.hooks.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
 import {
-  useBuyAgainBeside,
   useBuyAgainHistoryCount,
   useListAisles,
   usePendingToggleIds,
   useShoppingList,
-} from "../shopping.hooks.ts";
+} from "@taskhold/core/features/shopping/shopping.hooks.ts";
+import { useBuyAgainBeside } from "../buy-again-beside.hooks.ts";
 import {
   launchpadFor,
   listCanvas,
   waitingByAisle,
   type Launchpad,
   type ListSection,
-} from "../list-board.ts";
-import { cartPreview } from "../list-cart.ts";
-import { nextToShop } from "../list-preview.ts";
+} from "@taskhold/core/features/shopping/list-board.ts";
+import { cartPreview } from "@taskhold/core/features/shopping/list-cart.ts";
+import { nextToShop } from "@taskhold/core/features/shopping/list-preview.ts";
 import { useShoppingCard } from "../shopping-card.hooks.ts";
-import { listsQuery } from "../shopping.queries.ts";
-import { useCompany, useFinish } from "../shopping-trip.hooks.ts";
-import { showsAddedBy } from "../shopping-trip.ts";
-import { namesOf } from "../shopping-items.ts";
+import { listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
+import { useCompany, useFinish } from "@taskhold/core/features/shopping/shopping-trip.hooks.ts";
+import { showsAddedBy } from "@taskhold/core/features/shopping/shopping-trip.ts";
+import { namesOf } from "@taskhold/core/features/shopping/shopping-items.ts";
 import { AisleGroup } from "./AisleGroup.tsx";
 import { AisleOrderSheet } from "./AisleOrderSheet.tsx";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
@@ -55,7 +55,7 @@ import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { DockCardRoom } from "./DockCard.tsx";
 import { EditItemSheet } from "./EditItemSheet.tsx";
 import { InCart } from "./InCart.tsx";
-import { hasCompany } from "../trip-company.ts";
+import { hasCompany } from "@taskhold/core/features/shopping/trip-company.ts";
 import { ListMeta } from "./ListMeta.tsx";
 import { ListMenu } from "./ListMenu.tsx";
 import { ListNotFound } from "./ListNotFound.tsx";

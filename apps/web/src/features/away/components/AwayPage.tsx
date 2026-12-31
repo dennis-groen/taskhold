@@ -11,12 +11,17 @@ import {
 import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton, SettingRow } from "@/components/layout/SettingRow.tsx";
 import { Button } from "@/components/ui/button";
-import { today as todayOnDevice } from "@/lib/dates.ts";
-import { firstName, namesList, type PersonSummary } from "@/lib/shared-with.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import { firstName, namesList, type PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 
-import { isOver, isUnderWay, tripHeadline, tripWhen } from "../away-text.ts";
-import type { Trip } from "../away.api.ts";
-import { useTrips } from "../away.hooks.ts";
+import {
+  isOver,
+  isUnderWay,
+  tripHeadline,
+  tripWhen,
+} from "@taskhold/core/features/away/away-text.ts";
+import type { Trip } from "@taskhold/core/features/away/away.api.ts";
+import { useTrips } from "@taskhold/core/features/away/away.hooks.ts";
 import { TripSheet, type Member } from "./TripSheet.tsx";
 
 export function AwayPage({ viewerId, members }: { viewerId: string; members: Member[] }) {

@@ -1,5 +1,5 @@
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { firstName, sharedWith, type Housemate } from "@/lib/shared-with.ts";
+import { firstName, sharedWith, type Housemate } from "@taskhold/core/lib/shared-with.ts";
 import { cn } from "cn";
 
 const MAX_FACES = 4;

@@ -8,13 +8,17 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { useWaitingVars } from "@/lib/offline-changes.ts";
+import { useWaitingVars } from "@taskhold/core/lib/offline-changes.ts";
 
-import type { BuyAgainSheetOpening, SheetEffect, SheetView } from "./buy-again-sheet.ts";
-import { listVisit } from "./list-entry.ts";
-import { shoppingChanges } from "./shopping.changes.ts";
-import { useNowSinceForeground } from "./shopping.hooks.ts";
-import { historyQuery, listQuery } from "./shopping.queries.ts";
+import type {
+  BuyAgainSheetOpening,
+  SheetEffect,
+  SheetView,
+} from "@taskhold/core/features/shopping/buy-again-sheet.ts";
+import { listVisit } from "@taskhold/core/features/shopping/list-entry.ts";
+import { shoppingChanges } from "@taskhold/core/features/shopping/shopping.changes.ts";
+import { useNowSinceForeground } from "@taskhold/core/features/shopping/shopping.hooks.ts";
+import { historyQuery, listQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
 
 export function afterPaint(fn: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(fn));

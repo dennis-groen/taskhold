@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { readStorage, removeStorage, writeStorage } from "@/lib/device-storage.ts";
+import { readStorage, removeStorage, writeStorage } from "@taskhold/core/lib/device-storage.ts";
 import { syncStatusBar, ThemeContext, type Theme, type ThemeChoice } from "@/lib/theme.ts";
 
 const STORAGE_KEY = "taskhold-theme";

@@ -5,14 +5,14 @@ import { FieldError } from "@/components/FieldError.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
-import { today as todayOnDevice } from "@/lib/dates.ts";
-import { firstName, namesList } from "@/lib/shared-with.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import { firstName, namesList } from "@taskhold/core/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import { useManageChores } from "../chores.hooks.ts";
+import { useManageChores } from "@taskhold/core/features/chores/chores.hooks.ts";
 import { ChoreFields, type Member } from "./ChoreFields.tsx";
-import { choreDraftOf, choreInputOf } from "../chore-draft.ts";
+import { choreDraftOf, choreInputOf } from "@taskhold/core/features/chores/chore-draft.ts";
 
 export function NewChoreForm({
   members,

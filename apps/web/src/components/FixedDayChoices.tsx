@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { shortDate } from "@/lib/dates.ts";
-import { fixedDayChoices, type FixedRepeatInput } from "@/lib/repeat-rules.ts";
+import { shortDate } from "@taskhold/core/lib/dates.ts";
+import { fixedDayChoices, type FixedRepeatInput } from "@taskhold/core/lib/repeat-rules.ts";
 
 export function FixedDayChoices({
   rule,

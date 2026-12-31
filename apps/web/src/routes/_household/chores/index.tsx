@@ -1,12 +1,12 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
-import { tripsQuery } from "@/features/away/away.queries.ts";
+import { tripsQuery } from "@taskhold/core/features/away/away.queries.ts";
 import { AwayBanner } from "@/features/away/components/AwayBanner.tsx";
-import { useChoreList } from "@/features/chores/chores.hooks.ts";
-import { choresQuery } from "@/features/chores/chores.queries.ts";
+import { useChoreList } from "@taskhold/core/features/chores/chores.hooks.ts";
+import { choresQuery } from "@taskhold/core/features/chores/chores.queries.ts";
 import { ChoresPage } from "@/features/chores/components/ChoresPage.tsx";
-import { useTodoList } from "@/features/todos/todos.hooks.ts";
+import { useTodoList } from "@taskhold/core/features/todos/todos.hooks.ts";
 
 const ReminderCard = lazy(() =>
   import("@/features/reminders/components/ReminderCard.tsx").then(

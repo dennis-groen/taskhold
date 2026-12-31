@@ -1,4 +1,4 @@
-import type { Viewer } from "./auth.api.ts";
+import type { Viewer } from "@taskhold/core/features/auth/auth.api.ts";
 
 const PUBLIC_PATHS = new Set(["/"]);
 

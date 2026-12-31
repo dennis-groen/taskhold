@@ -14,7 +14,7 @@ import { MoreMenu } from "@/components/MoreMenu.tsx";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { formFocusTarget } from "@/lib/form-focus.ts";
 
-import { useManageLists } from "../shopping.hooks.ts";
+import { useManageLists } from "@taskhold/core/features/shopping/shopping.hooks.ts";
 import { ListNameForm } from "./ListNameForm.tsx";
 
 type ListInfo = { id: string; name: string; itemCount: number };

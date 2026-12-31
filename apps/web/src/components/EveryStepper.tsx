@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { MinusIcon, PlusIcon } from "@/components/icons.ts";
-import { everyFrom } from "@/lib/repeat-and-due.ts";
+import { everyFrom } from "@taskhold/core/lib/repeat-and-due.ts";
 
 const STEP =
   "grid size-11 place-items-center rounded-[12px] outline-none focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.92] aria-disabled:opacity-40 motion-reduce:active:scale-100";

@@ -1,10 +1,10 @@
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { DevicesIcon } from "@/components/icons.ts";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
-import { notify } from "@/lib/feedback.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
 import { pushEndpointHere } from "@/lib/push-device.ts";
 
-import { signOutElsewhere } from "../auth.api.ts";
+import { signOutElsewhere } from "@taskhold/core/features/auth/auth.api.ts";
 
 export function SignOutElsewhereButton() {
   return (

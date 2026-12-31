@@ -3,8 +3,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/AppShell.tsx";
 import { GoogleSignInButton } from "@/features/auth/components/GoogleSignInButton.tsx";
 import { InvitedElsewherePage } from "@/features/households/components/InvitedElsewherePage.tsx";
-import { fetchCurrentHousehold, lookUpInvite } from "@/features/households/households.api.ts";
-import { extractInviteCode } from "@/features/households/invite-code.ts";
+import {
+  fetchCurrentHousehold,
+  lookUpInvite,
+} from "@taskhold/core/features/households/households.api.ts";
+import { extractInviteCode } from "@taskhold/core/features/households/invite-code.ts";
 
 export const Route = createFileRoute("/join/$code")({
   beforeLoad: ({ context, params }) => {

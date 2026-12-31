@@ -5,9 +5,9 @@ import { CalendarBlankIcon, NoteIcon, RepeatIcon } from "@/components/icons.ts";
 import { Tile, TilePanel } from "@/components/layout/AddSheet.tsx";
 import { NotesField } from "@/components/NotesField.tsx";
 import { RepeatChoices } from "@/components/RepeatChoices.tsx";
-import { rowDueLabel } from "@/lib/dates.ts";
-import type { RepeatDraft } from "@/lib/repeat-and-due.ts";
-import { repeatLabel } from "@/lib/repeat-rules.ts";
+import { rowDueLabel } from "@taskhold/core/lib/dates.ts";
+import type { RepeatDraft } from "@taskhold/core/lib/repeat-and-due.ts";
+import { repeatLabel } from "@taskhold/core/lib/repeat-rules.ts";
 
 export type TodoDraft = { when: RepeatDraft; notes: string };
 

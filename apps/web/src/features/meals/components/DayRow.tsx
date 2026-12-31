@@ -1,9 +1,9 @@
 import { PlusIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { firstName } from "@/lib/shared-with.ts";
+import { firstName } from "@taskhold/core/lib/shared-with.ts";
 import { cn } from "cn";
 
-import type { Cook, Meal } from "../meals.api.ts";
+import type { Cook, Meal } from "@taskhold/core/features/meals/meals.api.ts";
 
 export function DayRow({
   day,

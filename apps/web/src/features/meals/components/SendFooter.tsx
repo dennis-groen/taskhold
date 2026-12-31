@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { BasketIcon, CheckCircleIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 
-import { alreadyText, type LunchSend } from "../meal-send.ts";
+import { alreadyText, type LunchSend } from "@taskhold/core/features/meals/meal-send.ts";
 
 const MAX_SHORT = 2;
 

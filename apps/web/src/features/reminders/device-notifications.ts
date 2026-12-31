@@ -1,15 +1,15 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { errorMessage } from "@/lib/api.ts";
+import { errorMessage } from "@taskhold/core/lib/api.ts";
 import { base64UrlToBytes, type PushDevice } from "./browser-push-device.ts";
 import {
   saveDevice,
   sendTestReminder,
   updateReminderSettings,
   type ReminderStatus,
-} from "./reminders.api.ts";
-import { dismissOffer } from "./offer-dismissed.ts";
-import { reminderKeys } from "./reminders.queries.ts";
+} from "@taskhold/core/features/reminders/reminders.api.ts";
+import { dismissOffer } from "@taskhold/core/features/reminders/offer-dismissed.ts";
+import { reminderKeys } from "@taskhold/core/features/reminders/reminders.queries.ts";
 
 export type DeviceState = "loading" | "unsupported" | "needs-install" | "blocked" | "off" | "on";
 

@@ -14,16 +14,21 @@ import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Label } from "@/components/ui/label";
-import { daysBetween, shortDate } from "@/lib/dates.ts";
+import { daysBetween, shortDate } from "@taskhold/core/lib/dates.ts";
 import { formFocusTarget } from "@/lib/form-focus.ts";
-import { youOrFirstName } from "@/lib/shared-with.ts";
+import { youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
 import { useFieldErrors, type FieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import { homeDay, isUnderWay, tripHeadline, whatWaits } from "../away-text.ts";
-import type { Trip, TripInput } from "../away.api.ts";
-import { useAwayCommands } from "../away.hooks.ts";
-import { whatsWrong, type TripField } from "../trip-rules.ts";
+import {
+  homeDay,
+  isUnderWay,
+  tripHeadline,
+  whatWaits,
+} from "@taskhold/core/features/away/away-text.ts";
+import type { Trip, TripInput } from "@taskhold/core/features/away/away.api.ts";
+import { useAwayCommands } from "@taskhold/core/features/away/away.hooks.ts";
+import { whatsWrong, type TripField } from "@taskhold/core/features/away/trip-rules.ts";
 
 export type Member = { id: string; name: string; image: string | null };
 

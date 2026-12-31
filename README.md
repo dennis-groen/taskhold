@@ -2,7 +2,7 @@
 
 A phone-first, offline-capable PWA for people who share a household: shared shopping lists, repeating chores with push reminders, the week's lunches, the Wi-Fi password and door codes, and private to-dos.
 
-Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, and a Vite + React 19 frontend, deployed as a single self-hostable Docker image.
+Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, a Vite + React 19 frontend, and a shared package (`packages/core`) that holds the offline changes, queries and rules apart from any screen, deployed as a single self-hostable Docker image.
 
 **[Try the demo →](https://taskhold.lunexa.dev)** No sign-up: you get a household of your own with two made-up housemates and two months of history, deleted after a day. Open it on a phone, or in a narrow window.
 

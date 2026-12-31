@@ -10,16 +10,16 @@ import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { localDate, pastDayPhrase, today } from "@/lib/dates.ts";
+import { localDate, pastDayPhrase, today } from "@taskhold/core/lib/dates.ts";
 import { formFocusTarget } from "@/lib/form-focus.ts";
-import { youOrFirstName } from "@/lib/shared-with.ts";
+import { youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
-import { categorize, type Category } from "../categories.ts";
-import { stepQuantity } from "../item-quantity.ts";
-import type { ItemInput, PhotoAdded } from "../shopping-commands.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
-import { useAisles } from "../shopping.hooks.ts";
+import { categorize, type Category } from "@taskhold/core/features/shopping/categories.ts";
+import { stepQuantity } from "@taskhold/core/features/shopping/item-quantity.ts";
+import type { ItemInput, PhotoAdded } from "@taskhold/core/features/shopping/shopping-commands.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import { useAisles } from "@taskhold/core/features/shopping/shopping.hooks.ts";
 import { AislePicker } from "./AislePicker.tsx";
 import { ItemPhotoField } from "./ItemPhotoField.tsx";
 

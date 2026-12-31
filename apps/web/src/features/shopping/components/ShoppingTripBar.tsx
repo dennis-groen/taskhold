@@ -2,15 +2,15 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import { BasketIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 
 import { useWakeLock } from "@/lib/use-wake-lock.ts";
 
-import { useShoppingTrip } from "../shopping-trip.hooks.ts";
+import { useShoppingTrip } from "@taskhold/core/features/shopping/shopping-trip.hooks.ts";
 import { showRow } from "../show-row.ts";
-import type { Aisles } from "../aisles.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
-import { joinLabel } from "../shopping-trip.ts";
+import type { Aisles } from "@taskhold/core/features/shopping/aisles.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import { joinLabel } from "@taskhold/core/features/shopping/shopping-trip.ts";
 import { LastSeenLines } from "./LastSeenLines.tsx";
 
 export function ShoppingTripBar({

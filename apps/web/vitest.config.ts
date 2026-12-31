@@ -10,6 +10,7 @@ export default defineConfig({
   },
   test: {
     pool: "threads",
+    setupFiles: ["test/install-platform.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["src/**/*.browser.test.{ts,tsx}"],
   },

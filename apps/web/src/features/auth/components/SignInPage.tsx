@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { BasketIcon, CheckIcon, LockIcon, RepeatIcon, type Icon } from "@/components/icons.ts";
 import { Wordmark } from "@/components/Wordmark.tsx";
-import { toneFor } from "@/lib/member-tone.ts";
+import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 import { cn } from "cn";
 
 import { GoogleSignInButton } from "./GoogleSignInButton.tsx";

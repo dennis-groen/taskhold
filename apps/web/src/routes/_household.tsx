@@ -18,25 +18,32 @@ import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
-import { tripsQuery } from "@/features/away/away.queries.ts";
-import { choresQuery } from "@/features/chores/chores.queries.ts";
-import { useOverdueCount } from "@/features/chores/chores.hooks.ts";
-import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
+import { tripsQuery } from "@taskhold/core/features/away/away.queries.ts";
+import { choresQuery } from "@taskhold/core/features/chores/chores.queries.ts";
+import { useOverdueCount } from "@taskhold/core/features/chores/chores.hooks.ts";
+import { ViewerUnavailableError } from "@taskhold/core/features/auth/auth.api.ts";
 import { DemoBanner } from "@/features/demo/components/DemoBanner.tsx";
-import { openHousehold, type OpenHousehold } from "@/features/households/household-check.ts";
-import { houseInfoQuery } from "@/features/house-info/house-info.queries.ts";
+import {
+  openHousehold,
+  type OpenHousehold,
+} from "@taskhold/core/features/households/household-check.ts";
+import { houseInfoQuery } from "@taskhold/core/features/house-info/house-info.queries.ts";
 import { MealDock } from "@/features/meals/components/MealDock.tsx";
-import { mealsQuery } from "@/features/meals/meals.queries.ts";
+import { mealsQuery } from "@taskhold/core/features/meals/meals.queries.ts";
 import { ShopDock } from "@/features/shopping/components/ShopDock.tsx";
-import { followListPhotos } from "@/features/shopping/item-photos.ts";
-import { fetchListsAhead } from "@/features/shopping/lists-ahead.ts";
-import { isListGone, listQuery, listsQuery } from "@/features/shopping/shopping.queries.ts";
+import { followListPhotos } from "@taskhold/core/features/shopping/item-photos.ts";
+import { fetchListsAhead } from "@taskhold/core/features/shopping/lists-ahead.ts";
+import {
+  isListGone,
+  listQuery,
+  listsQuery,
+} from "@taskhold/core/features/shopping/shopping.queries.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
-import { useTodoList } from "@/features/todos/todos.hooks.ts";
-import { openTodoCount } from "@/features/todos/todo-board.ts";
-import { todosQuery } from "@/features/todos/todos.queries.ts";
-import { useLiveUpdates } from "@/lib/live-updates.ts";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import { useTodoList } from "@taskhold/core/features/todos/todos.hooks.ts";
+import { openTodoCount } from "@taskhold/core/features/todos/todo-board.ts";
+import { todosQuery } from "@taskhold/core/features/todos/todos.queries.ts";
+import { useLiveUpdates } from "@taskhold/core/lib/live-updates.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
 
 export const Route = createFileRoute("/_household")({

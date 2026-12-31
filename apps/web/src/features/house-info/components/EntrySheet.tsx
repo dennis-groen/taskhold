@@ -28,10 +28,14 @@ import {
   type DraftError,
   type EntryDraft,
   type WifiSecurity,
-} from "../entry-draft.ts";
+} from "@taskhold/core/features/house-info/entry-draft.ts";
 import { ENTRY_ICONS } from "../entry-icons.ts";
-import { ENTRY_KINDS, kindInfo } from "../entry-kinds.ts";
-import type { Entry, EntryContent, EntryKind } from "../house-info.api.ts";
+import { ENTRY_KINDS, kindInfo } from "@taskhold/core/features/house-info/entry-kinds.ts";
+import type {
+  Entry,
+  EntryContent,
+  EntryKind,
+} from "@taskhold/core/features/house-info/house-info.api.ts";
 
 export type EntrySheetFor =
   | { choosing: EntryKind | null }

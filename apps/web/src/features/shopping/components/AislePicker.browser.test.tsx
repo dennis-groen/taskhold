@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import type { Category } from "../categories.ts";
+import type { Category } from "@taskhold/core/features/shopping/categories.ts";
 import { AislePicker } from "./AislePicker.tsx";
 
 function Picker() {

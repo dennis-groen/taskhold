@@ -12,6 +12,9 @@
     "apps/api": {
       "entry": ["src/db/migrate.ts", "drizzle.config.ts"]
     },
+    "packages/core": {
+      "includeEntryExports": true
+    },
     "apps/web": {
       "ignore": ["src/components/ui/**", "public/**"]
     }

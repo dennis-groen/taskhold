@@ -3,20 +3,26 @@ import { useState } from "react";
 
 import { BellIcon, XIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import { today } from "@/lib/dates.ts";
-import { notify } from "@/lib/feedback.ts";
+import { today } from "@taskhold/core/lib/dates.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
 
 import { browserPushDevice } from "../browser-push-device.ts";
-import { dismissOffer, offerDismissed } from "../offer-dismissed.ts";
+import { dismissOffer, offerDismissed } from "@taskhold/core/features/reminders/offer-dismissed.ts";
 import {
   deviceOffer,
   hasChoreToRemind,
   offersReminders,
   type DeviceOffer,
 } from "../reminder-offer.ts";
-import { reminderPreview, type ReminderPreview } from "../reminder-preview.ts";
+import {
+  reminderPreview,
+  type ReminderPreview,
+} from "@taskhold/core/features/reminders/reminder-preview.ts";
 import { useDeviceReminders } from "../reminders.hooks.ts";
-import { reminderKeys, reminderStatusQuery } from "../reminders.queries.ts";
+import {
+  reminderKeys,
+  reminderStatusQuery,
+} from "@taskhold/core/features/reminders/reminders.queries.ts";
 import { TurnOnSheet } from "./TurnOnSheet.tsx";
 
 export function ReminderCard({

@@ -10,19 +10,19 @@ import { SharedWithLine } from "@/components/SharedWithLine.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { formFocusTarget } from "@/lib/form-focus.ts";
-import type { Housemate } from "@/lib/shared-with.ts";
+import type { Housemate } from "@taskhold/core/lib/shared-with.ts";
 
-import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
-import type { ListPreview } from "../list-preview.ts";
-import { LOAD_AHEAD } from "../lists-ahead.ts";
-import type { ShoppingListSummary } from "../shopping.api.ts";
+import { useBuyAgainChips } from "@taskhold/core/features/shopping/buy-again-chips.hooks.ts";
+import type { ListPreview } from "@taskhold/core/features/shopping/list-preview.ts";
+import { LOAD_AHEAD } from "@taskhold/core/features/shopping/lists-ahead.ts";
+import type { ShoppingListSummary } from "@taskhold/core/features/shopping/shopping.api.ts";
 import {
   useAddTarget,
   useBuyAgainHistoryCount,
   useListPreview,
   useManageLists,
-} from "../shopping.hooks.ts";
-import { listsQuery } from "../shopping.queries.ts";
+} from "@taskhold/core/features/shopping/shopping.hooks.ts";
+import { listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { DockCardRoom } from "./DockCard.tsx";

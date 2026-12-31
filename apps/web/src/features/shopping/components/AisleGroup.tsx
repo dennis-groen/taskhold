@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 
-import type { Category } from "../categories.ts";
+import type { Category } from "@taskhold/core/features/shopping/categories.ts";
 
 export function AisleGroup({
   category,

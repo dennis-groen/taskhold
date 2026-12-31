@@ -4,7 +4,7 @@ import { CaretDownIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
 import { cn } from "cn";
 
-import { CATEGORIES, type Category } from "../categories.ts";
+import { CATEGORIES, type Category } from "@taskhold/core/features/shopping/categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
 
 export function AislePicker({

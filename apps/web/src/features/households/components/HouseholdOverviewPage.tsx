@@ -13,7 +13,7 @@ import { LeaveHouseholdButton } from "./LeaveHouseholdButton.tsx";
 import { RemoveMemberButton } from "./RemoveMemberButton.tsx";
 import { ShareInviteRow } from "./ShareInviteRow.tsx";
 import { StreetScene } from "./StreetScene.tsx";
-import type { OpenHousehold } from "../household-check.ts";
+import type { OpenHousehold } from "@taskhold/core/features/households/household-check.ts";
 
 const householdRoute = getRouteApi("/_household");
 

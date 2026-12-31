@@ -3,9 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { SignOutIcon } from "@/components/icons.ts";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
-import { notify } from "@/lib/feedback.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
 
-import { endDemo } from "../demo.api.ts";
+import { endDemo } from "@taskhold/core/features/demo/demo.api.ts";
 
 export function EndDemoButton() {
   const navigate = useNavigate();

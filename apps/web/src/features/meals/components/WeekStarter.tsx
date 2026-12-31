@@ -1,10 +1,10 @@
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
-import { shortDate } from "@/lib/dates.ts";
+import { shortDate } from "@taskhold/core/lib/dates.ts";
 import { cn } from "cn";
 
-import type { StarterOffer } from "../week-board.ts";
+import type { StarterOffer } from "@taskhold/core/features/meals/week-board.ts";
 
 export function WeekStarter({
   offer: { days, chips },

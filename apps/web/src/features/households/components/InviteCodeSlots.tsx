@@ -6,7 +6,11 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { INVITE_CODE_LENGTH, INVITE_CODE_PATTERN, extractInviteCode } from "../invite-code.ts";
+import {
+  INVITE_CODE_LENGTH,
+  INVITE_CODE_PATTERN,
+  extractInviteCode,
+} from "@taskhold/core/features/households/invite-code.ts";
 import { cn } from "cn";
 
 export function InviteCodeSlots({

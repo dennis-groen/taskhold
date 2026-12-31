@@ -1,4 +1,4 @@
-import { api, parseResponse } from "./api.ts";
+import { api, parseResponse } from "@taskhold/core/lib/api.ts";
 
 export async function forgetPushDevice(): Promise<void> {
   try {

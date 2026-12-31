@@ -3,13 +3,19 @@ import { useId, type ReactNode } from "react";
 import { NoteIcon, RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { youOrFirstName } from "@/lib/shared-with.ts";
-import { daysBetween, pastDateLabel, rowDueLabel, midSentence, onDay } from "@/lib/dates.ts";
-import { repeatLabel } from "@/lib/repeat-rules.ts";
+import { youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
+import {
+  daysBetween,
+  pastDateLabel,
+  rowDueLabel,
+  midSentence,
+  onDay,
+} from "@taskhold/core/lib/dates.ts";
+import { repeatLabel } from "@taskhold/core/lib/repeat-rules.ts";
 import { cn } from "cn";
 
-import { heldUntil } from "../chore-dates.ts";
-import type { Chore } from "../chores.api.ts";
+import { heldUntil } from "@taskhold/core/features/chores/chore-dates.ts";
+import type { Chore } from "@taskhold/core/features/chores/chores.api.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 
 export function ChoreRow({

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { forgetOfflineCache } from "@/lib/offline-cache.ts";
+import { forgetOfflineCache } from "@taskhold/core/lib/offline-cache.ts";
 import { forgetPushDevice } from "@/lib/push-device.ts";
 
 import { authClient } from "./auth-client.ts";

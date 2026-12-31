@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PushDevice } from "./browser-push-device.ts";
-import { dismissOffer, offerDismissed } from "./offer-dismissed.ts";
+import { dismissOffer, offerDismissed } from "@taskhold/core/features/reminders/offer-dismissed.ts";
 import { deviceOffer, offersReminders } from "./reminder-offer.ts";
 
 const storage = vi.hoisted(() => new Map<string, string>());
-vi.mock("@/lib/device-storage.ts", () => ({
+vi.mock("@taskhold/core/lib/device-storage.ts", () => ({
   readStorage: (key: string) => storage.get(key) ?? null,
   writeStorage: (key: string, value: string) => storage.set(key, value),
 }));

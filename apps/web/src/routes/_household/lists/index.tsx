@@ -1,8 +1,8 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { ShoppingListsPage } from "@/features/shopping/components/ShoppingListsPage.tsx";
-import { listsQuery } from "@/features/shopping/shopping.queries.ts";
-import { otherHousemates } from "@/lib/shared-with.ts";
+import { listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
+import { otherHousemates } from "@taskhold/core/lib/shared-with.ts";
 
 const householdRoute = getRouteApi("/_household");
 

@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 
-import { openBuyAgainSheet } from "../buy-again-sheet.ts";
+import { openBuyAgainSheet } from "@taskhold/core/features/shopping/buy-again-sheet.ts";
 import { afterPaint } from "../buy-again-sheet.hooks.ts";
 import { BuyAgainBody } from "./BuyAgainSheet.tsx";
 

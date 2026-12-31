@@ -1,4 +1,4 @@
-import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
+import { readStorage, removeStorage, writeStorage } from "@taskhold/core/lib/device-storage.ts";
 
 export type NewVersionCheck = "switching" | "latest" | "failed";
 

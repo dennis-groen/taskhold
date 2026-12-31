@@ -1,11 +1,11 @@
 import { SuitcaseRollingIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
-import { today as todayOnDevice } from "@/lib/dates.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
 
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 
-import { isOver, tripHeadline, tripWhen } from "../away-text.ts";
-import { useTrips } from "../away.hooks.ts";
+import { isOver, tripHeadline, tripWhen } from "@taskhold/core/features/away/away-text.ts";
+import { useTrips } from "@taskhold/core/features/away/away.hooks.ts";
 
 export function AwayLink({ viewerId, members }: { viewerId: string; members: PersonSummary[] }) {
   const today = todayOnDevice();

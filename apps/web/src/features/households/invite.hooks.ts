@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
-import { formatInviteCode, inviteLink } from "./invite-code.ts";
+import { formatInviteCode } from "@taskhold/core/features/households/invite-code.ts";
+import { inviteLink } from "./invite-link.ts";
 
 export const canShare =
   typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches;

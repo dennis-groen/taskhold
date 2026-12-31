@@ -1,5 +1,5 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
-import { toneFor } from "@/lib/member-tone.ts";
+import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 
 const TREE: Shape[] = [
   ["shop-slab", "M-15 50a15 15 0 0 1 30 0 15 15 0 0 1-30 0z"],

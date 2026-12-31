@@ -1,8 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AccountMenu } from "@/features/auth/components/AccountMenu.tsx";
-import { lookUpInvite, type InviteLookup } from "@/features/households/households.api.ts";
-import { INVITE_CODE_LENGTH, extractInviteCode } from "@/features/households/invite-code.ts";
+import {
+  lookUpInvite,
+  type InviteLookup,
+} from "@taskhold/core/features/households/households.api.ts";
+import {
+  INVITE_CODE_LENGTH,
+  extractInviteCode,
+} from "@taskhold/core/features/households/invite-code.ts";
 import { JoinHouseholdPage } from "@/features/households/components/JoinHouseholdPage.tsx";
 
 export const Route = createFileRoute("/onboarding/join")({

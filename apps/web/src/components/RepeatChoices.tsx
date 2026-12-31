@@ -1,7 +1,7 @@
 import { EveryStepper } from "@/components/EveryStepper.tsx";
 import { FixedRepeatPicker } from "@/components/FixedRepeatPicker.tsx";
 import { Choices } from "@/components/layout/AddSheet.tsx";
-import { shortDate } from "@/lib/dates.ts";
+import { shortDate } from "@taskhold/core/lib/dates.ts";
 import {
   MAX_EVERY,
   pickFixedUnit,
@@ -10,8 +10,12 @@ import {
   pickRepeat,
   repeatKind,
   type RepeatDraft,
-} from "@/lib/repeat-and-due.ts";
-import { repeatLabel, type FixedRepeatInput, type RepeatInput } from "@/lib/repeat-rules.ts";
+} from "@taskhold/core/lib/repeat-and-due.ts";
+import {
+  repeatLabel,
+  type FixedRepeatInput,
+  type RepeatInput,
+} from "@taskhold/core/lib/repeat-rules.ts";
 
 export function RepeatChoices({
   when,

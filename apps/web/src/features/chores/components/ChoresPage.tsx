@@ -6,11 +6,11 @@ import { GroupHeading } from "@/components/layout/Group.tsx";
 import { AreaHeader, Count, Segments } from "@/components/layout/AreaHeader.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
-import { dueBy } from "@/lib/cheer.ts";
-import { groupCount, today as todayOnDevice } from "@/lib/dates.ts";
-import { useCheer } from "@/lib/use-cheer.ts";
+import { dueBy } from "@taskhold/core/lib/cheer.ts";
+import { groupCount, today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import { useCheer } from "@taskhold/core/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
-import { repeatLabel } from "@/lib/repeat-rules.ts";
+import { repeatLabel } from "@taskhold/core/lib/repeat-rules.ts";
 import { cn } from "cn";
 
 import {
@@ -20,14 +20,14 @@ import {
   isDueNow,
   washingLine,
   type ChoreFilter,
-} from "../chore-board.ts";
-import type { Chore } from "../chores.api.ts";
+} from "@taskhold/core/features/chores/chore-board.ts";
+import type { Chore } from "@taskhold/core/features/chores/chores.api.ts";
 import {
   useChoreActions,
   useChores,
   useManageChores,
   usePendingCompletionIds,
-} from "../chores.hooks.ts";
+} from "@taskhold/core/features/chores/chores.hooks.ts";
 import type { Member } from "./ChoreFields.tsx";
 import { ChoreRow } from "./ChoreRow.tsx";
 import { ChoreSheet } from "./ChoreSheet.tsx";

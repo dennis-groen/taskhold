@@ -2,14 +2,14 @@ import { CaretDownIcon } from "@/components/icons.ts";
 import { Choices } from "@/components/layout/AddSheet.tsx";
 import { Button } from "@/components/ui/button";
 import { EveryStepper } from "@/components/EveryStepper.tsx";
-import { monthlyOn, type MonthlyOn } from "@/lib/repeat-and-due.ts";
+import { monthlyOn, type MonthlyOn } from "@taskhold/core/lib/repeat-and-due.ts";
 import {
   MONTH_WEEKS,
   monthDayName,
   monthWeekName,
   weekdayName,
   type FixedRepeatInput,
-} from "@/lib/repeat-rules.ts";
+} from "@taskhold/core/lib/repeat-rules.ts";
 import { LAST_DAY } from "@taskhold/api/chore-schedule";
 
 const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];

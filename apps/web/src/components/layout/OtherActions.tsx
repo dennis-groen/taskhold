@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import type { OtherAction } from "@/lib/sheet-words.ts";
+import type { OtherAction } from "@taskhold/core/lib/sheet-words.ts";
 
 export function OtherActions({
   others,
