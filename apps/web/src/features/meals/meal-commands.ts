@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { mealKey } from "@taskhold/api/meal-name";
+import { moveDay, pickMeal } from "@taskhold/api/week-plan";
 
 import { startChange } from "@/lib/offline-changes.ts";
 
@@ -30,7 +31,11 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
     plan: (day, typed) => {
       const name = typed.trim();
       if (!name) return null;
-      const named = data().meals.find((candidate) => mealKey(candidate.name) === mealKey(name));
+      const pick = pickMeal({
+        byId: null,
+        byName: data().meals.find((candidate) => mealKey(candidate.name) === mealKey(name)),
+      });
+      const named = pick.kind === "known" ? pick.meal : null;
       const before = plannedOn(day);
       const replaced = meal(before?.mealId);
       const vars = {
@@ -55,8 +60,10 @@ export function mealCommands(queryClient: QueryClient): MealCommands {
 
     move: (plannedMealId, day) => {
       const moving = planned(plannedMealId);
-      if (!moving || moving.day === day) return;
-      const other = meal(plannedOn(day)?.mealId);
+      if (!moving) return;
+      const move = moveDay(moving, day, plannedOn(day));
+      if (move.kind === "unchanged") return;
+      const other = meal(move.swapWith?.mealId);
       startChange(
         queryClient,
         mealChanges.move,

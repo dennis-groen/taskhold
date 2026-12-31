@@ -20,7 +20,8 @@
     "./shopping-aisles": "./src/features/shopping/shopping-aisles.ts",
     "./todo-moves": "./src/features/todos/todo-moves.ts",
     "./trip-days": "./src/features/away/trip-days.ts",
-    "./trip-leaving": "./src/features/shopping/trip-leaving.ts"
+    "./trip-leaving": "./src/features/shopping/trip-leaving.ts",
+    "./week-plan": "./src/features/meals/week-plan.ts"
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env --import ./src/instrument.ts src/index.ts",
