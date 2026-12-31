@@ -8,6 +8,7 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY packages/core/package.json packages/core/
 RUN pnpm install --frozen-lockfile
 COPY . .
 ARG VITE_SENTRY_DSN=""

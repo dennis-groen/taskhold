@@ -3,7 +3,7 @@ import { cn } from "cn";
 
 import { CalendarBlankIcon } from "@/components/icons.ts";
 import { Input } from "@/components/ui/input";
-import { pickedDate } from "@/lib/dates.ts";
+import { pickedDate } from "@taskhold/core/lib/dates.ts";
 
 export function DateField({
   value,

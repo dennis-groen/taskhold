@@ -3,19 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PushDevice } from "./browser-push-device.ts";
 import { deviceState, saveChoice, turnOff, turnOn } from "./device-notifications.ts";
-import { offerDismissed } from "./offer-dismissed.ts";
-import type { ReminderStatus } from "./reminders.api.ts";
-import { reminderKeys } from "./reminders.queries.ts";
+import { offerDismissed } from "@taskhold/core/features/reminders/offer-dismissed.ts";
+import type { ReminderStatus } from "@taskhold/core/features/reminders/reminders.api.ts";
+import { reminderKeys } from "@taskhold/core/features/reminders/reminders.queries.ts";
 
 const api = vi.hoisted(() => ({
   saveDevice: vi.fn<(subscription: PushSubscription) => Promise<unknown>>(),
   updateReminderSettings: vi.fn<(changes: object) => Promise<unknown>>(),
   sendTestReminder: vi.fn<() => Promise<number>>(),
 }));
-vi.mock("./reminders.api.ts", () => ({ ...api, fetchReminderStatus: vi.fn() }));
+vi.mock("@taskhold/core/features/reminders/reminders.api.ts", () => ({
+  ...api,
+  fetchReminderStatus: vi.fn(),
+}));
 
 const storage = vi.hoisted(() => new Map<string, string>());
-vi.mock("@/lib/device-storage.ts", () => ({
+vi.mock("@taskhold/core/lib/device-storage.ts", () => ({
   readStorage: (key: string) => storage.get(key) ?? null,
   writeStorage: (key: string, value: string) => storage.set(key, value),
 }));

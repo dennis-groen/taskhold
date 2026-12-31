@@ -12,9 +12,9 @@ import {
 import { SHEET_BODY, Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { changesLabel, type RowPhase } from "@/lib/connection-row.ts";
-import type { WaitingChange } from "@/lib/offline-changes.ts";
-import type { ConnectionStatus as Status } from "@/lib/use-connection-status.ts";
+import { changesLabel, type RowPhase } from "@taskhold/core/lib/connection-row.ts";
+import type { WaitingChange } from "@taskhold/core/lib/offline-changes.ts";
+import type { ConnectionStatus as Status } from "@taskhold/core/lib/use-connection-status.ts";
 import { cn } from "cn";
 
 let offlineSince: number | null = null;

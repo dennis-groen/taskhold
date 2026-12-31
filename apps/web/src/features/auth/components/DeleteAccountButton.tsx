@@ -5,10 +5,10 @@ import type { ComponentProps } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { TrashIcon } from "@/components/icons.ts";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
-import { forgetOfflineCache } from "@/lib/offline-cache.ts";
+import { forgetOfflineCache } from "@taskhold/core/lib/offline-cache.ts";
 import { forgetPushDevice } from "@/lib/push-device.ts";
 
-import { deleteAccount } from "../auth.api.ts";
+import { deleteAccount } from "@taskhold/core/features/auth/auth.api.ts";
 
 export type HouseholdSummary = {
   name: string;

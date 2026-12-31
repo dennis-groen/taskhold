@@ -3,7 +3,7 @@ import { render } from "vitest-browser-react";
 
 import "@/styles/globals.css";
 
-import type { ShoppingItem } from "../shopping.api.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
 import { ShoppingItemRow } from "./ShoppingItemRow.tsx";
 
 const bulbs: ShoppingItem = {

@@ -7,8 +7,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
-import { mealInputProblem, type MealField, type MealInput } from "../meal-input.ts";
-import type { Meal } from "../meals.api.ts";
+import {
+  mealInputProblem,
+  type MealField,
+  type MealInput,
+} from "@taskhold/core/features/meals/meal-input.ts";
+import type { Meal } from "@taskhold/core/features/meals/meals.api.ts";
 
 export function MealForm({
   meal,

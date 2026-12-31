@@ -16,6 +16,9 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src"],
-  "references": [{ "path": "../api/tsconfig.build.json" }]
+  "include": ["src", "test"],
+  "references": [
+    { "path": "../api/tsconfig.build.json" },
+    { "path": "../../packages/core/tsconfig.build.json" }
+  ]
 }

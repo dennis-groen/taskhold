@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 
-import type { Aisles } from "./aisles.ts";
-import { listBoard } from "./list-board.ts";
-import { cartAnnouncement, housemateHolds } from "./list-cart.ts";
-import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
+import type { Aisles } from "@taskhold/core/features/shopping/aisles.ts";
+import { listBoard } from "@taskhold/core/features/shopping/list-board.ts";
+import { cartAnnouncement, housemateHolds } from "@taskhold/core/features/shopping/list-cart.ts";
+import type { ShoppingItem, ShoppingList } from "@taskhold/core/features/shopping/shopping.api.ts";
 
 const NO_HOLDS: ReadonlyMap<string, string> = new Map();
 

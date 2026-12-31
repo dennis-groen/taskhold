@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { offerUndo } from "@/lib/feedback.ts";
+import { offerUndo } from "@taskhold/core/lib/feedback.ts";
 
-import { createUndoHold, useOnScreen } from "./undo-hold.ts";
+import { createUndoHold, useOnScreen } from "@taskhold/core/lib/undo-hold.ts";
 
-vi.mock("@/lib/feedback.ts", () => ({ offerUndo: vi.fn() }));
+vi.mock("@taskhold/core/lib/feedback.ts", () => ({ offerUndo: vi.fn() }));
 
 const ROWS = [{ id: "bins" }, { id: "plants" }];
 const hold = createUndoHold();

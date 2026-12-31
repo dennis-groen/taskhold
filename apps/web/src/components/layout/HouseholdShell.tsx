@@ -8,8 +8,8 @@ import { Wordmark } from "@/components/Wordmark.tsx";
 import { focusPageTitle } from "@/lib/arrival-focus.ts";
 import { pageTitle } from "@/lib/page-title.ts";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
-import { dockRowShown } from "@/lib/connection-row.ts";
-import { useConnectionStatus } from "@/lib/use-connection-status.ts";
+import { dockRowShown } from "@taskhold/core/lib/connection-row.ts";
+import { useConnectionStatus } from "@taskhold/core/lib/use-connection-status.ts";
 import { cn } from "cn";
 
 import { Dock } from "./Dock.tsx";

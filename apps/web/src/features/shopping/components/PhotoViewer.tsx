@@ -5,8 +5,8 @@ import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 
-import type { ShoppingItem } from "../shopping.api.ts";
-import { useItemPhoto } from "../shopping.hooks.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import { useItemPhoto } from "../item-photo.hooks.ts";
 
 type Photographed = Pick<ShoppingItem, "name" | "quantity" | "photoId">;
 

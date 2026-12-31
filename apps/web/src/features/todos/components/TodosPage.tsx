@@ -6,18 +6,18 @@ import { GroupHeading } from "@/components/layout/Group.tsx";
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
-import { dueBy } from "@/lib/cheer.ts";
-import { today as todayOnDevice } from "@/lib/dates.ts";
-import { useCheer } from "@/lib/use-cheer.ts";
+import { dueBy } from "@taskhold/core/lib/cheer.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import { useCheer } from "@taskhold/core/lib/use-cheer.ts";
 import { useSettlingItems } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
 import { DeskScene } from "./DeskScene.tsx";
 import { TodoRow } from "./TodoRow.tsx";
 import { TodoSheet } from "./TodoSheet.tsx";
-import { type TodoSection, todoBoard } from "../todo-board.ts";
-import { usePendingTickIds, useTodos } from "../todos.hooks.ts";
-import type { Todo } from "../todos.api.ts";
+import { type TodoSection, todoBoard } from "@taskhold/core/features/todos/todo-board.ts";
+import { usePendingTickIds, useTodos } from "@taskhold/core/features/todos/todos.hooks.ts";
+import type { Todo } from "@taskhold/core/features/todos/todos.api.ts";
 
 export function TodosPage() {
   const { todos, save, tick, untick, skip, putOff, takeBack, remove, clearDone, moveToChores } =

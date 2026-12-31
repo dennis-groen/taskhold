@@ -3,9 +3,13 @@ import { useRef } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { USUAL_AISLES } from "../aisles.ts";
-import type { ShoppingItem, ShoppingList, ShoppingTrip } from "../shopping.api.ts";
-import { listQuery } from "../shopping.queries.ts";
+import { USUAL_AISLES } from "@taskhold/core/features/shopping/aisles.ts";
+import type {
+  ShoppingItem,
+  ShoppingList,
+  ShoppingTrip,
+} from "@taskhold/core/features/shopping/shopping.api.ts";
+import { listQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
 import { ShoppingTripBar } from "./ShoppingTripBar.tsx";
 
 const api = vi.hoisted(() => ({
@@ -13,8 +17,8 @@ const api = vi.hoisted(() => ({
   endTrip: vi.fn<() => Promise<void>>(),
   fetchList: vi.fn<() => Promise<unknown>>(),
 }));
-vi.mock("../shopping.api.ts", () => api);
-vi.mock("@/lib/feedback.ts", () => ({ changeFailed: vi.fn() }));
+vi.mock("@taskhold/core/features/shopping/shopping.api.ts", () => api);
+vi.mock("@taskhold/core/lib/feedback.ts", () => ({ changeFailed: vi.fn() }));
 
 const sam = { id: "sam", name: "Sam", image: null };
 const joinedAt = "2026-11-01T12:00:00Z";

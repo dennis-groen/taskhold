@@ -12,7 +12,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage } from "@/lib/api.ts";
+import { errorMessage } from "@taskhold/core/lib/api.ts";
 
 export function ConfirmDialog({
   trigger,

@@ -26,6 +26,7 @@ export default defineConfig({
     },
   },
   test: {
+    setupFiles: ["test/install-platform.ts"],
     include: ["src/**/*.browser.test.{ts,tsx}"],
     browser: {
       enabled: true,

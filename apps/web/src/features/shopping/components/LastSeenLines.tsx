@@ -1,11 +1,11 @@
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { useTickingNow } from "@/lib/use-ticking-now.ts";
+import { useTickingNow } from "@taskhold/core/lib/use-ticking-now.ts";
 import { cn } from "cn";
 
-import type { Aisles } from "../aisles.ts";
-import { agoInWords, lastSeen, seenInWords } from "../last-seen.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
-import type { Shopper } from "../shopping-trip.ts";
+import type { Aisles } from "@taskhold/core/features/shopping/aisles.ts";
+import { agoInWords, lastSeen, seenInWords } from "@taskhold/core/features/shopping/last-seen.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import type { Shopper } from "@taskhold/core/features/shopping/shopping-trip.ts";
 
 type Seen = {
   others: readonly Shopper[];

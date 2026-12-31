@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 
 import { CaretRightIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
-import { today as todayOnDevice } from "@/lib/dates.ts";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 
-import { choresBanner } from "../away-text.ts";
-import { useTrips } from "../away.hooks.ts";
+import { choresBanner } from "@taskhold/core/features/away/away-text.ts";
+import { useTrips } from "@taskhold/core/features/away/away.hooks.ts";
 
 export function AwayBanner({
   viewerId,

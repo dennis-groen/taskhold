@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
-import type { ListChoice } from "../meal-send.ts";
+import type { ListChoice } from "@taskhold/core/features/meals/meal-send.ts";
 import { SHEET_FOOT } from "./SendFooter.tsx";
 
 export type ShopItem = {

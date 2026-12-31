@@ -5,7 +5,7 @@ import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
 import type { DeviceOffer } from "../reminder-offer.ts";
-import type { ReminderPreview } from "../reminder-preview.ts";
+import type { ReminderPreview } from "@taskhold/core/features/reminders/reminder-preview.ts";
 import { InstallSteps } from "./InstallSteps.tsx";
 import { ReminderSample } from "./ReminderSample.tsx";
 

@@ -27,9 +27,9 @@ The contract test (`apps/api/src/app.contract.test.ts`) finds most of these for 
 
 ## Offline changes waiting on phones
 
-A change made offline is saved with its `vars` and sent later, possibly by an older app (`apps/web/src/lib/offline-changes.ts`). Bumping `VERSION` in `apps/web/src/lib/offline-cache.ts` throws every waiting change away, so it is the last resort, not the default:
+A change made offline is saved with its `vars` and sent later, possibly by an older app (`packages/core/src/lib/offline-changes.ts`). Bumping `VERSION` in `packages/core/src/lib/offline-cache.ts` throws every waiting change away, so it is the last resort, not the default:
 
-Every change has example variables in `apps/web/src/offline-changes.contract.test.ts`; the API's contract test replays the requests they make, this branch's and main's, and fails when a change's variables change shape without a `VERSION` bump unless `contract/accepted-breaks.json` names the replay test below.
+Every change has example variables in `packages/core/src/offline-changes.contract.test.ts`; the API's contract test replays the requests they make, this branch's and main's, and fails when a change's variables change shape without a `VERSION` bump unless `contract/accepted-breaks.json` names the replay test below.
 
 - **Additive:** a new `vars` field is optional, and both the web app's replay and the API read a missing one as the old behaviour. No bump. A test replays a change without the field (see "shows a repeat waiting from an older app, sent without a kind, as rolling" in `chores.changes.test.ts`).
 - **Breaking:** a field is renamed, removed or changes meaning, or a change's key goes away. Bump `VERSION`. The repo invariants catch a key that goes away; the `vars` shape is for you to check.

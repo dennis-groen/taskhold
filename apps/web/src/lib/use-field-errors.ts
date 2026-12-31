@@ -1,6 +1,5 @@
+import type { FieldProblem } from "@taskhold/core/lib/field-problem.ts";
 import { useId, useState } from "react";
-
-export type FieldProblem<Field extends string> = { field: Field; message: string };
 
 export type FieldErrors<Field extends string> = {
   show: (problem: FieldProblem<Field>, element: Element | null | undefined) => void;

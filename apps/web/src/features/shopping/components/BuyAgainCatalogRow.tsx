@@ -4,12 +4,12 @@ import { CheckIcon, MinusCircleIcon, MinusIcon, PlusIcon } from "@/components/ic
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-import type { BuyAgainCatalogItem } from "../buy-again.ts";
-import { lastBoughtCue } from "../last-bought.ts";
-import { itemKey } from "../item-entry.ts";
-import { stepQuantity } from "../item-quantity.ts";
-import { addedByOther } from "../shopping-items.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
+import type { BuyAgainCatalogItem } from "@taskhold/core/features/shopping/buy-again.ts";
+import { lastBoughtCue } from "@taskhold/core/features/shopping/last-bought.ts";
+import { itemKey } from "@taskhold/core/features/shopping/item-entry.ts";
+import { stepQuantity } from "@taskhold/core/features/shopping/item-quantity.ts";
+import { addedByOther } from "@taskhold/core/features/shopping/shopping-items.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
 
 export function EnterKeyHint() {
   return (

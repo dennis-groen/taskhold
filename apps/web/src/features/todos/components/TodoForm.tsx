@@ -4,13 +4,13 @@ import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { today as todayOnDevice } from "@/lib/dates.ts";
-import { draftOf } from "@/lib/repeat-and-due.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
+import { draftOf } from "@taskhold/core/lib/repeat-and-due.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import { forgetsLastDone } from "../todo-actions.ts";
-import type { Todo, TodoInput } from "../todos.api.ts";
+import { forgetsLastDone } from "@taskhold/core/features/todos/todo-actions.ts";
+import type { Todo, TodoInput } from "@taskhold/core/features/todos/todos.api.ts";
 import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
 
 export function TodoForm({

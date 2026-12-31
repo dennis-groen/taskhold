@@ -2,8 +2,8 @@ import { createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 
 import { ListNotFound } from "@/features/shopping/components/ListNotFound.tsx";
 import { ShoppingListPage } from "@/features/shopping/components/ShoppingListPage.tsx";
-import { isListGone, listQuery } from "@/features/shopping/shopping.queries.ts";
-import { otherHousemates } from "@/lib/shared-with.ts";
+import { isListGone, listQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
+import { otherHousemates } from "@taskhold/core/lib/shared-with.ts";
 
 const householdRoute = getRouteApi("/_household");
 

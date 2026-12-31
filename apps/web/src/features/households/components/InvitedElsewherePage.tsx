@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
-import type { InviteLookup } from "../households.api.ts";
-import { inviteForMember } from "../invite-for-member.ts";
+import type { InviteLookup } from "@taskhold/core/features/households/households.api.ts";
+import { inviteForMember } from "@taskhold/core/features/households/invite-for-member.ts";
 import { SetupSlab } from "./SetupSlab.tsx";
 
 export function InvitedElsewherePage({

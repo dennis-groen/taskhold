@@ -10,7 +10,7 @@ import { cn } from "cn";
 import { HouseholdMembers } from "./HouseholdMembers.tsx";
 import { InviteCodeCard, STRONG } from "./InviteCodeCard.tsx";
 import { NeedsConnection } from "./NeedsConnection.tsx";
-import type { Household } from "../households.api.ts";
+import type { Household } from "@taskhold/core/features/households/households.api.ts";
 
 const householdRoute = getRouteApi("/_household");
 const routeApi = getRouteApi("/_household/invite");

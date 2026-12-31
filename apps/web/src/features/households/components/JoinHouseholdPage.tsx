@@ -5,15 +5,25 @@ import { ArrowClockwiseIcon, ClipboardTextIcon, PencilSimpleIcon } from "@/compo
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { errorMessage } from "@/lib/api.ts";
-import { notify } from "@/lib/feedback.ts";
+import { errorMessage } from "@taskhold/core/lib/api.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
 import { cn } from "cn";
 
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
 import { SetupSlab } from "./SetupSlab.tsx";
-import { acceptInvite, lookUpInvite, type InvitePreview } from "../households.api.ts";
-import { extractInviteCode } from "../invite-code.ts";
-import { anotherCode, answered, openEntry, typed, whoIsHere } from "../invite-entry.ts";
+import {
+  acceptInvite,
+  lookUpInvite,
+  type InvitePreview,
+} from "@taskhold/core/features/households/households.api.ts";
+import { extractInviteCode } from "@taskhold/core/features/households/invite-code.ts";
+import {
+  anotherCode,
+  answered,
+  openEntry,
+  typed,
+  whoIsHere,
+} from "@taskhold/core/features/households/invite-entry.ts";
 
 const routeApi = getRouteApi("/onboarding/join");
 

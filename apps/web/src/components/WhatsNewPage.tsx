@@ -17,7 +17,7 @@ import { Group, GroupHeading } from "@/components/layout/Group.tsx";
 import { SettingButton } from "@/components/layout/SettingRow.tsx";
 import { GroupNote, SettingsPage } from "@/components/layout/SettingsPage.tsx";
 import { buttonVariants } from "@/components/ui/button";
-import { shortDate } from "@/lib/dates.ts";
+import { shortDate } from "@taskhold/core/lib/dates.ts";
 import { cn } from "cn";
 import {
   BUILT_AT,

@@ -3,7 +3,7 @@ import { render } from "vitest-browser-react";
 
 import "@/styles/globals.css";
 
-import type { Entry } from "../house-info.api.ts";
+import type { Entry } from "@taskhold/core/features/house-info/house-info.api.ts";
 import { EntryCard } from "./EntryCard.tsx";
 
 const wifi: Entry = {

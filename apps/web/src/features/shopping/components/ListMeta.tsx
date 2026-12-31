@@ -1,13 +1,13 @@
 import { BasketIcon } from "@/components/icons.ts";
 import { UserAvatar } from "@/components/UserAvatar.tsx";
-import { useTickingNow } from "@/lib/use-ticking-now.ts";
+import { useTickingNow } from "@taskhold/core/lib/use-ticking-now.ts";
 import { cn } from "cn";
 
-import type { Aisles } from "../aisles.ts";
-import { lastSeen } from "../last-seen.ts";
-import type { ListBoard } from "../list-board.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
-import { timeOut, whoIsOut, type Shopper } from "../shopping-trip.ts";
+import type { Aisles } from "@taskhold/core/features/shopping/aisles.ts";
+import { lastSeen } from "@taskhold/core/features/shopping/last-seen.ts";
+import type { ListBoard } from "@taskhold/core/features/shopping/list-board.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import { timeOut, whoIsOut, type Shopper } from "@taskhold/core/features/shopping/shopping-trip.ts";
 
 export function ListMeta({
   board,

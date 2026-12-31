@@ -1,9 +1,9 @@
 import { InfoIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import { firstName } from "@/lib/shared-with.ts";
+import { firstName } from "@taskhold/core/lib/shared-with.ts";
 
 import { keepFocus } from "../keep-focus.ts";
-import type { Clash, ClashChoice } from "../list-entry.ts";
+import type { Clash, ClashChoice } from "@taskhold/core/features/shopping/list-entry.ts";
 import { DockCard } from "./DockCard.tsx";
 
 export function ClashCard({

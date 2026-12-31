@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DrawerClose } from "@/components/ui/drawer";
 import { cn } from "cn";
 
-import type { UndoBar } from "../buy-again-sheet.ts";
+import type { UndoBar } from "@taskhold/core/features/shopping/buy-again-sheet.ts";
 
 export function BuyAgainFooter({
   undoBar,

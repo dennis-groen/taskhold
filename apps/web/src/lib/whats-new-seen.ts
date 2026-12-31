@@ -1,4 +1,4 @@
-import { readStorage, removeStorage, writeStorage } from "./device-storage.ts";
+import { readStorage, removeStorage, writeStorage } from "@taskhold/core/lib/device-storage.ts";
 import type { WhatsNewEntry } from "./whats-new.ts";
 
 const SEEN_KEY = "taskhold-whats-new-seen";

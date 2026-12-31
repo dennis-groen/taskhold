@@ -7,7 +7,7 @@ import {
   type Icon,
 } from "@/components/icons.ts";
 
-import type { EntryKind } from "./house-info.api.ts";
+import type { EntryKind } from "@taskhold/core/features/house-info/house-info.api.ts";
 
 export const ENTRY_ICONS: Record<EntryKind, Icon> = {
   wifi: WifiHighIcon,

@@ -9,8 +9,8 @@ import { Label } from "@/components/ui/label";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
-import { listNamed, MAX_LIST_NAME } from "../dock-typing.ts";
-import { listsQuery } from "../shopping.queries.ts";
+import { listNamed, MAX_LIST_NAME } from "@taskhold/core/features/shopping/dock-typing.ts";
+import { listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
 
 export function ListNameForm({
   formRef,

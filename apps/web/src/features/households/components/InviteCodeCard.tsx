@@ -2,9 +2,9 @@ import { useState } from "react";
 
 import { CheckIcon, CopyIcon, LinkIcon, ShareNetworkIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import { firstName } from "@/lib/shared-with.ts";
+import { firstName } from "@taskhold/core/lib/shared-with.ts";
 
-import type { Household } from "../households.api.ts";
+import type { Household } from "@taskhold/core/features/households/households.api.ts";
 import { canShare, useInvite, type Copyable } from "../invite.hooks.ts";
 import { InviteCodeSlots } from "./InviteCodeSlots.tsx";
 import { NewInviteCodeButton } from "./NewInviteCodeButton.tsx";

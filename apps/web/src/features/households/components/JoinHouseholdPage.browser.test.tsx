@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
-import type { InviteLookup } from "../households.api.ts";
+import type { InviteLookup } from "@taskhold/core/features/households/households.api.ts";
 import { JoinHouseholdPage } from "./JoinHouseholdPage.tsx";
 import "@/styles/globals.css";
 

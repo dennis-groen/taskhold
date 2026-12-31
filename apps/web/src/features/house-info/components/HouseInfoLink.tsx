@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { HouseLineIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
 
-import { houseInfoQuery } from "../house-info.queries.ts";
+import { houseInfoQuery } from "@taskhold/core/features/house-info/house-info.queries.ts";
 
 export function HouseInfoLink() {
   const { data } = useQuery(houseInfoQuery());

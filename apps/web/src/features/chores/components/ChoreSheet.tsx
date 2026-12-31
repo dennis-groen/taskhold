@@ -19,13 +19,13 @@ import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/spinner";
 import { formFocusTarget, openedByOf } from "@/lib/form-focus.ts";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { cn } from "cn";
 
-import { choreSheet, type ChoreSheetView } from "../chore-sheet.ts";
-import type { Chore } from "../chores.api.ts";
-import { useChoreActions, useManageChores } from "../chores.hooks.ts";
-import { choreQuery } from "../chores.queries.ts";
+import { choreSheet, type ChoreSheetView } from "@taskhold/core/features/chores/chore-sheet.ts";
+import type { Chore } from "@taskhold/core/features/chores/chores.api.ts";
+import { useChoreActions, useManageChores } from "@taskhold/core/features/chores/chores.hooks.ts";
+import { choreQuery } from "@taskhold/core/features/chores/chores.queries.ts";
 import { AssigneeMark } from "./AssigneeMark.tsx";
 import type { Member } from "./ChoreFields.tsx";
 import { ChoreForm } from "./ChoreForm.tsx";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { Typed } from "../dock-typing.ts";
-import type { Entry } from "../item-entry.ts";
+import type { Typed } from "@taskhold/core/features/shopping/dock-typing.ts";
+import type { Entry } from "@taskhold/core/features/shopping/item-entry.ts";
 import { DockCard } from "./DockCard.tsx";
 
 const NAMED = 5;

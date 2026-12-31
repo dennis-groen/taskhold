@@ -4,7 +4,7 @@ import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-import type { BuyAgainChip } from "../buy-again-chips.ts";
+import type { BuyAgainChip } from "@taskhold/core/features/shopping/buy-again-chips.ts";
 
 export function BuyAgainChips({
   chips,

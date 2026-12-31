@@ -15,10 +15,11 @@ import {
   statusOf,
   undone,
   type PhotoNote as Note,
-} from "../item-photo-field.ts";
-import type { PhotoAdded } from "../shopping-commands.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
-import { useItemPhoto, usePendingPhotoIds } from "../shopping.hooks.ts";
+} from "@taskhold/core/features/shopping/item-photo-field.ts";
+import type { PhotoAdded } from "@taskhold/core/features/shopping/shopping-commands.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
+import { usePendingPhotoIds } from "@taskhold/core/features/shopping/shopping.hooks.ts";
+import { useItemPhoto } from "../item-photo.hooks.ts";
 import { PhotoViewer } from "./PhotoViewer.tsx";
 
 export function ItemPhotoField({

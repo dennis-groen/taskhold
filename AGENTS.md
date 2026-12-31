@@ -11,11 +11,12 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm lint:comments`: fails on any comment without an external URL, suppressions included (part of `pnpm lint` and `pnpm check`; see [CODING_STANDARDS.md](CODING_STANDARDS.md#comments))
 - `pnpm test`: all tests (the API's need Postgres: `pnpm db:up`)
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
+- `pnpm test:core`: the shared package's unit tests only (changes, commands, offline copy, rules; fast, no Postgres or browser needed)
 - `pnpm test:browser`: Vitest Browser Mode tests in headless Chromium for DOM-only wiring (`*.browser.test.tsx`)
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)
 - `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds) and the API's bundle (`test/api-bundle.test.ts`: under 15 MB deployed, no `node_modules`, Sentry still reporting)
-- `pnpm test <feature>`: one feature's tests in both apps, e.g. `pnpm test chores`
-- `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:web` and `pnpm test:api`; use while iterating)
+- `pnpm test <feature>`: one feature's tests in every package, e.g. `pnpm test chores`
+- `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:core`, `pnpm test:web` and `pnpm test:api`; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (CI runs the same tests over its jobs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
 - `pnpm contract:update`: after changing what a route accepts, a `*.schema.ts` response shape, or an offline change's variables or requests; rewrites `contract/api.json` and `contract/offline-changes.json`, which the API's contract test compares with main's (see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps))
@@ -38,19 +39,21 @@ The cloud environment's setup script installs Node 26, pnpm and Postgres (withou
 - `apps/api/src/db/schema.ts`: re-exports every `*.table.ts`, listed by hand
 - `apps/api/src/lib/`: infrastructure that knows no feature. No business logic
 - `apps/api/test/`: shared test setup only (`harness.ts`, `global-setup.ts`)
-- `apps/web/src/features/<noun>/`: api, queries, changes, hooks, components
+- `packages/core/src/features/<noun>/`: what every app shares: api, queries, changes, commands, hooks and rules. No components, DOM or Node ([ADR 0010](docs/adr/0010-apps-share-a-core-behind-a-platform.md))
+- `packages/core/src/lib/`: shared infrastructure: `offline-changes.ts`, `offline-cache.ts`, `live-updates.ts`, `api.ts` (the typed RPC client; every API call goes through it) and `platform.ts` (what each app supplies: storage, photos, toasts, network)
+- `apps/web/src/features/<noun>/`: the feature's components, and hooks or helpers only a browser needs
+- `apps/web/src/lib/browser-platform.ts`: the web app's `Platform`, installed in `App.tsx`
 - `apps/web/src/routes/`: thin TanStack file routes that compose feature components
 - `apps/web/src/components/ui/`: shadcn primitives; never import a feature
 - `apps/web/src/components/icons.ts`: every icon the app uses; import icons from here, never from `@phosphor-icons/react`
-- `apps/web/src/lib/api.ts`: the typed RPC client; every API call goes through it
 
 ## Features
 
-Folder names match in both apps and follow the API path (`/api/<feature>`). The web app's URLs are older than some of the names: `/lists` is shopping, `/personal` is todos, `/household/info` is house-info, `/household`, `/invite`, `/onboarding` and `/join` are households, and `/dashboard` only redirects to `/lists`.
+Folder names match in every package and follow the API path (`/api/<feature>`). The web app's URLs are older than some of the names: `/lists` is shopping, `/personal` is todos, `/household/info` is house-info, `/household`, `/invite`, `/onboarding` and `/join` are households, and `/dashboard` only redirects to `/lists`.
 
 - auth: Google sign-in through Better Auth, sign-out, account deletion
 - households: create, join with an invite code, members, leave
-- shopping: shared lists and items with categories, quick add (reads "2 milk" as milk, 2, and catches items already on the list), editing items, a photo on an item (kept on the phone for offline, `item-photos.ts` in both apps), offline ticks, trips several members can be on with where each was last seen (`last-seen.ts`), "buy again" suggestions
+- shopping: shared lists and items with categories, quick add (reads "2 milk" as milk, 2, and catches items already on the list), editing items, a photo on an item (kept on the phone for offline, `item-photos.ts` in the API and core), offline ticks, trips several members can be on with where each was last seen (`last-seen.ts`), "buy again" suggestions
 - chores: shared chores with repeat rules, marking done, skipping a time or putting it off to tomorrow, history
 - away: time away. A member plans days away for everyone going; chores that wait for them are held (the API sends the day home as the due date, `heldDueOn` in `chore-schedule.ts`), and they get no reminders. On `/household/away`, with a banner on Chores
 - meals: the household's lunch for each day of the week, with a cook, ingredients and a note or link; Send to list puts ingredients on a shopping list (composed in `routes/_household/meals/`), and "Cook again" offers meals cooked before
@@ -59,22 +62,23 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 - reminders: push reminders for chores (API scheduler and device settings)
 - demo: try the app without signing in (`DEMO_MODE`). Each visitor gets an anonymous account and a sealed, seeded household with two made-up housemates, deleted after a day; a button has a housemate tick something off
 - What's new (web only, `lib/whats-new.ts`, `/household/whats-new`): hand-written notes about changes people can see, one toast per device after it switches to a new version that has them, and "Check for a new version". Switching itself is silent (`components/NewVersionSwitch.tsx`)
-- live (API only): server-sent change notifications. The web side is `lib/live-updates.ts`, which every feature may use
-- viewer (API only): `GET /api/viewer`, who is signed in and their household, and account deletion. The web side is `features/auth/auth.api.ts`
+- live (API only): server-sent change notifications. The app side is `packages/core/src/lib/live-updates.ts`, which every feature may use
+- viewer (API only): `GET /api/viewer`, who is signed in and their household, and account deletion. The app side is `packages/core/src/features/auth/auth.api.ts`
 
 ## Conventions
 
 - API files: `<feature>.<role>.ts`. Roles: `routes`, `service`, `repo`, `table`, `schema` (zod contract: request input and response shapes), `errors`, `middleware`, `scheduler`, `test`
-- Web files: `<feature>.<role>.ts`. Roles: `api` (RPC calls), `queries` (query keys and queryOptions), `changes` (writes, declared with `defineChange` from `lib/offline-changes.ts`), `hooks`, `test`
+- Core files: `<feature>.<role>.ts`. Roles: `api` (RPC calls), `queries` (query keys and queryOptions), `changes` (writes, declared with `defineChange` from `lib/offline-changes.ts`), `hooks`, `test`. The web app has only `hooks` and `test`: the other roles in `apps/web` fail `pnpm check`
+- New client logic goes in `packages/core` unless it needs the DOM. What a device does differently (storage, ids, toasts, network) is asked of `platform()`, inside a function, never while a module loads
 - Domain logic that isn't a role gets a descriptive name: `invite-code.ts`, `chore-schedule.ts`
-- Each web area has a `<singular>-commands.ts` (`shopping-commands.ts`, `chore-commands.ts`, `meal-commands.ts`, `todo-commands.ts`): plain functions taking the `QueryClient` that decide what each thing a person does sends and what its toast says, and run the changes. Hooks only hand it the client; components never import it at runtime (lint enforces it)
-- A rule both apps need lives once in the API and the web app imports it through an export in `apps/api/package.json` (`chore-schedule.ts` as `@taskhold/api/chore-schedule`). Such a file imports types only
+- Each area has a `<singular>-commands.ts` (`shopping-commands.ts`, `chore-commands.ts`, `meal-commands.ts`, `todo-commands.ts`): plain functions taking the `QueryClient` that decide what each thing a person does sends and what its toast says, and run the changes. Hooks only hand it the client; components never import it at runtime (lint enforces it)
+- A rule the API and the apps need lives once in the API and core or the web app imports it through an export in `apps/api/package.json` (`chore-schedule.ts` as `@taskhold/api/chore-schedule`). Such a file imports types only
 - A file name is used once per app for one thing: don't reuse a name from the other app for something unrelated
 - Tests sit next to their source as `*.test.ts`
 - Services never touch HTTP objects
 - Errors: throw an `AppError` from the feature's `*.errors.ts`
 - Layer, layout and naming rules are lint errors and repo invariants (`pnpm check`); their messages say what to do. See [ARCHITECTURE.md](ARCHITECTURE.md#enforced-by-lint-and-repo-invariants)
-- Imports: `@/` means `apps/web/src`. It's the only alias; the API uses relative imports
+- Imports: `@/` means `apps/web/src`. It's the only alias; the API and core use relative imports. The web app imports core by file, `@taskhold/core/features/chores/chores.queries.ts`, and a feature only its own folder there
 
 ## Do not edit
 
@@ -99,7 +103,7 @@ Folder names match in both apps and follow the API path (`/api/<feature>`). The 
 4. Logic: `<noun>.service.ts` and `<noun>.errors.ts`. A create that takes the app's own id goes through `createOnce` (`lib/create-once.ts`), which handles retries, the ceiling and ids that belong to someone else
 5. Transport: `<noun>.routes.ts`, mounted in `app.ts`
 6. Tests: `<noun>.test.ts`, including a 404 for another household on every route
-7. Live updates, for data other people or devices see: add the topic to `apps/api/src/features/live/live-topics.ts` and announce each write: data a household shares is written through `householdsService.householdWrites(topic)` with `scope.changed()` (it holds the household and announces on commit), anything else calls `announce()` from the service. `pnpm check` then fails in the web app until the next two steps are done
-8. Web: `<noun>.api.ts`, `<noun>.queries.ts`, `<noun>.changes.ts`, `<singular>-commands.ts` (tested with a real `QueryClient`), `<noun>.hooks.ts`, then components. Add the area to `AREAS` and `AREA_NAMES` in `lib/offline-changes.ts`, register its changes in `registerAllChanges` in `router.tsx`, and add its `components/*.tsx` glob to the area-components override in `.oxlintrc.json`
+7. Live updates, for data other people or devices see: add the topic to `apps/api/src/features/live/live-topics.ts` and announce each write: data a household shares is written through `householdsService.householdWrites(topic)` with `scope.changed()` (it holds the household and announces on commit), anything else calls `announce()` from the service. `pnpm check` then fails until the next two steps are done
+8. Core (`packages/core/src/features/<noun>/`): `<noun>.api.ts`, `<noun>.queries.ts`, `<noun>.changes.ts`, `<singular>-commands.ts` (tested with a real `QueryClient`), `<noun>.hooks.ts`. Then the web app's components. Add the area to `AREAS` and `AREA_NAMES` in core's `lib/offline-changes.ts`, register its changes in `registerAllChanges` in `router.tsx`, and add its `components/*.tsx` glob to the area-components override in `.oxlintrc.json`
 9. Route file under `routes/`, area colour tokens in `styles/globals.css` and `lib/theme.ts`, a nav entry in `components/layout/HouseholdShell.tsx`, and the area's dock add control in `routes/_household.tsx`
 10. Add the feature to the Features list above, then run `pnpm check` and `pnpm test <noun>`

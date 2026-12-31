@@ -4,14 +4,14 @@ import { BasketIcon, CaretLeftIcon, CaretRightIcon } from "@/components/icons.ts
 import { AreaHeader, Count } from "@/components/layout/AreaHeader.tsx";
 import { EmptyState } from "@/components/layout/EmptyState.tsx";
 import { TwoColumns } from "@/components/layout/TwoColumns.tsx";
-import { today as todayOnDevice } from "@/lib/dates.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
 import { cn } from "cn";
 
-import type { Cook } from "../meals.api.ts";
-import { useMeals } from "../meals.hooks.ts";
-import { shiftWeek, weekDays, weekOf } from "../meal-week.ts";
-import { mealOn, weekBoard, type BoardDay } from "../week-board.ts";
-import type { SendLists, ShopMeal } from "../meal-send.ts";
+import type { Cook } from "@taskhold/core/features/meals/meals.api.ts";
+import { useMeals } from "@taskhold/core/features/meals/meals.hooks.ts";
+import { shiftWeek, weekDays, weekOf } from "@taskhold/core/features/meals/meal-week.ts";
+import { mealOn, weekBoard, type BoardDay } from "@taskhold/core/features/meals/week-board.ts";
+import type { SendLists, ShopMeal } from "@taskhold/core/features/meals/meal-send.ts";
 import { EarlierDays } from "./EarlierDays.tsx";
 import { DayRow } from "./DayRow.tsx";
 import { MealSheet } from "./MealSheet.tsx";

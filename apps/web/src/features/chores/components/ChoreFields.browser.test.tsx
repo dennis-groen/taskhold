@@ -6,7 +6,7 @@ import { render } from "vitest-browser-react";
 import "@/styles/globals.css";
 
 import { ChoreFields } from "./ChoreFields.tsx";
-import { choreDraftOf } from "../chore-draft.ts";
+import { choreDraftOf } from "@taskhold/core/features/chores/chore-draft.ts";
 
 const EVERY_OTHER = {
   assigneeId: null,

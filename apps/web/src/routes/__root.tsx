@@ -5,10 +5,10 @@ import { Suspense, lazy, useEffect } from "react";
 import { RootError } from "@/components/RootError.tsx";
 import { NewVersionSwitch } from "@/components/NewVersionSwitch.tsx";
 import { Wordmark } from "@/components/Wordmark.tsx";
-import { ViewerUnavailableError } from "@/features/auth/auth.api.ts";
+import { ViewerUnavailableError } from "@taskhold/core/features/auth/auth.api.ts";
 import { isHouseholdPath, whereToSend } from "@/features/auth/page-access.ts";
-import { onSignedInChange, whoIsSignedIn } from "@/features/auth/viewer-check.ts";
-import { loadToasts } from "@/lib/feedback.ts";
+import { onSignedInChange, whoIsSignedIn } from "@taskhold/core/features/auth/viewer-check.ts";
+import { loadToasts } from "@/lib/toasts.ts";
 import { isMissingPageFile } from "@/lib/new-version.ts";
 
 import "@/styles/globals.css";

@@ -14,31 +14,36 @@ import {
 import { ArrowRightIcon, ClockCounterClockwiseIcon, PlusIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { visibleTop } from "@/lib/use-settling-items.ts";
 import { cn } from "cn";
 
-import { useBuyAgainChips } from "../buy-again-chips.hooks.ts";
+import { useBuyAgainChips } from "@taskhold/core/features/shopping/buy-again-chips.hooks.ts";
 import { afterPaint, useTimedValue } from "../buy-again-sheet.hooks.ts";
-import { listOffer, MAX_LIST_NAME, readTyped, type Typed } from "../dock-typing.ts";
+import {
+  listOffer,
+  MAX_LIST_NAME,
+  readTyped,
+  type Typed,
+} from "@taskhold/core/features/shopping/dock-typing.ts";
 import { keepFocus } from "../keep-focus.ts";
-import { pastedItems } from "../several-items.ts";
-import { useListEntry } from "../list-entry.hooks.ts";
-import type { Outcome } from "../list-entry.ts";
-import { addHint } from "../plain-lists.ts";
+import { pastedItems } from "@taskhold/core/features/shopping/several-items.ts";
+import { useListEntry } from "@taskhold/core/features/shopping/list-entry.hooks.ts";
+import type { Outcome } from "@taskhold/core/features/shopping/list-entry.ts";
+import { addHint } from "@taskhold/core/features/shopping/plain-lists.ts";
 import { isWithin, rowOf, showRow } from "../show-row.ts";
-import type { ShoppingListSummary } from "../shopping.api.ts";
+import type { ShoppingListSummary } from "@taskhold/core/features/shopping/shopping.api.ts";
 import {
   useAddTarget,
-  useBuyAgainBeside,
   useBuyAgainFor,
   useBuyAgainHistoryCount,
   useListAisles,
   useManageLists,
   useNowSinceForeground,
   useSendLines,
-} from "../shopping.hooks.ts";
-import { listQuery, listsQuery } from "../shopping.queries.ts";
+} from "@taskhold/core/features/shopping/shopping.hooks.ts";
+import { useBuyAgainBeside } from "../buy-again-beside.hooks.ts";
+import { listQuery, listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
 import { BuyAgainChips } from "./BuyAgainChips.tsx";
 import { BuyAgainSheet } from "./BuyAgainSheet.tsx";
 import { AddedCard } from "./AddedCard.tsx";

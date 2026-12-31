@@ -4,7 +4,7 @@ import { BellIcon, BellSlashIcon } from "@/components/icons.ts";
 import { SettingLink } from "@/components/layout/SettingRow.tsx";
 
 import { useDeviceReminders, type DeviceState } from "../reminders.hooks.ts";
-import { reminderStatusQuery } from "../reminders.queries.ts";
+import { reminderStatusQuery } from "@taskhold/core/features/reminders/reminders.queries.ts";
 
 const VALUE: Record<DeviceState, string | undefined> = {
   loading: undefined,

@@ -176,7 +176,7 @@ describe("repository invariants", () => {
     const web = overrideFor(["apps/web/src/**"]);
     const exceptions: Record<string, string[]> = {
       '["apps/web/src/components/ui/**","apps/web/src/components/icons.ts"]': [icons, toasts],
-      '["apps/web/src/lib/feedback.ts"]': [toasts],
+      '["apps/web/src/lib/toasts.ts"]': [toasts],
     };
     const webOverrides = (oxlint.overrides ?? []).filter(
       (override) =>
@@ -246,7 +246,7 @@ describe("repository invariants", () => {
   });
 
   it("covers every AREA from offline-changes.ts in .oxlintrc.json's area-components override", () => {
-    const offlineChanges = readText("apps/web/src/lib/offline-changes.ts");
+    const offlineChanges = readText("packages/core/src/lib/offline-changes.ts");
     const match = offlineChanges.match(/export const AREAS = \[([^\]]+)\]/);
     expect(match).not.toBeNull();
     const areas = [...(match?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
@@ -292,6 +292,8 @@ describe("repository invariants", () => {
     const files = [
       ...listFiles("apps/api/src"),
       ...listFiles("apps/web/src"),
+      ...listFiles("packages/core/src"),
+      ...listFiles("packages/core/test"),
       ...listFiles("test"),
       ...listFiles("e2e").filter((file) => !file.startsWith("e2e/test-results/")),
     ];
@@ -311,8 +313,8 @@ describe("repository invariants", () => {
     ).toEqual({ barrels: [], grabBags: [] });
   });
 
-  it("starts every web feature's query keys with the feature's name, through its key factory", () => {
-    const queryFiles = listFiles("apps/web/src/features").filter((file) =>
+  it("starts every feature's query keys with the feature's name, through its key factory", () => {
+    const queryFiles = listFiles("packages/core/src/features").filter((file) =>
       file.endsWith(".queries.ts"),
     );
     expect(queryFiles.length).toBeGreaterThan(0);
@@ -332,7 +334,7 @@ describe("repository invariants", () => {
           : [`${file}: key doesn't start with ...${name}.all: ${line.trim()}`];
       });
     });
-    const literalKeys = listFiles("apps/web/src/features")
+    const literalKeys = listFiles("packages/core/src/features")
       .filter((file) => !file.includes(".test.") && /queryKey: \[\s*"/.test(readText(file)))
       .map((file) => `${file}: build query keys with the feature's key factory`);
 
@@ -350,9 +352,9 @@ describe("repository invariants", () => {
     }
   });
 
-  it("keeps offline change max age in sync between API client-today.ts and web offline-cache.ts", () => {
+  it("keeps offline change max age in sync between API client-today.ts and core offline-cache.ts", () => {
     const apiSource = readText("apps/api/src/lib/client-today.ts");
-    const webSource = readText("apps/web/src/lib/offline-cache.ts");
+    const webSource = readText("packages/core/src/lib/offline-cache.ts");
 
     const apiDays = Number(apiSource.match(/const DAYS_A_CHANGE_CAN_WAIT = (\d+);/)?.[1]);
     const webDays = Number(
@@ -364,10 +366,10 @@ describe("repository invariants", () => {
   });
 
   it("bumps the offline cache VERSION when a change key goes away", () => {
-    const version = readText("apps/web/src/lib/offline-cache.ts").match(
+    const version = readText("packages/core/src/lib/offline-cache.ts").match(
       /const VERSION = "([^"]+)";/,
     )?.[1];
-    const keys = listFiles("apps/web/src/features")
+    const keys = listFiles("packages/core/src/features")
       .filter((file) => file.endsWith(".changes.ts"))
       .flatMap((file) =>
         [...readText(file).matchAll(/defineChange\(\s*"([^"]+)",\s*"([^"]+)"/g)].map(
@@ -385,7 +387,7 @@ describe("repository invariants", () => {
         gone: bumped ? [] : OFFLINE_CHANGE_KEYS.keys.filter((key) => !keys.includes(key)),
       },
       "added: list them in test/offline-change-keys.json. gone: changes waiting on phones under these keys " +
-        "can't replay, so bump VERSION in apps/web/src/lib/offline-cache.ts, then set " +
+        "can't replay, so bump VERSION in packages/core/src/lib/offline-cache.ts, then set " +
         "test/offline-change-keys.json to the new version and keys",
     ).toEqual({ added: [], gone: [] });
   });

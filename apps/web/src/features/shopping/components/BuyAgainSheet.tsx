@@ -5,7 +5,7 @@ import { ClockCounterClockwiseIcon } from "@/components/icons.ts";
 import { Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import type { PersonSummary } from "@/lib/shared-with.ts";
+import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
 import { cn } from "cn";
 
@@ -13,7 +13,7 @@ import {
   openBuyAgainSheet,
   type BuyAgainSheetOpening,
   type SheetEffect,
-} from "../buy-again-sheet.ts";
+} from "@taskhold/core/features/shopping/buy-again-sheet.ts";
 import { afterPaint, useBuyAgainSheet, useTimedValue } from "../buy-again-sheet.hooks.ts";
 import { BuyAgainCatalog } from "./BuyAgainCatalog.tsx";
 import { BuyAgainFooter } from "./BuyAgainFooter.tsx";

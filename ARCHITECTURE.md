@@ -1,6 +1,6 @@
 # Architecture
 
-Both apps are organized by feature (vertical slices). A feature folder holds everything for one area of the product, so adding or changing a feature mostly touches one folder. Lint rules keep the layers from reaching into each other.
+The API (`apps/api`), the web app (`apps/web`) and the code every app shares (`packages/core`) are organized by feature (vertical slices). A feature folder holds everything for one area of the product, so adding or changing a feature mostly touches one folder in each. Lint rules keep the layers from reaching into each other.
 
 ## API (`apps/api/src`)
 
@@ -55,7 +55,7 @@ Requests flow `routes → service → repo → database`, never backwards.
 
 ### Tests
 
-Tests sit next to the code they cover, in the feature that owns the route: `features/<name>/<name>.test.ts`, `lib/connection.test.ts`, `server.test.ts`. `pnpm test <name>` runs one feature's tests in both apps. API tests are integration tests against a real database; the shared setup lives in `apps/api/test/`: `global-setup.ts` prepares the test database, and `harness.ts` provides:
+Tests sit next to the code they cover, in the feature that owns the route: `features/<name>/<name>.test.ts`, `lib/connection.test.ts`, `server.test.ts`. `pnpm test <name>` runs one feature's tests in every package. API tests are integration tests against a real database; the shared setup lives in `apps/api/test/`: `global-setup.ts` prepares the test database, and `harness.ts` provides:
 
 - `signUp()`: a user with a real session;
 - `householdWith()`: a household with the given users in it;
@@ -71,11 +71,12 @@ Each test makes its own users and households, so tests don't depend on each othe
 4. In the service, `annotate("<name>", { ... })` the ids and counts someone debugging a request would want.
 5. Add `features/<name>/<name>.test.ts`, including a test that another household (or another person, for private data) gets a 404 for every route.
 
-## Web (`apps/web/src`)
+## Core (`packages/core/src`)
+
+What an app does apart from drawing it: requests, queries, offline changes, commands, hooks and rules. The web app is its first user, and a React Native app can be the next. Why it's split here is in [ADR 0010](docs/adr/0010-apps-share-a-core-behind-a-platform.md).
 
 ```
-routes/                   TanStack file routes: URL, guards, loaders, search params, layout (thin)
-features/<name>/          one folder per feature. For example:
+features/<name>/          one folder per feature, flat, .ts only. For example:
   chores/
     chores.api.ts         RPC calls and their response types
     chores.queries.ts     React Query keys and queryOptions (loaders and components share them)
@@ -83,15 +84,34 @@ features/<name>/          one folder per feature. For example:
     chores.hooks.ts       what components use: the data plus the changes people make to it
     chore-commands.ts     what each thing people do sends and says (guards, diffs, ids, toasts)
     chore-dates.ts        domain logic that isn't a role, named for what it does
+lib/                      shared, and usable by every feature; every API call goes through api.ts
+  platform.ts             what the device does, supplied by each app
+  memory-platform.ts      the same in memory, for tests
+runtime.d.ts              the few globals browsers and React Native both have
+```
+
+- **Apps import files, not a barrel:** `@taskhold/core/features/chores/chores.queries.ts`. There's no build step; each app's bundler compiles the source.
+- **Everything a device does differently goes through `Platform`** (`lib/platform.ts`): requests, the live stream, ids, storage, photos, toasts, closing notifications. An app calls `installPlatform()` once before it opens (`App.tsx`, with `lib/browser-platform.ts`), and core asks `platform()` when it needs something. No module asks while it loads, and a test loads every module without a platform to prove it.
+- **Core can't use the DOM or Node by accident.** It typechecks without either's types, so `document` or `localStorage` is a type error as well as a lint error. `runtime.d.ts` declares what both runtimes have; add to it only what React Native has too.
+- Whether the app is in view comes from React Query's `focusManager`, and whether there's a connection from its `onlineManager`. What only a page does, such as saving the offline copy as it closes and noticing another tab signing out, is the web app's (`apps/web/src/lib/follow-offline-cache.ts`).
+
+## Web (`apps/web/src`)
+
+```
+routes/                   TanStack file routes: URL, guards, loaders, search params, layout (thin)
+features/<name>/          one folder per feature. For example:
+  chores/
     components/           every .tsx: rows, forms, sheets, buttons and pages
+  shopping/
+    category-icons.ts     hooks and helpers only this app needs, at the feature's root
 components/               shared: shadcn ui/ (extended with taskhold variants, see apps/web/DESIGN.md), layout/
                           (the shells with nav, headings, groups), and small app-wide pieces
-lib/                      shared, and usable by every feature; every API call goes through api.ts
+lib/                      shared, and usable by every feature; what the browser does for core is browser-*.ts
 ```
 
 - Server data that changes while a page is open (shopping lists, chores, to-dos) goes through React Query. Loaders call `context.queryClient.ensureQueryData(...)` with the feature's `queryOptions`, and components read the same query with `useSuspenseQuery`. Simpler, load-once data (the household) still comes straight from route loaders.
-- Writes to an area's data are **changes** (see [GLOSSARY.md](GLOSSARY.md)), declared in `<feature>.changes.ts` with `defineChange` from `lib/offline-changes.ts`. A change says what it sends, which query it shows in, and what that query looks like afterwards (`apply`), or, when only the API knows, how its answer goes in (`settle`). The module does the rest: shows it straight away, waits for a connection, survives a restart, rolls back with a `changeFailed` notice, and refetches the area after its last pending change, so an early response can't undo a later one. A change whose result in another area only the API knows (time away holds chores, moving a to-do makes a chore) names those areas in `alsoChanges`, and they're refetched too, each after its own last pending change, on every path that runs it: commands, Undo and a restart.
-- Each area's changes are registered once in `router.tsx` with `registerAllChanges`, so changes saved on the device can resume after a restart. It takes one entry per area, so a new area can't be left out. The areas (`AREAS` in `lib/offline-changes.ts`) are checked against the API's live topics, and what's saved on the device and which live messages the app accepts are built from those two lists. A change's key (`[area, "change", name]`) and the shape of its variables are saved with it, so renaming one strands changes still waiting on people's phones.
+- Writes to an area's data are **changes** (see [GLOSSARY.md](GLOSSARY.md)), declared in core's `<feature>.changes.ts` with `defineChange` from `lib/offline-changes.ts`. A change says what it sends, which query it shows in, and what that query looks like afterwards (`apply`), or, when only the API knows, how its answer goes in (`settle`). The module does the rest: shows it straight away, waits for a connection, survives a restart, rolls back with a `changeFailed` notice, and refetches the area after its last pending change, so an early response can't undo a later one. A change whose result in another area only the API knows (time away holds chores, moving a to-do makes a chore) names those areas in `alsoChanges`, and they're refetched too, each after its own last pending change, on every path that runs it: commands, Undo and a restart.
+- Each area's changes are registered once in `router.tsx` with `registerAllChanges`, so changes saved on the device can resume after a restart. It takes one entry per area, so a new area can't be left out. The areas (`AREAS` in core's `lib/offline-changes.ts`) are checked against the API's live topics, and what's saved on the device and which live messages the app accepts are built from those two lists. A change's key (`[area, "change", name]`) and the shape of its variables are saved with it, so renaming one strands changes still waiting on people's phones.
 - Undo comes with the change: declare which change takes it back and with what (`undo`), and pass an `UndoOffer` when running it to show the notice. The exceptions are deleting chores and to-dos and moving a to-do to Chores, which wait for the Undo toast to close before the change runs (`lib/undo-hold.ts`), so neither is saved until then ([ADR 0001](docs/adr/0001-chore-deletes-wait-for-the-undo-window.md)). Changes marked `ordered` run one after another within their area, so an undo can't reach the API before what it undoes; a change and its undo must both be ordered.
 - Putting things on a shopping list is the other exception. One tap there can add an item, untick it or change its amount, and Add all does several at once with a single Undo, so a change's own `undo` doesn't fit. `features/shopping/list-entry.ts` runs those changes with `runChange` on the query client, takes them back with the opposite changes (leaving whatever a housemate changed since), and leaves showing the Undo to its caller. It also remembers a visit's open clash card, judged on the item as it is now, so the dock only draws `clash()`. Shopping's components reach it through `useListEntry`, and hooks follow a visit through `listVisit`. The Buy again sheet is built the same way: `features/shopping/buy-again-sheet.ts` is one opening of the sheet, which puts things on the list through list-entry and runs its own two changes (an amount step, forgetting a hidden past buy) with `runChange`, so it can be tested without React. Its component reaches it through `useBuyAgainSheet`. The Buy again chips on a list (over the dock's field, on an empty list's launchpad and on the overview) are too: `features/shopping/buy-again-chips.ts` decides which chips show with what amount and what a tap or "Add these N" does, and components reach it through `useBuyAgainChips`.
 - Each area's everyday writes (ticking, editing, deleting, clearing, marking done, moving a to-do to chores) are decided in one plain module per area: `shopping-commands.ts`, `chore-commands.ts`, `todo-commands.ts`. Given the query client (and the viewer or members where it needs them), each verb reads the cache, does nothing when there's nothing to act on, sends only the fields an edit changed, picks the toast's words and runs the change with `startChange` (or `runChange` when something has to follow the API). They're tested with a real `QueryClient` and mocked `*.api.ts` and `feedback.ts`, so the words people see are tested too. The hooks only hand them the query client.
@@ -106,7 +126,7 @@ lib/                      shared, and usable by every feature; every API call go
 
 ## Dates and times
 
-Both apps use the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal), not `Date`.
+Every package uses the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal), not `Date`.
 
 - **API:** Node 26 has `Temporal` built in. `db/columns.ts` defines two column types:
   - `instant()` reads a `timestamp` column as a `Temporal.Instant`, in UTC;
@@ -128,15 +148,18 @@ Both apps use the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/Ja
 - API services can't build queries (no `drizzle-orm`, no `db`), can't import routes/middleware, and can't import another feature's repo or routes. Routes can't import another feature's routes.
 - API domain helpers and other non-role feature files can't import `drizzle-orm`, repos, runtime tables, `db`, or the HTTP layer. Tables and schemas can't import `db`, repos, services or routes.
 - API repo files can't import services or routes. `lib/` and `env.ts` can't import features.
-- The files the web app bundles from the API (`chore-from-todo.ts`, `chore-moves.ts`, `chore-schedule.ts`, `entry-lines.ts`, `invite-code.ts`, `live-topics.ts`, `meal-name.ts`, `photo-limits.ts`, `reminder-summary.ts`, `todo-moves.ts`, `trip-days.ts`, `trip-leaving.ts`, `week-plan.ts`) import types only, except that `chore-moves.ts` and `todo-moves.ts` may import `chore-schedule.ts`, itself bundled.
-- No import cycles, in either app.
-- Web shared code can't import features, routes or the router. Features can't import routes, the router or other features, keep `.ts` files at the feature's root and `.tsx` components directly in `components/`, and can't add other subfolders.
-- Web features don't import `useMutation` or `mutationOptions`: writes are changes (`lib/offline-changes.ts`). Feature components run changes through their feature's `*.hooks.ts` (no direct `runChange`, `startChange`, `useWaitingVars`, or runtime `*.changes.ts` or `*-commands.ts` imports). Components of the areas (shopping, chores, to-dos) import only types from their feature's `*.api.ts`.
+- The files core and the web app bundle from the API (`chore-from-todo.ts`, `chore-moves.ts`, `chore-schedule.ts`, `entry-lines.ts`, `invite-code.ts`, `live-topics.ts`, `meal-name.ts`, `photo-limits.ts`, `reminder-summary.ts`, `todo-moves.ts`, `trip-days.ts`, `trip-leaving.ts`, `week-plan.ts`) import types only, except that `chore-moves.ts` and `todo-moves.ts` may import `chore-schedule.ts`, itself bundled.
+- No import cycles, in any package.
+- Core can't use a browser's or Node's globals, or import react-dom, sonner, icons, the router, Node or an app. Its `lib/` can't import features, its features can't import each other and stay flat, and it holds no `.tsx`. `test/core-package.test.ts` lists its dependencies exactly, so a new one is a deliberate choice, and keeps the versions it shares with the web app the same.
+- Requests, queries, changes and commands live only in core: a `*.api.ts`, `*.queries.ts`, `*.changes.ts` or `*-commands.ts` in the web app fails.
+- A web feature can import only its own folder of core's features (`local/own-feature`), so features don't reach each other through the shared package.
+- Web shared code can't import features (core's included), routes or the router. Features can't import routes, the router or other features, keep `.ts` files at the feature's root and `.tsx` components directly in `components/`, and can't add other subfolders.
+- Features, in core and the web app, don't import `useMutation` or `mutationOptions`: writes are changes (`lib/offline-changes.ts`). Feature components run changes through their feature's `*.hooks.ts` (no direct `runChange`, `startChange`, `useWaitingVars`, or runtime `*.changes.ts` or `*-commands.ts` imports). Components of the areas (shopping, chores, to-dos) import only types from their feature's `*.api.ts`.
 - Web code imports icons from `components/icons.ts`, never from `@phosphor-icons/react`, so the icon library can be swapped in one file. Only `icons.ts` and the shadcn files in `components/ui/` import the library.
-- Global APIs have one owner: `Date` is disallowed everywhere except generated `auth.table.ts` (use `Temporal`, and `performance.now()` for durations); `localStorage` is only touched in `apps/web/src/lib/device-storage.ts`; `process.env` is only read in `apps/api/src/env.ts`; `console` is disallowed in `apps/api/src/` (use `logger` / `annotate()`).
+- Global APIs have one owner: `Date` is disallowed everywhere except generated `auth.table.ts` (use `Temporal`, and `performance.now()` for durations); `localStorage` is only touched in `apps/web/src/lib/browser-storage.ts`; `process.env` is only read in `apps/api/src/env.ts`; `console` is disallowed in `apps/api/src/` (use `logger` / `annotate()`).
 - Strict type and async safety: no `any`, no non-null assertions (`!`), no unchecked `any` flow (`no-unsafe-*`), exhaustive `switch` over unions (`switch-exhaustiveness-check`), no floating/misused promises, and throw real `Error` instances (`only-throw-error`, lifted in `apps/web/src/routes/**` for TanStack Router `redirect()`).
 - Escape hatches are gated: `reportUnusedDisableDirectives` is an error, a disable directive must name its rule, and every comment, lint-disable and TS-suppression directives included, must contain an external URL (`scripts/check-comments.ts`, the first step of `pnpm lint`; see [CODING_STANDARDS.md](CODING_STANDARDS.md#comments)).
-- Frontend state ceiling (`local/frontend-state`): web files outside `components/ui/` and tests are capped at 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter, so UI state decisions live in plain tested modules instead of tangled hooks. Hooks and components (`*.tsx`, `use-*.ts`, `*.hooks.ts`) may also keep at most 1 carried variable (a `let` that a function inside its scope changes, such as an effect's `cancelled` flag), and none at module level. Pre-existing exceptions are listed in `lint/frontend-state-allowlist.json`, which is shrink-only (lowering a file's count requires lowering or removing its cap).
+- Frontend state ceiling (`local/frontend-state`): core and web files outside `components/ui/` and tests are capped at 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter, so UI state decisions live in plain tested modules instead of tangled hooks. Hooks and components (`*.tsx`, `use-*.ts`, `*.hooks.ts`) may also keep at most 1 carried variable (a `let` that a function inside its scope changes, such as an effect's `cancelled` flag), and none at module level. Pre-existing exceptions are listed in `lint/frontend-state-allowlist.json`, which is shrink-only (lowering a file's count requires lowering or removing its cap).
 - No fixed waits in tests (`local/no-fixed-wait`): a test waits for what it's about, never for a set time ([docs/TESTING_STANDARDS.md](docs/TESTING_STANDARDS.md#wait-for-the-thing-not-for-a-time)).
 - File size ceiling (`test/file-size.test.ts`): source and test files outside generated code and `components/ui/` are capped at ~5,500 tokens (~22 KB). Pre-existing exceptions live in `lint/file-size-allowlist.json`, which is shrink-only (dropping under the ceiling removes the entry, and shrinking by 500+ tokens tightens the cap).
 - No function goes over a complexity of 15 (`complexity`, modified variant).

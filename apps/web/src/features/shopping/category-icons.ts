@@ -13,7 +13,7 @@ import {
   type Icon,
 } from "@/components/icons.ts";
 
-import type { Category } from "./categories.ts";
+import type { Category } from "@taskhold/core/features/shopping/categories.ts";
 
 export const CATEGORY_ICONS: Record<Category, Icon> = {
   Produce: CarrotIcon,

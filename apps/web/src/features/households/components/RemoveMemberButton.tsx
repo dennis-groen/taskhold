@@ -4,9 +4,9 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog.tsx";
 import { UserMinusIcon } from "@/components/icons.ts";
 import { MoreMenu } from "@/components/MoreMenu.tsx";
-import { notify } from "@/lib/feedback.ts";
+import { notify } from "@taskhold/core/lib/feedback.ts";
 
-import { removeMember } from "../households.api.ts";
+import { removeMember } from "@taskhold/core/features/households/households.api.ts";
 
 export function RemoveMemberButton({
   member,

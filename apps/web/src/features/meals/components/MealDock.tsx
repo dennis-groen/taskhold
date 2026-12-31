@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { JotButton } from "@/components/JotButton.tsx";
-import { today as todayOnDevice } from "@/lib/dates.ts";
+import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
 
-import { planLabel, shownWeek } from "../meal-week.ts";
-import { mealsQuery } from "../meals.queries.ts";
+import { planLabel, shownWeek } from "@taskhold/core/features/meals/meal-week.ts";
+import { mealsQuery } from "@taskhold/core/features/meals/meals.queries.ts";
 
 export function MealDock() {
   const today = todayOnDevice();

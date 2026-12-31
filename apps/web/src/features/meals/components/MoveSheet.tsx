@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "cn";
 
-import type { PlannedMeal } from "../meals.api.ts";
+import type { PlannedMeal } from "@taskhold/core/features/meals/meals.api.ts";
 
 const DAY =
   "relative h-auto flex-col items-center gap-0 rounded-xl px-0 py-1.5 text-[0.8125rem] leading-tight";

@@ -3,9 +3,9 @@ import { useState } from "react";
 import { HandPointingIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { changeFailed, notify } from "@/lib/feedback.ts";
+import { changeFailed, notify } from "@taskhold/core/lib/feedback.ts";
 
-import { askHousemate } from "../demo.api.ts";
+import { askHousemate } from "@taskhold/core/features/demo/demo.api.ts";
 
 export function DemoBanner({ endsAt }: { endsAt: string }) {
   const [pending, setPending] = useState(false);

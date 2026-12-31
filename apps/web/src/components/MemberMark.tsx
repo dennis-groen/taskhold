@@ -1,4 +1,4 @@
-import { toneFor } from "@/lib/member-tone.ts";
+import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 import { cn } from "cn";
 
 export function MemberMark({

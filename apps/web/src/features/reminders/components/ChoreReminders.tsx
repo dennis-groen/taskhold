@@ -19,10 +19,10 @@ import { NoReminders } from "./NoReminders.tsx";
 import { ReminderSample } from "./ReminderSample.tsx";
 import { TurnOnSheet } from "./TurnOnSheet.tsx";
 import type { DeviceOffer } from "../reminder-offer.ts";
-import type { ReminderPreview } from "../reminder-preview.ts";
-import type { ReminderStatus } from "../reminders.api.ts";
+import type { ReminderPreview } from "@taskhold/core/features/reminders/reminder-preview.ts";
+import type { ReminderStatus } from "@taskhold/core/features/reminders/reminders.api.ts";
 import { useDeviceReminders, useReminderSettings, type DeviceState } from "../reminders.hooks.ts";
-import { reminderStatusQuery } from "../reminders.queries.ts";
+import { reminderStatusQuery } from "@taskhold/core/features/reminders/reminders.queries.ts";
 
 export function ChoreReminders({ preview }: { preview: ReminderPreview | null }) {
   const { data: status, isError, fetchStatus, refetch } = useQuery(reminderStatusQuery());

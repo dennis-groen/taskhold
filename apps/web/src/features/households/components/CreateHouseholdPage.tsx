@@ -5,11 +5,14 @@ import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage } from "@/lib/api.ts";
+import { errorMessage } from "@taskhold/core/lib/api.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 
-import { MAX_HOUSEHOLD_NAME, suggestHouseholdNames } from "../household-names.ts";
-import { createHousehold } from "../households.api.ts";
+import {
+  MAX_HOUSEHOLD_NAME,
+  suggestHouseholdNames,
+} from "@taskhold/core/features/households/household-names.ts";
+import { createHousehold } from "@taskhold/core/features/households/households.api.ts";
 import { SetupSlab } from "./SetupSlab.tsx";
 
 const routeApi = getRouteApi("/onboarding/create");

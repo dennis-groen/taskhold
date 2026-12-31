@@ -1,6 +1,6 @@
 import { BellIcon } from "@/components/icons.ts";
 
-import type { ReminderPreview } from "../reminder-preview.ts";
+import type { ReminderPreview } from "@taskhold/core/features/reminders/reminder-preview.ts";
 
 export function ReminderSample({
   time,

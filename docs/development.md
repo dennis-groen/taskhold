@@ -4,16 +4,16 @@ The typed API client, database migrations, tests, CI and scripts. Setup is in th
 
 ## API client (Hono RPC)
 
-The web app calls the API through a typed [Hono RPC](https://hono.dev/docs/guides/rpc) client, exported from `apps/api/src/rpc-client.ts` as `@taskhold/api/client`. Each web feature wraps its calls in a `<feature>.api.ts` file, with request and response types coming straight from the API routes:
+The web app calls the API through a typed [Hono RPC](https://hono.dev/docs/guides/rpc) client, exported from `apps/api/src/rpc-client.ts` as `@taskhold/api/client`. Each feature wraps its calls in a `<feature>.api.ts` file, with request and response types coming straight from the API routes:
 
 ```ts
-// apps/web/src/features/households/households.api.ts
+// packages/core/src/features/households/households.api.ts
 export async function createHousehold(name: string): Promise<Household> {
   return (await parseResponse(households.$post({ json: { name } }))).household;
 }
 ```
 
-`apps/web` references the API's build tsconfig (`apps/api/tsconfig.build.json`), so `tsc -b` builds the API's type declarations first and the editor never re-infers the whole API. Errors come back as `{ error: { code, message } }`; `errorMessage()` in `apps/web/src/lib/api.ts` reads the message.
+`packages/core` references the API's build tsconfig (`apps/api/tsconfig.build.json`), so `tsc -b` builds the API's type declarations first and the editor never re-infers the whole API. Errors come back as `{ error: { code, message } }`; `errorMessage()` in `packages/core/src/lib/api.ts` reads the message.
 
 ## Database
 
@@ -30,15 +30,16 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 
 ## Tests
 
-`pnpm test` runs both apps' tests with [Vitest](https://vitest.dev); `pnpm test <feature>` (e.g. `pnpm test chores`) runs one feature's tests. In one app, `pnpm test:watch` reruns them on every change. Tests sit next to the code they cover (`*.test.ts`).
+`pnpm test` runs every package's tests with [Vitest](https://vitest.dev); `pnpm test <feature>` (e.g. `pnpm test chores`) runs one feature's tests. In one package, `pnpm test:watch` reruns them on every change. Tests sit next to the code they cover (`*.test.ts`).
 
 - **API** (`apps/api/src/**/*.test.ts`, shared setup in `apps/api/test/`): integration tests that call the Hono app in-process through its typed client, so no server has to run.
   - They use their own database, `taskhold_test`, in the same Docker Postgres. It's created and migrated automatically, and emptied at the start of each run, so dev data is never touched. Set `TEST_DATABASE_URL` to use another database, e.g. in CI. Its name must end in `_test`: the tests refuse to run otherwise, because they empty every table.
   - Test users get a real Better Auth session, so every request goes through the same sign-in and same-origin checks as in the app.
   - The tests cover who can see and change what: other households and other people get 404s, the owner-only actions, and the invite-guess limit. They also cover the chore due-date and undo rules, retries with client-chosen ids, and moving a to-do to chores.
-- **Web** (`apps/web/src/**/*.test.ts`): unit tests for the date helpers, offline changes and the copy kept on the device (`lib/`), each feature's changes (`features/*/*.changes.test.ts`), and shopping's quick-add parsing, categories, sorting and buy-again ranking. The date helpers run twice, on native Temporal and on `temporal-polyfill`, because browsers without Temporal use the polyfill.
+- **Web** (`apps/web/src/**/*.test.ts`): unit tests for what only a browser does: toasts, IndexedDB photos, following another tab, version switches.
+- **Core** (`packages/core/src/**/*.test.ts`): unit tests for the date helpers, offline changes and the copy kept on the device (`lib/`), each feature's changes (`features/*/*.changes.test.ts`), and shopping's quick-add parsing, categories, sorting and buy-again ranking. The date helpers run twice, on native Temporal and on `temporal-polyfill`, because browsers without Temporal use the polyfill.
 - **Web browser mode** (`apps/web/src/**/*.browser.test.tsx`): `pnpm test:browser` runs targeted Vitest Browser Mode tests in headless Chromium for DOM-only wiring (focus, ARIA attributes, keyboard events) that Node unit tests can't exercise. See [docs/TESTING_STANDARDS.md](TESTING_STANDARDS.md) for what belongs here.
-- **Contract** (`apps/api/src/app.contract.test.ts`, `apps/web/src/offline-changes.contract.test.ts`): what older apps and changes waiting on phones rely on, kept in `contract/`. The web test sends every offline change's example variables through its real `send` and records the requests in `contract/offline-changes.json`; the API test writes every route's request schemas and the response shapes to `contract/api.json`, replays every recorded request (this branch's and main's) against the API, and fails on a change that would break an older app (`lib/contract.ts`) unless `contract/accepted-breaks.json` lists it with a reason and a test. Main's copies come from git: `CONTRACT_BASE`, else the merge base with `origin/main`. `pnpm contract:update` rewrites both files.
+- **Contract** (`apps/api/src/app.contract.test.ts`, `packages/core/src/offline-changes.contract.test.ts`): what older apps and changes waiting on phones rely on, kept in `contract/`. The core test sends every offline change's example variables through its real `send` and records the requests in `contract/offline-changes.json`; the API test writes every route's request schemas and the response shapes to `contract/api.json`, replays every recorded request (this branch's and main's) against the API, and fails on a change that would break an older app (`lib/contract.ts`) unless `contract/accepted-breaks.json` lists it with a reason and a test. Main's copies come from git: `CONTRACT_BASE`, else the merge base with `origin/main`. `pnpm contract:update` rewrites both files.
 - **Properties and mutants** (`chore-schedule.properties.test.ts`): the chore schedule and away-hold rules as [fast-check](https://fast-check.dev) properties, 1,000 made-up cases each from a fixed seed (`FC_RUNS=100000 pnpm test chore-schedule` for more). `late-changes.properties.test.ts` plays sequences from two devices, some arriving late, on a chore and a to-do through the API. `pnpm mutation` runs [Stryker](https://stryker-mutator.io) over those rules and the chore and to-do moves (`chore-moves.ts`, `todo-moves.ts`) with only their own tests (`apps/api/vitest.mutation.config.ts`, `stryker.config.json`) and fails under 98%; the few mutants left alive change nothing a test could see.
 - Vitest is installed once, at the workspace root.
 - **Browser** (`e2e/`, [Playwright](https://playwright.dev)): one smoke test of the production build in a phone-sized Chromium. It starts a demo, has a housemate tick an item and waits for the change to arrive over live updates, checks the service worker installs, and fails on any console error, so a Content Security Policy violation or a broken bundle shows up before the deploy. It runs against the Docker image rather than the dev server: `pnpm test:e2e` builds the image, starts it on port 3100 on a fresh `taskhold_e2e` database in the Docker Postgres (`e2e/serve-image.sh`), and stops it afterwards. Postgres must be running (`pnpm db:up`), and Playwright's browser installed once (`pnpm exec playwright install chromium`). Set `E2E_BASE_URL` to test an app that's already running instead.
@@ -49,7 +50,7 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`, in five jobs side by side. None waits on another, so a run takes as long as the slowest:
 
 - **Format, lint, typecheck, build:** `pnpm check`, then `pnpm db:generate` must produce no new files in `apps/api/drizzle`, so a `*.table.ts` change can't reach production without its migration. When a pull request changes a workflow, actionlint checks the workflows too. There's no `pnpm build` here: the image job builds the app exactly as production does.
-- **Tests:** both apps' `test:ci` (failing if a package runs none; the repo invariants run in the check job) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test` and `CONTRACT_BASE=HEAD^1`, the commit before the merge, for the contract test.
+- **Tests:** every package's `test:ci` (failing if a package runs none; the repo invariants run in the check job) against Postgres 18, with `TEST_DATABASE_URL` pointing at `taskhold_test` and `CONTRACT_BASE=HEAD^1`, the commit before the merge, for the contract test.
 - **Browser tests and focus rings:** the Vitest Browser Mode tests (`test:browser:ci`), then `pnpm screenshots --focus-rings`.
 - **Tap targets:** `pnpm screenshots --tap-targets`, every page and every scene in `e2e/scenes`, four demo households at once.
 - **Docker image and browser test:** `docker build`, so a mistake in the `Dockerfile`'s copy list or `pnpm deploy` shows up before the merge rather than in Coolify. Then it starts the image on an empty Postgres 18 as production runs it, and runs the Playwright E2E test against it. On `main` it hands the image to the publish job, which pushes it to GHCR, where Coolify pulls it (`Dockerfile.prebuilt`). A failed run uploads the Playwright trace and prints the server's logs.
@@ -73,6 +74,7 @@ On a push to `main`, a deploy job runs once all five pass (see [Deploying](opera
 | `pnpm typecheck`       | Typecheck all apps, tests included                              |
 | `pnpm test`            | Run all tests (needs Postgres: `pnpm db:up`)                    |
 | `pnpm test:web`        | Run only web tests (fast, no Postgres needed)                   |
+| `pnpm test:core`       | Run only the shared package's tests                             |
 | `pnpm test:browser`    | Run web DOM-only tests in headless Chromium                     |
 | `pnpm test:api`        | Run only API tests (needs Postgres: `pnpm db:up`)               |
 | `pnpm test <feature>`  | Run one feature's tests, e.g. `pnpm test chores`                |

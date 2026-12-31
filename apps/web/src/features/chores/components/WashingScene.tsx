@@ -1,7 +1,7 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
-import { toneFor } from "@/lib/member-tone.ts";
+import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 
-import type { Chore } from "../chores.api.ts";
+import type { Chore } from "@taskhold/core/features/chores/chores.api.ts";
 
 const WASHING = [
   "M-9 0c2 5 16 5 18 0l12 7-5 11-6-3v25h-20V15l-6 3-5-11z",

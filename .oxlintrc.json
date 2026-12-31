@@ -39,7 +39,7 @@
       },
       {
         "name": "localStorage",
-        "message": "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage."
+        "message": "Read and write device storage through @taskhold/core/lib/device-storage.ts, which handles blocked or full storage."
       }
     ],
     "no-restricted-properties": [
@@ -47,15 +47,21 @@
       {
         "object": "window",
         "property": "localStorage",
-        "message": "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage."
+        "message": "Read and write device storage through @taskhold/core/lib/device-storage.ts, which handles blocked or full storage."
       },
       {
         "object": "globalThis",
         "property": "localStorage",
-        "message": "Read and write device storage through @/lib/device-storage.ts, which handles blocked or full storage."
+        "message": "Read and write device storage through @taskhold/core/lib/device-storage.ts, which handles blocked or full storage."
       }
     ],
-    "complexity": ["error", { "max": 15, "variant": "modified" }]
+    "complexity": [
+      "error",
+      {
+        "max": 15,
+        "variant": "modified"
+      }
+    ]
   },
   "overrides": [
     {
@@ -65,7 +71,13 @@
       }
     },
     {
-      "files": ["apps/api/**", "test/**", "lint/**"],
+      "files": [
+        "apps/api/**",
+        "test/**",
+        "lint/**",
+        "packages/core/test/**",
+        "packages/core/src/**/*.test.ts"
+      ],
       "env": {
         "node": true
       }
@@ -97,7 +109,12 @@
     {
       "files": ["apps/api/src/index.ts"],
       "rules": {
-        "import/no-unassigned-import": ["warn", { "allow": ["./instrument.ts"] }]
+        "import/no-unassigned-import": [
+          "warn",
+          {
+            "allow": ["./instrument.ts"]
+          }
+        ]
       }
     },
     {
@@ -113,7 +130,7 @@
       }
     },
     {
-      "files": ["apps/web/src/lib/device-storage.ts"],
+      "files": ["apps/web/src/lib/browser-storage.ts"],
       "rules": {
         "no-restricted-globals": [
           "error",
@@ -124,7 +141,6 @@
         ]
       }
     },
-
     {
       "files": ["apps/api/src/features/**/*.ts"],
       "rules": {
@@ -409,13 +425,15 @@
           "error",
           {
             "patterns": [
-              { "regex": "/features/", "message": "Shared code can't depend on a feature." }
+              {
+                "regex": "/features/",
+                "message": "Shared code can't depend on a feature."
+              }
             ]
           }
         ]
       }
     },
-
     {
       "files": [
         "apps/api/src/features/away/trip-days.ts",
@@ -446,7 +464,6 @@
         ]
       }
     },
-
     {
       "files": [
         "apps/api/src/features/chores/chore-moves.ts",
@@ -467,7 +484,210 @@
         ]
       }
     },
-
+    {
+      "files": ["packages/core/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Date",
+            "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+          },
+          {
+            "name": "localStorage",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "navigator",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "fetch",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "EventSource",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "WebSocket",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "crypto",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "indexedDB",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "caches",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "Notification",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "location",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "history",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "alert",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "confirm",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "process",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "Buffer",
+            "message": "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it."
+          },
+          {
+            "name": "window",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          },
+          {
+            "name": "document",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          },
+          {
+            "name": "globalThis",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          },
+          {
+            "name": "self",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          },
+          {
+            "name": "addEventListener",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          },
+          {
+            "name": "matchMedia",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          },
+          {
+            "name": "requestAnimationFrame",
+            "message": "Shared code has no page. Follow focusManager from @tanstack/react-query for whether the app is in view, or leave it to the app."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(react-dom|react-native|expo|sonner|better-auth|node:|@tanstack/react-router|@phosphor-icons/|@base-ui/|@sentry/)",
+                "message": "Shared code draws nothing and knows no routes. Leave components, toasts, routing and Node to the apps."
+              },
+              {
+                "regex": "^(@/|@taskhold/(core|web)|(\\.\\./)+(apps|packages)/)",
+                "message": "Shared code can't import an app, or itself by its package name. Use a relative import."
+              }
+            ]
+          }
+        ],
+        "react/rules-of-hooks": "error"
+      },
+      "plugins": ["react"]
+    },
+    {
+      "files": ["packages/core/src/lib/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "/features/",
+                "message": "Shared code can't depend on a feature."
+              },
+              {
+                "regex": "^(react-dom|react-native|expo|sonner|better-auth|node:|@tanstack/react-router|@phosphor-icons/|@base-ui/|@sentry/)",
+                "message": "Shared code draws nothing and knows no routes. Leave components, toasts, routing and Node to the apps."
+              },
+              {
+                "regex": "^(@/|@taskhold/(core|web)|(\\.\\./)+(apps|packages)/)",
+                "message": "Shared code can't import an app, or itself by its package name. Use a relative import."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/features/*/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": ["useMutation", "mutationOptions"],
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./[^.]|\\.\\./\\.\\./features/)",
+                "message": "Shared features don't import each other. Compose them in an app's route."
+              },
+              {
+                "regex": "^(react-dom|react-native|expo|sonner|better-auth|node:|@tanstack/react-router|@phosphor-icons/|@base-ui/|@sentry/)",
+                "message": "Shared code draws nothing and knows no routes. Leave components, toasts, routing and Node to the apps."
+              },
+              {
+                "regex": "^(@/|@taskhold/(core|web)|(\\.\\./)+(apps|packages)/)",
+                "message": "Shared code can't import an app, or itself by its package name. Use a relative import."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/features/*/*/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": ".*",
+                "message": "Keep shared features flat: .ts files at the feature's root. Or split the feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/**/*.test.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Date",
+            "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+          }
+        ]
+      }
+    },
     {
       "files": ["apps/web/**"],
       "plugins": ["react", "jsx-a11y"],
@@ -477,15 +697,22 @@
       "rules": {
         "import/no-unassigned-import": [
           "warn",
-          { "allow": ["**/*.css", "temporal-polyfill/global"] }
+          {
+            "allow": ["**/*.css", "temporal-polyfill/global"]
+          }
         ],
         "react/react-in-jsx-scope": "off",
         "react/rules-of-hooks": "error",
-        "react/only-export-components": ["warn", { "allowConstantExport": true }]
+        "react/only-export-components": [
+          "warn",
+          {
+            "allowConstantExport": true
+          }
+        ]
       }
     },
     {
-      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx"],
+      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx", "packages/core/src/**/*.ts"],
       "rules": {
         "local/frontend-state": [
           "error",
@@ -502,20 +729,19 @@
       "files": [
         "apps/web/src/components/ui/**",
         "apps/web/src/**/*.test.ts",
-        "apps/web/src/**/*.test.tsx"
+        "apps/web/src/**/*.test.tsx",
+        "packages/core/src/**/*.test.ts"
       ],
       "rules": {
         "local/frontend-state": "off"
       }
     },
-
     {
       "files": ["**/*.test.ts", "**/*.test.tsx", "apps/api/test/**"],
       "rules": {
         "local/no-fixed-wait": "error"
       }
     },
-
     {
       "files": ["apps/web/src/**"],
       "rules": {
@@ -529,14 +755,13 @@
               },
               {
                 "regex": "^sonner$",
-                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+                "message": "Show toasts through @taskhold/core/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
               }
             ]
           }
         ]
       }
     },
-
     {
       "files": ["apps/web/src/components/**", "apps/web/src/lib/**"],
       "rules": {
@@ -545,7 +770,13 @@
           {
             "patterns": [
               {
-                "group": ["@/features/**", "@/routes/**", "@/router.tsx", "@/main.tsx"],
+                "group": [
+                  "@/features/**",
+                  "@taskhold/core/features/**",
+                  "@/routes/**",
+                  "@/router.tsx",
+                  "@/main.tsx"
+                ],
                 "message": "Shared code can't depend on features or routes."
               },
               {
@@ -554,11 +785,17 @@
               },
               {
                 "regex": "^sonner$",
-                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+                "message": "Show toasts through @taskhold/core/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
               }
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["apps/web/src/features/**"],
+      "rules": {
+        "local/own-feature": "error"
       }
     },
     {
@@ -571,7 +808,7 @@
               {
                 "name": "@tanstack/react-query",
                 "importNames": ["useMutation", "mutationOptions"],
-                "message": "Declare a change with defineChange (lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
               }
             ],
             "patterns": [
@@ -585,7 +822,7 @@
               },
               {
                 "regex": "^\\.\\./",
-                "message": "Relative imports stay inside the feature. Use @/components or @/lib for shared code."
+                "message": "Relative imports stay inside the feature. Use @/components, @/lib or @taskhold/core/lib for shared code."
               },
               {
                 "regex": "^@phosphor-icons/",
@@ -593,7 +830,7 @@
               },
               {
                 "regex": "^sonner$",
-                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+                "message": "Show toasts through @taskhold/core/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
               }
             ]
           }
@@ -642,10 +879,10 @@
               {
                 "name": "@tanstack/react-query",
                 "importNames": ["useMutation", "mutationOptions"],
-                "message": "Declare a change with defineChange (lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
               },
               {
-                "name": "@/lib/offline-changes.ts",
+                "name": "@taskhold/core/lib/offline-changes.ts",
                 "importNames": ["runChange", "startChange", "useWaitingVars"],
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               }
@@ -661,7 +898,7 @@
               },
               {
                 "regex": "^\\.\\./\\.\\./",
-                "message": "Relative imports stay inside the feature. Use @/components or @/lib for shared code."
+                "message": "Relative imports stay inside the feature. Use @/components, @/lib or @taskhold/core/lib for shared code."
               },
               {
                 "regex": "^@phosphor-icons/",
@@ -669,15 +906,15 @@
               },
               {
                 "regex": "^sonner$",
-                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+                "message": "Show toasts through @taskhold/core/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
               },
               {
-                "regex": "^\\.\\./[a-z-]+\\.changes(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.changes(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
               },
               {
-                "regex": "^\\.\\./[a-z-]+-commands(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+-commands(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
               }
@@ -703,10 +940,10 @@
               {
                 "name": "@tanstack/react-query",
                 "importNames": ["useMutation", "mutationOptions"],
-                "message": "Declare a change with defineChange (lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
               },
               {
-                "name": "@/lib/offline-changes.ts",
+                "name": "@taskhold/core/lib/offline-changes.ts",
                 "importNames": ["runChange", "startChange", "useWaitingVars"],
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               }
@@ -722,7 +959,7 @@
               },
               {
                 "regex": "^\\.\\./\\.\\./",
-                "message": "Relative imports stay inside the feature. Use @/components or @/lib for shared code."
+                "message": "Relative imports stay inside the feature. Use @/components, @/lib or @taskhold/core/lib for shared code."
               },
               {
                 "regex": "^@phosphor-icons/",
@@ -730,20 +967,20 @@
               },
               {
                 "regex": "^sonner$",
-                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+                "message": "Show toasts through @taskhold/core/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
               },
               {
-                "regex": "^\\.\\./[a-z-]+\\.changes(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.changes(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
               },
               {
-                "regex": "^\\.\\./[a-z-]+-commands(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+-commands(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
               },
               {
-                "regex": "^\\.\\./[a-z-]+\\.api(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.api(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries."
               }
@@ -762,10 +999,10 @@
               {
                 "name": "@tanstack/react-query",
                 "importNames": ["useMutation", "mutationOptions"],
-                "message": "Declare a change with defineChange (lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
               },
               {
-                "name": "@/lib/offline-changes.ts",
+                "name": "@taskhold/core/lib/offline-changes.ts",
                 "importNames": ["runChange", "startChange", "useWaitingVars"],
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
               },
@@ -786,7 +1023,7 @@
               },
               {
                 "regex": "^\\.\\./\\.\\./",
-                "message": "Relative imports stay inside the feature. Use @/components or @/lib for shared code."
+                "message": "Relative imports stay inside the feature. Use @/components, @/lib or @taskhold/core/lib for shared code."
               },
               {
                 "regex": "^@phosphor-icons/",
@@ -794,20 +1031,20 @@
               },
               {
                 "regex": "^sonner$",
-                "message": "Show toasts through @/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
+                "message": "Show toasts through @taskhold/core/lib/feedback.ts, which keeps them one at a time and on the rules in DESIGN.md."
               },
               {
-                "regex": "^\\.\\./[a-z-]+\\.changes(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.changes(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
               },
               {
-                "regex": "^\\.\\./[a-z-]+-commands(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+-commands(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
               },
               {
-                "regex": "^\\.\\./[a-z-]+\\.api(\\.ts)?$",
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.api(\\.ts)?$",
                 "allowTypeImports": true,
                 "message": "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries."
               }
@@ -833,14 +1070,20 @@
       }
     },
     {
-      "files": ["apps/web/src/lib/feedback.ts"],
+      "files": ["apps/web/src/lib/toasts.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["@/features/**", "@/routes/**", "@/router.tsx", "@/main.tsx"],
+                "group": [
+                  "@/features/**",
+                  "@taskhold/core/features/**",
+                  "@/routes/**",
+                  "@/router.tsx",
+                  "@/main.tsx"
+                ],
                 "message": "Shared code can't depend on features or routes."
               },
               {
@@ -875,7 +1118,13 @@
           {
             "patterns": [
               {
-                "group": ["@/features/**", "@/routes/**", "@/router.tsx", "@/main.tsx"],
+                "group": [
+                  "@/features/**",
+                  "@taskhold/core/features/**",
+                  "@/routes/**",
+                  "@/router.tsx",
+                  "@/main.tsx"
+                ],
                 "message": "Shared code can't depend on features or routes."
               }
             ]

@@ -7,9 +7,9 @@ import { Sheet, SHEET_BODY, SheetContent, SheetEyebrow } from "@/components/layo
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 
-import { qrModules } from "../qr-code.ts";
+import { qrModules } from "@taskhold/core/features/house-info/qr-code.ts";
 import { useShown } from "../use-shown.ts";
-import { wifiPayload } from "../wifi-qr.ts";
+import { wifiPayload } from "@taskhold/core/features/house-info/wifi-qr.ts";
 
 type WifiFields = {
   network: string;

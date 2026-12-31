@@ -9,12 +9,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-import type { BuyAgainCatalog as CatalogData, BuyAgainCatalogItem } from "../buy-again.ts";
-import type { BulkUndo } from "../buy-again-sheet.ts";
-import type { Category } from "../categories.ts";
+import type {
+  BuyAgainCatalog as CatalogData,
+  BuyAgainCatalogItem,
+} from "@taskhold/core/features/shopping/buy-again.ts";
+import type { BulkUndo } from "@taskhold/core/features/shopping/buy-again-sheet.ts";
+import type { Category } from "@taskhold/core/features/shopping/categories.ts";
 import { CATEGORY_ICONS } from "../category-icons.ts";
-import { itemKey } from "../item-entry.ts";
-import type { ShoppingItem } from "../shopping.api.ts";
+import { itemKey } from "@taskhold/core/features/shopping/item-entry.ts";
+import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
 import { BuyAgainCatalogRow } from "./BuyAgainCatalogRow.tsx";
 
 const SHEET_CARD =
