@@ -1,10 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { ChoreFromTodo } from "@taskhold/api/chore-from-todo";
 
 import { runChange, startChange } from "@/lib/offline-changes.ts";
 import { repeatChange } from "@/lib/repeat-rules.ts";
 import { createUndoHold } from "@/lib/undo-hold.ts";
 
 import { todoActions, todoToast } from "./todo-actions.ts";
+import { choreMove } from "./todo-sheet.ts";
 import type { Todo, TodoInput } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
 import { todosQuery } from "./todos.queries.ts";
@@ -85,16 +87,15 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
     moveToChores: (id, { shareNotes } = { shareNotes: false }) => {
       const todo = find(id);
       if (!todo) return;
-      const sharedNotes = shareNotes && todo.notes;
+      const move = choreMove(todo, shareNotes);
+      if (move === "notes-changed") return;
+      const sharedNotes = move.notes;
       leavingTodos.hold(
         queryClient,
         [id],
-        {
-          message: "Moved to Chores",
-          detail: movedDetail(todo, shareNotes),
-        },
+        { message: "Moved to Chores", detail: movedDetail(move) },
         () =>
-          sharedNotes
+          sharedNotes !== null
             ? runChange(queryClient, todoChanges.moveWithNotes, { id, sharedNotes })
             : runChange(queryClient, todoChanges.moveToChores, id),
       );
@@ -102,11 +103,10 @@ export function todoCommands(queryClient: QueryClient): TodoCommands {
   };
 }
 
-function movedDetail({ notes }: Todo, shareNotes: boolean): string {
-  if (!notes) return "Everyone sees it once this closes.";
-  return shareNotes
-    ? "Everyone sees it once this closes, with its notes."
-    : "Everyone sees it once this closes. Its notes are deleted then.";
+function movedDetail({ notes, loses }: ChoreFromTodo): string {
+  if (notes !== null) return "Everyone sees it once this closes, with its notes.";
+  if (loses.notes) return "Everyone sees it once this closes. Its notes are deleted then.";
+  return "Everyone sees it once this closes.";
 }
 
 function changedFields(todo: Todo, input: TodoInput): Partial<TodoInput> {
