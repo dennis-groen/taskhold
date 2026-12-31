@@ -1,4 +1,5 @@
 import { mealKey } from "@taskhold/api/meal-name";
+import { moveDay, pickMeal, planDay } from "@taskhold/api/week-plan";
 
 import { defineChange } from "@/lib/offline-changes.ts";
 
@@ -29,26 +30,34 @@ const repeatable = { idempotent: true, ordered: true, target: theMeals };
 const nameOf = (data: MealsData | undefined, mealId: string) =>
   data?.meals.find((meal) => meal.id === mealId)?.name ?? "a meal";
 
-function withPlan(data: MealsData, { id, day, meal, cook }: PlanDay): MealsData {
-  const named = data.meals.find((candidate) => mealKey(candidate.name) === mealKey(meal.name));
-  const mealId = named?.id ?? meal.id;
-  const meals: Meal[] = named
-    ? data.meals.map((candidate) =>
-        candidate === named ? { ...named, forgotten: false } : candidate,
-      )
-    : [
-        ...data.meals,
-        { id: meal.id, name: meal.name, ingredients: [], note: null, forgotten: false },
-      ];
+function withPlan(data: MealsData, { id, day, meal, cook, replaces }: PlanDay): MealsData {
+  const plan = planDay(
+    { id, replaces },
+    {
+      sameId: data.plannedMeals.find((planned) => planned.id === id),
+      onDay: data.plannedMeals.find((planned) => planned.day === day),
+    },
+  );
+  if (plan.kind !== "plan") return data;
+  const pick = pickMeal({
+    byId: data.meals.find((candidate) => candidate.id === meal.id),
+    byName: data.meals.find((candidate) => mealKey(candidate.name) === mealKey(meal.name)),
+  });
+  const meals: Meal[] =
+    pick.kind === "known"
+      ? data.meals.map((candidate) =>
+          candidate === pick.meal ? { ...candidate, forgotten: false } : candidate,
+        )
+      : [
+          ...data.meals,
+          { id: meal.id, name: meal.name, ingredients: [], note: null, forgotten: false },
+        ];
+  const mealId = pick.kind === "known" ? pick.meal.id : meal.id;
   const plannedMeals: PlannedMeal[] = [
-    ...data.plannedMeals.filter((planned) => planned.day !== day && planned.id !== id),
+    ...data.plannedMeals.filter((planned) => planned !== plan.clears),
     { id, mealId, day, cook },
   ].toSorted((a, b) => a.day.localeCompare(b.day));
   return { meals, plannedMeals };
-}
-
-function dayHasOther(data: MealsData, day: string, ids: readonly (string | null)[]): boolean {
-  return data.plannedMeals.some((planned) => planned.day === day && !ids.includes(planned.id));
 }
 
 export function asPlan(planned: PlannedMeal, data: MealsData | undefined): PlanDay {
@@ -71,9 +80,7 @@ const restoreDay = defineChange("meals", "restore-day", {
   },
   apply: (data, { day, clearId, was }) =>
     was
-      ? dayHasOther(data, day, [clearId, was.id])
-        ? data
-        : withPlan(data, was)
+      ? withPlan(data, { ...was, replaces: clearId })
       : {
           ...data,
           plannedMeals: data.plannedMeals.filter(
@@ -98,13 +105,19 @@ const moveSpec = {
     `Moved ${nameOf(data, data?.plannedMeals.find((planned) => planned.id === id)?.mealId ?? "")}`,
   apply: (data: MealsData, { id, day }: MoveMeal): MealsData => {
     const moving = data.plannedMeals.find((planned) => planned.id === id);
-    if (!moving || moving.day === day) return data;
+    if (!moving) return data;
+    const move = moveDay(
+      moving,
+      day,
+      data.plannedMeals.find((planned) => planned.day === day),
+    );
+    if (move.kind === "unchanged") return data;
     return {
       ...data,
       plannedMeals: data.plannedMeals
         .map((planned) => {
-          if (planned.id === id) return { ...planned, day };
-          if (planned.day === day) return { ...planned, day: moving.day };
+          if (planned === moving) return { ...planned, day };
+          if (planned === move.swapWith) return { ...planned, day: move.from };
           return planned;
         })
         .toSorted((a, b) => a.day.localeCompare(b.day)),

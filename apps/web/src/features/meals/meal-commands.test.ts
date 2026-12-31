@@ -150,4 +150,41 @@ describe("moving and clearing", () => {
     await settled();
     expect(mealsIn(queryClient)?.plannedMeals).toEqual([housemates]);
   });
+
+  it("puts back a meal renamed before Undo by its id, without a second copy", async () => {
+    const queryClient = appClient();
+    mealCommands(queryClient).clear("p-lasagne");
+    await settled();
+    queryClient.setQueryData(
+      mealsQuery().queryKey,
+      (current) =>
+        current && {
+          ...current,
+          meals: current.meals.map((meal) =>
+            meal.id === "lasagne" ? { ...meal, name: "Veggie lasagne" } : meal,
+          ),
+        },
+    );
+
+    vi.mocked(offerUndo).mock.lastCall?.[1]();
+    await settled();
+    const meals = mealsIn(queryClient)?.meals ?? [];
+    expect(meals.filter((meal) => meal.id === "lasagne")).toHaveLength(1);
+    expect(mealsIn(queryClient)?.plannedMeals).toEqual(data.plannedMeals);
+  });
+
+  it("leaves a planned meal where it is when Undo finds it already on another day", async () => {
+    const queryClient = appClient();
+    mealCommands(queryClient).clear("p-lasagne");
+    await settled();
+    const elsewhere = { id: "p-lasagne", mealId: "lasagne", day: wednesday, cook: sam };
+    queryClient.setQueryData(
+      mealsQuery().queryKey,
+      (current) => current && { ...current, plannedMeals: [elsewhere] },
+    );
+
+    vi.mocked(offerUndo).mock.lastCall?.[1]();
+    await settled();
+    expect(mealsIn(queryClient)?.plannedMeals).toEqual([elsewhere]);
+  });
 });

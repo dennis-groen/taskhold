@@ -13,6 +13,7 @@ import {
   plannedMealIdTaken,
   plannedMealNotFound,
 } from "./meals.errors.ts";
+import { moveDay, pickMeal, planDay, type MealOnFile } from "./week-plan.ts";
 import type {
   Meal,
   PlanMealInput,
@@ -59,18 +60,21 @@ export function planMeal(
     const { householdId, tx } = scope;
     const ref = { householdId, plannedMealId: input.id };
     const existing = await mealsRepo.findPlannedMeal(ref, tx);
-    if (existing)
+    const before = existing ? null : await mealsRepo.findPlannedOn(householdId, input.day, tx);
+    const plan = planDay(input, { sameId: existing, onDay: before });
+    if (existing && plan.kind === "already")
       return { plannedMeal: existing, meal: await getMeal(householdId, existing.mealId, tx) };
 
     const cookId = input.cookId ?? null;
     if (cookId) await checkCook(householdId, cookId, tx);
     const mealId = await mealFor(householdId, input.meal, tx);
 
-    const before = await mealsRepo.findPlannedOn(householdId, input.day, tx);
-    if (before && input.replaces !== undefined && before.id !== input.replaces) {
-      throw dayTaken((await getMeal(householdId, before.mealId, tx)).name);
+    if (plan.kind === "taken") {
+      throw dayTaken((await getMeal(householdId, plan.by.mealId, tx)).name);
     }
-    if (before) await mealsRepo.deletePlannedMeal({ householdId, plannedMealId: before.id }, tx);
+    if (plan.kind === "plan" && plan.clears) {
+      await mealsRepo.deletePlannedMeal({ householdId, plannedMealId: plan.clears.id }, tx);
+    }
     const inserted = await mealsRepo.insertPlannedMeal(
       {
         id: input.id,
@@ -108,19 +112,21 @@ export function updatePlannedMeal(
     const current = await mealsRepo.findStoredPlannedMeal(ref, tx);
     if (!current) throw plannedMealNotFound();
     if (changes.cookId) await checkCook(householdId, changes.cookId, tx);
-    const moving = changes.day !== undefined && !changes.day.equals(current.day);
+    const move = changes.day
+      ? moveDay(current, changes.day, await mealsRepo.findPlannedOn(householdId, changes.day, tx))
+      : ({ kind: "unchanged" } as const);
     const newCook = changes.cookId !== undefined && changes.cookId !== current.cookId;
 
-    if (moving && changes.day) {
-      const other = await mealsRepo.findPlannedOn(householdId, changes.day, tx);
+    if (move.kind === "move" && changes.day) {
+      const other = move.swapWith;
       if (other) await mealsRepo.deletePlannedMeal({ householdId, plannedMealId: other.id }, tx);
       await mealsRepo.updatePlannedMeal(ref, { day: changes.day }, tx);
       if (other) {
-        await mealsRepo.insertPlannedMeal({ ...other, householdId, day: current.day }, tx);
+        await mealsRepo.insertPlannedMeal({ ...other, householdId, day: move.from }, tx);
       }
     }
     if (newCook) await mealsRepo.updatePlannedMeal(ref, { cookId: changes.cookId }, tx);
-    if (moving || newCook) scope.changed();
+    if (move.kind === "move" || newCook) scope.changed();
 
     const record = await mealsRepo.findPlannedMeal(ref, tx);
     if (!record) throw plannedMealNotFound();
@@ -177,14 +183,14 @@ async function mealFor(
   tx: householdsService.HouseholdScope["tx"],
 ): Promise<string> {
   const nameKey = mealKey(meal.name);
-  const named =
-    (await mealsRepo.findMeal({ householdId, mealId: meal.id }, tx)) ??
-    (await mealsRepo.findMealByKey(householdId, nameKey, tx));
-  if (named) {
-    if (named.forgottenAt) {
-      await mealsRepo.updateMeal({ householdId, mealId: named.id }, { forgottenAt: null }, tx);
+  const byId = await mealsRepo.findMeal({ householdId, mealId: meal.id }, tx);
+  const byName = byId ? null : await mealsRepo.findMealByKey(householdId, nameKey, tx);
+  const pick = pickMeal({ byId: byId && onFile(byId), byName: byName && onFile(byName) });
+  if (pick.kind === "known") {
+    if (pick.remember) {
+      await mealsRepo.updateMeal({ householdId, mealId: pick.meal.id }, { forgottenAt: null }, tx);
     }
-    return named.id;
+    return pick.meal.id;
   }
   if ((await mealsRepo.countMeals(householdId, tx)) >= MAX_MEALS) throw mealLimitReached();
   if (await mealsRepo.insertMeal({ id: meal.id, householdId, name: meal.name, nameKey }, tx)) {
@@ -220,6 +226,10 @@ function checkDay(day: Temporal.PlainDate): void {
 
 function utcToday(): Temporal.PlainDate {
   return Temporal.Now.plainDateISO("UTC");
+}
+
+function onFile(record: mealsRepo.MealRecord): MealOnFile {
+  return { id: record.id, name: record.name, forgotten: record.forgottenAt !== null };
 }
 
 function toMeal(record: mealsRepo.MealRecord): Meal {
