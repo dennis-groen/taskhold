@@ -29,21 +29,20 @@ const server = serve({ fetch: createServer(env.WEB_ROOT).fetch, port: env.PORT }
   logger.info({ port: info.port }, `API running on http://localhost:${info.port}`);
 });
 
-const stopReminders = startReminders();
-const stopDemoCleanup = startDemoCleanup();
-const stopSettlingTrips = startSettlingTrips();
-const stopTellingShoppers = startTellingShoppers();
-const stopSweepingPhotos = startSweepingPhotos();
+const stops = [
+  startReminders(),
+  startDemoCleanup(),
+  startSettlingTrips(),
+  startTellingShoppers(),
+  startSweepingPhotos(),
+];
 
 function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, `${signal} received, shutting down`);
-  const pushesSent = Promise.all([stopReminders(), stopTellingShoppers()]);
-  stopDemoCleanup();
-  stopSettlingTrips();
-  stopSweepingPhotos();
+  const jobsStopped = Promise.all(stops.map((stop) => stop()));
   void stopFeed();
   server.close(() => {
-    void pushesSent.then(() => pool.end()).finally(() => process.exit(0));
+    void jobsStopped.then(() => pool.end()).finally(() => process.exit(0));
   });
   if ("closeIdleConnections" in server) server.closeIdleConnections();
   setTimeout(() => {

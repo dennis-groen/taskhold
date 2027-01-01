@@ -30,6 +30,7 @@ Files worth knowing that their names don't give away:
 - `features/auth/auth.ts` is the Better Auth instance; `auth.middleware.ts` has `requireAuth` and `protectedRouter()`.
 - `features/live/live-changes.ts` has `announce()`, which services call after a write (chores and shopping through `householdWrites` instead, which lint enforces), and the Postgres LISTEN/NOTIFY feed behind `/api/live`. `live-topics.ts` lists what a live update can be about.
 - `features/reminders/reminders.scheduler.ts` sends due reminders through `lib/push.ts`. What a person's daily reminder lists, and whether it goes out at all (away, theirs or nobody's, due on their own date), is `features/reminders/reminder-picks.ts`'s (`pickDailyReminder`), a plain function over what the service has read.
+- Background jobs (the `*.scheduler.ts` files) run through `startRepeating` in `lib/repeating-job.ts`: it runs the job once at start and then on an interval, never starts a run while the last is still going, logs a failure and carries on, and its stop aborts the run in flight and waits for it. Each feature's `start*` keeps only whether the job is on, the call into its service and its success log.
 
 ### Layers
 
