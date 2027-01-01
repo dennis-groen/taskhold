@@ -1,8 +1,7 @@
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 
-import { db, type Executor } from "../../db/db.ts";
-import { env } from "../../env.ts";
+import { connectionOptions, db, type Executor } from "../../db/db.ts";
 import { logger } from "../../lib/logger.ts";
 import { describeError } from "../../lib/wide-event.ts";
 import { TOPICS, type Topic } from "./live-topics.ts";
@@ -75,7 +74,7 @@ function ensureListening(): Promise<void> {
 
 async function connect(): Promise<void> {
   if (stopped) return;
-  const candidate = new Client({ connectionString: env.DATABASE_URL });
+  const candidate = new Client(connectionOptions);
   candidate.on("notification", (message) => {
     const change = parse(message.payload);
     if (!change) return;
