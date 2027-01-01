@@ -82,9 +82,11 @@ export default defineConfig({
       project: "taskhold-frontend",
       authToken: process.env.SENTRY_AUTH_TOKEN,
       disable: !process.env.SENTRY_AUTH_TOKEN,
+      release: { inject: false },
     }),
   ],
   build: {
+    chunkImportMap: true,
     rolldownOptions: { output: { codeSplitting: chunks.codeSplitting } },
   },
   resolve: {

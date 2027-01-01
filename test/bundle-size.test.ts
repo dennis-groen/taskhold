@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -114,6 +115,10 @@ function packagesIn(scripts: string[]): string[] {
   return [...new Set(names)].toSorted();
 }
 
+function builtScripts(): string[] {
+  return readdirSync(path.join(dist, "assets")).filter((file) => file.endsWith(".js"));
+}
+
 describe("web app bundle size", () => {
   beforeAll(() => {
     dist = mkdtempSync(path.join(tmpdir(), "taskhold-bundle-size-"));
@@ -154,6 +159,34 @@ describe("web app bundle size", () => {
     expect(gzippedKb(all), `the entry and every modulepreload, ${hint}`).toBeLessThanOrEqual(
       MAX_FIRST_LOAD_KB,
     );
+  });
+
+  it("names no script inside another, so an update downloads only the ones that changed", () => {
+    const scripts = builtScripts();
+    const naming = scripts.filter((file) => {
+      const code = read(path.join("assets", file)).toString("utf8");
+      return scripts.some((other) => other !== file && code.includes(other));
+    });
+    expect(
+      naming,
+      "these scripts hold another's hashed name, so they change whenever it does. Imports go through the import map (build.chunkImportMap in apps/web/vite.config.ts)",
+    ).toEqual([]);
+  });
+
+  it("lets the import map run: allowed by the policy, and before the first module", () => {
+    const html = read("index.html").toString("utf8");
+    const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? "";
+    const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)];
+    expect(
+      inline.filter(([, body = ""]) => {
+        const hash = createHash("sha256").update(body).digest("base64");
+        return !policy.includes(`'sha256-${hash}'`);
+      }),
+      "every inline script's hash is in the policy (apps/web/content-security-policy.ts)",
+    ).toEqual([]);
+    const map = html.indexOf('<script type="importmap">');
+    expect(map, "index.html has an import map").toBeGreaterThan(-1);
+    expect(map).toBeLessThan(html.search(/<script type="module"|<link rel="modulepreload"/));
   });
 });
 
