@@ -9,7 +9,7 @@ export default defineConfig({
       contractBase: process.env.CONTRACT_BASE ?? "",
       propertyRuns: Number(process.env.FC_RUNS ?? 1_000),
     },
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     globalSetup: ["test/global-setup.ts"],
     env: {
       NODE_ENV: "test",
