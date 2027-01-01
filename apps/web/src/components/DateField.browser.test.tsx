@@ -59,14 +59,15 @@ describe("DateField", () => {
     const screen = await render(<Repeating />);
     const input = screen.getByLabelText("Due");
     await userEvent.tab();
-    await userEvent.keyboard("01022027");
-    await expect.element(input).toHaveValue("2027-01-02");
-    expect(reported.at(-1)).toBe("2027-01-02");
+    const sameDayFirstOrMonthFirst = "02022027";
+    await userEvent.keyboard(sameDayFirstOrMonthFirst);
+    await expect.element(input).toHaveValue("2027-02-02");
+    expect(reported.at(-1)).toBe("2027-02-02");
     expect(reported.every((date) => date !== null && date >= "2026")).toBe(true);
 
     await userEvent.keyboard("{Backspace}");
     await expect.element(input).toHaveValue("");
     await screen.getByRole("button", { name: "Save" }).click();
-    await expect.element(input).toHaveValue("2027-01-02");
+    await expect.element(input).toHaveValue("2027-02-02");
   });
 });
