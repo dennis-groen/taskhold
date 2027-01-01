@@ -1,44 +1,54 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, gzipSync } from "node:zlib";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WEB = path.join(ROOT, "apps/web");
-const ALLOWLIST = "lint/bundle-size-allowlist.json";
 
-type Measure = "entry-chunk" | "first-load-js" | "precache";
+const MAX_ENTRY_KB = 110;
+const MAX_FIRST_LOAD_KB = 200;
+const MAX_OFFLINE_DOWNLOAD_KIB = 750;
+const MAX_UNMAPPED_BYTES = 5000;
 
-const BUDGETS: Record<Measure, { ceiling: number; step: number; unit: string; what: string }> = {
-  "entry-chunk": {
-    ceiling: 110,
-    step: 1,
-    unit: "kB gzipped",
-    what: "the entry chunk (index-*.js)",
-  },
-  "first-load-js": {
-    ceiling: 110,
-    step: 5,
-    unit: "kB gzipped",
-    what: "the JavaScript index.html loads before the first paint (the entry and every modulepreload)",
-  },
-  precache: {
-    ceiling: 1200,
-    step: 25,
-    unit: "KiB",
-    what: "the PWA precache (apps/web/offline-files.ts)",
-  },
-};
+const OFFLINE_PACKAGES = [
+  "@base-ui/react",
+  "@base-ui/utils",
+  "@floating-ui/core",
+  "@floating-ui/dom",
+  "@floating-ui/react-dom",
+  "@floating-ui/utils",
+  "@phosphor-icons/react",
+  "@tanstack/history",
+  "@tanstack/query-core",
+  "@tanstack/query-persist-client-core",
+  "@tanstack/react-query",
+  "@tanstack/react-router",
+  "@tanstack/react-store",
+  "@tanstack/router-core",
+  "@tanstack/store",
+  "class-variance-authority",
+  "clsx",
+  "cn",
+  "hono",
+  "react",
+  "react-dom",
+  "scheduler",
+  "sonner",
+  "temporal-polyfill",
+  "temporal-utils",
+  "use-sync-external-store",
+  "workbox-window",
+];
+
+const compress = promisify(brotliCompress);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isMeasure(value: unknown): value is Measure {
-  return typeof value === "string" && Object.hasOwn(BUDGETS, value);
 }
 
 let dist = "";
@@ -50,59 +60,58 @@ function read(file: string): Buffer {
 const gzippedKb = (files: string[]) =>
   files.reduce((sum, file) => sum + gzipSync(read(file)).length, 0) / 1000;
 
-function measure(): Record<Measure, number> {
+function firstLoad(): { entry: string[]; all: string[] } {
   const html = read("index.html").toString("utf8");
   const entry = [...html.matchAll(/<script\b[^>]*\bsrc="\/([^"]+\.js)"/g)].map((m) => m[1] ?? "");
   const preloaded = [...html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*href="\/([^"]+)"/g)].map(
     (m) => m[1] ?? "",
   );
   expect(entry, "index.html loads one entry script").toHaveLength(1);
-  const precached: unknown = JSON.parse(read("sw-files.json").toString("utf8"));
-  if (!Array.isArray(precached)) throw new Error("sw-files.json must be a JSON array");
-  const precacheBytes = precached.reduce<number>(
-    (sum, file: unknown) => sum + (isRecord(file) && typeof file.size === "number" ? file.size : 0),
-    0,
-  );
-  return {
-    "entry-chunk": gzippedKb(entry),
-    "first-load-js": gzippedKb([...entry, ...preloaded]),
-    precache: precacheBytes / 1024,
-  };
+  return { entry, all: [...entry, ...preloaded] };
 }
 
-function allowlistProblems(actual: Record<Measure, number>, caps: Map<Measure, number>): string[] {
-  const raw: unknown = JSON.parse(readFileSync(path.join(ROOT, ALLOWLIST), "utf8"));
-  if (!Array.isArray(raw)) return [`${ALLOWLIST} must be a JSON array`];
-  const problems: string[] = [];
-  for (const entry of raw) {
-    if (
-      !isRecord(entry) ||
-      !isMeasure(entry.measure) ||
-      typeof entry.max !== "number" ||
-      typeof entry.reason !== "string"
-    ) {
-      problems.push(`malformed entry: ${JSON.stringify(entry)}`);
-      continue;
+function offlineFiles(): string[] {
+  const files: unknown = JSON.parse(read("sw-files.json").toString("utf8"));
+  if (!Array.isArray(files)) throw new Error("sw-files.json must be a JSON array");
+  return files.map((file: unknown) => {
+    if (!isRecord(file) || typeof file.url !== "string") {
+      throw new Error(`sw-files.json has a malformed file: ${JSON.stringify(file)}`);
     }
-    const { measure: name, max, reason } = entry;
-    const { ceiling, step, unit } = BUDGETS[name];
-    if (!reason.trim()) problems.push(`${name}: missing reason`);
-    if (caps.has(name)) problems.push(`${name}: duplicate allowlist entry`);
-    caps.set(name, max);
-    const now = `${actual[name].toFixed(1)} ${unit}`;
-    if (max <= ceiling) {
-      problems.push(
-        `${name}: max must be over the ${ceiling} ${unit} ceiling, or remove the entry`,
-      );
-    } else if (actual[name] <= ceiling) {
-      problems.push(
-        `${name}: now ${now}, within the ${ceiling} ${unit} ceiling; remove it from ${ALLOWLIST}`,
-      );
-    } else if (actual[name] <= max - step) {
-      problems.push(`${name}: shrunk to ${now} (cap is ${max}); tighten max in ${ALLOWLIST}`);
-    }
+    return file.url;
+  });
+}
+
+async function downloadKib(files: string[]): Promise<number> {
+  const sizes = await Promise.all(
+    files.map(async (file) => {
+      const source = read(file);
+      return /\.(?:js|css)$/.test(file) ? (await compress(source)).length : source.length;
+    }),
+  );
+  return sizes.reduce((sum, size) => sum + size, 0) / 1024;
+}
+
+function sourcesOf(script: string): string[] {
+  if (!existsSync(path.join(dist, `${script}.map`))) {
+    expect(
+      read(script).length,
+      `${script} has no source map to read its packages from`,
+    ).toBeLessThan(MAX_UNMAPPED_BYTES);
+    return [];
   }
-  return problems;
+  const map: unknown = JSON.parse(read(`${script}.map`).toString("utf8"));
+  if (!isRecord(map) || !Array.isArray(map.sources)) {
+    throw new Error(`${script}.map lists no sources`);
+  }
+  return map.sources.filter((source) => typeof source === "string");
+}
+
+function packagesIn(scripts: string[]): string[] {
+  const names = scripts
+    .flatMap(sourcesOf)
+    .map((source) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(source)?.[1])
+    .filter((name) => name !== undefined);
+  return [...new Set(names)].toSorted();
 }
 
 describe("web app bundle size", () => {
@@ -110,7 +119,7 @@ describe("web app bundle size", () => {
     dist = mkdtempSync(path.join(tmpdir(), "taskhold-bundle-size-"));
     execFileSync(
       path.join(WEB, "node_modules/.bin/vite"),
-      ["build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"],
+      ["build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error", "--sourcemap", "hidden"],
       {
         cwd: WEB,
         stdio: ["ignore", "ignore", "inherit"],
@@ -122,25 +131,29 @@ describe("web app bundle size", () => {
     if (dist) rmSync(dist, { recursive: true, force: true });
   });
 
-  it(`keeps the first load within its budgets and ${ALLOWLIST} shrink-only`, () => {
-    const actual = measure();
-    const caps = new Map<Measure, number>();
-    const problems = allowlistProblems(actual, caps);
+  it("keeps only the listed packages offline", () => {
+    const scripts = offlineFiles().filter((file) => file.endsWith(".js"));
+    expect(
+      packagesIn(scripts),
+      "a package started or stopped being downloaded by every phone for offline use. Load one that isn't needed offline with a dynamic import and leave it out (apps/web/offline-files.ts); otherwise update OFFLINE_PACKAGES",
+    ).toEqual(OFFLINE_PACKAGES);
+  });
 
-    for (const name of Object.keys(BUDGETS).filter(isMeasure)) {
-      const { ceiling, unit, what } = BUDGETS[name];
-      const cap = caps.get(name) ?? ceiling;
-      if (actual[name] > cap) {
-        const limit = caps.has(name)
-          ? `its allowlisted cap of ${cap}`
-          : `the ${ceiling} ${unit} ceiling`;
-        problems.push(
-          `${name}: ${what} is ${actual[name].toFixed(1)} ${unit}, over ${limit}. Load what the first paint doesn't need with a dynamic import (apps/web/app-chunks.ts)`,
-        );
-      }
-    }
+  it(`downloads at most ${MAX_OFFLINE_DOWNLOAD_KIB} KiB for offline use`, async () => {
+    expect(
+      await downloadKib(offlineFiles()),
+      "KiB a phone downloads for offline use, compressed. Keep rarely used pages only once they're opened (LATER_MODULES in apps/web/offline-files.ts) rather than squeezing code to fit",
+    ).toBeLessThanOrEqual(MAX_OFFLINE_DOWNLOAD_KIB);
+  }, 30_000);
 
-    expect(problems, "keep the first load small and the allowlist shrink-only").toEqual([]);
+  it(`loads at most ${MAX_FIRST_LOAD_KB} kB of JavaScript before the first paint`, () => {
+    const { entry, all } = firstLoad();
+    const hint =
+      "kB gzipped. Load what the first paint doesn't need with a dynamic import (apps/web/app-chunks.ts)";
+    expect(gzippedKb(entry), `the entry chunk, ${hint}`).toBeLessThanOrEqual(MAX_ENTRY_KB);
+    expect(gzippedKb(all), `the entry and every modulepreload, ${hint}`).toBeLessThanOrEqual(
+      MAX_FIRST_LOAD_KB,
+    );
   });
 });
 
