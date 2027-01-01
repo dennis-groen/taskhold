@@ -6,15 +6,19 @@ import { logger } from "../lib/logger.ts";
 import { countQuery, describeError } from "../lib/wide-event.ts";
 import { relations } from "./relations.ts";
 
-export const pool = new Pool({
+export const connectionOptions = {
   connectionString: env.DATABASE_URL,
   connectionTimeoutMillis: 5_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 1_000,
+};
+
+export const pool = new Pool({
+  ...connectionOptions,
   statement_timeout: 10_000,
   idle_in_transaction_session_timeout: 10_000,
   options: "-c TimeZone=UTC",
   idleTimeoutMillis: 0,
-  keepAlive: true,
-  keepAliveInitialDelayMillis: 1_000,
 });
 
 pool.on("error", (err) => {
