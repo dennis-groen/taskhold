@@ -1,5 +1,6 @@
 import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 
+import { now } from "../../db/columns.ts";
 import type { Executor } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
@@ -69,26 +70,21 @@ export async function findRunningTrips(
   return trips;
 }
 
-export async function endTrip(
-  listId: string,
-  at: Temporal.Instant,
-  executor: Executor,
-): Promise<void> {
+export async function endTrip(listId: string, executor: Executor): Promise<void> {
   await executor
     .update(shoppingTrip)
-    .set({ endedAt: at })
+    .set({ endedAt: now })
     .where(and(eq(shoppingTrip.listId, listId), isNull(shoppingTrip.endedAt)));
 }
 
 export async function endStays(
   tripId: string,
-  at: Temporal.Instant,
   { userId }: { userId?: string } = {},
   executor: Executor,
 ): Promise<void> {
   await executor
     .update(shoppingTripStay)
-    .set({ leftAt: at })
+    .set({ leftAt: now })
     .where(
       and(
         eq(shoppingTripStay.tripId, tripId),
