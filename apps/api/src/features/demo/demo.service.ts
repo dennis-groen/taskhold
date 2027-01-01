@@ -1,4 +1,4 @@
-import { transaction, type Executor } from "../../db/db.ts";
+import { noTransaction, transaction, type Executor } from "../../db/db.ts";
 import { env } from "../../env.ts";
 import { oneAtATime } from "../../lib/one-at-a-time.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -35,9 +35,10 @@ export async function startDemo(
   currentUserId: string | null,
 ): Promise<{ cookies: string[] }> {
   if (!env.DEMO_MODE) throw demoOff();
-  if (currentUserId && (await authService.isAnonymous(currentUserId))) throw alreadyInDemo();
+  if (currentUserId && (await authService.isAnonymous(currentUserId, noTransaction)))
+    throw alreadyInDemo();
   const ip = authService.clientIpOf(headers) ?? "";
-  await refuseIfFull(ip);
+  await refuseIfFull(ip, noTransaction);
 
   const { userId, cookies } = await authService.signInAnonymously(headers);
   annotate("demo", { user_id: userId });
@@ -50,7 +51,7 @@ export async function startDemo(
   return { cookies };
 }
 
-async function refuseIfFull(ip: string, executor?: Executor): Promise<void> {
+async function refuseIfFull(ip: string, executor: Executor): Promise<void> {
   if ((await demoRepo.countDemoHouseholds(executor)) >= MAX_DEMOS) throw demoFull();
   const running = await demoRepo.countDemoHouseholdsFrom(ip, executor);
   annotate("demo", { running_from_ip: running });
@@ -58,7 +59,7 @@ async function refuseIfFull(ip: string, executor?: Executor): Promise<void> {
 }
 
 export async function spendDemoWrite(userId: string): Promise<void> {
-  const spent = await demoRepo.spendDemoWrite(userId);
+  const spent = await demoRepo.spendDemoWrite(userId, noTransaction);
   if (spent === null) throw notInDemo();
   annotate("demo", { writes: spent });
   if (spent > DEMO_WRITE_BUDGET) throw demoBudgetSpent();
@@ -91,12 +92,12 @@ async function seed(visitorId: string, ip: string): Promise<void> {
 }
 
 export async function demoStatusOf(userId: string | null): Promise<DemoStatus> {
-  const demo = userId ? await demoRepo.findDemoHouseholdOf(userId) : null;
+  const demo = userId ? await demoRepo.findDemoHouseholdOf(userId, noTransaction) : null;
   return { available: env.DEMO_MODE, endsAt: demo ? demo.createdAt.add(DEMO_LASTS) : null };
 }
 
 export async function endDemo(userId: string): Promise<void> {
-  if (!(await authService.isAnonymous(userId))) throw notInDemo();
+  if (!(await authService.isAnonymous(userId, noTransaction))) throw notInDemo();
   await transaction(async (tx) => {
     const demo = await demoRepo.findDemoHouseholdOf(userId, tx);
     await demoRepo.deleteDemos(
@@ -112,7 +113,7 @@ export async function housemateActs(
   userId: string,
   { does }: HousemateRequest = {},
 ): Promise<HousemateAction> {
-  if (!(await demoRepo.findDemoHouseholdOf(userId))) throw notInDemo();
+  if (!(await demoRepo.findDemoHouseholdOf(userId, noTransaction))) throw notInDemo();
   const { members } = await householdsService.getHouseholdOf(userId);
   const housemate = members.find((member) => member.id !== userId);
   if (!housemate) throw notInDemo();

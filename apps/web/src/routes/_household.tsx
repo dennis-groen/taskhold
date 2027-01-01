@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { noop, useQuery, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import {
   Outlet,
   createFileRoute,
@@ -68,11 +68,11 @@ export const Route = createFileRoute("/_household")({
 
 function fetchOtherAreas(queryClient: QueryClient) {
   const missing = (queryKey: QueryKey) => !queryClient.getQueryState(queryKey);
-  if (missing(choresQuery().queryKey)) void queryClient.prefetchQuery(choresQuery());
-  if (missing(mealsQuery().queryKey)) void queryClient.prefetchQuery(mealsQuery());
-  if (missing(todosQuery().queryKey)) void queryClient.prefetchQuery(todosQuery());
-  if (missing(houseInfoQuery().queryKey)) void queryClient.prefetchQuery(houseInfoQuery());
-  if (missing(tripsQuery().queryKey)) void queryClient.prefetchQuery(tripsQuery());
+  if (missing(choresQuery().queryKey)) void queryClient.query(choresQuery()).catch(noop);
+  if (missing(mealsQuery().queryKey)) void queryClient.query(mealsQuery()).catch(noop);
+  if (missing(todosQuery().queryKey)) void queryClient.query(todosQuery()).catch(noop);
+  if (missing(houseInfoQuery().queryKey)) void queryClient.query(houseInfoQuery()).catch(noop);
+  if (missing(tripsQuery().queryKey)) void queryClient.query(tripsQuery()).catch(noop);
   fetchListsAhead(queryClient);
   followListPhotos(queryClient);
 }

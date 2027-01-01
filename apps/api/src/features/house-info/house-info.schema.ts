@@ -60,7 +60,7 @@ export const updateEntryBody = entryContent;
 
 export const acknowledgeDepartureBody = z.object({
   leftAt: z.iso
-    .datetime({ offset: true, message: "Use a time like 2026-11-01T13:42:14Z." })
+    .datetime({ offset: true, error: "Use a time like 2026-11-01T13:42:14Z." })
     .transform((value) => Temporal.Instant.from(value)),
 });
 

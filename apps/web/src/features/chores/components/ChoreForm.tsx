@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useId, useState, type SubmitEvent, type ReactNode, type RefObject } from "react";
 
 import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
@@ -45,7 +45,7 @@ export function ChoreForm({
   const errors = useFieldErrors<"name">();
   const clears = clearsHistory(chore, draft.when.repeat);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       errors.show(

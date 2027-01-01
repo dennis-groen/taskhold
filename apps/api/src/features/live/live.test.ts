@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
+import { db } from "../../db/db.ts";
 import { announce, stopFeed } from "./live-changes.ts";
 import { MAX_STREAMS_PER_USER } from "./live.service.ts";
 import { errorCode, householdWith, json, signUp, type TestUser } from "../../../test/harness.ts";
@@ -45,7 +46,7 @@ async function until(condition: () => boolean) {
 }
 
 async function receivedByNow(person: TestUser, stream: Awaited<ReturnType<typeof openStream>>) {
-  await announce({ userId: person.id, topic: "away" });
+  await announce({ userId: person.id, topic: "away" }, db);
   await until(() => stream.received().includes("away"));
   return stream.received().filter((topic) => topic !== "away");
 }

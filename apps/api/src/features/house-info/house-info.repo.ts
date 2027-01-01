@@ -1,6 +1,6 @@
 import { and, asc, count, eq } from "drizzle-orm";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { houseInfoEntry } from "./house-info.table.ts";
 import { openFields, sealFields, type EntryRef } from "./sealed-fields.ts";
@@ -49,10 +49,7 @@ function entryRow({ fields, ...values }: NewEntry) {
   return { ...values, sealedFields: sealFields(ref, fields) };
 }
 
-export async function findEntries(
-  householdId: string,
-  executor: Executor = db,
-): Promise<EntryRecord[]> {
+export async function findEntries(householdId: string, executor: Executor): Promise<EntryRecord[]> {
   const rows = await executor
     .select(columns)
     .from(houseInfoEntry)
@@ -61,15 +58,12 @@ export async function findEntries(
   return rows.map((row) => opened(householdId, row));
 }
 
-export async function findEntry(
-  ref: EntryRef,
-  executor: Executor = db,
-): Promise<EntryRecord | null> {
+export async function findEntry(ref: EntryRef, executor: Executor): Promise<EntryRecord | null> {
   const rows = await executor.select(columns).from(houseInfoEntry).where(inHousehold(ref)).limit(1);
   return rows[0] ? opened(ref.householdId, rows[0]) : null;
 }
 
-export async function insertEntry(values: NewEntry, executor: Executor = db): Promise<boolean> {
+export async function insertEntry(values: NewEntry, executor: Executor): Promise<boolean> {
   const rows = await executor
     .insert(houseInfoEntry)
     .values(entryRow(values))
@@ -81,7 +75,7 @@ export async function insertEntry(values: NewEntry, executor: Executor = db): Pr
 export async function updateEntry(
   ref: EntryRef,
   { fields, ...values }: EntryValues,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(houseInfoEntry)
@@ -91,7 +85,7 @@ export async function updateEntry(
   return rows.length > 0;
 }
 
-export async function deleteEntry(ref: EntryRef, executor: Executor = db): Promise<boolean> {
+export async function deleteEntry(ref: EntryRef, executor: Executor): Promise<boolean> {
   const rows = await executor
     .delete(houseInfoEntry)
     .where(inHousehold(ref))
@@ -103,7 +97,7 @@ export async function holdEntries(householdId: string, tx: Transaction): Promise
   await takeTurns(`house-info:${householdId}`, tx);
 }
 
-export async function countEntries(householdId: string, executor: Executor = db): Promise<number> {
+export async function countEntries(householdId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(houseInfoEntry)

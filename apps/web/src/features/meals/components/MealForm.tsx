@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type RefObject } from "react";
+import { useId, useState, type SubmitEvent, type RefObject } from "react";
 
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ export function MealForm({
   const [note, setNote] = useState(meal.note ?? "");
   const errors = useFieldErrors<MealField>();
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = { name, ingredients, note };
     const problem = mealInputProblem(input, { mealId: meal.id, meals });

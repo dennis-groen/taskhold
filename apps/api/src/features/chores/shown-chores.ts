@@ -18,19 +18,16 @@ export type ShownChore = {
 
 type ReadOptions = {
   today?: Temporal.PlainDate;
-  executor?: Executor;
+  executor: Executor;
 };
 
-export async function readChores(
-  householdId: string,
-  options: ReadOptions = {},
-): Promise<ShownChore[]> {
+export async function readChores(householdId: string, options: ReadOptions): Promise<ShownChore[]> {
   return (await readChoresOfAll([householdId], options)).get(householdId) ?? [];
 }
 
 export async function readChoresOfAll(
   householdIds: readonly string[],
-  options: ReadOptions = {},
+  options: ReadOptions,
 ): Promise<Map<string, ShownChore[]>> {
   const { executor } = options;
   const chores = await choresRepo.findChoresOfAll(householdIds, executor);
@@ -54,9 +51,9 @@ export async function readChore(
   householdId: string,
   choreId: string,
   options: { today?: Temporal.PlainDate; historyLength?: number } & (
-    | { executor?: Executor; lock?: false }
+    | { executor: Executor; lock?: false }
     | { executor: Transaction; lock: true }
-  ) = {},
+  ),
 ): Promise<{ chore: ShownChore; history: CompletionRecord[] } | null> {
   const { executor, historyLength = 1 } = options;
   const ref = { householdId, choreId };

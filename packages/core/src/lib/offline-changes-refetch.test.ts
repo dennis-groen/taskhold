@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver, queryOptions } from "@tanstack/react-query";
+import { noop, QueryClient, QueryObserver, queryOptions } from "@tanstack/react-query";
 import { DetailedError } from "@taskhold/api/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -103,10 +103,10 @@ it("still loads and refreshes the pages a waiting change doesn't touch", async (
   void runChange(queryClient, add, "bread");
 
   otherPage.queryFn.mockResolvedValue("loaded");
-  await queryClient.prefetchQuery(otherPage);
+  await queryClient.query(otherPage).catch(noop);
   expect(queryClient.getQueryData(otherPage.queryKey)).toBe("loaded");
 
   otherPage.queryFn.mockResolvedValue("refreshed");
-  await queryClient.prefetchQuery(otherPage);
+  await queryClient.query(otherPage).catch(noop);
   expect(queryClient.getQueryData(otherPage.queryKey)).toBe("refreshed");
 });

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useId, useRef, useState, type SubmitEvent, type RefObject } from "react";
 
 import { cn } from "cn";
 
@@ -108,7 +108,7 @@ function EditItemForm({
   const typedName = name.trim() || item.name;
   const aisle = picked ?? aisles.of(typedName);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {

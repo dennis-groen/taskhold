@@ -1,4 +1,4 @@
-import { transaction } from "../../db/db.ts";
+import { noTransaction, transaction } from "../../db/db.ts";
 import { announce } from "../live/live-changes.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import { deleteUser, endOtherSessions, getSession, isAnonymous } from "../auth/auth.service.ts";
@@ -15,13 +15,13 @@ export async function getViewer(headers: Headers) {
   const { id, name, email, image } = session.user;
   return {
     user: { id, name, email, image: image ?? null },
-    household: await findMembership(id),
+    household: await findMembership(id, noTransaction),
     demo: await demoStatusOf(session.user.isAnonymous === true ? id : null),
   };
 }
 
 export async function deleteAccount(userId: string): Promise<void> {
-  if (await isAnonymous(userId)) return endDemo(userId);
+  if (await isAnonymous(userId, noTransaction)) return endDemo(userId);
   await transaction(async (tx) => {
     await leaveAnyHousehold(userId, tx);
     await deleteUser(userId, tx);

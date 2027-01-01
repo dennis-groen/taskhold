@@ -15,7 +15,7 @@ export function clientIpOf(headers: Headers): string | null {
   return getIP(headers, auth.options);
 }
 
-export function isAnonymous(userId: string, executor?: Executor): Promise<boolean> {
+export function isAnonymous(userId: string, executor: Executor): Promise<boolean> {
   return authRepo.isAnonymous(userId, executor);
 }
 
@@ -41,7 +41,7 @@ export function deleteUser(userId: string, tx: Transaction): Promise<boolean> {
   return authRepo.deleteUser(userId, tx);
 }
 
-export async function signInIdentityOf(userId: string, executor?: Executor): Promise<string> {
+export async function signInIdentityOf(userId: string, executor: Executor): Promise<string> {
   const first = await authRepo.findFirstAccount(userId, executor);
   return first ? `${first.providerId}:${first.accountId}` : `user:${userId}`;
 }

@@ -1,5 +1,5 @@
 import type { Context, Env, Input } from "hono";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import { matchedRoutes } from "hono/route";
 
 import { env } from "../env.ts";
@@ -11,7 +11,7 @@ import { recordError, startEvent, type WideEvent } from "./wide-event.ts";
 const SLOW_REQUEST_MS = 1000;
 
 export const requestLogger = () =>
-  createMiddleware<{ Variables: { requestId: string } }>(async (c, next) => {
+  defineMiddleware<{ Variables: { requestId: string } }>(async (c, next) => {
     const started = performance.now();
 
     await startEvent(c.get("requestId"), async (event) => {

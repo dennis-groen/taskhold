@@ -35,11 +35,11 @@ Files worth knowing that their names don't give away:
 
 Requests flow `routes → service → repo → database`, never backwards.
 
-| Layer          | Does                                                                                     | Doesn't                                     |
-| -------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `*.routes.ts`  | Validates input with `validate()`, reads the user, picks status codes                    | Touch the database or decide business rules |
-| `*.service.ts` | Enforces business rules, groups repo calls with `transaction()`, throws `AppError`       | Build queries or know about HTTP            |
-| `*.repo.ts`    | Runs Drizzle queries, returns plain records, takes an optional executor for transactions | Call services or decide what's allowed      |
+| Layer          | Does                                                                                                             | Doesn't                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `*.routes.ts`  | Validates input with `validate()`, reads the user, picks status codes                                            | Touch the database or decide business rules |
+| `*.service.ts` | Enforces business rules, groups repo calls with `transaction()`, throws `AppError`                               | Build queries or know about HTTP            |
+| `*.repo.ts`    | Runs Drizzle queries, returns plain records, takes a required executor (`tx`, or `noTransaction` from a service) | Call services or decide what's allowed      |
 
 - Services throw `AppError(kind, code, message)`. `lib/error-handler.ts` maps the `kind` to a status code and responds with `{ error: { code, message } }`.
 - Every request is logged as one wide event (`lib/request-logger.ts`). Services add what they know about the request with `annotate(group, fields)` from `lib/wide-event.ts`, using ids and counts, never names, codes or other user content. Don't log separate lines during a request: add to its event instead.
@@ -147,7 +147,7 @@ Every package uses the [Temporal API](https://developer.mozilla.org/en-US/docs/W
 - API routes and middleware can't import a repo, a table, the database client or `drizzle-orm`.
 - API services can't build queries (no `drizzle-orm`, no `db`), can't import routes/middleware, and can't import another feature's repo or routes. Routes can't import another feature's routes.
 - API domain helpers and other non-role feature files can't import `drizzle-orm`, repos, runtime tables, `db`, or the HTTP layer. Tables and schemas can't import `db`, repos, services or routes.
-- API repo files can't import services or routes. `lib/` and `env.ts` can't import features.
+- API repo files can't import services or routes, or `db` at runtime: every query runs on the executor it's given, so a forgotten `tx` is a type error. A service passes `noTransaction` for a call that stands alone. `lib/` and `env.ts` can't import features.
 - The files core and the web app bundle from the API (`chore-from-todo.ts`, `chore-moves.ts`, `chore-schedule.ts`, `entry-lines.ts`, `invite-code.ts`, `live-topics.ts`, `meal-name.ts`, `photo-limits.ts`, `reminder-summary.ts`, `todo-moves.ts`, `trip-days.ts`, `trip-leaving.ts`, `week-plan.ts`) import types only, except that `chore-moves.ts` and `todo-moves.ts` may import `chore-schedule.ts`, itself bundled.
 - No import cycles, in any package.
 - Core can't use a browser's or Node's globals, or import react-dom, sonner, icons, the router, Node or an app. Its `lib/` can't import features, its features can't import each other and stay flat, and it holds no `.tsx`. `test/core-package.test.ts` lists its dependencies exactly, so a new one is a deliberate choice, and keeps the versions it shares with the web app the same.

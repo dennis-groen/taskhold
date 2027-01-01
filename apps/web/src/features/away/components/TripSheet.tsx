@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useId, useRef, useState, type SubmitEvent, type RefObject } from "react";
 
 import { DateField } from "@/components/DateField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
@@ -104,7 +104,7 @@ function TripForm({
     errors.clear();
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const problem = whatsWrong(input, { trip, trips, members, viewerId, today });
     if (problem) {

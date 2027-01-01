@@ -23,6 +23,10 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/return-await": ["error", "in-try-catch"],
+    "typescript/no-deprecated": "error",
+    "array-callback-return": ["error", { "checkForEach": false }],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "typescript/ban-ts-comment": "error",
@@ -80,6 +84,20 @@
       ],
       "env": {
         "node": true
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "plugins": ["vitest"],
+      "rules": {
+        "vitest/no-focused-tests": "error",
+        "vitest/no-disabled-tests": "error",
+        "vitest/expect-expect": "off",
+        "vitest/no-conditional-expect": "off",
+        "vitest/no-conditional-tests": "off",
+        "vitest/require-mock-type-parameters": "off",
+        "vitest/require-to-throw-message": "off",
+        "vitest/valid-expect": "off"
       }
     },
     {
@@ -217,7 +235,7 @@
               {
                 "regex": "/db/db(\\.ts)?$",
                 "importNames": ["db", "pool"],
-                "message": "Services query through the repo. Use transaction() to group repo calls."
+                "message": "Services query through the repo. Use transaction() to group repo calls, and pass noTransaction to one that stands alone."
               },
               {
                 "regex": "\\.(routes|middleware)(\\.ts)?$",
@@ -340,7 +358,7 @@
               },
               {
                 "regex": "/db/db(\\.ts)?$",
-                "allowTypeImports": true,
+                "importNames": ["db", "pool", "transaction"],
                 "message": "Run on the executor or transaction the caller passes."
               },
               {
@@ -370,6 +388,11 @@
               {
                 "regex": "\\.(service|routes|middleware)(\\.ts)?$",
                 "message": "The repo is the bottom layer. It can't call services or routes."
+              },
+              {
+                "regex": "/db/db(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Take a required executor: Executor and query on it. A default would let a forgotten tx run outside its transaction."
               },
               {
                 "regex": "^\\.\\./[^/]+/[^/]+\\.repo(\\.ts)?$",

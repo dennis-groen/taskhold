@@ -167,14 +167,17 @@ describe("house info", () => {
     await entryOf(owner, { ...wifi, id });
     await Promise.all(
       Array.from({ length: 99 }, (_, n) =>
-        houseInfoRepo.insertEntry({
-          id: randomUUID(),
-          householdId: household.id,
-          kind: "note",
-          fields: { title: `Note ${n}`, text: "" },
-          sensitive: false,
-          updatedBy: owner.id,
-        }),
+        houseInfoRepo.insertEntry(
+          {
+            id: randomUUID(),
+            householdId: household.id,
+            kind: "note",
+            fields: { title: `Note ${n}`, text: "" },
+            sensitive: false,
+            updatedBy: owner.id,
+          },
+          db,
+        ),
       ),
     );
 
@@ -223,14 +226,17 @@ describe("house info", () => {
     const owner = await signUp();
     const household = await householdWith(owner);
     const id = randomUUID();
-    await houseInfoRepo.insertEntry({
-      id,
-      householdId: household.id,
-      kind: "code",
-      fields: { label: "Gate", code: "11", addedLater: "kept" },
-      sensitive: true,
-      updatedBy: owner.id,
-    });
+    await houseInfoRepo.insertEntry(
+      {
+        id,
+        householdId: household.id,
+        kind: "code",
+        fields: { label: "Gate", code: "11", addedLater: "kept" },
+        sensitive: true,
+        updatedBy: owner.id,
+      },
+      db,
+    );
 
     const edit = await owner.api["house-info"][":entryId"].$put({
       param: { entryId: id },
@@ -238,7 +244,7 @@ describe("house info", () => {
     });
     await json(edit, 200);
 
-    const stored = await houseInfoRepo.findEntry({ householdId: household.id, entryId: id });
+    const stored = await houseInfoRepo.findEntry({ householdId: household.id, entryId: id }, db);
     expect(stored?.fields).toEqual({ label: "Gate", code: "22", addedLater: "kept" });
   });
 

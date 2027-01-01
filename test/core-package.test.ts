@@ -124,7 +124,7 @@ it("copies every workspace package's package.json into the Docker build before i
     readdirSync(path.join(ROOT, dir)).map((name) => `${dir}/${name}`),
   );
   const copied = [...readText("Dockerfile").matchAll(/^COPY (\S+)\/package\.json \1\/$/gm)].map(
-    ([, dir]) => dir,
+    ([, dir = ""]) => dir,
   );
   expect(copied.toSorted()).toEqual(packages.toSorted());
 });

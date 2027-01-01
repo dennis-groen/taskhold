@@ -1,4 +1,4 @@
-import type { Executor, Transaction } from "../../db/db.ts";
+import { noTransaction, type Executor, type Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
@@ -41,16 +41,16 @@ function writeAway<T>(userId: string, work: (scope: HouseholdScope) => Promise<T
 
 export async function getTrips(userId: string): Promise<Trip[]> {
   const household = await householdsService.getMembershipOf(userId);
-  return awayRepo.findTrips(household.id);
+  return awayRepo.findTrips(household.id, noTransaction);
 }
 
-export function findTripsOf(householdId: string, executor?: Executor): Promise<Trip[]> {
+export function findTripsOf(householdId: string, executor: Executor): Promise<Trip[]> {
   return awayRepo.findTrips(householdId, executor);
 }
 
 export function findTripsOfAll(
   householdIds: readonly string[],
-  executor?: Executor,
+  executor: Executor,
 ): Promise<Map<string, Trip[]>> {
   return awayRepo.findTripsOfAll(householdIds, executor);
 }
@@ -249,7 +249,7 @@ export async function findAway(
   people: readonly { userId: string; day: Temporal.PlainDate }[],
 ): Promise<Set<string>> {
   const households = await householdsService.householdIdsOf(people.map(({ userId }) => userId));
-  const trips = await awayRepo.findTripsOfAll([...new Set(households.values())]);
+  const trips = await awayRepo.findTripsOfAll([...new Set(households.values())], noTransaction);
   const away = people.filter(({ userId, day }) =>
     trips.get(households.get(userId) ?? "")?.some((trip) => isOnTripOn(trip, userId, day)),
   );
@@ -257,7 +257,7 @@ export async function findAway(
 }
 
 export function findTripsEndedBefore(day: Temporal.PlainDate) {
-  return awayRepo.findTripsEndedBefore(day);
+  return awayRepo.findTripsEndedBefore(day, noTransaction);
 }
 
 export function deleteTrips(ids: readonly string[], tx: Transaction): Promise<void> {

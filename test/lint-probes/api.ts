@@ -48,7 +48,8 @@ export const API_PROBES: Probe[] = [
   {
     file: `${API}/features/todos/todos.service.ts`,
     line: `import { db } from "../../db/db.ts";`,
-    expect: "Services query through the repo. Use transaction() to group repo calls.",
+    expect:
+      "Services query through the repo. Use transaction() to group repo calls, and pass noTransaction to one that stands alone.",
   },
   {
     file: `${API}/features/todos/todos.service.ts`,
@@ -120,6 +121,17 @@ export const API_PROBES: Probe[] = [
     file: `${API}/features/todos/todos.repo.ts`,
     line: `import { todosService } from "./todos.service.ts";`,
     expect: "The repo is the bottom layer. It can't call services or routes.",
+  },
+  {
+    file: `${API}/features/todos/todos.repo.ts`,
+    line: `import { db } from "../../db/db.ts";`,
+    expect:
+      "Take a required executor: Executor and query on it. A default would let a forgotten tx run outside its transaction.",
+  },
+  {
+    file: `${API}/features/todos/todos.repo.ts`,
+    line: `import type { Executor } from "../../db/db.ts";`,
+    expect: null,
   },
   {
     file: `${API}/features/demo/demo.repo.ts`,

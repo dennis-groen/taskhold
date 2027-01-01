@@ -1,5 +1,5 @@
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from "react";
 
 import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ export function CreateHouseholdPage({ account }: { account: ReactNode }) {
     errors.clear();
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       errors.show({ field: "name", message: "Give your household a name." }, nameRef.current);

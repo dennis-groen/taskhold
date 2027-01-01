@@ -28,8 +28,8 @@ const dayChecks = <
   schema: T,
 ) =>
   schema
-    .refine(inOrder, { message: "The last day away can't be before the first.", path: ["lastDay"] })
-    .refine(notTooLong, { message: "Time away can last a year at most.", path: ["lastDay"] });
+    .refine(inOrder, { error: "The last day away can't be before the first.", path: ["lastDay"] })
+    .refine(notTooLong, { error: "Time away can last a year at most.", path: ["lastDay"] });
 
 export const createTripBody = dayChecks(
   z.object({
@@ -48,7 +48,7 @@ export const updateTripBody = dayChecks(
       memberIds: memberIdsSchema.optional(),
     })
     .refine((body) => Object.values(body).some((value) => value !== undefined), {
-      message: "Nothing to change.",
+      error: "Nothing to change.",
     }),
 );
 

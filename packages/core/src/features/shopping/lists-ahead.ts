@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { noop, type QueryClient } from "@tanstack/react-query";
 
 import { listQuery, listsQuery } from "./shopping.queries.ts";
 
@@ -11,6 +11,6 @@ export function fetchListsAhead(queryClient: QueryClient, startedAt = STARTED): 
   for (const { id } of lists.slice(0, LOAD_AHEAD)) {
     const state = queryClient.getQueryState(listQuery(id).queryKey);
     if (state && state.dataUpdatedAt >= startedAt) continue;
-    void queryClient.prefetchQuery(listQuery(id));
+    void queryClient.query(listQuery(id)).catch(noop);
   }
 }

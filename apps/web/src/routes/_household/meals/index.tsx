@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_household/meals/")({
     day: dayParam(search.day),
     plan: search.plan === true || search.plan === "true" ? true : undefined,
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(mealsQuery()),
+  loader: ({ context }) => context.queryClient.query({ ...mealsQuery(), staleTime: "static" }),
   component: MealsRoute,
 });
 

@@ -1,6 +1,6 @@
 import { and, asc, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 
-import { db, type Executor } from "../../db/db.ts";
+import type { Executor } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import { shoppingItem, shoppingList, shoppingTrip, shoppingTripStay } from "./shopping.table.ts";
@@ -18,7 +18,7 @@ export type RunningTrip = {
 export async function findRunningTrip(
   listId: string,
   since: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<RunningTrip | null> {
   return (await findRunningTrips([listId], since, executor)).get(listId) ?? null;
 }
@@ -26,7 +26,7 @@ export async function findRunningTrip(
 export async function findRunningTrips(
   listIds: readonly string[],
   since: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, RunningTrip>> {
   if (listIds.length === 0) return new Map();
   const rows = await executor
@@ -72,7 +72,7 @@ export async function findRunningTrips(
 export async function endTrip(
   listId: string,
   at: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .update(shoppingTrip)
@@ -84,7 +84,7 @@ export async function endStays(
   tripId: string,
   at: Temporal.Instant,
   { userId }: { userId?: string } = {},
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .update(shoppingTripStay)
@@ -105,7 +105,7 @@ export type Stay = {
   leftAt: Temporal.Instant | null;
 };
 
-export async function findStays(tripId: string, executor: Executor = db): Promise<Stay[]> {
+export async function findStays(tripId: string, executor: Executor): Promise<Stay[]> {
   return executor
     .select({
       userId: shoppingTripStay.userId,
@@ -122,7 +122,7 @@ export async function findStays(tripId: string, executor: Executor = db): Promis
 export async function setClearedItems(
   tripId: string,
   itemIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .update(shoppingTrip)
@@ -142,7 +142,7 @@ export type StayWithNews = {
 export async function findStaysWithNews(
   since: Temporal.Instant,
   settledBefore: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<StayWithNews[]> {
   return executor
     .select({
@@ -176,7 +176,7 @@ export async function findStaysWithNews(
 export async function findNewSinceJoining(
   stayIds: readonly string[],
   settledBefore: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, { name: string; addedBy: string | null }[]>> {
   if (stayIds.length === 0) return new Map();
   const rows = await executor
@@ -202,7 +202,7 @@ export async function claimNews(
   stayId: string,
   from: Temporal.Instant | null,
   until: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(shoppingTripStay)
@@ -237,7 +237,7 @@ export async function insertTrip(
     typeof shoppingTrip.$inferInsert,
     "id" | "householdId" | "listId" | "shopperId" | "notified"
   >,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(shoppingTrip)
@@ -249,7 +249,7 @@ export async function insertTrip(
 
 export async function insertStay(
   values: Pick<typeof shoppingTripStay.$inferInsert, "id" | "tripId" | "userId">,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(shoppingTripStay)
@@ -261,7 +261,7 @@ export async function insertStay(
 
 export async function findStayById(
   id: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{
   userId: string;
   tripId: string;
@@ -285,7 +285,7 @@ export async function findStayById(
 export async function wasNotifiedSince(
   listId: string,
   since: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .select({ id: shoppingTrip.id })

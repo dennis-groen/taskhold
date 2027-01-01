@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 
 import { AppError } from "../../lib/errors.ts";
 import { requireSameOrigin } from "../../lib/same-origin.ts";
@@ -14,7 +14,7 @@ export type AuthEnv = {
   };
 };
 
-export const requireAuth = createMiddleware<AuthEnv>(async (c, next) => {
+export const requireAuth = defineMiddleware<AuthEnv>(async (c, next) => {
   const session = await getSession(c.req.raw.headers);
   if (!session) {
     throw new AppError("unauthorized", "UNAUTHORIZED", "Sign in to continue.");

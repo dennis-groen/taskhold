@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, lt, notExists, sql, sum } from "drizzle-orm";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { sealBytes, unsealBytes } from "../../lib/encryption.ts";
 import type { PhotoType } from "./photo-bytes.ts";
@@ -18,7 +18,7 @@ export async function holdPhotos(householdId: string, tx: Transaction): Promise<
 
 export async function findPhoto(
   ref: HouseholdPhoto,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ id: string; size: number } | null> {
   const rows = await executor
     .select({ id: shoppingPhoto.id, size: shoppingPhoto.size })
@@ -31,7 +31,7 @@ export async function findPhoto(
 
 export async function readPhoto(
   ref: HouseholdPhoto,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ type: string; bytes: Uint8Array<ArrayBuffer> } | null> {
   const rows = await executor
     .select({ type: shoppingPhoto.contentType, sealed: shoppingPhoto.sealed })
@@ -42,7 +42,7 @@ export async function readPhoto(
   return row ? { type: row.type, bytes: unsealBytes(row.sealed, sealedFor(ref)) } : null;
 }
 
-export async function photoBytesOf(householdId: string, executor: Executor = db): Promise<number> {
+export async function photoBytesOf(householdId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: sum(shoppingPhoto.size).mapWith(Number) })
     .from(shoppingPhoto)
@@ -58,7 +58,7 @@ export async function insertPhoto(
     type: PhotoType;
     bytes: Uint8Array;
   },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const { id, householdId, addedById, type, bytes } = values;
   const rows = await executor
@@ -80,7 +80,7 @@ export async function insertPhoto(
 export async function photoInUseElsewhere(
   photoId: string,
   item: ItemRef,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .select({ id: shoppingItem.id })
@@ -116,7 +116,7 @@ export async function setItemPhoto(
 
 export async function unlinkPhotos(
   photoIds: readonly (string | null)[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   const ids = photoIds.filter((id) => id !== null);
   if (ids.length === 0) return;
@@ -128,7 +128,7 @@ export async function unlinkPhotos(
 
 export async function unlinkPhotosOfList(
   list: { householdId: string; listId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   const onList = executor
     .select({ photoId: shoppingItem.photoId })
@@ -149,7 +149,7 @@ export async function unlinkPhotosOfList(
 
 export async function sweepPhotos(
   before: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ count: number; bytes: number }> {
   const rows = await executor
     .delete(shoppingPhoto)

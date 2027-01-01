@@ -1,4 +1,4 @@
-import { onlineManager, type MutationFilters, type QueryClient } from "@tanstack/react-query";
+import { noop, onlineManager, type MutationFilters, type QueryClient } from "@tanstack/react-query";
 
 import { KEPT_AFTER_UNLINK_MINUTES } from "@taskhold/api/photo-limits";
 
@@ -88,7 +88,7 @@ export async function keepPhotosOf(
 ): Promise<void> {
   const photos = photosOf(queryClient, store);
   await Promise.all(
-    photoIds.map((photoId) => queryClient.prefetchQuery(photoQuery(photoId, photos.store))),
+    photoIds.map((photoId) => queryClient.query(photoQuery(photoId, photos.store)).catch(noop)),
   );
   const keep = [...photoIds, ...waitingPhotoIds(queryClient), ...held(photos)];
   await photos.store.remove(photosToDrop(await photos.store.ids(), listsOn(queryClient), keep));

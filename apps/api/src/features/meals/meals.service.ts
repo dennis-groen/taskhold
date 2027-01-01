@@ -1,3 +1,4 @@
+import { noTransaction } from "../../db/db.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
 import { mealKey } from "./meal-name.ts";
@@ -43,8 +44,12 @@ export async function getMeals(
 ): Promise<{ meals: Meal[]; plannedMeals: PlannedMeal[] }> {
   const household = await householdsService.getMembershipOf(userId);
   const [meals, plannedMeals] = await Promise.all([
-    mealsRepo.findMeals(household.id),
-    mealsRepo.findPlannedMeals(household.id, utcToday().subtract({ days: DAYS_KEPT })),
+    mealsRepo.findMeals(household.id, noTransaction),
+    mealsRepo.findPlannedMeals(
+      household.id,
+      utcToday().subtract({ days: DAYS_KEPT }),
+      noTransaction,
+    ),
   ]);
   annotate("meals", { count: meals.length, planned_count: plannedMeals.length });
   return { meals: meals.map(toMeal), plannedMeals };

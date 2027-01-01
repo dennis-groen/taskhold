@@ -3,6 +3,7 @@
     "target": "es2023",
     "lib": ["ES2023", "ESNext.Temporal"],
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type RefObject } from "react";
+import { useState, type SubmitEvent, type RefObject } from "react";
 
 import { NameField } from "@/components/NameField.tsx";
 import { FieldError } from "@/components/FieldError.tsx";
@@ -36,7 +36,7 @@ export function NewChoreForm({
     choreDraftOf({ assigneeId: null, repeat: null, dueOn: today, notes: null }),
   );
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       errors.show({ field: "name", message: "Give the chore a name." }, nameRef.current);

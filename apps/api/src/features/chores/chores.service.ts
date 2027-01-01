@@ -1,4 +1,4 @@
-import type { Executor, Transaction } from "../../db/db.ts";
+import { noTransaction, type Executor, type Transaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as awayService from "../away/away.service.ts";
@@ -49,7 +49,7 @@ const upkeepChores = householdsService.householdUpkeep("chores", "away");
 
 export async function getChores(userId: string): Promise<Chore[]> {
   const household = await householdsService.getMembershipOf(userId);
-  const chores = await readChores(household.id);
+  const chores = await readChores(household.id, { executor: noTransaction });
   annotate("chores", { count: chores.length });
   return chores.map(toChore);
 }
@@ -57,7 +57,7 @@ export async function getChores(userId: string): Promise<Chore[]> {
 export async function getChore(userId: string, choreId: string): Promise<ChoreDetail> {
   annotate("chores", { chore_id: choreId });
   const household = await householdsService.getMembershipOf(userId);
-  return loadDetail(household.id, choreId);
+  return loadDetail(household.id, choreId, noTransaction);
 }
 
 export function createChore(userId: string, input: CreateChoreInput): Promise<ChoreDetail> {
@@ -298,7 +298,9 @@ export async function findChoresToRemind(
   userIds: readonly string[],
 ): Promise<Map<string, Chore[]>> {
   const households = await householdsService.householdIdsOf(userIds);
-  const chores = await readChoresOfAll([...new Set(households.values())]);
+  const chores = await readChoresOfAll([...new Set(households.values())], {
+    executor: noTransaction,
+  });
   const shown = new Map([...chores].map(([householdId, ofIt]) => [householdId, ofIt.map(toChore)]));
   return new Map(
     [...households].map(([userId, householdId]) => [userId, shown.get(householdId) ?? []]),
@@ -359,7 +361,7 @@ async function checkChore(
     dueOn: Temporal.PlainDate | null;
     assigneeId: string | null;
   },
-  executor?: Executor,
+  executor: Executor,
 ) {
   if (chore.repeat && !chore.dueOn) throw dueDateRequired();
   if (
@@ -378,7 +380,7 @@ function checkFixedDay(repeat: RepeatInput | null, dueOn: Temporal.PlainDate | n
 async function loadDetail(
   householdId: string,
   choreId: string,
-  executor?: Executor,
+  executor: Executor,
 ): Promise<ChoreDetail> {
   const read = await readChore(householdId, choreId, { executor, historyLength: HISTORY_LENGTH });
   if (!read) throw choreNotFound();

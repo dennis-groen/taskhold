@@ -1,4 +1,4 @@
-import { QueryClient, dehydrate } from "@tanstack/react-query";
+import { noop, QueryClient, dehydrate } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memoryStorage, type DeviceStorage } from "./device-storage.ts";
@@ -32,11 +32,13 @@ async function useOnlineAsSam() {
 }
 
 async function failRefresh(queryClient: QueryClient, error: Error) {
-  await queryClient.prefetchQuery({
-    queryKey: ["shopping", "lists"],
-    queryFn: () => Promise.reject(error),
-    retry: false,
-  });
+  await queryClient
+    .query({
+      queryKey: ["shopping", "lists"],
+      queryFn: () => Promise.reject(error),
+      retry: false,
+    })
+    .catch(noop);
   await vi.advanceTimersByTimeAsync(1_000);
 }
 

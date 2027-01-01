@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_household/lists/$listId")({
   loader: async ({ context, params }) => {
     if (!LIST_ID.test(params.listId)) throw notFound();
     try {
-      await context.queryClient.ensureQueryData(listQuery(params.listId));
+      await context.queryClient.query({ ...listQuery(params.listId), staleTime: "static" });
     } catch (err) {
       if (isListGone(err)) throw notFound();
       throw err;

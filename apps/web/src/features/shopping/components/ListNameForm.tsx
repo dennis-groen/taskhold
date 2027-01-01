@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState, type FormEvent, type RefObject } from "react";
+import { useId, useState, type SubmitEvent, type RefObject } from "react";
 
 import { FieldError } from "@/components/FieldError.tsx";
 import { SHEET_BODY } from "@/components/layout/Sheet.tsx";
@@ -36,7 +36,7 @@ export function ListNameForm({
     name,
   );
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {

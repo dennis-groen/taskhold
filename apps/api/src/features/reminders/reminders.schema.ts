@@ -58,7 +58,7 @@ export const settingsBody = z
     shoppingTrips: z.boolean().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Nothing to change.",
+    error: "Nothing to change.",
   });
 
 export type SettingsInput = z.output<typeof settingsBody>;

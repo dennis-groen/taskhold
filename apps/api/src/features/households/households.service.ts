@@ -1,4 +1,4 @@
-import { transaction, type Executor, type Transaction } from "../../db/db.ts";
+import { noTransaction, transaction, type Executor, type Transaction } from "../../db/db.ts";
 import { announceAll, type LiveChange } from "../live/live-changes.ts";
 import { oneAtATime } from "../../lib/one-at-a-time.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -29,7 +29,7 @@ const INVITE_GUESS_WINDOW = Temporal.Duration.from({ minutes: 15 });
 
 export async function findMembership(
   userId: string,
-  executor?: Executor,
+  executor: Executor,
 ): Promise<Membership | null> {
   const membership = await householdsRepo.findMembershipByUserId(userId, executor);
   if (!membership) return null;
@@ -38,7 +38,7 @@ export async function findMembership(
 }
 
 export async function getMembershipOf(userId: string): Promise<Membership> {
-  const membership = await findMembership(userId);
+  const membership = await findMembership(userId, noTransaction);
   if (!membership) throw notInHousehold();
   return membership;
 }
@@ -46,7 +46,7 @@ export async function getMembershipOf(userId: string): Promise<Membership> {
 export function isMemberOf(
   householdId: string,
   userId: string,
-  executor?: Executor,
+  executor: Executor,
 ): Promise<boolean> {
   return householdsRepo.isMember({ householdId, userId }, executor);
 }
@@ -125,10 +125,10 @@ async function holdMembershipOf(
 }
 
 export async function getHouseholdOf(userId: string): Promise<Household> {
-  const membership = await householdsRepo.findMembershipByUserId(userId);
+  const membership = await householdsRepo.findMembershipByUserId(userId, noTransaction);
   if (!membership) throw notInHousehold();
   annotate("household", { id: membership.householdId, role: membership.role });
-  return getHousehold(membership.householdId);
+  return getHousehold(membership.householdId, noTransaction);
 }
 
 export async function createHousehold(
@@ -147,7 +147,7 @@ export async function createHousehold(
     return created.id;
   });
   annotate("household", { id: householdId, role: "owner" });
-  return getHousehold(householdId);
+  return getHousehold(householdId, noTransaction);
 }
 
 export async function createDemoHousehold(
@@ -193,7 +193,7 @@ export async function acceptInvite(userId: string, rawCode: string): Promise<Hou
     await membershipChanged({ householdId: household.id, userId }, tx);
   });
   annotate("household", { id: household.id, role: "member" });
-  return getHousehold(household.id);
+  return getHousehold(household.id, noTransaction);
 }
 
 export async function leaveHousehold(userId: string): Promise<{ householdDeleted: boolean }> {
@@ -230,7 +230,7 @@ export async function removeMember(ownerId: string, memberId: string): Promise<H
     annotate("household", { removed_member_id: memberId });
     return owner.id;
   });
-  return getHousehold(householdId);
+  return getHousehold(householdId, noTransaction);
 }
 
 export async function regenerateInviteCode(ownerId: string): Promise<Household> {
@@ -240,7 +240,7 @@ export async function regenerateInviteCode(ownerId: string): Promise<Household> 
     await membershipChanged({ householdId: owner.id }, tx);
     return owner.id;
   });
-  return getHousehold(householdId);
+  return getHousehold(householdId, noTransaction);
 }
 
 async function takeOut(
@@ -266,7 +266,7 @@ async function takeOut(
   return { removed: true, householdDeleted: false, successor };
 }
 
-async function getHousehold(householdId: string, executor?: Executor): Promise<Household> {
+async function getHousehold(householdId: string, executor: Executor): Promise<Household> {
   const household = await householdsRepo.findHouseholdById(householdId, executor);
   if (!household) throw new Error(`Household ${householdId} not found`);
 
@@ -279,7 +279,7 @@ async function getHousehold(householdId: string, executor?: Executor): Promise<H
 }
 
 async function findByInviteCode(userId: string, rawCode: string) {
-  const identity = await authService.signInIdentityOf(userId);
+  const identity = await authService.signInIdentityOf(userId, noTransaction);
   const lookUp = () =>
     transaction(async (tx) => {
       await householdsRepo.lockInviteAttempts(identity, tx);
@@ -320,7 +320,7 @@ async function insertWithFreshInviteCode(values: { name: string; demo: boolean }
 }
 
 async function refuseDemoUser(userId: string): Promise<void> {
-  if (await authService.isAnonymous(userId)) throw demoHouseholdOnly();
+  if (await authService.isAnonymous(userId, noTransaction)) throw demoHouseholdOnly();
 }
 
 async function membershipChanged(
@@ -335,17 +335,17 @@ async function membershipChanged(
 }
 
 export function householdIdsOf(userIds: readonly string[]): Promise<Map<string, string>> {
-  return householdsRepo.findHouseholdIds(userIds);
+  return householdsRepo.findHouseholdIds(userIds, noTransaction);
 }
 
 export function memberIdsOfAll(
   householdIds: readonly string[],
-  executor?: Executor,
+  executor: Executor,
 ): Promise<Map<string, string[]>> {
   return householdsRepo.findMemberIds(householdIds, executor);
 }
 
-export async function memberIdsOf(householdId: string, executor?: Executor): Promise<string[]> {
+export async function memberIdsOf(householdId: string, executor: Executor): Promise<string[]> {
   const household = await getHousehold(householdId, executor);
   return household.members.map((member) => member.id);
 }
@@ -354,7 +354,7 @@ export function findDeparturesSeenBy(
   userId: string,
   householdId: string,
 ): Promise<{ name: string; leftAt: Temporal.Instant }[]> {
-  return householdsRepo.findDeparturesSince({ userId, householdId });
+  return householdsRepo.findDeparturesSince({ userId, householdId }, noTransaction);
 }
 
 export function forgetDepartures(

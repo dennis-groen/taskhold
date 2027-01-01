@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { todo } from "./todos.table.ts";
 
@@ -31,7 +31,7 @@ const fields = {
 const ownedBy = (ref: { userId: string; todoId: string }) =>
   and(eq(todo.id, ref.todoId), eq(todo.userId, ref.userId));
 
-export function findTodos(userId: string, executor: Executor = db): Promise<TodoRecord[]> {
+export function findTodos(userId: string, executor: Executor): Promise<TodoRecord[]> {
   return executor
     .select(fields)
     .from(todo)
@@ -41,7 +41,7 @@ export function findTodos(userId: string, executor: Executor = db): Promise<Todo
 
 export async function findDueTodos(
   people: readonly { userId: string; today: Temporal.PlainDate }[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, { id: string; name: string; dueOn: Temporal.PlainDate | null }[]>> {
   if (people.length === 0) return new Map();
   const byDate = Map.groupBy(people, ({ today }) => today.toString());
@@ -70,7 +70,7 @@ export async function findDueTodos(
 
 export async function findTodo(
   ref: { userId: string; todoId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<TodoRecord | null> {
   const rows = await executor.select(fields).from(todo).where(ownedBy(ref)).limit(1);
   return rows[0] ?? null;
@@ -86,7 +86,7 @@ export async function lockTodo(
 
 export async function insertTodo(
   values: typeof todo.$inferInsert,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(todo)
@@ -99,7 +99,7 @@ export async function insertTodo(
 export async function updateTodo(
   ref: { userId: string; todoId: string },
   changes: TodoChanges,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<TodoRecord | null> {
   const rows = await executor.update(todo).set(changes).where(ownedBy(ref)).returning(fields);
   return rows[0] ?? null;
@@ -107,13 +107,13 @@ export async function updateTodo(
 
 export async function deleteTodo(
   ref: { userId: string; todoId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<TodoRecord | null> {
   const rows = await executor.delete(todo).where(ownedBy(ref)).returning(fields);
   return rows[0] ?? null;
 }
 
-export async function deleteDoneTodos(userId: string, executor: Executor = db): Promise<number> {
+export async function deleteDoneTodos(userId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .delete(todo)
     .where(and(eq(todo.userId, userId), isNotNull(todo.doneAt)))
@@ -125,7 +125,7 @@ export async function holdTodos(userId: string, tx: Transaction): Promise<void> 
   await takeTurns(`todos:${userId}`, tx);
 }
 
-export async function countTodos(userId: string, executor: Executor = db): Promise<number> {
+export async function countTodos(userId: string, executor: Executor): Promise<number> {
   const rows = await executor.select({ total: count() }).from(todo).where(eq(todo.userId, userId));
   return rows[0]?.total ?? 0;
 }
