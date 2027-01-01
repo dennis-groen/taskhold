@@ -73,6 +73,7 @@ export async function createChoreIn(
   const id = input.id ?? crypto.randomUUID();
 
   const { created } = await createOnce({
+    hold: () => choresRepo.holdChores(householdId, tx),
     find: () => choresRepo.findChore({ householdId, choreId: id }, tx),
     check: async () => {
       await checkChore(householdId, input, tx);

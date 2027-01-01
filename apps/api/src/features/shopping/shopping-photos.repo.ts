@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, lt, notExists, sql, sum } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { sealBytes, unsealBytes } from "../../lib/encryption.ts";
 import type { PhotoType } from "./photo-bytes.ts";
 import { shoppingItem, shoppingList, shoppingPhoto } from "./shopping.table.ts";
@@ -12,9 +13,7 @@ const sealedFor = ({ householdId, photoId }: HouseholdPhoto) =>
   `shopping-photo:${householdId}:${photoId}`;
 
 export async function holdPhotos(householdId: string, tx: Transaction): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`shopping-photos:${householdId}`}, 0))`,
-  );
+  await takeTurns(`shopping-photos:${householdId}`, tx);
 }
 
 export async function findPhoto(

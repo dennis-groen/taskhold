@@ -273,4 +273,55 @@ describe("limits", () => {
     );
     await json(await items.$post({ param, json: { id: last, name: "The 500th" } }), 201);
   });
+
+  it("stop a household at 50 lists when several are added at the same moment", async () => {
+    const owner = await signUp();
+    const { id: householdId } = await householdWith(owner);
+    await db
+      .insert(shoppingList)
+      .values(Array.from({ length: 49 }, (_, n) => ({ householdId, name: `List ${n}` })));
+
+    const added = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        owner.api.shopping.lists.$post({ json: { name: "One more" } }),
+      ),
+    );
+
+    expect(added.filter(({ status }) => status === 201)).toHaveLength(1);
+  });
+
+  it("accept every copy of the last list when they arrive at the same moment", async () => {
+    const owner = await signUp();
+    const { id: householdId } = await householdWith(owner);
+    const last = { id: randomUUID(), name: "The 50th" };
+    await db
+      .insert(shoppingList)
+      .values(Array.from({ length: 49 }, (_, n) => ({ householdId, name: `List ${n}` })));
+
+    const copies = await Promise.all(
+      Array.from({ length: 10 }, () => owner.api.shopping.lists.$post({ json: last })),
+    );
+
+    expect(copies.map(({ status }) => status)).toEqual(Array(10).fill(201));
+  });
+
+  it("stop a list at 500 items when several are added at the same moment", async () => {
+    const owner = await signUp();
+    await householdWith(owner);
+    const { id: listId } = await listOf(owner);
+    await db
+      .insert(shoppingItem)
+      .values(Array.from({ length: 499 }, (_, n) => ({ listId, name: `Item ${n}` })));
+
+    const added = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        owner.api.shopping.lists[":listId"].items.$post({
+          param: { listId },
+          json: { name: "One more" },
+        }),
+      ),
+    );
+
+    expect(added.filter(({ status }) => status === 201)).toHaveLength(1);
+  });
 });

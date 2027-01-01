@@ -44,31 +44,37 @@ export function findDueTodos(
   return todosRepo.findDueTodos(people);
 }
 
-export async function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {
+export function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {
   const id = input.id ?? crypto.randomUUID();
   const repeat = input.repeat ?? null;
   const dueOn = input.dueOn ?? null;
   annotate("todos", { todo_id: id, repeat_kind: repeat && (repeat.kind ?? "rolling") });
-  const { row, created } = await createOnce({
-    find: () => todosRepo.findTodo({ userId, todoId: id }),
-    check: async () => {
-      checkRepeat(repeat, dueOn);
-      if ((await todosRepo.countTodos(userId)) >= MAX_TODOS) throw todoLimitReached();
-    },
-    insert: () =>
-      todosRepo.insertTodo({
-        id,
-        userId,
-        name: input.name,
-        notes: input.notes ?? null,
-        dueOn,
-        ...repeatValues(repeat, dueOn),
-      }),
-    taken: todoIdTaken,
-    gone: todoNotFound,
+  return transaction(async (tx) => {
+    const { row, created } = await createOnce({
+      hold: () => todosRepo.holdTodos(userId, tx),
+      find: () => todosRepo.findTodo({ userId, todoId: id }, tx),
+      check: async () => {
+        checkRepeat(repeat, dueOn);
+        if ((await todosRepo.countTodos(userId, tx)) >= MAX_TODOS) throw todoLimitReached();
+      },
+      insert: () =>
+        todosRepo.insertTodo(
+          {
+            id,
+            userId,
+            name: input.name,
+            notes: input.notes ?? null,
+            dueOn,
+            ...repeatValues(repeat, dueOn),
+          },
+          tx,
+        ),
+      taken: todoIdTaken,
+      gone: todoNotFound,
+    });
+    if (created) await changed(userId, tx);
+    return toTodo(row);
   });
-  if (created) await changed(userId);
-  return toTodo(row);
 }
 
 export function updateTodo(

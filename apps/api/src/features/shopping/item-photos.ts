@@ -45,9 +45,9 @@ export async function addItemPhoto(
   annotate("shopping", { item_id: ref.itemId, photo_id: photoId });
   const { householdId, tx } = scope;
   const item = await itemIn(scope, ref);
-  await photosRepo.holdPhotos(householdId, tx);
   const cap = demo ? MAX_DEMO_PHOTO_BYTES : MAX_HOUSEHOLD_PHOTO_BYTES;
   const { created } = await createOnce({
+    hold: () => photosRepo.holdPhotos(householdId, tx),
     find: () => photosRepo.findPhoto({ householdId, photoId }, tx),
     check: async () => {
       const kept = await photosRepo.photoBytesOf(householdId, tx);

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { CompletionRecord, ChoreRecord } from "./chores.schema.ts";
@@ -297,6 +298,10 @@ export async function deleteCompletion(
 
 export async function deleteCompletions(choreId: string, tx: Transaction): Promise<void> {
   await tx.delete(choreCompletion).where(eq(choreCompletion.choreId, choreId));
+}
+
+export async function holdChores(householdId: string, tx: Transaction): Promise<void> {
+  await takeTurns(`chores:${householdId}`, tx);
 }
 
 export async function countChores(householdId: string, executor: Executor = db): Promise<number> {

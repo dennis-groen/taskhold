@@ -531,4 +531,22 @@ describe("choosing the id", () => {
     });
     expect(await errorCode(oneMore, 409)).toBe("CHORE_LIMIT_REACHED");
   });
+
+  it("stops at 200 when housemates add several at the same moment", async () => {
+    const owner = await signUp();
+    const { id: householdId } = await householdWith(owner);
+    await db
+      .insert(choreTable)
+      .values(Array.from({ length: 199 }, (_, n) => ({ householdId, name: `Chore ${n}` })));
+
+    const added = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        owner.api.chores.$post({
+          json: { name: "One more", repeat: null, dueOn: null, assigneeId: null },
+        }),
+      ),
+    );
+
+    expect(added.filter(({ status }) => status === 201)).toHaveLength(1);
+  });
 });
