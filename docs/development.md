@@ -32,7 +32,7 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
 
 `pnpm test` runs every package's tests with [Vitest](https://vitest.dev); `pnpm test <feature>` (e.g. `pnpm test chores`) runs one feature's tests. In one package, `pnpm test:watch` reruns them on every change. Tests sit next to the code they cover (`*.test.ts`).
 
-- **API** (`apps/api/src/**/*.test.ts`, shared setup in `apps/api/test/`): integration tests that call the Hono app in-process through its typed client, so no server has to run.
+- **API** (`apps/api/src/**/*.test.ts`, shared setup in `apps/api/test/`): integration tests that call the Hono app in-process through its typed client, so no server has to run. When one times out, a second error under it, "When it timed out", says what its database connections were doing: which query was waiting, for what, and what the connection holding it up last ran (`timeout-report.ts`).
   - They use their own database, `taskhold_test`, in the same Docker Postgres. It's created and migrated automatically, and emptied at the start of each run, so dev data is never touched. Set `TEST_DATABASE_URL` to use another database, e.g. in CI. Its name must end in `_test`: the tests refuse to run otherwise, because they empty every table.
   - Test users get a real Better Auth session, so every request goes through the same sign-in and same-origin checks as in the app.
   - The tests cover who can see and change what: other households and other people get 404s, the owner-only actions, and the invite-guess limit. They also cover the chore due-date and undo rules, retries with client-chosen ids, and moving a to-do to chores.

@@ -3,14 +3,16 @@ import { createHmac, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { ClientResponse } from "hono/client";
 import { testClient } from "hono/testing";
-import { afterAll } from "vitest";
+import { afterAll, afterEach } from "vitest";
 
 import { app } from "../src/app.ts";
 import { env } from "../src/env.ts";
 import { db, pool } from "../src/db/db.ts";
 import { account, session, user } from "../src/features/auth/auth.table.ts";
+import { reportTimeout } from "./timeout-report.ts";
 
 afterAll(() => pool.end());
+afterEach(reportTimeout);
 
 export type TestUser = {
   id: string;
