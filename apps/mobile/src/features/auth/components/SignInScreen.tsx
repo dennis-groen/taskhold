@@ -7,8 +7,15 @@ import { NoticeScreen } from "@/components/NoticeScreen.tsx";
 import { font, useTheme } from "@/lib/theme.ts";
 import { errorMessage } from "@taskhold/core/lib/api.ts";
 
-import { GOOGLE_WEB_CLIENT_ID, askGoogleForToken } from "../google-account.ts";
+import {
+  GOOGLE_WEB_CLIENT_ID,
+  NoGoogleAccountError,
+  askGoogleForToken,
+} from "../google-account.ts";
 import { signInWithGoogleToken } from "../session-requests.ts";
+
+const NO_GOOGLE_ACCOUNT =
+  "There's no Google account on this phone. Add one in its settings, then try again.";
 
 export function SignInScreen({
   startDemo,
@@ -27,7 +34,9 @@ export function SignInScreen({
     try {
       if (await signIn()) await onSignedIn();
     } catch (error) {
-      setProblem(errorMessage(error, failed));
+      setProblem(
+        error instanceof NoGoogleAccountError ? NO_GOOGLE_ACCOUNT : errorMessage(error, failed),
+      );
     } finally {
       setPending(null);
     }

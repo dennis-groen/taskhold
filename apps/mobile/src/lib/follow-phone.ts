@@ -10,8 +10,17 @@ export type PhoneState = {
 };
 
 export function followPhone({ isConnected, onConnectedChange, onFrontChange, save }: PhoneState) {
-  onConnectedChange(setConnected);
-  void isConnected().then(setConnected, () => {});
+  let heard = false;
+  onConnectedChange((connected) => {
+    heard = true;
+    setConnected(connected);
+  });
+  void isConnected().then(
+    (connected) => {
+      if (!heard) setConnected(connected);
+    },
+    () => {},
+  );
   onFrontChange((inFront) => {
     focusManager.setFocused(inFront);
     if (!inFront) save();

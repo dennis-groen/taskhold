@@ -107,7 +107,83 @@ describe("a housemate's tick", () => {
   });
 });
 
+describe("an open list", () => {
+  it("stays open when looking up the household again fails", async () => {
+    const app = await signedInAt(`/lists/${GROCERIES}`);
+    api.breakRoutes(/households/);
+
+    await app.act(() => api.announce("household"));
+    await app.wait(5_000);
+
+    await app.tap(/^Bread/, "checkbox");
+    expect(api.ticked(GROCERIES)).toEqual(["Bread"]);
+  });
+
+  it("makes way for the sign-in page when the session has ended", async () => {
+    const app = await signedInAt(`/lists/${GROCERIES}`);
+    await app.wait(10_000);
+    api.endSessions();
+
+    await app.tap(/^Bread/, "checkbox");
+    await app.wait(100);
+
+    expect(app.screen.getByRole("header", { name: "Who's getting the milk?" })).toBeTruthy();
+  });
+
+  it("makes way for the sign-in page when the app comes back after the session ended", async () => {
+    const app = await signedInAt(`/lists/${GROCERIES}`);
+    await app.wait(10_000);
+    api.endSessions();
+
+    await app.leaveAndComeBack();
+    await app.wait(100);
+
+    expect(app.screen.getByRole("header", { name: "Who's getting the milk?" })).toBeTruthy();
+  });
+});
+
+describe("lists that don't load", () => {
+  it("are said to be missing, not shown as none, and can be tried again", async () => {
+    api.breakRoutes(/shopping\/lists/);
+    const app = await signedInAt("/");
+    await app.wait(10_000);
+
+    expect(app.screen.getByText("Couldn't load your lists.")).toBeTruthy();
+    expect(app.screen.queryByText(/0 lists/)).toBeNull();
+
+    api.breakRoutes(null);
+    await app.tap("Try again");
+    expect(app.screen.getByRole("link", { name: /^Groceries/ })).toBeTruthy();
+  });
+
+  it("say so when the household has none yet", async () => {
+    const app = await signedInAt("/");
+    await app.act(() => {
+      api.deleteList(GROCERIES);
+      api.deleteList(PHARMACY);
+    });
+    await app.wait(100);
+
+    expect(app.screen.getByText("No lists yet.", { exact: false })).toBeTruthy();
+  });
+});
+
 describe("a list that can't be shown", () => {
+  it("can be left while it loads, and keeps saying it can't be opened while it tries", async () => {
+    api.breakRoutes(/lists-with-items|lists\/2/);
+    const app = await signedInAt("/");
+    await app.tap(/^Pharmacy/, "link");
+
+    expect(app.screen.getByRole("header", { name: "Pharmacy" })).toBeTruthy();
+    expect(app.screen.getByRole("button", { name: "Back to your lists" })).toBeTruthy();
+
+    await app.wait(10_000);
+    expect(app.screen.getByRole("header", { name: "Can't open this list" })).toBeTruthy();
+    await app.tap("Try again");
+    expect(app.screen.getByRole("header", { name: "Can't open this list" })).toBeTruthy();
+    expect(app.screen.getByRole("button", { name: "Back to your lists" })).toBeTruthy();
+  });
+
   it("says it was deleted, with a way back", async () => {
     const app = await signedInAt("/");
     await app.tap(/^Pharmacy/, "link");
@@ -164,6 +240,18 @@ describe("signing out", () => {
     expect(
       app.screen.getByText("Couldn't end the demo. Check your connection and try again."),
     ).toBeTruthy();
+  });
+
+  it("closes the household even when the connection drops right after", async () => {
+    const app = await signedInAt("/");
+    await app.wait(1_000);
+    api.breakRoutes(/viewer/);
+
+    await app.tap("End the demo");
+    await confirm(app);
+    await app.wait(5_000);
+
+    expect(app.screen.getByRole("header", { name: "Can't reach taskhold" })).toBeTruthy();
   });
 
   it("warns about changes that haven't been sent", async () => {

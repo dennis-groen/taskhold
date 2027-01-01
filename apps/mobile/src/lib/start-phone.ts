@@ -9,6 +9,7 @@ import { API_URL } from "./api-url.ts";
 import { followFront } from "./app-front.ts";
 import { followPhone } from "./follow-phone.ts";
 import { createPhonePlatform } from "./phone-platform.ts";
+import { sessionRefused } from "./refused-session.ts";
 import { toasts } from "./toasts.ts";
 
 const SESSION_KEY = "taskhold.session";
@@ -25,6 +26,7 @@ installPlatform(
     keyValueStore: Storage,
     newId: randomUUID,
     onFrontChange: followFront,
+    onRefused: sessionRefused,
     showToast: toasts.show,
   }),
 );

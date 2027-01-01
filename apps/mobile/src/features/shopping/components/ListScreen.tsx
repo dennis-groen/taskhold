@@ -7,7 +7,11 @@ import {
   usePendingToggleIds,
   useShoppingList,
 } from "@taskhold/core/features/shopping/shopping.hooks.ts";
-import { isListGone, listQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
+import {
+  isListGone,
+  listQuery,
+  listsQuery,
+} from "@taskhold/core/features/shopping/shopping.queries.ts";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
@@ -24,17 +28,25 @@ import { useSettlingRows } from "@/lib/use-settling-rows.ts";
 import { ItemRow } from "./ItemRow.tsx";
 
 export function ListScreen({ listId, viewer }: { listId: string; viewer: PersonSummary }) {
-  const { data: list, error, fetchStatus, refetch } = useQuery(listQuery(listId));
+  const { data: list, error, errorUpdateCount, fetchStatus, refetch } = useQuery(listQuery(listId));
+  const { data: name } = useQuery({
+    ...listsQuery(),
+    select: (lists) => lists.find(({ id }) => id === listId)?.name,
+  });
   const theme = useTheme();
   if (isListGone(error)) return <ListGone />;
   if (list) return <OpenList listId={listId} viewer={viewer} />;
-  if (fetchStatus === "fetching") {
-    return <View style={[styles.screen, { backgroundColor: theme.canvas }]} />;
+  if (fetchStatus === "fetching" && errorUpdateCount === 0) {
+    return (
+      <View style={[styles.screen, { backgroundColor: theme.canvas }]}>
+        <AreaHeader title={name ?? "Opening the list"} back={<BackButton />} />
+      </View>
+    );
   }
   return (
     <NoticeScreen
       title="Can't open this list"
-      text="This list isn't on your phone yet. It will open once you're connected again."
+      text="This list isn't on your phone yet. It will open once taskhold can be reached again."
     >
       <Button label="Try again" onPress={() => void refetch()} />
       <Button label="Back to your lists" variant="outline" onPress={backToLists} />

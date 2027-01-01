@@ -6,6 +6,8 @@ import { newPhone, openApp } from "@/../test/open-app.tsx";
 const googleSays = (idToken: string) => () =>
   Promise.resolve({ type: "success", data: { idToken } });
 
+const noGoogleAccount = () => Promise.resolve({ type: "noSavedCredentialFound" });
+
 afterEach(() => {
   jest.useRealTimers();
 });
@@ -48,6 +50,17 @@ describe("opening the app signed out", () => {
     expect(app.screen.queryByRole("alert")).toBeNull();
   });
 
+  it("says what to do when the phone has no Google account", async () => {
+    const app = await openApp({ api: fakeApi(), google: noGoogleAccount });
+    await app.wait(0);
+
+    await app.tap("Continue with Google");
+
+    expect(app.screen.getByRole("alert")).toHaveTextContent(
+      "There's no Google account on this phone. Add one in its settings, then try again.",
+    );
+  });
+
   it.each([
     ["the API doesn't accept the account", googleSays("someone-else")],
     ["Google can't be asked", () => Promise.reject(new Error("[DEVELOPER_ERROR]"))],
@@ -77,6 +90,15 @@ describe("opening the app signed out", () => {
 });
 
 describe("opening the app without what it needs", () => {
+  it("says it's connecting when an answer takes a while", async () => {
+    const api = fakeApi();
+    const app = await openApp({ api: { ...api, fetch: () => new Promise(() => {}) } });
+
+    await app.wait(1_000);
+
+    expect(app.screen.getByText("Connecting…")).toBeTruthy();
+  });
+
   it("sends someone without a household to the website to make or join one", async () => {
     const api = fakeApi({ household: false });
     const app = await openApp({ api });

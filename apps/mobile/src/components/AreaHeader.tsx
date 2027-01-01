@@ -10,7 +10,7 @@ export function AreaHeader({
   back,
 }: {
   title: string;
-  meta: string;
+  meta?: string;
   back?: ReactNode;
 }) {
   const theme = useTheme();
@@ -28,7 +28,9 @@ export function AreaHeader({
           {title}
         </Text>
       </View>
-      <Text style={[font(15, "medium"), styles.meta, { color: theme.shopOn }]}>{meta}</Text>
+      {meta && (
+        <Text style={[font(15, "medium"), styles.meta, { color: theme.shopOn }]}>{meta}</Text>
+      )}
     </View>
   );
 }

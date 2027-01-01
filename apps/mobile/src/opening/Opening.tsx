@@ -1,12 +1,13 @@
 import { startDemo } from "@taskhold/core/features/demo/demo.api.ts";
 import type { ReactNode } from "react";
-import { Linking, View } from "react-native";
+import { Linking } from "react-native";
 
 import { Button } from "@/components/Button.tsx";
 import { NoticeScreen } from "@/components/NoticeScreen.tsx";
 import { SignInScreen } from "@/features/auth/components/SignInScreen.tsx";
 import { API_URL } from "@/lib/api-url.ts";
 
+import { Connecting } from "./Connecting.tsx";
 import { HomeContext } from "./home.ts";
 import { useOpening } from "./opening.hooks.ts";
 
@@ -14,7 +15,7 @@ export function Opening({ children }: { children: ReactNode }) {
   const { opened, reopen } = useOpening();
   switch (opened?.kind) {
     case undefined:
-      return <View />;
+      return <Connecting />;
     case "unreachable":
       return (
         <NoticeScreen

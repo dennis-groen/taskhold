@@ -17,7 +17,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)
 - `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds) the Android app's bundle (`test/phone-bundle.test.ts`: Metro finds every import; about 15 seconds) and the API's bundle (`test/api-bundle.test.ts`: under 15 MB deployed, no `node_modules`, Sentry still reporting)
 - `pnpm test <feature>`: one feature's tests in every package, e.g. `pnpm test chores`
-- `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:core`, `pnpm test:web` and `pnpm test:api`; use while iterating)
+- `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:core`, `pnpm test:web` and `pnpm test:api`; the Android app's always all run; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (CI runs the same tests over its jobs)
 - `pnpm test:e2e`: builds and starts the Docker image, then runs the Playwright browser test against it (`e2e/`; needs `pnpm db:up` and Docker)
 - `pnpm contract:update`: after changing what a route accepts, a `*.schema.ts` response shape, or an offline change's variables or requests; rewrites `contract/api.json` and `contract/offline-changes.json`, which the API's contract test compares with main's (see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps))

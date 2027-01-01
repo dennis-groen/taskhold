@@ -48,6 +48,7 @@ export function fakeApi({ household = true }: { household?: boolean } = {}) {
   let sessions = new Set<string>();
   let demoEndsAt: string | null = null;
   let reachable = true;
+  let broken: RegExp | null = null;
 
   const home: Household = {
     id: "home",
@@ -167,8 +168,8 @@ export function fakeApi({ household = true }: { household?: boolean } = {}) {
     return Object.defineProperty(new Response(null), "body", { value: body });
   }
 
-  function announce() {
-    for (const stream of streams) stream.enqueue(encode.encode("data: shopping\n\n"));
+  function announce(topic = "shopping") {
+    for (const stream of streams) stream.enqueue(encode.encode(`data: ${topic}\n\n`));
   }
 
   return {
@@ -186,7 +187,13 @@ export function fakeApi({ household = true }: { household?: boolean } = {}) {
       const sent: unknown = typeof init.body === "string" ? JSON.parse(init.body) : null;
       const request = { method: init.method ?? "GET", path, body: sent, signedIn };
       requests.push(request);
-      const { status = 200, body, cookie } = answer(request);
+      const {
+        status = 200,
+        body,
+        cookie,
+      } = broken?.test(path)
+        ? failure(500, "INTERNAL_ERROR", "Something went wrong.")
+        : answer(request);
       return new Response(status === 204 ? null : JSON.stringify(body ?? {}), {
         status,
         headers: { "content-type": "application/json", ...(cookie && { "set-cookie": cookie }) },
@@ -198,6 +205,13 @@ export function fakeApi({ household = true }: { household?: boolean } = {}) {
       for (const stream of streams) stream.close();
       streams.clear();
     },
+    breakRoutes: (routes: RegExp | null) => {
+      broken = routes;
+    },
+    endSessions: () => {
+      sessions = new Set();
+    },
+    announce,
     noorTicks: (listId: string, itemId: string) => {
       tick(listId, itemId, noor);
       announce();

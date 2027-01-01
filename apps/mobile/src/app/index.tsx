@@ -14,7 +14,7 @@ export default function ListsRoute() {
     >
       <SignOutButton
         endDemo={demoEndsAt === null ? null : endDemo}
-        onSignedOut={() => reopen({ wait: true })}
+        onSignedOut={() => reopen({ wait: true, afresh: true })}
       />
     </ListsScreen>
   );

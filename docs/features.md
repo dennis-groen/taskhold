@@ -18,8 +18,9 @@ What each part of the app does and the rules behind it. The [README](../README.m
 
 - **Signing in:** Google's account picker, or "Try the demo" when the API offers it. A build without a Google client ID only offers the demo. Someone without a household is told to start or join one on the website, and the app opens once they have.
 - **Lists:** the same lists, aisles, plain lists, In cart and 2.5-second settling as the web app, from the same rules in core. Photos, trips (beyond the line that says who's shopping) and Buy again aren't shown.
-- **Offline:** lists the phone has opened or loaded ahead open without a connection, and ticks wait on the phone, a restart included, until there is one. A row at the foot says so. A list the phone doesn't have yet says it will open once connected.
+- **Offline:** lists the phone has opened or loaded ahead open without a connection, and ticks wait on the phone, a restart included, until there is one. A row at the foot says so. A list the phone doesn't have yet says it will open once taskhold can be reached. A request that gets no answer in 15 seconds counts as no connection (`stuck-request.ts`), so it can't hold up the ticks behind it, and what's on screen stays when a refresh fails.
 - **Live:** a housemate's change shows straight away while the app is in front. In the background the stream is closed, and coming back refetches.
+- **When the session ends** elsewhere, the sign-in page opens at the next refused request or when the app comes back to the front.
 - **Signing out** asks first, and says how many changes haven't been sent and would be lost. It removes the session, the saved lists and the remembered Google account from the phone.
 
 ## Households and onboarding

@@ -61,8 +61,11 @@ export async function openApp({
   );
   const { createPhonePlatform } =
     jest.requireActual<typeof import("@/lib/phone-platform.ts")>("@/lib/phone-platform.ts");
+  const { sessionRefused } = jest.requireActual<typeof import("@/lib/refused-session.ts")>(
+    "@/lib/refused-session.ts",
+  );
   const { toasts } = jest.requireActual<typeof import("@/lib/toasts.ts")>("@/lib/toasts.ts");
-  const { onlineManager } =
+  const { focusManager, onlineManager } =
     jest.requireActual<typeof import("@tanstack/react-query")>("@tanstack/react-query");
   const { saveOfflineCacheNow } = jest.requireActual<
     typeof import("@taskhold/core/lib/offline-cache.ts")
@@ -79,6 +82,7 @@ export async function openApp({
       fetch: api.fetch,
       newId: () => `33333333-3333-4333-8333-${String((ids += 1)).padStart(12, "0")}`,
       onFrontChange: () => () => {},
+      onRefused: sessionRefused,
       showToast: toasts.show,
     }),
   );
@@ -114,6 +118,12 @@ export async function openApp({
       await wait(0);
     },
     setOnline,
+    leaveAndComeBack: () =>
+      act(async () => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+        await jest.advanceTimersByTimeAsync(0);
+      }),
     pathname: () => rendered.getPathname(),
     tap: async (name: string | RegExp, role: "button" | "checkbox" | "link" = "button") => {
       await user.press(testing.screen.getByRole(role, { name }));

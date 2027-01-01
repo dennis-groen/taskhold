@@ -19,6 +19,7 @@ const NEEDS_COMPILING = [
 
 const config: Config = {
   preset: "jest-expo",
+  modulePaths: ["<rootDir>/node_modules"],
   moduleNameMapper: { "^@/(.*)$": "<rootDir>/src/$1" },
   setupFilesAfterEnv: ["<rootDir>/test/setup.ts"],
   testTimeout: 60_000,

@@ -41,6 +41,15 @@ describe("following the phone", () => {
     expect(onlineManager.isOnline()).toBe(false);
   });
 
+  it("trusts what it hears over what it asked before that", async () => {
+    const { network } = phone({ connected: true });
+
+    network(false);
+    await Promise.resolve();
+
+    expect(onlineManager.isOnline()).toBe(false);
+  });
+
   it("follows the connection, and takes one it can't tell about as working", () => {
     const { network } = phone();
 

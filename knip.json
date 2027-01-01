@@ -22,6 +22,7 @@
       "entry": ["src/app/**/*.tsx"],
       "ignoreDependencies": [
         "@babel/core",
+        "@babel/runtime",
         "@expo-google-fonts/archivo",
         "@react-native/metro-config"
       ]

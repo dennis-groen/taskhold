@@ -13,3 +13,7 @@ overrides:
   qs@<6.16.1: ^6.16.1
   # https://orm.drizzle.team/docs/connect-expo-sqlite
   drizzle-orm>expo-sqlite: "-"
+  # https://docs.expo.dev/router/advanced/drawer/
+  react-native-drawer-layout>react-native-gesture-handler: "-"
+  react-native-drawer-layout>react-native-reanimated: "-"
+  react-native-drawer-layout>react-native-worklets: "-"
