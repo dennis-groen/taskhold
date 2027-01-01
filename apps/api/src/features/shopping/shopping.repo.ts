@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
 import {
@@ -25,7 +25,7 @@ export type ItemChanges = Partial<
 
 export async function findListsByHousehold(
   householdId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<ListSummaryRecord[]> {
   return executor
     .select({
@@ -51,7 +51,7 @@ const listFields = {
   sortByAisle: shoppingList.sortByAisle,
 };
 
-export function findLists(householdId: string, executor: Executor = db): Promise<ListRecord[]> {
+export function findLists(householdId: string, executor: Executor): Promise<ListRecord[]> {
   return executor
     .select(listFields)
     .from(shoppingList)
@@ -61,7 +61,7 @@ export function findLists(householdId: string, executor: Executor = db): Promise
 
 export function findListsById(
   ref: { householdId: string; listIds: readonly string[] },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<ListRecord[]> {
   return executor
     .select(listFields)
@@ -77,7 +77,7 @@ export function findListsById(
 
 export async function findList(
   ref: { householdId: string; listId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<ListRecord | null> {
   const rows = await executor
     .select(listFields)
@@ -96,7 +96,7 @@ export type ListRecord = {
 
 export async function insertList(
   values: Pick<typeof shoppingList.$inferInsert, "id" | "householdId" | "name">,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(shoppingList)
@@ -109,7 +109,7 @@ export async function insertList(
 export async function renameList(
   ref: { householdId: string; listId: string },
   name: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(shoppingList)
@@ -122,7 +122,7 @@ export async function renameList(
 export async function setListAisles(
   ref: { householdId: string; listId: string },
   aisles: { aisleOrder: string[] | null } | { sortByAisle: boolean | null },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(shoppingList)
@@ -134,7 +134,7 @@ export async function setListAisles(
 
 export async function deleteList(
   ref: { householdId: string; listId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .delete(shoppingList)
@@ -204,13 +204,13 @@ export function asShownItem(record: ItemRecord): ShoppingItem {
   return { ...record, checked: record.checkedAt !== null };
 }
 
-export async function findItems(listId: string, executor: Executor = db): Promise<ItemRecord[]> {
+export async function findItems(listId: string, executor: Executor): Promise<ItemRecord[]> {
   return (await findItemsOfAll([listId], executor)).get(listId) ?? [];
 }
 
 export async function findItemsOfAll(
   listIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, ItemRecord[]>> {
   if (listIds.length === 0) return new Map();
   const rows = await selectItems(executor)
@@ -222,7 +222,7 @@ export async function findItemsOfAll(
 
 export async function findItem(
   ref: { listId: string; itemId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<ItemRecord | null> {
   const rows = await selectItems(executor)
     .where(and(eq(shoppingItem.id, ref.itemId), eq(shoppingItem.listId, ref.listId)))
@@ -238,7 +238,7 @@ export async function insertItem(
     quantity: typeof shoppingItem.$inferInsert.quantity;
     addedById: typeof shoppingItem.$inferInsert.addedById;
   },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(shoppingItem)
@@ -253,7 +253,7 @@ export type PurchaseHistoryRow = Omit<BoughtItem, "pairedWith">;
 export async function updateItem(
   ref: { listId: string; itemId: string },
   changes: ItemChanges,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<ItemRecord | null> {
   const rows = await executor
     .update(shoppingItem)
@@ -265,7 +265,7 @@ export async function updateItem(
 
 export async function deleteItem(
   ref: { listId: string; itemId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ photoIds: (string | null)[] }> {
   const rows = await executor
     .delete(shoppingItem)
@@ -276,7 +276,7 @@ export async function deleteItem(
 
 export async function deleteCheckedItems(
   listId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ removed: number; photoIds: (string | null)[] }> {
   const rows = await executor
     .delete(shoppingItem)
@@ -288,7 +288,7 @@ export async function deleteCheckedItems(
 export async function recordPurchase(
   ref: { householdId: string; listId: string; itemId: string },
   values: { name: string; quantity: string | null; boughtAt: Temporal.Instant },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .insert(shoppingPurchase)
@@ -302,7 +302,7 @@ export async function recordPurchase(
 
 export async function forgetPurchase(
   ref: { householdId: string; itemId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .delete(shoppingPurchase)
@@ -314,7 +314,7 @@ export async function forgetPurchase(
 export async function updatePurchase(
   ref: { householdId: string; itemId: string },
   values: { name: string; quantity: string | null },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .update(shoppingPurchase)
@@ -327,7 +327,7 @@ export async function updatePurchase(
 export async function forgetPurchasesByName(
   householdId: string,
   names: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   const lowered = [...new Set(names.map((name) => name.toLowerCase()))];
   if (lowered.length === 0) return 0;
@@ -346,7 +346,7 @@ export async function forgetPurchasesByName(
 export async function findPurchaseHistory(
   householdId: string,
   { since, limit }: { since: Temporal.Instant; limit: number },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<PurchaseHistoryRow[]> {
   const key = sql`lower(${shoppingPurchase.name})`;
   const lastBoughtAt = sql`max(${shoppingPurchase.boughtAt})`.mapWith(shoppingPurchase.boughtAt);
@@ -377,7 +377,7 @@ export async function findPurchaseHistory(
 export async function findPurchaseTripDays(
   householdId: string,
   { since }: { since: Temporal.Instant },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ item: string; day: string }[]> {
   return executor
     .selectDistinct({
@@ -394,7 +394,7 @@ export async function holdLists(householdId: string, tx: Transaction): Promise<v
   await takeTurns(`shopping-lists:${householdId}`, tx);
 }
 
-export async function countLists(householdId: string, executor: Executor = db): Promise<number> {
+export async function countLists(householdId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(shoppingList)
@@ -406,7 +406,7 @@ export async function holdItems(listId: string, tx: Transaction): Promise<void> 
   await takeTurns(`shopping-items:${listId}`, tx);
 }
 
-export async function countItems(listId: string, executor: Executor = db): Promise<number> {
+export async function countItems(listId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(shoppingItem)
@@ -429,7 +429,7 @@ export async function lockList(
 
 export async function findAisleChoices(
   householdId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ name: string; aisle: string }[]> {
   return executor
     .select({ name: shoppingAisleChoice.name, aisle: shoppingAisleChoice.aisle })
@@ -440,7 +440,7 @@ export async function findAisleChoices(
 
 export async function saveAisleChoice(
   values: { householdId: string; name: string; aisle: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(shoppingAisleChoice)
@@ -456,7 +456,7 @@ export async function saveAisleChoice(
 
 export async function deleteAisleChoice(
   ref: { householdId: string; name: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .delete(shoppingAisleChoice)
@@ -473,7 +473,7 @@ export async function deleteAisleChoice(
 export async function trimAisleChoices(
   householdId: string,
   keep: number,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   const kept = executor
     .select({ name: shoppingAisleChoice.name })

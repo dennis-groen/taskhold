@@ -36,7 +36,7 @@ describe("screenshots", () => {
       ...readFileSync(path.join(ROOT, "README.md"), "utf8").matchAll(
         /src="docs\/screenshots\/([^"]+)"/g,
       ),
-    ].map(([, file]) => file);
+    ].map(([, file = ""]) => file);
     expect(shown.length).toBeGreaterThan(0);
     expect(readdirSync(SCREENSHOTS).toSorted()).toEqual([...new Set(shown)].toSorted());
   });

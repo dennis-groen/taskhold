@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
@@ -81,7 +81,7 @@ function toChoreRecord(row: ChoreRow): ChoreRecord {
 
 export async function findChoresOfAll(
   householdIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, ChoreRecord[]>> {
   if (householdIds.length === 0) return new Map();
   const rows = await selectChores(executor)
@@ -93,7 +93,7 @@ export async function findChoresOfAll(
 
 export async function findChore(
   ref: { householdId: string; choreId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<ChoreRecord | null> {
   const rows = await selectChores(executor)
     .where(and(eq(chore.id, ref.choreId), eq(chore.householdId, ref.householdId)))
@@ -134,7 +134,7 @@ export function lockChores(householdId: string, tx: Transaction): Promise<Locked
 
 export async function insertChore(
   values: ChoreValues & Pick<typeof chore.$inferInsert, "householdId" | "id">,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(chore)
@@ -147,7 +147,7 @@ export async function insertChore(
 export async function updateChore(
   ref: { householdId: string; choreId: string },
   changes: Partial<ChoreValues>,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(chore)
@@ -186,7 +186,7 @@ export async function updateDueDates(
 
 export async function deleteChore(
   ref: { householdId: string; choreId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .delete(chore)
@@ -198,7 +198,7 @@ export async function deleteChore(
 export async function deleteChores(
   householdId: string,
   choreIds: string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   if (choreIds.length === 0) return 0;
   const rows = await executor
@@ -245,7 +245,7 @@ const newestFirst = [desc(choreCompletion.createdAt), desc(choreCompletion.id)];
 
 export async function findLatestCompletions(
   choreIds: string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, CompletionRecord>> {
   if (choreIds.length === 0) return new Map();
   const rows = await executor
@@ -260,7 +260,7 @@ export async function findLatestCompletions(
 export async function findCompletions(
   choreId: string,
   limit: number,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<CompletionRecord[]> {
   const rows = await selectCompletions(executor)
     .where(eq(choreCompletion.choreId, choreId))
@@ -279,7 +279,7 @@ export async function insertCompletion(
     nextDueOn: Temporal.PlainDate | null;
     skipped?: boolean;
   },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(choreCompletion)
@@ -289,10 +289,7 @@ export async function insertCompletion(
   return rows.length > 0;
 }
 
-export async function deleteCompletion(
-  completionId: string,
-  executor: Executor = db,
-): Promise<void> {
+export async function deleteCompletion(completionId: string, executor: Executor): Promise<void> {
   await executor.delete(choreCompletion).where(eq(choreCompletion.id, completionId));
 }
 
@@ -304,7 +301,7 @@ export async function holdChores(householdId: string, tx: Transaction): Promise<
   await takeTurns(`chores:${householdId}`, tx);
 }
 
-export async function countChores(householdId: string, executor: Executor = db): Promise<number> {
+export async function countChores(householdId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(chore)

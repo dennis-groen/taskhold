@@ -1,14 +1,14 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 
-import { db, type Executor } from "../../db/db.ts";
+import type { Executor } from "../../db/db.ts";
 import { account, session, user } from "./auth.table.ts";
 
-export async function deleteUser(userId: string, executor: Executor = db): Promise<boolean> {
+export async function deleteUser(userId: string, executor: Executor): Promise<boolean> {
   const rows = await executor.delete(user).where(eq(user.id, userId)).returning({ id: user.id });
   return rows.length > 0;
 }
 
-export async function isAnonymous(userId: string, executor: Executor = db): Promise<boolean> {
+export async function isAnonymous(userId: string, executor: Executor): Promise<boolean> {
   const rows = await executor
     .select({ isAnonymous: user.isAnonymous })
     .from(user)
@@ -19,7 +19,7 @@ export async function isAnonymous(userId: string, executor: Executor = db): Prom
 
 export async function findFirstAccount(
   userId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ providerId: string; accountId: string } | null> {
   const rows = await executor
     .select({ providerId: account.providerId, accountId: account.accountId })
@@ -33,7 +33,7 @@ export async function findFirstAccount(
 export async function deleteOtherSessions(
   userId: string,
   keepSessionId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   const rows = await executor
     .delete(session)

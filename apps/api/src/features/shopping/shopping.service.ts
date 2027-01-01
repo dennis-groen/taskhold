@@ -1,4 +1,4 @@
-import type { Executor } from "../../db/db.ts";
+import { noTransaction, type Executor } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { sendPush, type SendPush } from "../../lib/push.ts";
 import { annotate } from "../../lib/wide-event.ts";
@@ -38,7 +38,7 @@ const writeShopping = householdsService.householdWrites("shopping");
 
 export async function getLists(userId: string): Promise<ShoppingListSummary[]> {
   const household = await householdsService.getMembershipOf(userId);
-  return shoppingRepo.findListsByHousehold(household.id);
+  return shoppingRepo.findListsByHousehold(household.id, noTransaction);
 }
 
 export function createList(userId: string, input: CreateListInput): Promise<ShoppingList> {
@@ -69,9 +69,9 @@ export function createList(userId: string, input: CreateListInput): Promise<Shop
 export async function getList(userId: string, listId: string): Promise<ShoppingList> {
   annotate("shopping", { list_id: listId });
   const household = await householdsService.getMembershipOf(userId);
-  const list = await shoppingRepo.findList({ householdId: household.id, listId });
+  const list = await shoppingRepo.findList({ householdId: household.id, listId }, noTransaction);
   if (!list) throw listNotFound();
-  return loadList(list, userId);
+  return loadList(list, userId, noTransaction);
 }
 
 export async function getListsWithItems(
@@ -80,8 +80,9 @@ export async function getListsWithItems(
 ): Promise<ShoppingList[]> {
   const household = await householdsService.getMembershipOf(userId);
   const lists = await loadLists(
-    await shoppingRepo.findListsById({ householdId: household.id, listIds }),
+    await shoppingRepo.findListsById({ householdId: household.id, listIds }, noTransaction),
     userId,
+    noTransaction,
   );
   annotate("shopping", { list_count: lists.length });
   return lists;
@@ -89,7 +90,11 @@ export async function getListsWithItems(
 
 export async function getFullLists(userId: string): Promise<ShoppingList[]> {
   const household = await householdsService.getMembershipOf(userId);
-  return loadLists(await shoppingRepo.findLists(household.id), userId);
+  return loadLists(
+    await shoppingRepo.findLists(household.id, noTransaction),
+    userId,
+    noTransaction,
+  );
 }
 
 export async function renameList(userId: string, listId: string, name: string): Promise<void> {
@@ -116,7 +121,7 @@ export async function setListAisles(
 
 export async function getAisleChoices(userId: string): Promise<AisleChoice[]> {
   const household = await householdsService.getMembershipOf(userId);
-  const rows = await shoppingRepo.findAisleChoices(household.id);
+  const rows = await shoppingRepo.findAisleChoices(household.id, noTransaction);
   return rows.flatMap(({ name, aisle }) => (isAisle(aisle) ? [{ name, aisle }] : []));
 }
 
@@ -332,7 +337,7 @@ export { getPhoto, sweepPhotos } from "./item-photos.ts";
 
 export async function getPurchaseHistory(userId: string): Promise<BoughtItem[]> {
   const household = await householdsService.getMembershipOf(userId);
-  const items = await boughtItems.boughtItems(household.id);
+  const items = await boughtItems.boughtItems(household.id, noTransaction);
   annotate("shopping", { history_count: items.length });
   return items;
 }
@@ -356,7 +361,7 @@ async function findListIn(scope: HouseholdScope, listId: string) {
 async function loadList(
   list: shoppingRepo.ListRecord,
   viewerId: string,
-  executor?: Executor,
+  executor: Executor,
 ): Promise<ShoppingList> {
   const [loaded] = await loadLists([list], viewerId, executor);
   if (!loaded) throw listNotFound();
@@ -367,7 +372,7 @@ async function loadList(
 async function loadLists(
   lists: readonly shoppingRepo.ListRecord[],
   viewerId: string,
-  executor?: Executor,
+  executor: Executor,
 ): Promise<ShoppingList[]> {
   const ids = lists.map((list) => list.id);
   const items = await shoppingRepo.findItemsOfAll(ids, executor);

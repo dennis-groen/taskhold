@@ -7,7 +7,7 @@ import {
   useState,
   type ClipboardEvent,
   type FocusEvent,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
 } from "react";
 
@@ -69,7 +69,7 @@ function DockForm({
   submitLabel,
   children,
 }: {
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   canSubmit: boolean;
   submitLabel: string;
   children: ReactNode;
@@ -101,7 +101,7 @@ function NewListField() {
   const { create } = useManageLists();
   const [name, setName] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -333,7 +333,7 @@ function ItemField({
     if (focus) inputRef.current?.focus();
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (typed.several.length > 0) {
       sendLines({ listId, listName, lines: typed.lines });

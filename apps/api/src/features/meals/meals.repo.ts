@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gte, lt, lte } from "drizzle-orm";
 
 import { now } from "../../db/columns.ts";
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
@@ -39,7 +39,7 @@ const ownedMeal = (ref: MealRef) =>
 const ownedPlannedMeal = (ref: PlannedMealRef) =>
   and(eq(plannedMeal.id, ref.plannedMealId), eq(plannedMeal.householdId, ref.householdId));
 
-export function findMeals(householdId: string, executor: Executor = db): Promise<MealRecord[]> {
+export function findMeals(householdId: string, executor: Executor): Promise<MealRecord[]> {
   return executor
     .select(mealFields)
     .from(meal)
@@ -47,7 +47,7 @@ export function findMeals(householdId: string, executor: Executor = db): Promise
     .orderBy(asc(meal.nameKey));
 }
 
-export async function findMeal(ref: MealRef, executor: Executor = db): Promise<MealRecord | null> {
+export async function findMeal(ref: MealRef, executor: Executor): Promise<MealRecord | null> {
   const rows = await executor.select(mealFields).from(meal).where(ownedMeal(ref)).limit(1);
   return rows[0] ?? null;
 }
@@ -55,7 +55,7 @@ export async function findMeal(ref: MealRef, executor: Executor = db): Promise<M
 export async function findMealByKey(
   householdId: string,
   nameKey: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<MealRecord | null> {
   const rows = await executor
     .select(mealFields)
@@ -65,7 +65,7 @@ export async function findMealByKey(
   return rows[0] ?? null;
 }
 
-export async function countMeals(householdId: string, executor: Executor = db): Promise<number> {
+export async function countMeals(householdId: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(meal)
@@ -75,7 +75,7 @@ export async function countMeals(householdId: string, executor: Executor = db): 
 
 export async function insertMeal(
   values: { id: string; householdId: string; name: string; nameKey: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(meal)
@@ -90,7 +90,7 @@ export async function updateMeal(
   changes: Partial<
     Pick<typeof meal.$inferInsert, "name" | "nameKey" | "ingredients" | "note" | "forgottenAt">
   >,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(meal)
@@ -139,7 +139,7 @@ function toPlannedMealRecord(row: PlannedMealRow): PlannedMealRecord {
 export async function findPlannedMeals(
   householdId: string,
   from: Temporal.PlainDate,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<PlannedMealRecord[]> {
   const rows = await selectPlannedMeals(executor)
     .where(and(eq(plannedMeal.householdId, householdId), gte(plannedMeal.day, from)))
@@ -149,7 +149,7 @@ export async function findPlannedMeals(
 
 export async function findPlannedMeal(
   ref: PlannedMealRef,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<PlannedMealRecord | null> {
   const rows = await selectPlannedMeals(executor).where(ownedPlannedMeal(ref)).limit(1);
   return rows[0] ? toPlannedMealRecord(rows[0]) : null;
@@ -174,7 +174,7 @@ const storedFields = {
 export async function findPlannedOn(
   householdId: string,
   day: Temporal.PlainDate,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<StoredPlannedMeal | null> {
   const rows = await executor
     .select(storedFields)
@@ -186,7 +186,7 @@ export async function findPlannedOn(
 
 export async function findStoredPlannedMeal(
   ref: PlannedMealRef,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<StoredPlannedMeal | null> {
   const rows = await executor
     .select(storedFields)
@@ -204,7 +204,7 @@ export async function insertPlannedMeal(
     householdId: string;
     cookSetAt?: Temporal.Instant | null;
   },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(plannedMeal)
@@ -220,7 +220,7 @@ export async function insertPlannedMeal(
 export async function updatePlannedMeal(
   ref: PlannedMealRef,
   changes: Partial<Pick<typeof plannedMeal.$inferInsert, "day" | "cookId">>,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(plannedMeal)
@@ -235,7 +235,7 @@ export async function updatePlannedMeal(
 
 export async function deletePlannedMeal(
   ref: PlannedMealRef,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<StoredPlannedMeal | null> {
   const rows = await executor
     .delete(plannedMeal)
@@ -247,7 +247,7 @@ export async function deletePlannedMeal(
 export async function deletePlannedMealsBefore(
   householdId: string,
   day: Temporal.PlainDate,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .delete(plannedMeal)

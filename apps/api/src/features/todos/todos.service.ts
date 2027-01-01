@@ -1,4 +1,4 @@
-import { transaction, type Transaction } from "../../db/db.ts";
+import { noTransaction, transaction, type Executor } from "../../db/db.ts";
 import { announce } from "../live/live-changes.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
 import { createOnce } from "../../lib/create-once.ts";
@@ -33,7 +33,7 @@ import type {
 const MAX_TODOS = 500;
 
 export async function getTodos(userId: string): Promise<Todo[]> {
-  const records = await todosRepo.findTodos(userId);
+  const records = await todosRepo.findTodos(userId, noTransaction);
   annotate("todos", { count: records.length });
   return records.map(toTodo);
 }
@@ -41,7 +41,7 @@ export async function getTodos(userId: string): Promise<Todo[]> {
 export function findDueTodos(
   people: readonly { userId: string; today: Temporal.PlainDate }[],
 ): Promise<Map<string, ReminderTodo[]>> {
-  return todosRepo.findDueTodos(people);
+  return todosRepo.findDueTodos(people, noTransaction);
 }
 
 export function createTodo(userId: string, input: CreateTodoInput): Promise<Todo> {
@@ -190,14 +190,14 @@ function checkRepeat(repeat: RepeatInput | null, dueOn: Temporal.PlainDate | nul
 
 export async function deleteTodo(userId: string, todoId: string): Promise<void> {
   annotate("todos", { todo_id: todoId });
-  await todosRepo.deleteTodo({ userId, todoId });
-  await changed(userId);
+  await todosRepo.deleteTodo({ userId, todoId }, noTransaction);
+  await changed(userId, noTransaction);
 }
 
 export async function clearDoneTodos(userId: string): Promise<number> {
-  const removed = await todosRepo.deleteDoneTodos(userId);
+  const removed = await todosRepo.deleteDoneTodos(userId, noTransaction);
   annotate("todos", { removed_count: removed });
-  if (removed > 0) await changed(userId);
+  if (removed > 0) await changed(userId, noTransaction);
   return removed;
 }
 
@@ -228,8 +228,8 @@ export async function moveToChores(
   });
 }
 
-function changed(userId: string, tx?: Transaction) {
-  return announce({ userId, topic: "todos" }, tx);
+function changed(userId: string, executor: Executor) {
+  return announce({ userId, topic: "todos" }, executor);
 }
 
 function memoryOf(record: todosRepo.TodoRecord): Pick<Todo, "lastMove" | "lastDoneOn"> {

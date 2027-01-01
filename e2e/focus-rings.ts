@@ -27,8 +27,9 @@ function ringWidth(element: Element): number {
   let widest = 0;
   for (const shadow of style.boxShadow === "none" ? [] : style.boxShadow.split(/,(?![^(]*\))/)) {
     const lengths = [...shadow.matchAll(/(-?[\d.]+)px/g)].map((match) => Number(match[1]));
-    if (!shadow.includes("inset") && lengths.length >= 4)
-      widest = Math.max(widest, lengths[3] + Math.max(0, lengths[2]));
+    const [, , blur, spread] = lengths;
+    if (!shadow.includes("inset") && blur !== undefined && spread !== undefined)
+      widest = Math.max(widest, spread + Math.max(0, blur));
   }
   if (style.outlineStyle !== "none")
     widest = Math.max(widest, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
@@ -60,7 +61,7 @@ async function focusRing(control: HTMLElement) {
   await nextFrame();
   await nextFrame();
   if (document.activeElement !== control) return null;
-  const element = chain.find((node, i) => ringWidth(node) > before[i]);
+  const element = chain.find((node, i) => ringWidth(node) > (before[i] ?? 0));
   const box = element?.getBoundingClientRect();
   if (!element || !box || box.width === 0 || box.height === 0) return null;
   return { element, box, width: ringWidth(element) };

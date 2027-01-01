@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { noop, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchListsAhead } from "./lists-ahead.ts";
@@ -27,7 +27,7 @@ describe("loading lists before they're opened", () => {
   it("loads the lists the device doesn't have, leaving the ones it has", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(listsQuery().queryKey, lists(3));
-    await queryClient.prefetchQuery(listQuery("list-2"));
+    await queryClient.query(listQuery("list-2")).catch(noop);
     fetchList.mockClear();
 
     fetchListsAhead(queryClient);

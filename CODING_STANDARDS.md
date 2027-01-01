@@ -25,6 +25,8 @@ Each answer the diff relies on has an API test that sends the older app's reques
 
 The contract test (`apps/api/src/app.contract.test.ts`) finds most of these for you: after `pnpm contract:update`, it compares every route's request schema and every `*Schema` response shape with main's, and fails on a request older apps send that the API would now turn down (a new required field, a tighter limit, a field no longer read, a route gone) or a response they couldn't read (a new enum member, a field that may now be missing, a changed type). A break that is right anyway goes in `contract/accepted-breaks.json` with the reason and the name of the older-app test above. It can't see a `.refine` or what a field means, so the two questions still stand.
 
+The other way round, a **newer app reads what an older one saved**: after an update, a phone shows its saved copy until the API answers, and offline that can be days. A field the API now always sends is missing from that copy, whatever its type says. The contract test fails on one ("can still read what older apps saved on phones"). Read a missing one as something true (`SavedTrip` in `packages/core/src/features/shopping/shopping-trip.ts`), test that, and accept the break. It only sees responses with a `*Schema`.
+
 ## Offline changes waiting on phones
 
 A change made offline is saved with its `vars` and sent later, possibly by an older app (`packages/core/src/lib/offline-changes.ts`). Bumping `VERSION` in `packages/core/src/lib/offline-cache.ts` throws every waiting change away, so it is the last resort, not the default:

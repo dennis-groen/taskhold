@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { Trip } from "./away.schema.ts";
@@ -11,13 +11,13 @@ type TripRef = { householdId: string; tripId: string };
 const ofHousehold = (ref: TripRef) =>
   and(eq(awayTrip.id, ref.tripId), eq(awayTrip.householdId, ref.householdId));
 
-export async function findTrips(householdId: string, executor: Executor = db): Promise<Trip[]> {
+export async function findTrips(householdId: string, executor: Executor): Promise<Trip[]> {
   return (await findTripsOfAll([householdId], executor)).get(householdId) ?? [];
 }
 
 export async function findTripsOfAll(
   householdIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, Trip[]>> {
   if (householdIds.length === 0) return new Map();
   const rows = await executor
@@ -53,12 +53,12 @@ export async function findTripsOfAll(
   return byHousehold;
 }
 
-export async function findTrip(ref: TripRef, executor: Executor = db): Promise<Trip | null> {
+export async function findTrip(ref: TripRef, executor: Executor): Promise<Trip | null> {
   const trips = await findTrips(ref.householdId, executor);
   return trips.find((trip) => trip.id === ref.tripId) ?? null;
 }
 
-export async function countTrips(householdId: string, executor: Executor = db): Promise<number> {
+export async function countTrips(householdId: string, executor: Executor): Promise<number> {
   const [row] = await executor
     .select({ total: count() })
     .from(awayTrip)
@@ -77,7 +77,7 @@ export async function insertTrip(
     firstDay: Temporal.PlainDate;
     lastDay: Temporal.PlainDate;
   },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const inserted = await executor
     .insert(awayTrip)
@@ -90,12 +90,12 @@ export async function insertTrip(
 export async function updateTrip(
   ref: TripRef,
   days: { firstDay?: Temporal.PlainDate; lastDay?: Temporal.PlainDate },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor.update(awayTrip).set(days).where(ofHousehold(ref));
 }
 
-export async function deleteTrip(ref: TripRef, executor: Executor = db): Promise<boolean> {
+export async function deleteTrip(ref: TripRef, executor: Executor): Promise<boolean> {
   const deleted = await executor
     .delete(awayTrip)
     .where(ofHousehold(ref))
@@ -106,7 +106,7 @@ export async function deleteTrip(ref: TripRef, executor: Executor = db): Promise
 export async function setMembers(
   ref: TripRef,
   userIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor.delete(awayMember).where(eq(awayMember.tripId, ref.tripId));
   const members = await executor
@@ -126,7 +126,7 @@ export async function setMembers(
 
 export function findTripsEndedBefore(
   day: Temporal.PlainDate,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ id: string; householdId: string }[]> {
   return executor
     .select({ id: awayTrip.id, householdId: awayTrip.householdId })
@@ -142,7 +142,7 @@ export function findTripsEndedBefore(
     .orderBy(asc(awayTrip.householdId), asc(awayTrip.lastDay));
 }
 
-export async function deleteTrips(ids: readonly string[], executor: Executor = db): Promise<void> {
+export async function deleteTrips(ids: readonly string[], executor: Executor): Promise<void> {
   if (ids.length === 0) return;
   await executor.delete(awayTrip).where(inArray(awayTrip.id, [...ids]));
 }

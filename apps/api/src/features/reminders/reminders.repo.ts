@@ -1,6 +1,6 @@
 import { and, desc, eq, exists, inArray, isNull, lt, lte, ne, notInArray, or } from "drizzle-orm";
 
-import { db, type Executor } from "../../db/db.ts";
+import type { Executor } from "../../db/db.ts";
 import { pushSubscription, reminderSetting } from "./reminders.table.ts";
 
 export type SubscriptionValues = {
@@ -14,7 +14,7 @@ export type SettingRecord = typeof reminderSetting.$inferSelect;
 
 export async function upsertSubscription(
   values: SubscriptionValues,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .insert(pushSubscription)
@@ -36,7 +36,7 @@ export async function upsertSubscription(
 export async function deleteOldestSubscriptions(
   userId: string,
   keep: number,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   const newest = executor
     .select({ id: pushSubscription.id })
@@ -53,7 +53,7 @@ export async function deleteOldestSubscriptions(
 
 export async function deleteSubscription(
   ref: { userId: string; endpoint: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .delete(pushSubscription)
@@ -67,7 +67,7 @@ export async function deleteSubscription(
 export async function deleteOtherSubscriptions(
   userId: string,
   keepEndpoint: string | undefined,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   const rows = await executor
     .delete(pushSubscription)
@@ -83,7 +83,7 @@ export async function deleteOtherSubscriptions(
 
 export async function deleteSubscriptionsByEndpoint(
   endpoints: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   if (endpoints.length === 0) return;
   await executor.delete(pushSubscription).where(inArray(pushSubscription.endpoint, [...endpoints]));
@@ -97,14 +97,14 @@ const subscriptionFields = {
 
 export async function findSubscriptions(
   userId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<SubscriptionRecord[]> {
   return (await findSubscriptionsOfAll([userId], executor)).get(userId) ?? [];
 }
 
 export async function findSubscriptionsOfAll(
   userIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, SubscriptionRecord[]>> {
   if (userIds.length === 0) return new Map();
   const rows = await executor
@@ -116,7 +116,7 @@ export async function findSubscriptionsOfAll(
 
 export async function findSetting(
   userId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<SettingRecord | null> {
   const [row] = await executor
     .select()
@@ -127,7 +127,7 @@ export async function findSetting(
 
 export async function upsertSetting(
   values: { userId: string; remindAt: Temporal.PlainTime; timeZone: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .insert(reminderSetting)
@@ -138,7 +138,7 @@ export async function upsertSetting(
 export async function updateSettings(
   userId: string,
   changes: Partial<{ remindAt: Temporal.PlainTime; dailySummary: boolean; shoppingTrips: boolean }>,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(reminderSetting)
@@ -148,7 +148,7 @@ export async function updateSettings(
   return rows.length > 0;
 }
 
-export async function findDailySummarySettings(executor: Executor = db): Promise<SettingRecord[]> {
+export async function findDailySummarySettings(executor: Executor): Promise<SettingRecord[]> {
   return executor
     .select()
     .from(reminderSetting)
@@ -169,7 +169,7 @@ export async function claimDay(
   userId: string,
   date: Temporal.PlainDate,
   now: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(reminderSetting)
@@ -189,7 +189,7 @@ export async function giveBackDay(
   userId: string,
   date: Temporal.PlainDate,
   retryAt: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .update(reminderSetting)
@@ -200,7 +200,7 @@ export async function giveBackDay(
 export async function claimTestSend(
   userId: string,
   sentBefore: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .update(reminderSetting)
@@ -217,7 +217,7 @@ export async function claimTestSend(
 
 export async function findTripListenerDevices(
   userIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<(SubscriptionRecord & { userId: string })[]> {
   if (userIds.length === 0) return [];
   return executor

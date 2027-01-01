@@ -32,6 +32,8 @@ export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export type Executor = Database | Transaction;
 
+export const noTransaction: Executor = db;
+
 export function transaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
   return db.transaction(work);
 }

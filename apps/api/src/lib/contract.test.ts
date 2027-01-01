@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { apiContract, breakingChanges } from "./contract.ts";
+import { apiContract, breakingChanges, savedCopyBreaks } from "./contract.ts";
 import { validate } from "./validation.ts";
 
 function contractOf(body: z.ZodType, answer: z.ZodType) {
@@ -70,5 +70,35 @@ describe("breakingChanges", () => {
     ["a description", contractOf(body, answer.extend({ done: z.boolean().describe("Done") }))],
   ])("lets %s through", (_name, changed) => {
     expect(breakingChanges(base, changed)).toEqual([]);
+  });
+});
+
+describe("savedCopyBreaks", () => {
+  const at = "saved copy things.thingSchema";
+
+  it.each([
+    [
+      "a field older copies lack",
+      answer.extend({ notes: z.string().nullable() }),
+      `${at}.notes: now always sent`,
+    ],
+    [
+      "a value this app no longer knows",
+      answer.extend({ unit: z.enum(["day"]) }),
+      `${at}.unit: may hold "week"`,
+    ],
+    ["a changed type", answer.extend({ done: z.string() }), `${at}.done: may hold "boolean"`],
+  ])("finds %s", (_name, changed, found) => {
+    const [only, ...rest] = savedCopyBreaks(base, contractOf(body, changed));
+    expect(rest).toEqual([]);
+    expect(only).toContain(found);
+  });
+
+  it.each([
+    ["an optional new field", answer.extend({ notes: z.string().optional() })],
+    ["a field that's gone", answer.omit({ done: true })],
+    ["a new enum member", answer.extend({ unit: z.enum(["day", "week", "month"]) })],
+  ])("accepts %s", (_name, changed) => {
+    expect(savedCopyBreaks(base, contractOf(body, changed))).toEqual([]);
   });
 });

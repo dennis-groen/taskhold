@@ -76,7 +76,7 @@ export async function sendLines(
   queryClient: QueryClient,
   { listId, listName, viewer, lines }: SendLines,
 ): Promise<void> {
-  const list = await queryClient.ensureQueryData(listQuery(listId));
+  const list = await queryClient.query({ ...listQuery(listId), staleTime: "static" });
   const things = neededItems(lines, list.items);
   if (things.length === 0) return;
 

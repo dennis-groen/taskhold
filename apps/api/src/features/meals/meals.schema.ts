@@ -45,7 +45,7 @@ export const planMealBody = z.object({
 export const updatePlannedMealBody = z
   .object({ day: plainDateInputSchema.optional(), cookId: cookId.optional() })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Nothing to change.",
+    error: "Nothing to change.",
   });
 
 export const updateMealBody = z
@@ -56,7 +56,7 @@ export const updateMealBody = z
     forgotten: z.boolean().optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Nothing to change.",
+    error: "Nothing to change.",
   });
 
 export type PlanMealInput = z.output<typeof planMealBody>;

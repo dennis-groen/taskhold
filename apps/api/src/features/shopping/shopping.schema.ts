@@ -69,7 +69,7 @@ export const updateItemBody = z
   )
   .extend({ checked: z.boolean().optional() })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Nothing to change.",
+    error: "Nothing to change.",
   });
 
 export const forgetHistoryBody = z.object({
@@ -92,7 +92,7 @@ export const aisleOrderBody = z.object({
     .array(aisleSchema)
     .max(AISLES.length)
     .refine((order) => new Set(order).size === order.length, {
-      message: "Each aisle goes in once.",
+      error: "Each aisle goes in once.",
     })
     .nullable(),
 });

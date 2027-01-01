@@ -1,4 +1,4 @@
-import type { FormEvent, KeyboardEvent, RefObject } from "react";
+import type { SubmitEvent, KeyboardEvent, RefObject } from "react";
 
 import { MagnifyingGlassIcon, XIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export function BuyAgainSearchBar({
   includeOtherLists: boolean;
   onQueryChange: (value: string) => void;
   onClearQuery: () => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   onFocus: () => void;
   onBlur: () => void;
   onSelectScope: (includeOtherLists: boolean) => void;

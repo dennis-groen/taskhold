@@ -165,7 +165,7 @@ describe("item photos", () => {
     const photoId = randomUUID();
     await json(await upload(owner, ref, photoId, jpeg(500, { withExif: true })), 200);
 
-    const kept = await readPhoto({ householdId: household.id, photoId });
+    const kept = await readPhoto({ householdId: household.id, photoId }, db);
     expect(Buffer.from(kept?.bytes ?? []).includes("GPS")).toBe(false);
 
     const svg = new TextEncoder().encode("<svg onload=alert(1)>");
@@ -183,10 +183,11 @@ describe("item photos", () => {
     await json(await upload(owner, ref, photoId, bytes), 200);
 
     const row = await photoRow(photoId);
-    expect(row?.sealed.includes(Buffer.from(bytes.subarray(-200)))).toBe(false);
+    if (!row) throw new Error("The photo wasn't saved");
+    expect(row.sealed.includes(Buffer.from(bytes.subarray(-200)))).toBe(false);
     const copy = randomUUID();
-    await db.insert(shoppingPhoto).values({ ...row, id: copy, sealed: row?.sealed ?? Buffer.of() });
-    await expect(readPhoto({ householdId: household.id, photoId: copy })).rejects.toThrow();
+    await db.insert(shoppingPhoto).values({ ...row, id: copy });
+    await expect(readPhoto({ householdId: household.id, photoId: copy }, db)).rejects.toThrow();
   });
 
   it("refuse a photo over 512 KB, and one past the household's cap", async () => {

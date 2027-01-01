@@ -1,3 +1,4 @@
+import { noTransaction } from "../../db/db.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import { watch, type FeedEvent } from "./live-changes.ts";
 import { tooManyStreams } from "./live.errors.ts";
@@ -34,7 +35,7 @@ export async function followChanges(
 
   let householdId: string | null = null;
   const refreshMembership = async () => {
-    householdId = (await findMembership(userId))?.id ?? null;
+    householdId = (await findMembership(userId, noTransaction))?.id ?? null;
   };
 
   let queue = Promise.resolve();

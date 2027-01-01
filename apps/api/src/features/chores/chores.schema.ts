@@ -197,10 +197,10 @@ export const updateChoreBody = z
   .refine(
     ({ ifDueOn: _ifDueOn, ifLastOn: _ifLastOn, ...changes }) =>
       Object.values(changes).some((value) => value !== undefined),
-    { message: "Nothing to change." },
+    { error: "Nothing to change." },
   )
   .refine(({ ifDueOn, ifLastOn }) => ifLastOn === undefined || ifDueOn !== undefined, {
-    message: "Say which due date it had too.",
+    error: "Say which due date it had too.",
     path: ["ifDueOn"],
   });
 

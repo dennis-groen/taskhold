@@ -1,3 +1,4 @@
+import { noTransaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
@@ -21,7 +22,7 @@ export async function getHouseInfo(
 ): Promise<{ entries: Entry[]; departure: Departure | null }> {
   const household = await householdsService.getMembershipOf(userId);
   const [records, departures] = await Promise.all([
-    houseInfoRepo.findEntries(household.id),
+    houseInfoRepo.findEntries(household.id, noTransaction),
     householdsService.findDeparturesSeenBy(userId, household.id),
   ]);
   annotate("house_info", { count: records.length, departures: departures.length });

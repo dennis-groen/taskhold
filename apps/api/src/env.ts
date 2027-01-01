@@ -51,7 +51,7 @@ const envSchema = z
   })
   .refine((value) => !(value.NODE_ENV === "production" && value.LOG_FORMAT === "pretty"), {
     path: ["LOG_FORMAT"],
-    message: "pretty is for development only; use json in production",
+    error: "pretty is for development only; use json in production",
   });
 
 const parsed = envSchema.safeParse(process.env);

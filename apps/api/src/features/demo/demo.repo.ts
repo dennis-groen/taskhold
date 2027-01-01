@@ -1,7 +1,7 @@
 import { and, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 
 import { now } from "../../db/columns.ts";
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
 import { chore, choreCompletion } from "../chores/chores.table.ts";
 import { anchorOf, repeatValues } from "../chores/repeat-columns.ts";
@@ -98,7 +98,7 @@ export async function insertSeed(
   );
 }
 
-export async function countDemoHouseholds(executor: Executor = db): Promise<number> {
+export async function countDemoHouseholds(executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(household)
@@ -106,10 +106,7 @@ export async function countDemoHouseholds(executor: Executor = db): Promise<numb
   return rows[0]?.total ?? 0;
 }
 
-export async function countDemoHouseholdsFrom(
-  ip: string,
-  executor: Executor = db,
-): Promise<number> {
+export async function countDemoHouseholdsFrom(ip: string, executor: Executor): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(household)
@@ -129,10 +126,7 @@ export async function lockDemoStarts(tx: Transaction): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('demo-start', 0))`);
 }
 
-export async function spendDemoWrite(
-  userId: string,
-  executor: Executor = db,
-): Promise<number | null> {
+export async function spendDemoWrite(userId: string, executor: Executor): Promise<number | null> {
   const rows = await executor
     .update(household)
     .set({ demoWrites: sql`${household.demoWrites} + 1` })
@@ -160,7 +154,7 @@ export type DemoHousehold = {
 
 export async function findDemoHouseholdOf(
   userId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<DemoHousehold | null> {
   const rows = await executor
     .select({ id: household.id, createdAt: household.createdAt })
@@ -176,7 +170,7 @@ export async function findDemoHouseholdOf(
 export async function findDemoHouseholdsBefore(
   cutoff: Temporal.Instant,
   limit: number,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<DemoHousehold[]> {
   const rows = await executor
     .select({ id: household.id, createdAt: household.createdAt })
@@ -203,7 +197,7 @@ export async function findDemoHouseholdsBefore(
 export async function findStrayAnonymousUsersBefore(
   cutoff: Temporal.Instant,
   limit: number,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<string[]> {
   const rows = await executor
     .select({ id: user.id })

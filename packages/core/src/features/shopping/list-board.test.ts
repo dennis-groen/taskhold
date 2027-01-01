@@ -57,7 +57,7 @@ function board(
   return listBoard(shown, { aisles, settling, heldInCart, viewerId });
 }
 
-const ids = (items: ShoppingItem[]) => items.map((entry) => entry.id);
+const ids = (items: ShoppingItem[] = []) => items.map((entry) => entry.id);
 
 describe("a list's aisles and cart", () => {
   it("put what's left A to Z and the cart latest first, comparing times rather than text", () => {

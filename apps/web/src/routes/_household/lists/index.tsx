@@ -7,7 +7,7 @@ import { otherHousemates } from "@taskhold/core/lib/shared-with.ts";
 const householdRoute = getRouteApi("/_household");
 
 export const Route = createFileRoute("/_household/lists/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(listsQuery()),
+  loader: ({ context }) => context.queryClient.query({ ...listsQuery(), staleTime: "static" }),
   component: ListsRoute,
 });
 

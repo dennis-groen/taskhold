@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type RefObject } from "react";
+import { useState, type SubmitEvent, type RefObject } from "react";
 
 import { FieldError } from "@/components/FieldError.tsx";
 import { LockIcon } from "@/components/icons.ts";
@@ -32,7 +32,7 @@ export function NewTodoForm({
     notes: "",
   }));
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) {
       errors.show({ field: "name", message: "Write what you need to do." }, nameRef.current);

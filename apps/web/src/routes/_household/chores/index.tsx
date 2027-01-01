@@ -1,3 +1,4 @@
+import { noop } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 
@@ -19,8 +20,8 @@ const householdRoute = getRouteApi("/_household");
 
 export const Route = createFileRoute("/_household/chores/")({
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(tripsQuery());
-    return context.queryClient.ensureQueryData(choresQuery());
+    void context.queryClient.query(tripsQuery()).catch(noop);
+    return context.queryClient.query({ ...choresQuery(), staleTime: "static" });
   },
   component: ChoresRoute,
 });

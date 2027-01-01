@@ -8,7 +8,7 @@ import { z, type ZodType } from "zod";
 import { householdWith, signUp, type TestUser } from "../test/harness.ts";
 import { app } from "./app.ts";
 import { env } from "./env.ts";
-import { apiContract, breakingChanges, type ApiContract } from "./lib/contract.ts";
+import { apiContract, breakingChanges, savedCopyBreaks, type ApiContract } from "./lib/contract.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -119,11 +119,21 @@ function shapeOf(value: unknown): unknown {
 
 const offlineVersion = (source: string | null) => source?.match(/const VERSION = "([^"]+)";/)?.[1];
 
-function offlineBreaks(base: OfflineEntry[], current: OfflineEntry[]): string[] {
+const NEVER_SAVED = new Set(["households.invitePreviewSchema"]);
+
+function savedByPhones({ requests, responses }: ApiContract): ApiContract {
+  const saved = Object.entries(responses).filter(([name]) => !NEVER_SAVED.has(name));
+  return { requests, responses: Object.fromEntries(saved) };
+}
+
+function startsWithNothingSaved(): boolean {
   const now = offlineVersion(readFileSync(path.join(ROOT, OFFLINE_CACHE), "utf8"));
   const before = offlineVersion(atBase(OFFLINE_CACHE) ?? atBase(OFFLINE_CACHE_BEFORE_CORE));
   if (!now || !before) throw new Error(`No VERSION in ${OFFLINE_CACHE}, here or on main`);
-  if (before !== now) return [];
+  return before !== now;
+}
+
+function offlineBreaks(base: OfflineEntry[], current: OfflineEntry[]): string[] {
   const entries = new Map(current.map((entry) => [entry.change, entry]));
   return base.flatMap(({ change, vars }) => {
     const entry = entries.get(change);
@@ -167,7 +177,9 @@ describe("API contract", () => {
     const baseOffline = jsonAtBase(OFFLINE_FILE, offlineEntries);
     const breaks = [
       ...(baseApi ? breakingChanges(baseApi, await currentContract()) : []),
-      ...(baseOffline ? offlineBreaks(baseOffline, readJson(OFFLINE_FILE, offlineEntries)) : []),
+      ...(baseOffline && !startsWithNothingSaved()
+        ? offlineBreaks(baseOffline, readJson(OFFLINE_FILE, offlineEntries))
+        : []),
     ];
     const accepted = new Set(readJson(ACCEPTED_FILE, acceptedBreaks).map((entry) => entry.break));
     expect(
@@ -175,6 +187,21 @@ describe("API contract", () => {
       `These break apps from before this change. Fix them, or add each to ${ACCEPTED_FILE} with ` +
         "the reason and the name of a test that sends the older app's request (or replays the " +
         "older change) and passes",
+    ).toEqual([]);
+  });
+
+  it("can still read what older apps saved on phones, unless accepted", async () => {
+    const base = jsonAtBase(API_FILE, apiContractFile);
+    const breaks =
+      base && !startsWithNothingSaved()
+        ? savedCopyBreaks(savedByPhones(base), await currentContract())
+        : [];
+    const accepted = new Set(readJson(ACCEPTED_FILE, acceptedBreaks).map((entry) => entry.break));
+    expect(
+      breaks.filter((each) => !accepted.has(each)),
+      "After an update a phone shows the copy the older app saved until the API answers. Read a " +
+        `missing field as something true in packages/core, then add each to ${ACCEPTED_FILE} with ` +
+        "the reason and the name of a test that reads the older copy",
     ).toEqual([]);
   });
 

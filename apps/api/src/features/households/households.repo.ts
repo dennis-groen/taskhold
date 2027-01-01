@@ -15,7 +15,7 @@ import {
   sql,
 } from "drizzle-orm";
 
-import { db, type Executor, type Transaction } from "../../db/db.ts";
+import type { Executor, Transaction } from "../../db/db.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { user } from "../auth/auth.table.ts";
 import {
@@ -30,7 +30,7 @@ export type { HouseholdRecord, MembershipRecord } from "./households.schema.ts";
 
 export async function findMembershipByUserId(
   userId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<MembershipRecord | null> {
   const rows = await executor
     .select({
@@ -47,7 +47,7 @@ export async function findMembershipByUserId(
 
 export async function findHouseholdIds(
   userIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, string>> {
   if (userIds.length === 0) return new Map();
   const rows = await executor
@@ -59,7 +59,7 @@ export async function findHouseholdIds(
 
 export async function findMemberIds(
   householdIds: readonly string[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<Map<string, string[]>> {
   if (householdIds.length === 0) return new Map();
   const rows = await executor
@@ -73,7 +73,7 @@ export async function findMemberIds(
 
 export async function isMember(
   ref: { householdId: string; userId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .select({ id: householdMember.id })
@@ -85,11 +85,11 @@ export async function isMember(
   return rows.length > 0;
 }
 
-export function findHouseholdById(householdId: string, executor: Executor = db) {
+export function findHouseholdById(householdId: string, executor: Executor) {
   return findHousehold({ id: householdId }, executor);
 }
 
-export function findHouseholdByInviteCode(inviteCode: string, executor: Executor = db) {
+export function findHouseholdByInviteCode(inviteCode: string, executor: Executor) {
   return findHousehold({ inviteCode }, executor);
 }
 
@@ -125,7 +125,7 @@ async function findHousehold(
 
 export async function insertHousehold(
   values: Pick<typeof household.$inferInsert, "name" | "inviteCode" | "demo">,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ id: string } | null> {
   const rows = await executor
     .insert(household)
@@ -137,14 +137,14 @@ export async function insertHousehold(
 
 export async function insertMember(
   values: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   return (await insertMembers([values], executor)) > 0;
 }
 
 export async function insertMembers(
   members: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   if (members.length === 0) return 0;
   const rows = await executor
@@ -195,7 +195,7 @@ export async function holdHouseholdOf(
 
 export async function findEarliestMember(
   householdId: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ userId: string } | null> {
   const rows = await executor
     .select({ userId: householdMember.userId })
@@ -208,7 +208,7 @@ export async function findEarliestMember(
 
 export async function deleteMember(
   values: { householdId: string; userId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   const rows = await executor
     .delete(householdMember)
@@ -224,7 +224,7 @@ export async function deleteMember(
 
 export async function setMemberRole(
   values: Pick<typeof householdMember.$inferInsert, "householdId" | "userId" | "role">,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .update(householdMember)
@@ -237,14 +237,14 @@ export async function setMemberRole(
     );
 }
 
-export async function deleteHousehold(householdId: string, executor: Executor = db): Promise<void> {
+export async function deleteHousehold(householdId: string, executor: Executor): Promise<void> {
   await executor.delete(household).where(eq(household.id, householdId));
 }
 
 export async function updateInviteCode(
   householdId: string,
   inviteCode: string,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<boolean> {
   try {
     await executor.transaction(async (savepoint) => {
@@ -264,7 +264,7 @@ export async function lockInviteAttempts(identity: string, tx: Transaction): Pro
 export async function countFailedInviteAttempts(
   identity: string,
   since: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<number> {
   const rows = await executor
     .select({ count: count() })
@@ -278,7 +278,7 @@ export async function countFailedInviteAttempts(
 export async function recordFailedInviteAttempt(
   identity: string,
   prunedBefore: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor.insert(inviteCodeAttempt).values({ identity });
   await executor
@@ -293,7 +293,7 @@ export async function recordFailedInviteAttempt(
 
 export async function insertDeparture(
   values: { householdId: string; userId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   const rows = await executor
     .select({ name: user.name })
@@ -322,7 +322,7 @@ const DEPARTURES_KEPT = 10;
 
 export function findDeparturesSince(
   ref: { userId: string; householdId: string },
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<{ name: string; leftAt: Temporal.Instant }[]> {
   return executor
     .select({ name: householdDeparture.name, leftAt: householdDeparture.leftAt })
@@ -346,7 +346,7 @@ export function findDeparturesSince(
 export async function deleteDepartures(
   householdId: string,
   upTo: Temporal.Instant,
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   await executor
     .delete(householdDeparture)

@@ -1,4 +1,4 @@
-import type { Executor } from "../../db/db.ts";
+import { noTransaction, type Executor } from "../../db/db.ts";
 import { inBatches } from "../../lib/in-batches.ts";
 import { logger } from "../../lib/logger.ts";
 import { sendPush, type PushMessage, type SendPush } from "../../lib/push.ts";
@@ -34,7 +34,7 @@ function cutOff(now: Temporal.Instant): Temporal.Instant {
 export async function runningTrips(
   listIds: readonly string[],
   viewerId: string,
-  executor?: Executor,
+  executor: Executor,
 ): Promise<Map<string, ShoppingTrip>> {
   const trips = await tripsRepo.findRunningTrips(listIds, cutOff(Temporal.Now.instant()), executor);
   return new Map([...trips].map(([listId, trip]) => [listId, tripFor(trip, viewerId)]));
@@ -210,7 +210,7 @@ export async function tellShoppersWhatsNew(
   send: SendPush = sendPush,
 ): Promise<number> {
   const settledBefore = now.subtract(NEWS_SETTLES);
-  const stays = await tripsRepo.findStaysWithNews(cutOff(now), settledBefore);
+  const stays = await tripsRepo.findStaysWithNews(cutOff(now), settledBefore, noTransaction);
   let told = 0;
   await inBatches(stays, {
     read: (batch) => readNews(batch, settledBefore),
@@ -231,6 +231,7 @@ async function readNews(stays: readonly tripsRepo.StayWithNews[], settledBefore:
     items: await tripsRepo.findNewSinceJoining(
       stays.map((stay) => stay.id),
       settledBefore,
+      noTransaction,
     ),
     devices: await remindersService.findTripListeners(stays.map((stay) => stay.shopperId)),
   };
@@ -242,7 +243,8 @@ async function tellShopper(
   settledBefore: Temporal.Instant,
   send: SendPush,
 ): Promise<boolean> {
-  if (!(await tripsRepo.claimNews(stay.id, stay.toldUntil, settledBefore))) return false;
+  if (!(await tripsRepo.claimNews(stay.id, stay.toldUntil, settledBefore, noTransaction)))
+    return false;
   const news = newOnList(stay.listName, items.get(stay.id) ?? []);
   if (!news) return false;
   await remindersService.deliver(

@@ -4,7 +4,7 @@ import type { Plugin } from "vite";
 
 const sha256 = (text: string) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
 
-const POLICY: Record<string, string[]> = {
+const POLICY = {
   "default-src": ["'self'"],
   "script-src": ["'self'"],
   "style-src": ["'self'", sha256("")],

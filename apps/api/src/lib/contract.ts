@@ -66,6 +66,13 @@ export function breakingChanges(base: ApiContract, current: ApiContract): string
   return breaks;
 }
 
+export function savedCopyBreaks(base: ApiContract, current: ApiContract): string[] {
+  return Object.entries(base.responses).flatMap(([name, schema]) => {
+    const now = current.responses[name];
+    return now ? within(schema, now, `saved copy ${name}`, SAVED) : [];
+  });
+}
+
 type Direction = {
   request: boolean;
   value: (value: string) => string;
@@ -88,6 +95,14 @@ const READS: Direction = {
   other: (allowed) => `may now send more than ${allowed}, which is all older apps know`,
   required: "may now be missing, and older apps expect it",
   type: (sent, read) => `may now send ${sent}, and older apps read ${read}`,
+};
+
+const SAVED: Direction = {
+  request: false,
+  value: (value) => `may hold ${value}, which this app no longer knows`,
+  other: (allowed) => `may hold more than ${allowed}, which is all this app knows`,
+  required: "now always sent, and copies saved by older apps may lack it",
+  type: (saved, read) => `may hold ${saved}, and this app reads ${read}`,
 };
 
 const ANNOTATIONS = new Set(["title", "description", "default", "examples", "deprecated", "id"]);

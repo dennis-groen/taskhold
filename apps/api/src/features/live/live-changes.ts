@@ -19,13 +19,13 @@ export type FeedEvent =
   | { type: "resync" }
   | { type: "close" };
 
-export function announce(change: LiveChange, executor?: Executor): Promise<void> {
+export function announce(change: LiveChange, executor: Executor): Promise<void> {
   return announceAll([change], executor);
 }
 
 export async function announceAll(
   changes: readonly LiveChange[],
-  executor: Executor = db,
+  executor: Executor,
 ): Promise<void> {
   if (changes.length === 0) return;
   const payloads = sql.param(changes.map((change) => JSON.stringify(change)));

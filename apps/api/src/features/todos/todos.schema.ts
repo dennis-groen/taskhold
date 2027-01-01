@@ -42,7 +42,7 @@ export const updateTodoBody = z
     ifDueOn: plainDateInputSchema.optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Nothing to change.",
+    error: "Nothing to change.",
   });
 
 export const moveTodoBody = completeChoreBody.pick({ today: true });

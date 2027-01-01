@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { app } from "../../app.ts";
+import { db } from "../../db/db.ts";
 import * as awayService from "../away/away.service.ts";
 import * as choresService from "../chores/chores.service.ts";
 import * as todosService from "../todos/todos.service.ts";
@@ -380,17 +381,20 @@ describe("devices", () => {
   it("saved before the endpoint check was strict are never sent to, and are forgotten", async () => {
     const person = await signUp();
     const keep = await turnOn(person);
-    await remindersRepo.upsertSubscription({
-      userId: person.id,
-      endpoint: `https://evil.example;.push.apple.com/${randomUUID()}`,
-      p256dh: "BPublicKey-x_1",
-      auth: "secret_1",
-    });
+    await remindersRepo.upsertSubscription(
+      {
+        userId: person.id,
+        endpoint: `https://evil.example;.push.apple.com/${randomUUID()}`,
+        p256dh: "BPublicKey-x_1",
+        auth: "secret_1",
+      },
+      db,
+    );
 
     const push = recorder();
     expect(await remindersService.sendTest(person.id, push.send)).toBe(1);
     expect(push.sent.map((s) => s.endpoint)).toEqual([keep]);
-    const left = await remindersRepo.findSubscriptions(person.id);
+    const left = await remindersRepo.findSubscriptions(person.id, db);
     expect(left.map((device) => device.endpoint)).toEqual([keep]);
   });
 
@@ -409,7 +413,7 @@ describe("devices", () => {
       }),
       200,
     );
-    const firstDevices = await remindersRepo.findSubscriptions(first.id);
+    const firstDevices = await remindersRepo.findSubscriptions(first.id, db);
     expect(firstDevices.map((device) => device.endpoint)).toEqual([keep]);
 
     const off = await first.api.reminders.subscription.$delete({ json: { endpoint: browser } });
@@ -432,7 +436,7 @@ describe("devices", () => {
     const push = recorder();
     await remindersService.sendTest(person.id, push.send);
     expect(push.sent.map((s) => s.endpoint)).toEqual([here]);
-    expect(await remindersRepo.findSubscriptions(housemate.id)).toEqual([
+    expect(await remindersRepo.findSubscriptions(housemate.id, db)).toEqual([
       expect.objectContaining({ endpoint: theirs }),
     ]);
   });
@@ -447,7 +451,7 @@ describe("devices", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await remindersRepo.findSubscriptions(person.id)).toEqual([]);
+    expect(await remindersRepo.findSubscriptions(person.id, db)).toEqual([]);
   });
 
   it("stay with their owner when someone else submits the endpoint without its secret", async () => {
@@ -465,7 +469,7 @@ describe("devices", () => {
 
     const push = recorder();
     expect(await remindersService.sendTest(owner.id, push.send)).toBe(1);
-    expect(await remindersRepo.findSubscriptions(other.id)).toEqual([]);
+    expect(await remindersRepo.findSubscriptions(other.id, db)).toEqual([]);
   });
 
   it("are kept to the 10 most recently turned on, per person", async () => {
@@ -484,7 +488,7 @@ describe("devices", () => {
     );
     const newest = await turnOn(person);
 
-    const endpoints = (await remindersRepo.findSubscriptions(person.id)).map((d) => d.endpoint);
+    const endpoints = (await remindersRepo.findSubscriptions(person.id, db)).map((d) => d.endpoint);
     expect(endpoints).toHaveLength(10);
     expect(endpoints).toEqual(expect.arrayContaining([oldest, newest]));
     expect(endpoints).not.toContain(second);

@@ -7,7 +7,7 @@ import { AwayPage } from "@/features/away/components/AwayPage.tsx";
 const householdRoute = getRouteApi("/_household");
 
 export const Route = createFileRoute("/_household/household/away")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(tripsQuery()),
+  loader: ({ context }) => context.queryClient.query({ ...tripsQuery(), staleTime: "static" }),
   component: AwayRoute,
 });
 

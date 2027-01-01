@@ -38,7 +38,7 @@ export async function followItem(
   }
 }
 
-export async function boughtItems(householdId: string, executor?: Executor): Promise<BoughtItem[]> {
+export async function boughtItems(householdId: string, executor: Executor): Promise<BoughtItem[]> {
   const since = Temporal.Now.instant().subtract({ hours: 24 * BOUGHT_DAYS });
   const rows = await shoppingRepo.findPurchaseHistory(
     householdId,

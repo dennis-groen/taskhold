@@ -1,3 +1,4 @@
+import { noTransaction } from "../../db/db.ts";
 import { createOnce } from "../../lib/create-once.ts";
 import { annotate } from "../../lib/wide-event.ts";
 import * as householdsService from "../households/households.service.ts";
@@ -99,14 +100,14 @@ export async function getPhoto(
 ): Promise<{ type: string; bytes: Uint8Array<ArrayBuffer> }> {
   annotate("shopping", { photo_id: photoId });
   const household = await householdsService.getMembershipOf(userId);
-  const photo = await photosRepo.readPhoto({ householdId: household.id, photoId });
+  const photo = await photosRepo.readPhoto({ householdId: household.id, photoId }, noTransaction);
   if (!photo) throw photoNotFound();
   annotate("shopping", { photo_bytes: photo.bytes.length });
   return photo;
 }
 
 export function sweepPhotos(now: Temporal.Instant): Promise<{ count: number; bytes: number }> {
-  return photosRepo.sweepPhotos(now.subtract(KEPT_AFTER_UNLINK));
+  return photosRepo.sweepPhotos(now.subtract(KEPT_AFTER_UNLINK), noTransaction);
 }
 
 async function itemIn(scope: HouseholdScope, ref: ItemRef): Promise<ItemRef> {

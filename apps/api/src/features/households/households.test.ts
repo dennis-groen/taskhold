@@ -12,7 +12,7 @@ import {
 } from "../../../test/harness.ts";
 import { deferred } from "../../../test/deferred.ts";
 import { connectionOf, someoneWaitsFor } from "../../../test/lock-waits.ts";
-import { transaction, type Transaction } from "../../db/db.ts";
+import { db, transaction, type Transaction } from "../../db/db.ts";
 import { announce, stopFeed, watch, type LiveChange } from "../live/live-changes.ts";
 import * as householdsRepo from "./households.repo.ts";
 import { householdUpkeep, householdWrites, regenerateInviteCode } from "./households.service.ts";
@@ -26,7 +26,7 @@ async function listen() {
   });
   const stop = async () => {
     const last: LiveChange = { userId: randomUUID(), topic: "todos" };
-    await announce(last);
+    await announce(last, db);
     await vi.waitFor(() => expect(heard).toContainEqual(last));
     unwatch();
   };
