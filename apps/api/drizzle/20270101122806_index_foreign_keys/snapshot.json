@@ -1,0 +1,486 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e92e53c4-b80f-4e48-ac03-71ff59c41d0a",
+  "prevIds": [
+    "c253f5b4-63bf-406d-8a2c-b3f58dbb7d87"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_item",
+        "shopping_item_addedById_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_item_addedById_idx",
+        "n|idx|public.shopping_item_addedById_idx",
+        "e|idx|public.shopping_item_addedById_idx",
+        "n|rel|public.shopping_item_addedById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_item",
+        "n|sch|public",
+        "n|col|public.shopping_item.added_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_item",
+        "shopping_item_checkedById_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_item_checkedById_idx",
+        "n|idx|public.shopping_item_checkedById_idx",
+        "e|idx|public.shopping_item_checkedById_idx",
+        "n|rel|public.shopping_item_checkedById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_item",
+        "n|sch|public",
+        "n|col|public.shopping_item.checked_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_photo",
+        "shopping_photo_addedById_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_photo_addedById_idx",
+        "n|idx|public.shopping_photo_addedById_idx",
+        "e|idx|public.shopping_photo_addedById_idx",
+        "n|rel|public.shopping_photo_addedById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_photo",
+        "n|sch|public",
+        "n|col|public.shopping_photo.added_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_purchase",
+        "shopping_purchase_listId_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_purchase_listId_idx",
+        "n|idx|public.shopping_purchase_listId_idx",
+        "e|idx|public.shopping_purchase_listId_idx",
+        "n|rel|public.shopping_purchase_listId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_purchase",
+        "n|sch|public",
+        "n|col|public.shopping_purchase.list_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_trip",
+        "shopping_trip_householdId_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_trip_householdId_idx",
+        "n|idx|public.shopping_trip_householdId_idx",
+        "e|idx|public.shopping_trip_householdId_idx",
+        "n|rel|public.shopping_trip_householdId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_trip",
+        "n|sch|public",
+        "n|col|public.shopping_trip.household_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_trip",
+        "shopping_trip_shopperId_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_trip_shopperId_idx",
+        "n|idx|public.shopping_trip_shopperId_idx",
+        "e|idx|public.shopping_trip_shopperId_idx",
+        "n|rel|public.shopping_trip_shopperId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_trip",
+        "n|sch|public",
+        "n|col|public.shopping_trip.shopper_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shopping_trip_stay",
+        "shopping_trip_stay_userId_idx"
+      ],
+      "writes": [
+        "s|idx|public.shopping_trip_stay_userId_idx",
+        "n|idx|public.shopping_trip_stay_userId_idx",
+        "e|idx|public.shopping_trip_stay_userId_idx",
+        "n|rel|public.shopping_trip_stay_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shopping_trip_stay",
+        "n|sch|public",
+        "n|col|public.shopping_trip_stay.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "chore",
+        "chore_assigneeId_idx"
+      ],
+      "writes": [
+        "s|idx|public.chore_assigneeId_idx",
+        "n|idx|public.chore_assigneeId_idx",
+        "e|idx|public.chore_assigneeId_idx",
+        "n|rel|public.chore_assigneeId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.chore",
+        "n|sch|public",
+        "n|col|public.chore.assignee_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "chore_completion",
+        "chore_completion_completedById_idx"
+      ],
+      "writes": [
+        "s|idx|public.chore_completion_completedById_idx",
+        "n|idx|public.chore_completion_completedById_idx",
+        "e|idx|public.chore_completion_completedById_idx",
+        "n|rel|public.chore_completion_completedById_idx"
+      ],
+      "reads": [
+        "n|tbl|public.chore_completion",
+        "n|sch|public",
+        "n|col|public.chore_completion.completed_by_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "house_info_entry",
+        "house_info_entry_updatedBy_idx"
+      ],
+      "writes": [
+        "s|idx|public.house_info_entry_updatedBy_idx",
+        "n|idx|public.house_info_entry_updatedBy_idx",
+        "e|idx|public.house_info_entry_updatedBy_idx",
+        "n|rel|public.house_info_entry_updatedBy_idx"
+      ],
+      "reads": [
+        "n|tbl|public.house_info_entry",
+        "n|sch|public",
+        "n|col|public.house_info_entry.updated_by"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "planned_meal",
+        "planned_meal_cookId_idx"
+      ],
+      "writes": [
+        "s|idx|public.planned_meal_cookId_idx",
+        "n|idx|public.planned_meal_cookId_idx",
+        "e|idx|public.planned_meal_cookId_idx",
+        "n|rel|public.planned_meal_cookId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.planned_meal",
+        "n|sch|public",
+        "n|col|public.planned_meal.cook_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_item",
+        "name": "shopping_item_addedById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "added_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_item",
+        "name": "shopping_item_checkedById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "checked_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_photo",
+        "name": "shopping_photo_addedById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "added_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_purchase",
+        "name": "shopping_purchase_listId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "list_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_trip",
+        "name": "shopping_trip_householdId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "household_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_trip",
+        "name": "shopping_trip_shopperId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "shopper_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shopping_trip_stay",
+        "name": "shopping_trip_stay_userId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore",
+        "name": "chore_assigneeId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "assignee_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chore_completion",
+        "name": "chore_completion_completedById_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "completed_by_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "house_info_entry",
+        "name": "house_info_entry_updatedBy_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "updated_by",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "planned_meal",
+        "name": "planned_meal_cookId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "cook_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

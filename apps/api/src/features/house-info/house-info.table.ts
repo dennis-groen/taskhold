@@ -23,5 +23,8 @@ export const houseInfoEntry = pgTable(
       .$onUpdate(() => Temporal.Now.instant())
       .notNull(),
   },
-  (table) => [index("house_info_entry_householdId_idx").on(table.householdId)],
+  (table) => [
+    index("house_info_entry_householdId_idx").on(table.householdId),
+    index("house_info_entry_updatedBy_idx").on(table.updatedBy),
+  ],
 );

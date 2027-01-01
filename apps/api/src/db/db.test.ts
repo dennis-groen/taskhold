@@ -63,3 +63,20 @@ describe("database connections", () => {
     expect(pids).not.toContain(await backendPid());
   });
 });
+
+describe("foreign keys", () => {
+  it("each have an index, so deleting what they point at doesn't read the whole table", async () => {
+    const { rows } = await db.execute<{ column: string }>(sql`
+      select conrelid::regclass || '.' || attname as column
+      from pg_constraint
+      join pg_attribute on attrelid = conrelid and attnum = conkey[1]
+      where contype = 'f' and connamespace = 'public'::regnamespace and not exists (
+        select from pg_index
+        where indrelid = conrelid and indkey[0] = conkey[1] and indpred is null
+      )
+      order by 1
+    `);
+
+    expect(rows.map(({ column }) => column)).toEqual([]);
+  });
+});

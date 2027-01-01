@@ -50,7 +50,10 @@ export const shoppingPhoto = pgTable(
     createdAt: instant("created_at").default(now).notNull(),
     unlinkedAt: instant("unlinked_at"),
   },
-  (table) => [index("shopping_photo_householdId_idx").on(table.householdId)],
+  (table) => [
+    index("shopping_photo_householdId_idx").on(table.householdId),
+    index("shopping_photo_addedById_idx").on(table.addedById),
+  ],
 );
 
 export const shoppingItem = pgTable(
@@ -73,6 +76,8 @@ export const shoppingItem = pgTable(
   (table) => [
     index("shopping_item_listId_idx").on(table.listId),
     uniqueIndex("shopping_item_photoId_idx").on(table.photoId),
+    index("shopping_item_addedById_idx").on(table.addedById),
+    index("shopping_item_checkedById_idx").on(table.checkedById),
   ],
 );
 
@@ -90,6 +95,7 @@ export const shoppingPurchase = pgTable(
   },
   (table) => [
     index("shopping_purchase_household_bought_idx").on(table.householdId, table.boughtAt),
+    index("shopping_purchase_listId_idx").on(table.listId),
   ],
 );
 
@@ -115,6 +121,8 @@ export const shoppingTrip = pgTable(
   },
   (table) => [
     index("shopping_trip_listId_startedAt_idx").on(table.listId, table.startedAt),
+    index("shopping_trip_householdId_idx").on(table.householdId),
+    index("shopping_trip_shopperId_idx").on(table.shopperId),
     uniqueIndex("shopping_trip_one_running_per_list")
       .on(table.listId)
       .where(sql`${table.endedAt} is null`),
@@ -137,6 +145,7 @@ export const shoppingTripStay = pgTable(
   },
   (table) => [
     index("shopping_trip_stay_tripId_idx").on(table.tripId),
+    index("shopping_trip_stay_userId_idx").on(table.userId),
     uniqueIndex("shopping_trip_stay_one_per_person")
       .on(table.tripId, table.userId)
       .where(sql`${table.leftAt} is null`),

@@ -61,6 +61,7 @@ export const chore = pgTable(
   },
   (table) => [
     index("chore_householdId_idx").on(table.householdId),
+    index("chore_assigneeId_idx").on(table.assigneeId),
     ...repeatChecks("chore", table),
   ],
 );
@@ -81,5 +82,8 @@ export const choreCompletion = pgTable(
     nextDueOn: plainDate("next_due_on"),
     createdAt: instant("created_at").default(now).notNull(),
   },
-  (table) => [index("chore_completion_choreId_createdAt_idx").on(table.choreId, table.createdAt)],
+  (table) => [
+    index("chore_completion_choreId_createdAt_idx").on(table.choreId, table.createdAt),
+    index("chore_completion_completedById_idx").on(table.completedById),
+  ],
 );
