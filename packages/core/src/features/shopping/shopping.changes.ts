@@ -24,6 +24,7 @@ import {
 } from "./shopping.api.ts";
 import { aislesQuery, historyQuery, listQuery, listsQuery } from "./shopping.queries.ts";
 import { tripAfterClear } from "./clear-ticked.ts";
+import { itemsAfter, summaryAfter, type ItemMove } from "./list-items.ts";
 
 export type ToggleItem = { listId: string; itemId: string; checked: boolean; by: PersonSummary };
 export type ItemChanges = { name?: string; quantity?: string | null; photoId?: string | null };
@@ -48,52 +49,17 @@ const theLists = () => listsQuery().queryKey;
 
 const onList = ({ listId }: { listId: string }) => listQuery(listId).queryKey;
 
-function onItems<Vars>(change: (items: ShoppingItem[], vars: Vars) => ShoppingItem[]) {
-  return (list: ShoppingList, vars: Vars): ShoppingList => ({
-    ...list,
-    items: change(list.items, vars),
-  });
-}
+const now = () => Temporal.Now.instant().toString();
 
-function updateSummary(
-  lists: ShoppingListSummary[] | undefined,
-  listId: string,
-  change: (summary: ShoppingListSummary) => ShoppingListSummary,
-): ShoppingListSummary[] | undefined {
-  return lists?.map((summary) => (summary.id === listId ? change(summary) : summary));
-}
-
-function syncCounts(
-  lists: ShoppingListSummary[] | undefined,
-  listId: string,
-  list: ShoppingList,
-): ShoppingListSummary[] | undefined {
-  const itemCount = list.items.length;
-  const openCount = list.items.filter((item) => !item.checked).length;
-  return updateSummary(lists, listId, (summary) => ({ ...summary, itemCount, openCount }));
-}
-
-function shiftCounts(
-  lists: ShoppingListSummary[] | undefined,
-  listId: string,
-  delta: { itemCount: number; openCount: number },
-): ShoppingListSummary[] | undefined {
-  return updateSummary(lists, listId, (summary) => ({
-    ...summary,
-    itemCount: Math.max(0, summary.itemCount + delta.itemCount),
-    openCount: Math.max(0, summary.openCount + delta.openCount),
-  }));
-}
-
-function withListCounts(fallback?: { itemCount: number; openCount: number }) {
+function countsAfter<Vars extends { listId: string }>(move: (vars: Vars) => ItemMove) {
   return (
     lists: ShoppingListSummary[] | undefined,
-    { listId }: { listId: string },
+    vars: Vars,
     after: ShoppingList | undefined,
-  ) => {
-    if (after) return syncCounts(lists, listId, after);
-    return fallback ? shiftCounts(lists, listId, fallback) : lists;
-  };
+  ): ShoppingListSummary[] | undefined =>
+    lists?.map((summary) =>
+      summary.id === vars.listId ? summaryAfter(summary, move(vars), { after }) : summary,
+    );
 }
 
 const restore = defineChange("shopping", "restore", {
@@ -106,8 +72,13 @@ const restore = defineChange("shopping", "restore", {
     }
   },
   target: onList,
-  apply: onItems((current, { items: restored }) => [...restored, ...current]),
-  also: (update) => [update(theLists, withListCounts())],
+  apply: (list, { items }) => itemsAfter(list, { kind: "restore", items }),
+  also: (update) => [
+    update(
+      theLists,
+      countsAfter(({ items }) => ({ kind: "restore", items })),
+    ),
+  ],
 });
 
 const itemName = (list: ShoppingList | undefined, itemId: string) =>
@@ -119,15 +90,8 @@ const edit = defineChange("shopping", "edit", {
   send: ({ listId, itemId, changes }: EditItem) => updateItem(listId, itemId, changes),
   target: onList,
   describe: ({ itemId }, list) => `Changed ${itemName(list, itemId)}`,
-  apply: onItems((current, { itemId, changes }) =>
-    current.map((item) => (item.id === itemId ? { ...item, ...changes } : item)),
-  ),
+  apply: (list, { itemId, changes }) => itemsAfter(list, { kind: "edit", itemId, changes }),
 });
-
-const withPhoto = (photoId: (vars: ItemRef & { photoId?: string }) => string | null) =>
-  onItems((current, vars: ItemRef & { photoId?: string }) =>
-    current.map((item) => (item.id === vars.itemId ? { ...item, photoId: photoId(vars) } : item)),
-  );
 
 const aisleChange = {
   idempotent: true,
@@ -201,7 +165,7 @@ export const shoppingChanges = {
     apply: (current, { name }) => ({ ...current, name }),
     also: (update) => [
       update(theLists, (lists, { listId, name }) =>
-        updateSummary(lists, listId, (list) => ({ ...list, name })),
+        lists?.map((summary) => (summary.id === listId ? { ...summary, name } : summary)),
       ),
     ],
   }),
@@ -223,19 +187,13 @@ export const shoppingChanges = {
     target: onList,
     describe: ({ itemId, checked }, list) =>
       `${checked ? "Ticked" : "Unticked"} ${list?.items.find((item) => item.id === itemId)?.name ?? "an item"}`,
-    apply: onItems((current, { itemId, checked, by }) =>
-      current.map((item) =>
-        item.id === itemId
-          ? {
-              ...item,
-              checked,
-              checkedBy: checked ? by : null,
-              checkedAt: checked ? Temporal.Now.instant().toString() : null,
-            }
-          : item,
+    apply: (list, vars) => itemsAfter(list, { kind: "tick", ...vars, at: now() }),
+    also: (update) => [
+      update(
+        theLists,
+        countsAfter((vars) => ({ kind: "tick", ...vars, at: now() })),
       ),
-    ),
-    also: (update) => [update(theLists, withListCounts())],
+    ],
   }),
 
   edit,
@@ -246,21 +204,13 @@ export const shoppingChanges = {
     send: ({ listId, id, name, quantity }: NewItem) => addItem(listId, { id, name, quantity }),
     target: onList,
     describe: ({ name }) => `Added ${name}`,
-    apply: onItems((current, { id, name, quantity, by }) => [
-      {
-        id,
-        name,
-        quantity,
-        checked: false,
-        addedBy: by,
-        checkedBy: null,
-        checkedAt: null,
-        createdAt: Temporal.Now.instant().toString(),
-        photoId: null,
-      },
-      ...current,
-    ]),
-    also: (update) => [update(theLists, withListCounts({ itemCount: 1, openCount: 1 }))],
+    apply: (list, item) => itemsAfter(list, { kind: "add", item, at: now() }),
+    also: (update) => [
+      update(
+        theLists,
+        countsAfter((item) => ({ kind: "add", item, at: now() })),
+      ),
+    ],
   }),
 
   remove: defineChange("shopping", "remove", {
@@ -269,8 +219,13 @@ export const shoppingChanges = {
     send: ({ listId, itemId }: ItemRef) => deleteItem(listId, itemId),
     target: onList,
     describe: () => "Removed an item",
-    apply: onItems((current, { itemId }) => current.filter((item) => item.id !== itemId)),
-    also: (update) => [update(theLists, withListCounts({ itemCount: -1, openCount: -1 }))],
+    apply: (list, { itemId }) => itemsAfter(list, { kind: "remove", itemId }),
+    also: (update) => [
+      update(
+        theLists,
+        countsAfter(({ itemId }) => ({ kind: "remove", itemId })),
+      ),
+    ],
     undo: {
       by: restore,
       vars: ({ listId, itemId }, before) => {
@@ -288,11 +243,15 @@ export const shoppingChanges = {
     target: onList,
     describe: () => "Cleared ticked items",
     apply: (list, { shopperId, joinedAt }) => ({
-      ...list,
-      items: list.items.filter((item) => !item.checked),
+      ...itemsAfter(list, { kind: "clear-ticked" }),
       ...(shopperId !== undefined && { trip: tripAfterClear(list, { shopperId, joinedAt }) }),
     }),
-    also: (update) => [update(theLists, withListCounts())],
+    also: (update) => [
+      update(
+        theLists,
+        countsAfter(() => ({ kind: "clear-ticked" })),
+      ),
+    ],
     undo: {
       by: restore,
       vars: ({ listId }, before) => {
@@ -351,7 +310,8 @@ export const shoppingChanges = {
     },
     target: onList,
     describe: ({ itemId }, list) => `Added a photo to ${itemName(list, itemId)}`,
-    apply: withPhoto(({ photoId }) => photoId ?? null),
+    apply: (list, { itemId, photoId }) =>
+      itemsAfter(list, { kind: "photo", itemId, photoId: photoId ?? null }),
     failure: "Couldn't save the photo. Try adding it again.",
   }),
 
@@ -361,7 +321,7 @@ export const shoppingChanges = {
     send: ({ listId, itemId }: ItemRef) => updateItem(listId, itemId, { photoId: null }),
     target: onList,
     describe: ({ itemId }, list) => `Removed the photo of ${itemName(list, itemId)}`,
-    apply: withPhoto(() => null),
+    apply: (list, { itemId }) => itemsAfter(list, { kind: "photo", itemId, photoId: null }),
   }),
 
   placeAisle,
