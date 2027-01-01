@@ -1,6 +1,15 @@
+import { useSyncExternalStore } from "react";
+
 import { readStorage, removeStorage, writeStorage } from "@taskhold/core/lib/device-storage.ts";
 
-export type NewVersionCheck = "switching" | "latest" | "failed";
+export type NewVersionCheck = "switching" | "waiting" | "latest" | "failed";
+
+export type CheckState =
+  | NewVersionCheck
+  | "checking"
+  | { downloaded: number | null }
+  | "switched"
+  | "same";
 
 type OnDownload = (percent: number | null) => void;
 
@@ -18,6 +27,29 @@ export function provideNewVersionCheck(check: CheckNow): () => void {
 export async function checkForNewVersion(onDownload: OnDownload): Promise<NewVersionCheck> {
   if (!checkNow) return "latest";
   return checkNow(onDownload);
+}
+
+let newVersionReady = false;
+const readyListeners = new Set<() => void>();
+
+export function announceNewVersion(): void {
+  newVersionReady = true;
+  for (const listener of readyListeners) listener();
+}
+
+export function useNewVersionReady(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      readyListeners.add(onChange);
+      return () => readyListeners.delete(onChange);
+    },
+    () => newVersionReady,
+  );
+}
+
+export function shownCheck(check: CheckState | null, ready: boolean): CheckState | null {
+  const isDone = check === null || check === "latest" || check === "switched";
+  return ready && isDone ? "waiting" : check;
 }
 
 const rawBuiltAt: unknown = import.meta.env.VITE_BUILT_AT;

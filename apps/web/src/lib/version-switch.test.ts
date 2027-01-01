@@ -297,6 +297,29 @@ describe("checking for a new version by hand", () => {
     expect(page.happened).toEqual(["remembered", "reloaded"]);
   });
 
+  it("switches when another tab already moved to the new version and nothing waits any more", async () => {
+    const { page, versionSwitch } = setUp();
+    versionSwitch.tookOver();
+    const check = checkByHand(versionSwitch);
+    await page.advance(seconds(0));
+    expect(check.answer).toBe("switching");
+    expect(page.happened).toEqual(["remembered", "reloaded"]);
+  });
+
+  it("leaves the new version waiting when the person started on something during the download", async () => {
+    const { worker, page, versionSwitch } = setUp();
+    const installed = later<boolean>();
+    worker.download = { installed: installed.promise, report: null, watching: false };
+    const check = checkByHand(versionSwitch);
+    await page.advance(seconds(1));
+    page.inUse = true;
+    worker.waiting = true;
+    installed.settle(true);
+    await page.advance(seconds(10));
+    expect(check.answer).toBe("waiting");
+    expect(page.happened).toEqual([]);
+  });
+
   it("fails when asking the server gets no answer in 20 seconds", async () => {
     const { worker, page, versionSwitch } = setUp();
     worker.asking = later<void>().promise;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
-import { provideNewVersionCheck } from "@/lib/new-version.ts";
+import { announceNewVersion, provideNewVersionCheck } from "@/lib/new-version.ts";
 import { browserNewVersionWorker, browserVersionSwitchPage } from "@/lib/new-version-worker.ts";
 import { createVersionSwitch, type VersionSwitch } from "@/lib/version-switch.ts";
 
@@ -32,7 +32,9 @@ export function NewVersionSwitch() {
   useNewVersionChecks(registration);
   useVersionSwitchEvents(versionSwitch);
   useEffect(() => {
-    if (versionSwitch && needRefresh) versionSwitch.newVersionWaiting();
+    if (!versionSwitch || !needRefresh) return;
+    announceNewVersion();
+    versionSwitch.newVersionWaiting();
   }, [versionSwitch, needRefresh]);
 
   return null;

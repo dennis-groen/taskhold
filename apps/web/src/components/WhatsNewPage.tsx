@@ -22,18 +22,13 @@ import { cn } from "cn";
 import {
   BUILT_AT,
   checkForNewVersion,
+  shownCheck,
   takeSwitchByHand,
-  type NewVersionCheck,
+  useNewVersionReady,
+  type CheckState,
 } from "@/lib/new-version.ts";
 import { WHATS_NEW, byMonth, type WhatsNewEntry } from "@/lib/whats-new.ts";
-import { markWhatsNewRead, unreadWhatsNew } from "@/lib/whats-new-seen.ts";
-
-type CheckState =
-  | NewVersionCheck
-  | "checking"
-  | { downloaded: number | null }
-  | "switched"
-  | "same";
+import { markWhatsNewRead, openWhatsNew } from "@/lib/whats-new-seen.ts";
 
 const SHORTEST_CHECK = Temporal.Duration.from({ milliseconds: 800 });
 
@@ -47,14 +42,12 @@ const AREA: Record<NonNullable<WhatsNewEntry["area"]>, { icon: Icon; tile: strin
 const WHOLE_APP = { icon: SparkleIcon, tile: "bg-muted text-muted-foreground" };
 
 export function WhatsNewPage() {
-  const [unread] = useState(unreadWhatsNew);
+  const [unread] = useState(() => openWhatsNew(WHATS_NEW));
   useEffect(markWhatsNewRead, []);
-  const [switched] = useState(takeSwitchByHand);
-  const version = <VersionCheck before={switched} />;
 
   return (
     <SettingsPage title="What's new">
-      {switched && version}
+      <VersionRow />
       {byMonth(WHATS_NEW).map(({ month, entries }) => (
         <section key={month}>
           <GroupHeading>{monthName(month)}</GroupHeading>
@@ -70,7 +63,6 @@ export function WhatsNewPage() {
           </Group>
         </section>
       ))}
-      {!switched && <div className="mt-10">{version}</div>}
     </SettingsPage>
   );
 }
@@ -144,9 +136,15 @@ function Entry({
   );
 }
 
-function VersionCheck({ before }: { before: "switched" | "same" | null }) {
-  const [check, setCheck] = useState<CheckState | null>(before);
+function VersionRow() {
+  const [check, setCheck] = useState<CheckState | null>(takeSwitchByHand);
+  const ready = useNewVersionReady();
+  const shown = shownCheck(check, ready);
+  const underWay =
+    check === "checking" || check === "switching" || (typeof check === "object" && check !== null);
+  const canSwitch = ready || check === "waiting";
   const runCheck = async () => {
+    if (underWay) return;
     setCheck("checking");
     const [found] = await Promise.all([
       checkForNewVersion((downloaded) => setCheck({ downloaded })),
@@ -154,19 +152,17 @@ function VersionCheck({ before }: { before: "switched" | "same" | null }) {
     ]);
     setCheck(found);
   };
-  const underWay =
-    check === "checking" || check === "switching" || (typeof check === "object" && check !== null);
 
   return (
     <>
       <Group>
         <SettingButton
           icon={ArrowsClockwiseIcon}
-          title="Check for a new version"
-          sub={checkLine(check)}
+          title={canSwitch ? "Switch to the new version" : "Check for a new version"}
+          sub={checkLine(shown)}
+          tone={canSwitch ? "accent" : "plain"}
           liveSub
-          aria-busy={underWay}
-          disabled={underWay}
+          aria-disabled={underWay || undefined}
           iconClassName={cn(
             underWay && "animate-spin [animation-duration:1.2s] motion-reduce:animate-none",
           )}
@@ -202,12 +198,14 @@ function checkLine(check: CheckState | null): ReactNode {
       return "Checking…";
     case "switching":
       return "Switching to it now…";
+    case "waiting":
+      return "Downloaded and ready";
     case "latest":
-      return built ? `You have the newest version, from ${built}.` : "You have the newest version.";
+      return built ? `Newest version: ${built}` : "You have the newest version";
     case "failed":
-      return "Couldn't reach taskhold. Try again when you're online.";
+      return "Couldn't reach taskhold. Try again.";
     case "switched":
-      return built ? `Switched to the new version, from ${built}.` : "Switched to the new version.";
+      return built ? `Switched to ${built}` : "Switched to the new version";
     case "same":
       return "The new version didn't start yet. Close taskhold and open it again.";
   }

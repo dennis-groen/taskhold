@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { byMonth, type WhatsNewEntry } from "./whats-new.ts";
 import {
   markWhatsNewRead,
+  openWhatsNew,
   takeWhatsNew,
   unreadWhatsNew,
   whatsNewOnStart,
@@ -83,6 +84,13 @@ describe("what's unread", () => {
     expect(unreadWhatsNew()).toEqual(["house-info"]);
 
     markWhatsNewRead();
+    expect(unreadWhatsNew()).toEqual([]);
+  });
+
+  it("marks what's new on a page that opens before the toast does, and leaves the toast nothing", () => {
+    expect(openWhatsNew(entries)).toEqual(["house-info"]);
+    markWhatsNewRead();
+    expect(takeWhatsNew(entries)).toEqual([]);
     expect(unreadWhatsNew()).toEqual([]);
   });
 
