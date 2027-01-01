@@ -5,7 +5,9 @@ allowBuilds:
   esbuild: false
 overrides:
   # https://github.com/advisories/GHSA-3g3m-2fjr-6pw4
-  glob@>=9.0.0 <14.0.2: ^14.0.2
+  # https://github.com/advisories/GHSA-ph72-6qx5-m2gq
+  # https://github.com/advisories/GHSA-w4g8-mp59-hhc3
+  glob@>=9.0.0 <15.0.14: ^15.0.14
   # https://github.com/advisories/GHSA-c859-jr93-m5j4
   minimatch@>=7.0.0 <11.0.8: ^11.0.8
   # https://github.com/advisories/GHSA-6pq8-jhm2-2vcw
