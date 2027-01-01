@@ -88,6 +88,8 @@ Two settings are read when the app is built, from the environment or `apps/mobil
 - `EXPO_PUBLIC_API_URL`: which taskhold to use. `https://taskhold.lunexa.dev` when unset. Android only allows plain `http://` in debug builds (`http://10.0.2.2:3000` is the computer, seen from an emulator), and `BETTER_AUTH_URL` in `apps/api/.env` has to be the same address.
 - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: the API's `GOOGLE_CLIENT_ID`. Without it the app only offers the demo.
 
+Gradle doesn't notice when only these change, and packs the old JavaScript again. Make it bundle afresh with `./gradlew :app:createBundleReleaseJsAndAssets --rerun assembleRelease -PreactNativeArchitectures=arm64-v8a`.
+
 **Google sign-in** also needs a second OAuth client in the same Google Cloud project, of type Android, with package name `dev.lunexa.taskhold` and the SHA-1 of the key the app is signed with. Nothing from that client goes into the app; Google only checks that it exists. `./gradlew signingReport` in `android/` prints the SHA-1.
 
 **Signing:** without a key of your own, Gradle signs with the debug key from Expo's template, which everyone has. That's fine for trying the app, but make a key for one you keep, because Android only updates an app that's signed with the same key. Keep the key outside the repository and pass it to Gradle:
