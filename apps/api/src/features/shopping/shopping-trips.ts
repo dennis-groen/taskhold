@@ -81,12 +81,12 @@ export async function start(
       return { trip: tripFor(running, userId), news: null };
     }
     if ((await tripsRepo.findStays(running.id, tx)).length >= MAX_STAYS) throw tripFull();
-    await tripsRepo.endStays(running.id, now, { userId }, tx);
+    await tripsRepo.endStays(running.id, { userId }, tx);
     annotate("shopping", { joined: true });
     return { trip: await join(scope, list, userId, { stayId, tripId: running.id }), news: null };
   }
 
-  await tripsRepo.endTrip(list.id, now, tx);
+  await tripsRepo.endTrip(list.id, tx);
   await tripsRepo.deleteTripsBefore(list.id, now.subtract(KEPT_FOR), tx);
   const notify = !(await tripsRepo.wasNotifiedSince(list.id, now.subtract(QUIET_AFTER_PING), tx));
   const started = await tripsRepo.insertTrip(
@@ -145,12 +145,12 @@ export async function leave(
 
   scope.changed();
   if (outcome === "left") {
-    await tripsRepo.endStays(running.id, now, { userId }, tx);
+    await tripsRepo.endStays(running.id, { userId }, tx);
     return { left: true, news: null };
   }
 
-  await tripsRepo.endStays(running.id, now, {}, tx);
-  await tripsRepo.endTrip(list.id, now, tx);
+  await tripsRepo.endStays(running.id, {}, tx);
+  await tripsRepo.endTrip(list.id, tx);
   if (!running.notified) return { left: true, news: null };
   const shoppers = [...new Map(stays.map((stay) => [stay.userId, stay.name])).values()];
   const left = waiting.map((item) => item.name).toReversed();

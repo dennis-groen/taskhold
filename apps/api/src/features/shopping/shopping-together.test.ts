@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { app } from "../../app.ts";
 import { db, transaction } from "../../db/db.ts";
@@ -156,6 +156,31 @@ describe("shopping together", () => {
 
     expect(push.to(phone).map((s) => s.message.body)).toEqual(["Nothing left on Groceries."]);
   });
+
+  it.each([5, -5])(
+    "counts the same when the API's clock is %i seconds off the database's",
+    async (seconds) => {
+      const { shopper, housemate, list, push } = await outShopping();
+      const phone = await turnOn(shopper);
+      const items = [];
+      for (const name of ["Salt", "Tea", "Milk"]) items.push(await add(housemate, list.id, name));
+      const [salt, tea, milk] = items.map((item) => item.id);
+      const instant = Temporal.Now.instant.bind(Temporal.Now);
+      const clock = vi
+        .spyOn(Temporal.Now, "instant")
+        .mockImplementation(() => instant().add({ seconds }));
+      onTestFinished(() => clock.mockRestore());
+
+      await tick(housemate, list.id, salt ?? "");
+      await shoppingService.startTrip(housemate.id, list.id, { id: randomUUID() }, push.send);
+      await tick(housemate, list.id, tea ?? "");
+      await shoppingService.endTrip(shopper.id, list.id, push.send);
+      await tick(shopper, list.id, milk ?? "");
+      await shoppingService.endTrip(housemate.id, list.id, push.send);
+
+      expect(push.to(phone).map((s) => s.message.body)).toEqual(["Got the 1 thing on Groceries."]);
+    },
+  );
 
   it("takes someone who leaves the household off, and an empty trip doesn't block the next", async () => {
     const { sam, noor, hannah, list, push } = await outTogether();

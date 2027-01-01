@@ -209,31 +209,17 @@ export function updateItem(
       scope.changed();
     }
     if (!editsMoreThanPhoto(changes)) return readItem(itemRef, tx);
-    const checkedAt = Temporal.Now.instant();
     const updated = await shoppingRepo.updateItem(
       itemRef,
       {
         name: changes.name,
         quantity: changes.quantity,
-        ...(changes.checked !== undefined && {
-          checkedAt: changes.checked ? checkedAt : null,
-          checkedById: changes.checked ? userId : null,
-        }),
+        ...(changes.checked !== undefined && { checkedById: changes.checked ? userId : null }),
       },
       tx,
     );
     if (!updated) throw itemNotFound();
-    await boughtItems.followItem(
-      tx,
-      householdId,
-      {
-        ...updated,
-        id: ref.itemId,
-        listId: list.id,
-        checkedAt: changes.checked ? checkedAt : null,
-      },
-      changes.checked,
-    );
+    await boughtItems.followItem(tx, householdId, { ...updated, listId: list.id }, changes.checked);
     scope.changed();
     return toItem(updated);
   });

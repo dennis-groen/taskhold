@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { now } from "../../db/columns.ts";
 import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
@@ -20,7 +21,7 @@ import type {
 export type ListSummaryRecord = ShoppingListSummary;
 export type ItemRecord = ShoppingItemRecord;
 export type ItemChanges = Partial<
-  Pick<typeof shoppingItem.$inferInsert, "name" | "quantity" | "checkedAt" | "checkedById">
+  Pick<typeof shoppingItem.$inferInsert, "name" | "quantity" | "checkedById">
 >;
 
 export async function findListsByHousehold(
@@ -257,7 +258,10 @@ export async function updateItem(
 ): Promise<ItemRecord | null> {
   const rows = await executor
     .update(shoppingItem)
-    .set(changes)
+    .set({
+      ...changes,
+      ...(changes.checkedById !== undefined && { checkedAt: changes.checkedById ? now : null }),
+    })
     .where(and(eq(shoppingItem.id, ref.itemId), eq(shoppingItem.listId, ref.listId)))
     .returning(writtenItem(executor));
   return rows[0] ? toItemRecord(rows[0]) : null;
