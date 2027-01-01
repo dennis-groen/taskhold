@@ -47,6 +47,7 @@ export function createList(userId: string, input: CreateListInput): Promise<Shop
   return writeShopping(userId, async (scope) => {
     const { householdId, tx } = scope;
     const { row, created } = await createOnce({
+      hold: () => shoppingRepo.holdLists(householdId, tx),
       find: () => shoppingRepo.findList({ householdId, listId: id }, tx),
       check: async () => {
         if ((await shoppingRepo.countLists(householdId, tx)) >= MAX_LISTS) {
@@ -158,6 +159,7 @@ export function addItem(
     const id = input.id ?? crypto.randomUUID();
     annotate("shopping", { item_id: id });
     const { row, created } = await createOnce({
+      hold: () => shoppingRepo.holdItems(list.id, tx),
       find: () => shoppingRepo.findItem({ listId: list.id, itemId: id }, tx),
       check: async () => {
         if ((await shoppingRepo.countItems(list.id, tx)) >= MAX_ITEMS_PER_LIST) {

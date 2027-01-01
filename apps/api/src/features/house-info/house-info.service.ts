@@ -34,6 +34,7 @@ export function createEntry(userId: string, input: CreateEntryInput): Promise<En
   return writeHouseInfo(userId, async (scope) => {
     const { householdId, tx } = scope;
     const { row, created } = await createOnce({
+      hold: () => houseInfoRepo.holdEntries(householdId, tx),
       find: () => houseInfoRepo.findEntry({ householdId, entryId: id }, tx),
       check: async () => {
         if ((await houseInfoRepo.countEntries(householdId, tx)) >= MAX_ENTRIES) {

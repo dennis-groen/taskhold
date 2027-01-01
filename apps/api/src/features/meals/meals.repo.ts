@@ -1,7 +1,8 @@
-import { and, asc, count, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, lt, lte } from "drizzle-orm";
 
 import { now } from "../../db/columns.ts";
 import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { Cook } from "./meals.schema.ts";
@@ -254,7 +255,5 @@ export async function deletePlannedMealsBefore(
 }
 
 export async function holdMeals(householdId: string, tx: Transaction): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`meals:${householdId}`}, 0))`,
-  );
+  await takeTurns(`meals:${householdId}`, tx);
 }

@@ -21,6 +21,9 @@ function fakeSteps(
   const elsewhere = setup.elsewhere ?? new Set<string>();
   const log: string[] = [];
   const steps: CreateOnceSteps<Row> = {
+    hold: async () => {
+      log.push("hold");
+    },
     find: async () => {
       log.push("find");
       return rows.get(row.id) ?? null;

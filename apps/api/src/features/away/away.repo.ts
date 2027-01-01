@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { householdMember } from "../households/households.table.ts";
 import type { Trip } from "./away.schema.ts";
 import { awayMember, awayTrip } from "./away.table.ts";
@@ -66,9 +67,7 @@ export async function countTrips(householdId: string, executor: Executor = db): 
 }
 
 export async function holdTrips(householdId: string, tx: Transaction): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`away:${householdId}`}, 0))`,
-  );
+  await takeTurns(`away:${householdId}`, tx);
 }
 
 export async function insertTrip(

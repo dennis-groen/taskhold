@@ -469,4 +469,18 @@ describe("limits", () => {
     );
     await json(await owner.api.todos.$post({ json: { id: last, name: "The 500th" } }), 201);
   });
+
+  it("stop a person at 500 to-dos when several are added at the same moment", async () => {
+    const owner = await signUp();
+    await db
+      .insert(todoTable)
+      .values(Array.from({ length: 499 }, (_, n) => ({ userId: owner.id, name: `To-do ${n}` })));
+
+    const added = await Promise.all(
+      Array.from({ length: 10 }, () => owner.api.todos.$post({ json: { name: "One more" } })),
+    );
+
+    expect(added.filter(({ status }) => status === 201)).toHaveLength(1);
+    expect((await json(await owner.api.todos.$get(), 200)).todos).toHaveLength(500);
+  });
 });

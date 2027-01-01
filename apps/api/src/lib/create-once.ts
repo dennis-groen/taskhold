@@ -1,6 +1,7 @@
 import type { AppError } from "./errors.ts";
 
 export type CreateOnceSteps<Row> = {
+  hold: () => Promise<void>;
   find: () => Promise<Row | null | undefined>;
   check?: () => Promise<void>;
   insert: () => Promise<boolean>;
@@ -11,6 +12,7 @@ export type CreateOnceSteps<Row> = {
 export async function createOnce<Row>(
   steps: CreateOnceSteps<Row>,
 ): Promise<{ row: Row; created: boolean }> {
+  await steps.hold();
   const existing = await steps.find();
   if (existing) return { row: existing, created: false };
 

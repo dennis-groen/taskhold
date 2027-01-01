@@ -56,11 +56,12 @@ export function findTripsOfAll(
 }
 
 export function createTrip(userId: string, input: CreateTripInput): Promise<Trip> {
-  return writeAway(userId, async (scope) => {
+  return writeHousehold(userId, async (scope) => {
     const { householdId, tx } = scope;
     const id = input.id ?? crypto.randomUUID();
     const ref = { householdId, tripId: id };
     const { row, created } = await createOnce({
+      hold: () => awayRepo.holdTrips(householdId, tx),
       find: () => awayRepo.findTrip(ref, tx),
       check: async () => {
         if (!input.memberIds.includes(userId)) throw awayWithoutYou();

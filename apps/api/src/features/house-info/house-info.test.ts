@@ -183,6 +183,22 @@ describe("house info", () => {
     expect(await errorCode(oneMore, 409)).toBe("ENTRY_LIMIT_REACHED");
   });
 
+  it("stops at 100 entries when housemates add several at the same moment", async () => {
+    const owner = await signUp();
+    const { id: householdId } = await householdWith(owner);
+    await db
+      .insert(houseInfoEntry)
+      .values(Array.from({ length: 99 }, () => ({ householdId, kind: "note", sealedFields: "" })));
+
+    const added = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        add(owner, { kind: "note", fields: { title: "One more", text: "" } }),
+      ),
+    );
+
+    expect(added.filter(({ status }) => status === 201)).toHaveLength(1);
+  });
+
   it("hides a code's code and a note's text when they're marked hidden, and only then", async () => {
     const owner = await signUp();
     await householdWith(owner);

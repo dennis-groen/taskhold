@@ -1,7 +1,8 @@
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { db, type Executor } from "../../db/db.ts";
+import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { user } from "../auth/auth.table.ts";
 import {
   shoppingAisleChoice,
@@ -389,12 +390,20 @@ export async function findPurchaseTripDays(
     );
 }
 
+export async function holdLists(householdId: string, tx: Transaction): Promise<void> {
+  await takeTurns(`shopping-lists:${householdId}`, tx);
+}
+
 export async function countLists(householdId: string, executor: Executor = db): Promise<number> {
   const rows = await executor
     .select({ total: count() })
     .from(shoppingList)
     .where(eq(shoppingList.householdId, householdId));
   return rows[0]?.total ?? 0;
+}
+
+export async function holdItems(listId: string, tx: Transaction): Promise<void> {
+  await takeTurns(`shopping-items:${listId}`, tx);
 }
 
 export async function countItems(listId: string, executor: Executor = db): Promise<number> {

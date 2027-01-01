@@ -1,6 +1,7 @@
 import { and, asc, count, eq } from "drizzle-orm";
 
-import { db, type Executor } from "../../db/db.ts";
+import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { houseInfoEntry } from "./house-info.table.ts";
 import { openFields, sealFields, type EntryRef } from "./sealed-fields.ts";
 
@@ -96,6 +97,10 @@ export async function deleteEntry(ref: EntryRef, executor: Executor = db): Promi
     .where(inHousehold(ref))
     .returning({ id: houseInfoEntry.id });
   return rows.length > 0;
+}
+
+export async function holdEntries(householdId: string, tx: Transaction): Promise<void> {
+  await takeTurns(`house-info:${householdId}`, tx);
 }
 
 export async function countEntries(householdId: string, executor: Executor = db): Promise<number> {

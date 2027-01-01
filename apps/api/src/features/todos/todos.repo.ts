@@ -1,6 +1,7 @@
 import { and, asc, count, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db, type Executor, type Transaction } from "../../db/db.ts";
+import { takeTurns } from "../../db/take-turns.ts";
 import { todo } from "./todos.table.ts";
 
 export type TodoRecord = Omit<typeof todo.$inferSelect, "userId" | "updatedAt">;
@@ -118,6 +119,10 @@ export async function deleteDoneTodos(userId: string, executor: Executor = db): 
     .where(and(eq(todo.userId, userId), isNotNull(todo.doneAt)))
     .returning({ id: todo.id });
   return rows.length;
+}
+
+export async function holdTodos(userId: string, tx: Transaction): Promise<void> {
+  await takeTurns(`todos:${userId}`, tx);
 }
 
 export async function countTodos(userId: string, executor: Executor = db): Promise<number> {
