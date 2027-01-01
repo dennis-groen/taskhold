@@ -51,5 +51,6 @@ export const plannedMeal = pgTable(
   (table) => [
     uniqueIndex("planned_meal_householdId_day_idx").on(table.householdId, table.day),
     index("planned_meal_mealId_idx").on(table.mealId),
+    index("planned_meal_cookId_idx").on(table.cookId),
   ],
 );
