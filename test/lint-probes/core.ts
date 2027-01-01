@@ -5,6 +5,11 @@ const CORE = "packages/core/src";
 export const CORE_PROBES: Probe[] = [
   {
     file: `${CORE}/lib/probe.ts`,
+    line: `export const listed = new Intl.ListFormat("en");`,
+    expect: "Phones may not have Intl.ListFormat. Use andList (lib/and-list.ts).",
+  },
+  {
+    file: `${CORE}/lib/probe.ts`,
     line: `export const id = crypto.randomUUID();`,
     expect:
       "Shared code runs in the browser and in React Native. Ask platform() (lib/platform.ts) for what the device does, and let each app supply it.",

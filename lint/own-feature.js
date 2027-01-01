@@ -1,10 +1,10 @@
-const WEB_FEATURE = /(?:^|\/)apps\/web\/src\/features\/([^/]+)\//;
+const APP_FEATURE = /(?:^|\/)apps\/(?:web|mobile)\/src\/features\/([^/]+)\//;
 const SHARED_FEATURE = /^@taskhold\/core\/features\/([^/]+)\//;
 
 export const ownFeature = {
   meta: { type: "problem", schema: [] },
   create(context) {
-    const own = WEB_FEATURE.exec(context.filename.replaceAll("\\", "/"))?.[1];
+    const own = APP_FEATURE.exec(context.filename.replaceAll("\\", "/"))?.[1];
     if (!own) return {};
 
     const check = (source) => {

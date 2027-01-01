@@ -17,6 +17,14 @@
     },
     "apps/web": {
       "ignore": ["src/components/ui/**", "public/**"]
+    },
+    "apps/mobile": {
+      "entry": ["src/app/**/*.tsx"],
+      "ignoreDependencies": [
+        "@babel/core",
+        "@expo-google-fonts/archivo",
+        "@react-native/metro-config"
+      ]
     }
   }
 }

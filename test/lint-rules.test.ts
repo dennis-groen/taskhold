@@ -8,12 +8,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { API_PROBES } from "./lint-probes/api.ts";
 import { CORE_PROBES } from "./lint-probes/core.ts";
 import { LOCAL_PROBES } from "./lint-probes/local.ts";
+import { MOBILE_PROBES } from "./lint-probes/mobile.ts";
 import type { Probe } from "./lint-probes/probe.ts";
 import { WEB_PROBES } from "./lint-probes/web.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-const PROBES: Probe[] = [...API_PROBES, ...WEB_PROBES, ...CORE_PROBES, ...LOCAL_PROBES];
+const PROBES: Probe[] = [
+  ...API_PROBES,
+  ...WEB_PROBES,
+  ...MOBILE_PROBES,
+  ...CORE_PROBES,
+  ...LOCAL_PROBES,
+];
 
 type Diagnostic = {
   message: string;

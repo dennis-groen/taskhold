@@ -601,7 +601,15 @@
             ]
           }
         ],
-        "react/rules-of-hooks": "error"
+        "react/rules-of-hooks": "error",
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Intl",
+            "property": "ListFormat",
+            "message": "Phones may not have Intl.ListFormat. Use andList (lib/and-list.ts)."
+          }
+        ]
       },
       "plugins": ["react"]
     },
@@ -712,7 +720,13 @@
       }
     },
     {
-      "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx", "packages/core/src/**/*.ts"],
+      "files": [
+        "apps/web/src/**/*.ts",
+        "apps/web/src/**/*.tsx",
+        "packages/core/src/**/*.ts",
+        "apps/mobile/src/**/*.ts",
+        "apps/mobile/src/**/*.tsx"
+      ],
       "rules": {
         "local/frontend-state": [
           "error",
@@ -730,7 +744,9 @@
         "apps/web/src/components/ui/**",
         "apps/web/src/**/*.test.ts",
         "apps/web/src/**/*.test.tsx",
-        "packages/core/src/**/*.test.ts"
+        "packages/core/src/**/*.test.ts",
+        "apps/mobile/src/**/*.test.ts",
+        "apps/mobile/src/**/*.test.tsx"
       ],
       "rules": {
         "local/frontend-state": "off"
@@ -1138,6 +1154,300 @@
       "rules": {
         "jsx-a11y/prefer-tag-over-role": "off",
         "jsx-a11y/label-has-associated-control": "off"
+      }
+    },
+    {
+      "files": ["apps/mobile/**"],
+      "plugins": ["react"],
+      "env": {
+        "node": true
+      },
+      "rules": {
+        "import/no-unassigned-import": [
+          "warn",
+          {
+            "allow": ["temporal-polyfill/global", "expo-router/entry", "./src/lib/start-phone.ts"]
+          }
+        ],
+        "react/react-in-jsx-scope": "off",
+        "react/rules-of-hooks": "error",
+        "react/only-export-components": [
+          "warn",
+          {
+            "allowConstantExport": true
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Date",
+            "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+          },
+          {
+            "name": "fetch",
+            "message": "Ask platform() (@taskhold/core/lib/platform.ts) for what the phone does, so it works offline and sends the session."
+          },
+          {
+            "name": "XMLHttpRequest",
+            "message": "Ask platform() (@taskhold/core/lib/platform.ts) for what the phone does, so it works offline and sends the session."
+          },
+          {
+            "name": "EventSource",
+            "message": "Ask platform() (@taskhold/core/lib/platform.ts) for what the phone does, so it works offline and sends the session."
+          },
+          {
+            "name": "WebSocket",
+            "message": "Ask platform() (@taskhold/core/lib/platform.ts) for what the phone does, so it works offline and sends the session."
+          },
+          {
+            "name": "localStorage",
+            "message": "Ask platform() (@taskhold/core/lib/platform.ts) for what the phone does, so it works offline and sends the session."
+          },
+          {
+            "name": "crypto",
+            "message": "Ask platform() (@taskhold/core/lib/platform.ts) for what the phone does, so it works offline and sends the session."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Intl",
+            "property": "ListFormat",
+            "message": "Phones may not have Intl.ListFormat. Use andList (lib/and-list.ts)."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(expo-(crypto|network|secure-store|sqlite)|react-native-nitro-google-signin|@react-native-async-storage/)",
+                "message": "Ask platform() for what the phone does. src/lib/start-phone.ts is where the phone's own modules are wired in, and features/auth/google-account.ts where Google's is."
+              },
+              {
+                "regex": "^@taskhold/(api/src|web|core/(src|test))",
+                "message": "Import shared code through its package's exports, and never from the web app."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/components/**", "apps/mobile/src/lib/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/app/**",
+                  "@/features/**",
+                  "@/opening/**",
+                  "@taskhold/core/features/**"
+                ],
+                "message": "Shared phone code can't depend on features, screens or how the app opens."
+              },
+              {
+                "regex": "^(expo-(crypto|network|secure-store|sqlite)|react-native-nitro-google-signin|@react-native-async-storage/)",
+                "message": "Ask platform() for what the phone does. src/lib/start-phone.ts is where the phone's own modules are wired in, and features/auth/google-account.ts where Google's is."
+              },
+              {
+                "regex": "^@taskhold/(api/src|web|core/(src|test))",
+                "message": "Import shared code through its package's exports, and never from the web app."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/lib/start-phone.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Date",
+            "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/app/**",
+                  "@/features/**",
+                  "@/opening/**",
+                  "@taskhold/core/features/**"
+                ],
+                "message": "Shared phone code can't depend on features, screens or how the app opens."
+              },
+              {
+                "regex": "^@taskhold/(api/src|web|core/(src|test))",
+                "message": "Import shared code through its package's exports, and never from the web app."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/features/**"],
+      "rules": {
+        "local/own-feature": "error"
+      }
+    },
+    {
+      "files": ["apps/mobile/src/features/*/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": ["useMutation", "mutationOptions"],
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/opening/**"],
+                "message": "Phone features can't import screens or how the app opens. Take what's needed as props."
+              },
+              {
+                "group": ["@/features/**"],
+                "message": "Features don't import each other. Compose features in a route instead."
+              },
+              {
+                "regex": "^(expo-(crypto|network|secure-store|sqlite)|react-native-nitro-google-signin|@react-native-async-storage/)",
+                "message": "Ask platform() for what the phone does. src/lib/start-phone.ts is where the phone's own modules are wired in, and features/auth/google-account.ts where Google's is."
+              },
+              {
+                "regex": "^@taskhold/(api/src|web|core/(src|test))",
+                "message": "Import shared code through its package's exports, and never from the web app."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/features/auth/google-account.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": ["useMutation", "mutationOptions"],
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/opening/**"],
+                "message": "Phone features can't import screens or how the app opens. Take what's needed as props."
+              },
+              {
+                "group": ["@/features/**"],
+                "message": "Features don't import each other. Compose features in a route instead."
+              },
+              {
+                "regex": "^@taskhold/(api/src|web|core/(src|test))",
+                "message": "Import shared code through its package's exports, and never from the web app."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/features/*/components/*.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": ["useMutation", "mutationOptions"],
+                "message": "Declare a change with defineChange (@taskhold/core/lib/offline-changes.ts), so it shows straight away, waits for a connection and survives a restart."
+              },
+              {
+                "name": "@taskhold/core/lib/offline-changes.ts",
+                "importNames": ["runChange", "startChange", "useWaitingVars"],
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of calling runChange, startChange or useWaitingVars in a component."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/opening/**"],
+                "message": "Phone features can't import screens or how the app opens. Take what's needed as props."
+              },
+              {
+                "group": ["@/features/**"],
+                "message": "Features don't import each other. Compose features in a route instead."
+              },
+              {
+                "regex": "^(expo-(crypto|network|secure-store|sqlite)|react-native-nitro-google-signin|@react-native-async-storage/)",
+                "message": "Ask platform() for what the phone does. src/lib/start-phone.ts is where the phone's own modules are wired in, and features/auth/google-account.ts where Google's is."
+              },
+              {
+                "regex": "^@taskhold/(api/src|web|core/(src|test))",
+                "message": "Import shared code through its package's exports, and never from the web app."
+              },
+              {
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.changes(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *.changes.ts in a component."
+              },
+              {
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+-commands(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Run changes through the feature's hooks (*.hooks.ts) instead of importing *-commands.ts in a component."
+              },
+              {
+                "regex": "^@taskhold/core/features/[a-z-]+/[a-z-]+\\.api(\\.ts)?$",
+                "allowTypeImports": true,
+                "message": "Write through the feature's hooks, which run its changes (*.changes.ts), so a write shows straight away, waits for a connection and survives a restart. Read through its queries."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/mobile/src/**/*.test.ts",
+        "apps/mobile/src/**/*.test.tsx",
+        "apps/mobile/test/**"
+      ],
+      "rules": {
+        "no-restricted-imports": "off",
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Date",
+            "message": "Use Temporal (see ARCHITECTURE.md, Dates and times) instead of Date. Use performance.now() for durations."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/app/**"],
+      "rules": {
+        "import/no-default-export": "off",
+        "react/only-export-components": "off"
       }
     }
   ]

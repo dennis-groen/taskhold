@@ -1,6 +1,6 @@
 # taskhold
 
-A phone-first PWA for people who share a household: shared shopping lists, chores with reminders, meals, and private to-dos.
+A phone-first PWA for people who share a household: shared shopping lists, chores with reminders, meals, and private to-dos. An Android app (`apps/mobile`, Expo) is being built on the same core: sign-in and the shopping lists so far.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the layers, data flow and lint rules in full. This file is the short map. [GLOSSARY.md](GLOSSARY.md) holds the domain's words; [docs/features.md](docs/features.md) the rules each feature follows (update it when you change one); [apps/web/DESIGN.md](apps/web/DESIGN.md) and [apps/web/PRODUCT.md](apps/web/PRODUCT.md) cover the UI tokens, components, and product constraints. [CODING_STANDARDS.md](CODING_STANDARDS.md) holds the review rules (the `pocock-code-review` skill applies them; the built-in `code-review` only hunts bugs), and [docs/TESTING_STANDARDS.md](docs/TESTING_STANDARDS.md) the testing rules.
 
@@ -12,9 +12,10 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm test`: all tests (the API's need Postgres: `pnpm db:up`)
 - `pnpm test:web`: web unit tests only (fast, no Postgres needed)
 - `pnpm test:core`: the shared package's unit tests only (changes, commands, offline copy, rules; fast, no Postgres or browser needed)
+- `pnpm test:mobile`: the Android app's tests only (Jest; fast, no phone, Postgres or browser needed)
 - `pnpm test:browser`: Vitest Browser Mode tests in headless Chromium for DOM-only wiring (`*.browser.test.tsx`)
 - `pnpm test:api`: API integration tests only (needs Postgres: `pnpm db:up`)
-- `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds) and the API's bundle (`test/api-bundle.test.ts`: under 15 MB deployed, no `node_modules`, Sentry still reporting)
+- `pnpm test:invariants`: cross-package repo-invariant tests (also run by `pnpm check`), including the web app's bundle budgets (`test/bundle-size.test.ts`, which builds it: about 15 seconds) the Android app's bundle (`test/phone-bundle.test.ts`: Metro finds every import; about 15 seconds) and the API's bundle (`test/api-bundle.test.ts`: under 15 MB deployed, no `node_modules`, Sentry still reporting)
 - `pnpm test <feature>`: one feature's tests in every package, e.g. `pnpm test chores`
 - `pnpm test --since-last-run`: only tests affected by edits since the last run, plus any that failed last time (also works with `pnpm test:core`, `pnpm test:web` and `pnpm test:api`; use while iterating)
 - `pnpm test:ci`: all tests, failing if a package runs none (CI runs the same tests over its jobs)
@@ -22,7 +23,7 @@ A phone-first PWA for people who share a household: shared shopping lists, chore
 - `pnpm contract:update`: after changing what a route accepts, a `*.schema.ts` response shape, or an offline change's variables or requests; rewrites `contract/api.json` and `contract/offline-changes.json`, which the API's contract test compares with main's (see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps))
 - `pnpm mutation`: Stryker mutation testing of the chore schedule rules and the chore and to-do moves built on them (`chore-schedule.ts`, `repeat-columns.ts`, `chore-moves.ts`, `todo-moves.ts`), about a minute; fails under 98%. Run it after changing those rules or their tests
 - `pnpm screenshots [path ...]`: phone-sized screenshots of the demo household in light and dark, saved under `test-results/screenshots/` (needs `pnpm db:up`). Runs on its own free port and database, next to `pnpm dev`. Give them to UI reviewers so they see the screens instead of only reading code. `/lists/:first` is the demo's first list. `--scene <name>` plays a scene from `e2e/scenes.ts` instead, for a state a path can't reach (your own trip, a housemate's change arriving): add one there for what your change shows. `--readme` retakes the README's screenshots in `docs/screenshots/`; `--offline` captures the pages offline, with the offline row showing; `--base-url http://localhost:5173` captures a running `pnpm dev`; `--focus-rings` saves nothing and fails if a container clips a focus ring, and `--tap-targets` if a tap can't reach a control across 44px, on every page and scene (CI runs both). Use it rather than writing your own Playwright script
-- `pnpm icons`: redraws favicon.svg, the PWA icons and the push badge in `apps/web/public` from `LogoMark`, after changing the mark or its slab colours
+- `pnpm icons`: redraws favicon.svg, the PWA icons and the push badge in `apps/web/public`, and the Android app's icons in `apps/mobile/assets`, from `LogoMark`, after changing the mark or its slab colours
 - `pnpm format`: formats the repo with oxfmt (`pnpm format:check` is what `pnpm check` runs)
 - `pnpm knip`: dead-code and unused dependency check (also run by `pnpm check`)
 - `pnpm db:generate --name <what_changed>` then `pnpm db:migrate`: after changing a `*.table.ts`
@@ -41,8 +42,9 @@ The cloud environment's setup script installs Node 26, pnpm and Postgres (withou
 - `apps/api/test/`: shared test setup only (`harness.ts`, `global-setup.ts`)
 - `packages/core/src/features/<noun>/`: what every app shares: api, queries, changes, commands, hooks and rules. No components, DOM or Node ([ADR 0010](docs/adr/0010-apps-share-a-core-behind-a-platform.md))
 - `packages/core/src/lib/`: shared infrastructure: `offline-changes.ts`, `offline-cache.ts`, `live-updates.ts`, `api.ts` (the typed RPC client; every API call goes through it) and `platform.ts` (what each app supplies: storage, photos, toasts, network)
+- `apps/mobile/src/`: the Android app. `app/` holds thin expo-router screens, `opening/` what opens first, `features/<noun>/` and `components/` as in the web app, and `lib/start-phone.ts` wires in the phone ([ARCHITECTURE.md](ARCHITECTURE.md#android-appsmobilesrc)). Building it is in [docs/development.md](docs/development.md#android-app)
 - `apps/web/src/features/<noun>/`: the feature's components, and hooks or helpers only a browser needs
-- `apps/web/src/lib/browser-platform.ts`: the web app's `Platform`, installed in `App.tsx`
+- `apps/web/src/lib/browser-platform.ts`: the web app's `Platform`, installed in `App.tsx`. The Android app's is `apps/mobile/src/lib/phone-platform.ts`
 - `apps/web/src/routes/`: thin TanStack file routes that compose feature components
 - `apps/web/src/components/ui/`: shadcn primitives; never import a feature
 - `apps/web/src/components/icons.ts`: every icon the app uses; import icons from here, never from `@phosphor-icons/react`
@@ -78,10 +80,11 @@ Folder names match in every package and follow the API path (`/api/<feature>`). 
 - Services never touch HTTP objects
 - Errors: throw an `AppError` from the feature's `*.errors.ts`
 - Layer, layout and naming rules are lint errors and repo invariants (`pnpm check`); their messages say what to do. See [ARCHITECTURE.md](ARCHITECTURE.md#enforced-by-lint-and-repo-invariants)
-- Imports: `@/` means `apps/web/src`. It's the only alias; the API and core use relative imports. The web app imports core by file, `@taskhold/core/features/chores/chores.queries.ts`, and a feature only its own folder there
+- Imports: `@/` means the app's own `src` (`apps/web/src`, `apps/mobile/src`). It's the only alias; the API and core use relative imports. The web app imports core by file, `@taskhold/core/features/chores/chores.queries.ts`, and a feature only its own folder there
 
 ## Do not edit
 
+- `apps/mobile/android/`: generated by `expo prebuild` from `app.config.ts`, and not committed
 - `apps/web/src/routeTree.gen.ts`: generated by the TanStack Router plugin
 - `apps/api/drizzle/*`: migrations; generate them with `pnpm db:generate`
 - `apps/api/src/features/auth/auth.table.ts`: generated with `pnpm auth:generate`
@@ -91,6 +94,7 @@ Folder names match in every package and follow the API path (`/api/<feature>`). 
 
 - **Older apps:** installed apps keep running the previous build against the new API, and changes made offline wait on phones in their old shape. Design any change to what the API sends or accepts, or to a `defineChange`, for both: see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps)
 - **React Compiler is enabled** (`babel-plugin-react-compiler` in `apps/web`): skip manual `useMemo`/`useCallback` for ordinary renders; use them only when referential stability is needed at an effect or non-React boundary
+- **React versions:** `react` is pinned to the exact version React Native was built with, in every package. Upgrade it together with `apps/mobile` (`pnpm exec expo install --check` there)
 - **RPC type flow:** `apps/web` references `apps/api/tsconfig.build.json` (`tsc -b`), so after editing API routes run `pnpm typecheck` from the repo root rather than `tsc --noEmit` inside `apps/web`
 - **CI migration check:** CI runs `pnpm db:generate` and fails if `apps/api/drizzle` becomes dirty; always commit generated migrations with `*.table.ts` changes
 - **CSP and imports:** Production CSP blocks runtime inline `<style>` tags (`apps/web/content-security-policy.ts`); local imports use `.ts`/`.tsx` extensions except generated `components/ui/*` and `routeTree.gen`

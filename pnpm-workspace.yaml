@@ -3,6 +3,7 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: false
+  "@parcel/watcher": false
 overrides:
   # https://github.com/advisories/GHSA-3g3m-2fjr-6pw4
   glob@>=9.0.0 <14.0.2: ^14.0.2
@@ -10,3 +11,5 @@ overrides:
   minimatch@>=7.0.0 <11.0.8: ^11.0.8
   # https://github.com/advisories/GHSA-6pq8-jhm2-2vcw
   qs@<6.16.1: ^6.16.1
+  # https://orm.drizzle.team/docs/connect-expo-sqlite
+  drizzle-orm>expo-sqlite: "-"

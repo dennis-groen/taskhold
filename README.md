@@ -1,8 +1,8 @@
 # taskhold
 
-A phone-first, offline-capable PWA for people who share a household: shared shopping lists, repeating chores with push reminders, the week's lunches, the Wi-Fi password and door codes, and private to-dos.
+A phone-first, offline-capable PWA, with an Android app on the way, for people who share a household: shared shopping lists, repeating chores with push reminders, the week's lunches, the Wi-Fi password and door codes, and private to-dos.
 
-Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, a Vite + React 19 frontend, and a shared package (`packages/core`) that holds the offline changes, queries and rules apart from any screen, deployed as a single self-hostable Docker image.
+Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, a Vite + React 19 frontend, a React Native app for Android, and a shared package (`packages/core`) that holds the offline changes, queries and rules apart from any screen, deployed as a single self-hostable Docker image.
 
 **[Try the demo →](https://taskhold.lunexa.dev)** No sign-up: you get a household of your own with two made-up housemates and two months of history, deleted after a day. Open it on a phone, or in a narrow window.
 
@@ -42,6 +42,7 @@ Built as a TypeScript monorepo with a Hono API, Drizzle ORM on PostgreSQL 18, a 
 | **API**          | Node.js 26 (`Temporal`), TypeScript, Hono, Drizzle ORM, PostgreSQL 18, Zod                                                                                   |
 | **Auth & Push**  | Better Auth (Google OAuth), Web Push (VAPID), Pino wide-event logging, optional Sentry                                                                       |
 | **Web**          | Vite 8, React 19 (React Compiler), TanStack Router & Query, Tailwind v4, shadcn/Base UI, `vite-plugin-pwa`                                                   |
+| **Android**      | Expo 58, React Native 0.88 (Hermes), expo-router, native Google sign-in                                                                                      |
 | **Quality & CI** | Vitest (real Postgres API integration tests, web unit and browser tests), fast-check, Stryker, Playwright, `oxlint`, `oxfmt`, `knip`, GitHub Actions, Docker |
 
 ## Structure
@@ -51,9 +52,12 @@ apps/
   api/   Hono on Node, port 3000, routes under /api
          Better Auth (Google) + Drizzle ORM on Postgres
   web/   Vite + React 19 + React Compiler + TanStack Router, port 5173, proxies /api to the API
+  mobile/  Expo + React Native for Android: sign-in and the shopping lists so far
+packages/
+  core/  what both apps share: requests, queries, offline changes, commands and rules
 ```
 
-Both apps are organized in feature slices, with routes, services and repos on the API side.
+All of them are organized in feature slices, with routes, services and repos on the API side.
 
 - [docs/features.md](docs/features.md): how each part of the app works (shopping, chores, time away, meals, to-dos, House info, households, reminders, live updates and offline changes)
 - [docs/operations.md](docs/operations.md): deploying, security headers, limits and logging

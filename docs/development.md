@@ -38,10 +38,11 @@ Postgres won't let a value added to an enum (`ALTER TYPE … ADD VALUE`) be used
   - The tests cover who can see and change what: other households and other people get 404s, the owner-only actions, and the invite-guess limit. They also cover the chore due-date and undo rules, retries with client-chosen ids, and moving a to-do to chores.
 - **Web** (`apps/web/src/**/*.test.ts`): unit tests for what only a browser does: toasts, IndexedDB photos, following another tab, version switches.
 - **Core** (`packages/core/src/**/*.test.ts`): unit tests for the date helpers, offline changes and the copy kept on the device (`lib/`), each feature's changes (`features/*/*.changes.test.ts`), and shopping's quick-add parsing, categories, sorting and buy-again ranking. The date helpers run twice, on native Temporal and on `temporal-polyfill`, because browsers without Temporal use the polyfill.
+- **Android** (`apps/mobile/src/**/*.test.ts(x)`): [Jest](https://jestjs.io) with Expo's preset, since Vitest can't load React Native. The screen tests open the whole app in Node, with a made-up phone and a made-up API behind `Platform` (`apps/mobile/test/`), and tap what a person would.
 - **Web browser mode** (`apps/web/src/**/*.browser.test.tsx`): `pnpm test:browser` runs targeted Vitest Browser Mode tests in headless Chromium for DOM-only wiring (focus, ARIA attributes, keyboard events) that Node unit tests can't exercise. See [docs/TESTING_STANDARDS.md](TESTING_STANDARDS.md) for what belongs here.
 - **Contract** (`apps/api/src/app.contract.test.ts`, `packages/core/src/offline-changes.contract.test.ts`): what older apps and changes waiting on phones rely on, kept in `contract/`. The core test sends every offline change's example variables through its real `send` and records the requests in `contract/offline-changes.json`; the API test writes every route's request schemas and the response shapes to `contract/api.json`, replays every recorded request (this branch's and main's) against the API, and fails on a change that would break an older app (`lib/contract.ts`) unless `contract/accepted-breaks.json` lists it with a reason and a test. Main's copies come from git: `CONTRACT_BASE`, else the merge base with `origin/main`. `pnpm contract:update` rewrites both files.
 - **Properties and mutants** (`chore-schedule.properties.test.ts`): the chore schedule and away-hold rules as [fast-check](https://fast-check.dev) properties, 1,000 made-up cases each from a fixed seed (`FC_RUNS=100000 pnpm test chore-schedule` for more). `late-changes.properties.test.ts` plays sequences from two devices, some arriving late, on a chore and a to-do through the API. `pnpm mutation` runs [Stryker](https://stryker-mutator.io) over those rules and the chore and to-do moves (`chore-moves.ts`, `todo-moves.ts`) with only their own tests (`apps/api/vitest.mutation.config.ts`, `stryker.config.json`) and fails under 98%; the few mutants left alive change nothing a test could see.
-- Vitest is installed once, at the workspace root.
+- Vitest is installed once, at the workspace root. Only the Android app uses Jest.
 - **Browser** (`e2e/`, [Playwright](https://playwright.dev)): one smoke test of the production build in a phone-sized Chromium. It starts a demo, has a housemate tick an item and waits for the change to arrive over live updates, checks the service worker installs, and fails on any console error, so a Content Security Policy violation or a broken bundle shows up before the deploy. It runs against the Docker image rather than the dev server: `pnpm test:e2e` builds the image, starts it on port 3100 on a fresh `taskhold_e2e` database in the Docker Postgres (`e2e/serve-image.sh`), and stops it afterwards. Postgres must be running (`pnpm db:up`), and Playwright's browser installed once (`pnpm exec playwright install chromium`). Set `E2E_BASE_URL` to test an app that's already running instead.
 - **Screenshots** (`e2e/screenshots.ts`): `pnpm screenshots` saves every page of a demo household, as a Pixel 7 shows it, in light and dark. It takes about 20 seconds, with no Docker build: it builds the web app into a temp folder, starts the API from source on a free port to serve that build, with a fresh `taskhold_screenshots_<port>` database, and removes both afterwards. So it runs next to `pnpm dev`, and two runs don't collide. Pass paths to take only those (`pnpm screenshots /household/info`) and `--out <folder>` to choose where they go. Each image is as tall as the page, with fixed bars at its foot, and the demo's banner is hidden so the screens look as they do in a real household. It captures pages, not open sheets or other states a tap leads to. `pnpm screenshots --readme` retakes the README's own screenshots (`e2e/readme-screenshots.ts`): phone-height, compressed as WebP, straight into `docs/screenshots/`.
 
@@ -63,11 +64,49 @@ A sixth job, **All checks passed**, waits for the five and fails unless each one
 
 On a push to `main`, a deploy job runs once all five pass (see [Deploying](operations.md#deploying)), so a red build never reaches production. Actions are pinned to commit SHAs, with a link to the release in a comment; update both together.
 
+## Android app
+
+`apps/mobile` is an [Expo](https://docs.expo.dev) app. Building it needs the Android SDK (`ANDROID_HOME`) and Java 17, and a phone with USB debugging or an emulator. Expo Go can't run it, because Google sign-in is a native module.
+
+```bash
+cd apps/mobile
+pnpm android                      # builds a debug app, installs it and starts Metro
+pnpm start                        # only Metro, once the debug app is installed
+```
+
+An APK to keep, which runs without Metro:
+
+```bash
+cd apps/mobile
+pnpm exec expo prebuild --platform android
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+# android/app/build/outputs/apk/release/app-release.apk
+```
+
+Two settings are read when the app is built, from the environment or `apps/mobile/.env.local`:
+
+- `EXPO_PUBLIC_API_URL`: which taskhold to use. `https://taskhold.lunexa.dev` when unset. Android only allows plain `http://` in debug builds (`http://10.0.2.2:3000` is the computer, seen from an emulator), and `BETTER_AUTH_URL` in `apps/api/.env` has to be the same address.
+- `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: the API's `GOOGLE_CLIENT_ID`. Without it the app only offers the demo.
+
+**Google sign-in** also needs a second OAuth client in the same Google Cloud project, of type Android, with package name `dev.lunexa.taskhold` and the SHA-1 of the key the app is signed with. Nothing from that client goes into the app; Google only checks that it exists. `./gradlew signingReport` in `android/` prints the SHA-1.
+
+**Signing:** without a key of your own, Gradle signs with the debug key from Expo's template, which everyone has. That's fine for trying the app, but make a key for one you keep, because Android only updates an app that's signed with the same key. Keep the key outside the repository and pass it to Gradle:
+
+```bash
+./gradlew assembleRelease \
+  -Pandroid.injected.signing.store.file="$HOME/taskhold.keystore" \
+  -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+  -Pandroid.injected.signing.key.alias=taskhold \
+  -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+```
+
+`pnpm icons` also draws the app's icons (`apps/mobile/assets`).
+
 ## Scripts
 
 | Command                | What it does                                                    |
 | ---------------------- | --------------------------------------------------------------- |
-| `pnpm dev`             | Start both apps in watch mode                                   |
+| `pnpm dev`             | Start the API and web app in watch mode                         |
 | `pnpm dev:api`         | Start only the API                                              |
 | `pnpm dev:web`         | Start only the frontend                                         |
 | `pnpm build`           | Build all apps                                                  |
@@ -75,6 +114,7 @@ On a push to `main`, a deploy job runs once all five pass (see [Deploying](opera
 | `pnpm test`            | Run all tests (needs Postgres: `pnpm db:up`)                    |
 | `pnpm test:web`        | Run only web tests (fast, no Postgres needed)                   |
 | `pnpm test:core`       | Run only the shared package's tests                             |
+| `pnpm test:mobile`     | Run only the Android app's tests (fast, no phone needed)        |
 | `pnpm test:browser`    | Run web DOM-only tests in headless Chromium                     |
 | `pnpm test:api`        | Run only API tests (needs Postgres: `pnpm db:up`)               |
 | `pnpm test <feature>`  | Run one feature's tests, e.g. `pnpm test chores`                |

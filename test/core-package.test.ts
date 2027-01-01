@@ -89,7 +89,7 @@ describe("the package both apps share (packages/core)", () => {
 
   it("has every shared role: requests, queries, changes and commands aren't written in an app", () => {
     expect(
-      listFiles("apps/web/src").filter((file) =>
+      [...listFiles("apps/web/src"), ...listFiles("apps/mobile/src")].filter((file) =>
         /(?:\.(?:api|queries|changes)|-commands)(?:\.test)?\.ts$/.test(file),
       ),
       "put it in packages/core/src/features, so every app does the same thing",
@@ -108,14 +108,16 @@ describe("the package both apps share (packages/core)", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("uses the same version as the web app of what they share, so only one copy loads", () => {
-    const web = parsePackage(readText("apps/web/package.json"));
-    const inWeb = { ...web.devDependencies, ...web.dependencies };
+  it.each(["web", "mobile"])("uses the same version as the %s app of what they share", (name) => {
+    const app = parsePackage(readText(`apps/${name}/package.json`));
+    const inApp = { ...app.devDependencies, ...app.dependencies };
     const inCore = { ...core.devDependencies, ...core.dependencies, ...core.peerDependencies };
     const different = Object.entries(inCore)
-      .filter(([name, version]) => inWeb[name] !== undefined && inWeb[name] !== version)
-      .map(([name, version]) => `${name}: core ${version}, web ${inWeb[name]}`);
-    expect(different).toEqual([]);
+      .filter(([dependency, version]) => (inApp[dependency] ?? version) !== version)
+      .map(
+        ([dependency, version]) => `${dependency}: core ${version}, ${name} ${inApp[dependency]}`,
+      );
+    expect(different, "two versions would load two copies").toEqual([]);
   });
 });
 

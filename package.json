@@ -1,7 +1,7 @@
 {
   "name": "taskhold",
   "private": true,
-  "description": "Phone-first PWA for shared households: shopping lists, chores with reminders, private to-dos",
+  "description": "Phone-first PWA and Android app for shared households: shopping lists, chores with reminders, private to-dos",
   "homepage": "https://taskhold.lunexa.dev",
   "bugs": "https://github.com/dennis-groen/taskhold/issues",
   "license": "MIT",
@@ -19,6 +19,7 @@
     "test": "pnpm --recursive run test",
     "test:api": "pnpm --filter @taskhold/api test",
     "test:web": "pnpm --filter @taskhold/web test",
+    "test:mobile": "pnpm --filter @taskhold/mobile test",
     "test:core": "pnpm --filter @taskhold/core test",
     "test:browser": "pnpm --filter @taskhold/web test:browser",
     "test:invariants": "vitest run --config vitest.config.ts",

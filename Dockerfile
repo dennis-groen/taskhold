@@ -7,9 +7,10 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+COPY apps/mobile/package.json apps/mobile/
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --filter '!@taskhold/mobile'
 COPY . .
 ARG VITE_SENTRY_DSN=""
 ARG VITE_SENTRY_ENVIRONMENT=""

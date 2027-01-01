@@ -199,7 +199,27 @@ describe("repository invariants", () => {
       ),
     );
 
+    const mobile = overrideFor(["apps/mobile/src/**"]);
+    const device =
+      "regex:^(expo-(crypto|network|secure-store|sqlite)|react-native-nitro-google-signin|@react-native-async-storage/)";
+    const wiresTheDevice = ["lib/start-phone.ts", "features/auth/google-account.ts"];
+    const mobileOverrides = (oxlint.overrides ?? []).filter(
+      (override) =>
+        override !== mobile &&
+        override.files?.every((file) => file.startsWith("apps/mobile/src/")) &&
+        restrictionKeys(override).length > 0,
+    );
+
     const gaps = [
+      ...mobileOverrides.flatMap((override) =>
+        missing(
+          override,
+          mobile,
+          wiresTheDevice.some((file) => override.files?.includes(`apps/mobile/src/${file}`))
+            ? [device]
+            : [],
+        ),
+      ),
       ...webOverrides.flatMap((override) =>
         missing(override, web, exceptions[JSON.stringify(override.files)]),
       ),
@@ -263,12 +283,15 @@ describe("repository invariants", () => {
     expect(areaOverride?.files?.toSorted()).toEqual(expectedGlobs);
   });
 
-  it("names each web component file after what it exports", () => {
-    const components = listFiles("apps/web/src").filter(
+  it("names each component file after what it exports", () => {
+    const sources = [...listFiles("apps/web/src"), ...listFiles("apps/mobile/src")];
+    const components = sources.filter(
       (file) =>
         file.endsWith(".tsx") &&
         !file.startsWith("apps/web/src/components/ui/") &&
         !file.startsWith("apps/web/src/routes/") &&
+        !file.startsWith("apps/mobile/src/app/") &&
+        !file.endsWith("/icons.tsx") &&
         file !== "apps/web/src/main.tsx" &&
         !file.endsWith(".test.tsx"),
     );
@@ -292,6 +315,8 @@ describe("repository invariants", () => {
     const files = [
       ...listFiles("apps/api/src"),
       ...listFiles("apps/web/src"),
+      ...listFiles("apps/mobile/src"),
+      ...listFiles("apps/mobile/test"),
       ...listFiles("packages/core/src"),
       ...listFiles("packages/core/test"),
       ...listFiles("test"),
@@ -301,6 +326,7 @@ describe("repository invariants", () => {
       (file) =>
         /\/index\.tsx?$/.test(file) &&
         !file.startsWith("apps/web/src/routes/") &&
+        !file.startsWith("apps/mobile/src/app/") &&
         file !== "apps/api/src/index.ts",
     );
     const grabBags = files.filter((file) =>

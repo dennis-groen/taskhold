@@ -1,6 +1,6 @@
 # Architecture
 
-The API (`apps/api`), the web app (`apps/web`) and the code every app shares (`packages/core`) are organized by feature (vertical slices). A feature folder holds everything for one area of the product, so adding or changing a feature mostly touches one folder in each. Lint rules keep the layers from reaching into each other.
+The API (`apps/api`), the web app (`apps/web`), the Android app (`apps/mobile`) and the code every app shares (`packages/core`) are organized by feature (vertical slices). A feature folder holds everything for one area of the product, so adding or changing a feature mostly touches one folder in each. Lint rules keep the layers from reaching into each other.
 
 ## API (`apps/api/src`)
 
@@ -73,7 +73,7 @@ Each test makes its own users and households, so tests don't depend on each othe
 
 ## Core (`packages/core/src`)
 
-What an app does apart from drawing it: requests, queries, offline changes, commands, hooks and rules. The web app is its first user, and a React Native app can be the next. Why it's split here is in [ADR 0010](docs/adr/0010-apps-share-a-core-behind-a-platform.md).
+What an app does apart from drawing it: requests, queries, offline changes, commands, hooks and rules. The web app and the Android app both run on it. Why it's split here is in [ADR 0010](docs/adr/0010-apps-share-a-core-behind-a-platform.md).
 
 ```
 features/<name>/          one folder per feature, flat, .ts only. For example:
@@ -91,7 +91,7 @@ runtime.d.ts              the few globals browsers and React Native both have
 ```
 
 - **Apps import files, not a barrel:** `@taskhold/core/features/chores/chores.queries.ts`. There's no build step; each app's bundler compiles the source.
-- **Everything a device does differently goes through `Platform`** (`lib/platform.ts`): requests, the live stream, ids, storage, photos, toasts, closing notifications. An app calls `installPlatform()` once before it opens (`App.tsx`, with `lib/browser-platform.ts`), and core asks `platform()` when it needs something. No module asks while it loads, and a test loads every module without a platform to prove it.
+- **Everything a device does differently goes through `Platform`** (`lib/platform.ts`): requests, the live stream, ids, storage, photos, toasts, closing notifications. An app calls `installPlatform()` once before it opens (`App.tsx`, with `lib/browser-platform.ts`; on Android `lib/start-phone.ts`, with `lib/phone-platform.ts`), and core asks `platform()` when it needs something. No module asks while it loads, and a test loads every module without a platform to prove it.
 - **Core can't use the DOM or Node by accident.** It typechecks without either's types, so `document` or `localStorage` is a type error as well as a lint error. `runtime.d.ts` declares what both runtimes have; add to it only what React Native has too.
 - Whether the app is in view comes from React Query's `focusManager`, and whether there's a connection from its `onlineManager`. What only a page does, such as saving the offline copy as it closes and noticing another tab signing out, is the web app's (`apps/web/src/lib/follow-offline-cache.ts`).
 
@@ -124,6 +124,29 @@ lib/                      shared, and usable by every feature; what the browser 
 - Shared code (`components/`, `lib/`) never imports a feature or a route.
 - The first load is kept small, and `test/bundle-size.test.ts` holds it to budgets (`lint/bundle-size-allowlist.json`, shrink-only). The entry, `main.tsx`, is little more than React DOM and the error queue: it loads `App.tsx` with a dynamic import, and `apps/web/app-chunks.ts` puts the app's chunk and stylesheet in `index.html` so they arrive alongside it. Sentry (`sentry.ts`) loads after the first paint or at the first error, whichever comes first; errors before then are queued (`instrument.ts`), and Replay loads only for a session sampled for it. Sonner loads with the Toaster. `apps/web/offline-files.ts` decides which files the service worker precaches and which it keeps only once fetched. The build also leaves out the icon weights nothing draws (`apps/web/icon-weights.ts`) and the fallbacks Tailwind writes for browsers without `color-mix()`, which the build isn't for (`apps/web/color-mix-fallbacks.ts`).
 
+## Android (`apps/mobile/src`)
+
+An Expo app that draws its own screens over the same core. So far it signs in, or starts a demo, and shows the shopping lists, which can be ticked offline and follow housemates live. The rest is still only in the web app.
+
+```
+app/                      expo-router screens: a route's params and what it composes (thin)
+opening/                  what opens first: unreachable, signed out, no household yet, or home
+features/<name>/          components/ (.tsx), and .ts only a phone needs, such as google-account.ts
+components/               shared pieces: buttons, headers, icons, the toast and the connection row
+lib/                      what the phone does for core
+  start-phone.ts          the one file that wires in the phone's own modules, before anything opens
+  phone-platform.ts       Platform for a phone: requests with the session, storage, ids, toasts
+  phone-live-stream.ts    live updates over a streamed fetch, closed while the app is in the background
+  follow-phone.ts         tells React Query about the connection and whether the app is in front
+  colours.ts              the web app's colour tokens, kept equal by a test
+```
+
+- **Opening:** `opening/open-app.ts` asks core who is signed in and opens the household, from the phone's copy when there's no connection. `Opening.tsx` draws what it found, and looks again when the connection or the app comes back. Everything below it can count on a household (`useHome()`).
+- **The session** is a cookie the app keeps itself, encrypted ([ADR 0011](docs/adr/0011-the-android-app-keeps-its-own-session.md)).
+- **Leaving the front** saves the offline copy at once, because Android may close the app there without saying so.
+- **Every change is registered,** also of areas the app has no screens for yet, so the shared list of areas stays whole.
+- `android/` is generated by `expo prebuild` from `app.config.ts` and isn't committed. Change the config, not the folder.
+
 ## Dates and times
 
 Every package uses the [Temporal API](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal), not `Date`.
@@ -137,6 +160,7 @@ Every package uses the [Temporal API](https://developer.mozilla.org/en-US/docs/W
 - **Better Auth's tables** (`auth.table.ts`, generated) keep `Date`, because Better Auth reads and writes those columns itself.
 - **Responses:** Temporal values become ISO strings in JSON: instants like `2026-11-01T13:42:14.4528Z`, dates like `2026-11-01`. The web app's RPC types see them as strings.
 - **Web:** `main.tsx` loads `temporal-polyfill/global` with a dynamic import only in browsers without `Temporal` (Safari, and older Chrome and Firefox), and waits for it before it loads the app (`App.tsx`, and with it the router). Everything the app imports can use `Temporal` at module top level; `main.tsx` and what it imports statically (`instrument.ts`) can't.
+- **Android:** the phone's JavaScript engine has no `Temporal`, so `index.ts` loads `temporal-polyfill/global` first.
 - **Comparing timestamps:** use `Temporal.Instant.compare`, not string comparison. ISO strings vary in precision (`…:00Z` vs `…:00.5Z`).
 - **Not converted:** `performance.now()` stays for measuring request durations, because it's monotonic and not a date. pino's log timestamps come from pino itself.
 
@@ -150,20 +174,23 @@ Every package uses the [Temporal API](https://developer.mozilla.org/en-US/docs/W
 - API repo files can't import services or routes. `lib/` and `env.ts` can't import features.
 - The files core and the web app bundle from the API (`chore-from-todo.ts`, `chore-moves.ts`, `chore-schedule.ts`, `entry-lines.ts`, `invite-code.ts`, `live-topics.ts`, `meal-name.ts`, `photo-limits.ts`, `reminder-summary.ts`, `todo-moves.ts`, `trip-days.ts`, `trip-leaving.ts`, `week-plan.ts`) import types only, except that `chore-moves.ts` and `todo-moves.ts` may import `chore-schedule.ts`, itself bundled.
 - No import cycles, in any package.
-- Core can't use a browser's or Node's globals, or import react-dom, sonner, icons, the router, Node or an app. Its `lib/` can't import features, its features can't import each other and stay flat, and it holds no `.tsx`. `test/core-package.test.ts` lists its dependencies exactly, so a new one is a deliberate choice, and keeps the versions it shares with the web app the same.
-- Requests, queries, changes and commands live only in core: a `*.api.ts`, `*.queries.ts`, `*.changes.ts` or `*-commands.ts` in the web app fails.
-- A web feature can import only its own folder of core's features (`local/own-feature`), so features don't reach each other through the shared package.
+- Core can't use a browser's or Node's globals, or import react-dom, sonner, icons, the router, Node or an app. Its `lib/` can't import features, its features can't import each other and stay flat, and it holds no `.tsx`. `test/core-package.test.ts` lists its dependencies exactly, so a new one is a deliberate choice, and keeps the versions it shares with each app the same.
+- Requests, queries, changes and commands live only in core: a `*.api.ts`, `*.queries.ts`, `*.changes.ts` or `*-commands.ts` in an app fails.
+- A web or Android feature can import only its own folder of core's features (`local/own-feature`), so features don't reach each other through the shared package.
 - Web shared code can't import features (core's included), routes or the router. Features can't import routes, the router or other features, keep `.ts` files at the feature's root and `.tsx` components directly in `components/`, and can't add other subfolders.
-- Features, in core and the web app, don't import `useMutation` or `mutationOptions`: writes are changes (`lib/offline-changes.ts`). Feature components run changes through their feature's `*.hooks.ts` (no direct `runChange`, `startChange`, `useWaitingVars`, or runtime `*.changes.ts` or `*-commands.ts` imports). Components of the areas (shopping, chores, to-dos) import only types from their feature's `*.api.ts`.
+- Android code asks `platform()` for what the phone does: only `lib/start-phone.ts` imports the phone's own modules (`expo-sqlite`, `expo-secure-store`, `expo-network`, `expo-crypto`) or uses `fetch`, and only `features/auth/google-account.ts` imports Google's sign-in. Its `components/` and `lib/` can't import features, screens or `opening/`; its features can't import each other, screens or `opening/`.
+- `Intl.ListFormat` is disallowed in core and the Android app, because phones may not have it: use `andList` (`lib/and-list.ts`).
+- `test/contrast.test.ts` keeps the Android app's colours equal to the web app's tokens, and `test/phone-bundle.test.ts` bundles the app for Android's engine, which catches imports that typecheck and pass in Jest but that Metro can't find.
+- Features, in core and both apps, don't import `useMutation` or `mutationOptions`: writes are changes (`lib/offline-changes.ts`). Feature components run changes through their feature's `*.hooks.ts` (no direct `runChange`, `startChange`, `useWaitingVars`, or runtime `*.changes.ts` or `*-commands.ts` imports). Components of the areas (shopping, chores, to-dos) import only types from their feature's `*.api.ts`.
 - Web code imports icons from `components/icons.ts`, never from `@phosphor-icons/react`, so the icon library can be swapped in one file. Only `icons.ts` and the shadcn files in `components/ui/` import the library.
 - Global APIs have one owner: `Date` is disallowed everywhere except generated `auth.table.ts` (use `Temporal`, and `performance.now()` for durations); `localStorage` is only touched in `apps/web/src/lib/browser-storage.ts`; `process.env` is only read in `apps/api/src/env.ts`; `console` is disallowed in `apps/api/src/` (use `logger` / `annotate()`).
 - Strict type and async safety: no `any`, no non-null assertions (`!`), no unchecked `any` flow (`no-unsafe-*`), exhaustive `switch` over unions (`switch-exhaustiveness-check`), no floating/misused promises, and throw real `Error` instances (`only-throw-error`, lifted in `apps/web/src/routes/**` for TanStack Router `redirect()`).
 - Escape hatches are gated: `reportUnusedDisableDirectives` is an error, a disable directive must name its rule, and every comment, lint-disable and TS-suppression directives included, must contain an external URL (`scripts/check-comments.ts`, the first step of `pnpm lint`; see [CODING_STANDARDS.md](CODING_STANDARDS.md#comments)).
-- Frontend state ceiling (`local/frontend-state`): core and web files outside `components/ui/` and tests are capped at 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter, so UI state decisions live in plain tested modules instead of tangled hooks. Hooks and components (`*.tsx`, `use-*.ts`, `*.hooks.ts`) may also keep at most 1 carried variable (a `let` that a function inside its scope changes, such as an effect's `cancelled` flag), and none at module level. Pre-existing exceptions are listed in `lint/frontend-state-allowlist.json`, which is shrink-only (lowering a file's count requires lowering or removing its cap).
+- Frontend state ceiling (`local/frontend-state`): core, web and Android files outside `components/ui/` and tests are capped at 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter, so UI state decisions live in plain tested modules instead of tangled hooks. Hooks and components (`*.tsx`, `use-*.ts`, `*.hooks.ts`) may also keep at most 1 carried variable (a `let` that a function inside its scope changes, such as an effect's `cancelled` flag), and none at module level. Pre-existing exceptions are listed in `lint/frontend-state-allowlist.json`, which is shrink-only (lowering a file's count requires lowering or removing its cap).
 - No fixed waits in tests (`local/no-fixed-wait`): a test waits for what it's about, never for a set time ([docs/TESTING_STANDARDS.md](docs/TESTING_STANDARDS.md#wait-for-the-thing-not-for-a-time)).
 - File size ceiling (`test/file-size.test.ts`): source and test files outside generated code and `components/ui/` are capped at ~5,500 tokens (~22 KB). Pre-existing exceptions live in `lint/file-size-allowlist.json`, which is shrink-only (dropping under the ceiling removes the entry, and shrinking by 500+ tokens tightens the cap).
 - No function goes over a complexity of 15 (`complexity`, modified variant).
-- Default exports are errors everywhere except tool configs (`*.config.ts`).
+- Default exports are errors everywhere except tool configs (`*.config.ts`) and the Android app's screens (`apps/mobile/src/app/`), which expo-router finds that way.
 - `test/repo-invariants.test.ts` keeps files that must agree in step (its test names list each pair), checks that each narrower `.oxlintrc.json` override repeats the broader one's restrictions, and enforces the naming rules: component files named after their export, no index barrels or `utils`/`helpers`/`common` modules, query keys from the feature's key factory.
 - `test/lint-rules.test.ts` runs oxlint over a probe file that breaks each rule, so a rule that stops firing fails `pnpm check`. A new rule message needs a probe there.
 - `pnpm knip` checks for unused files, exports, types and dependencies across workspaces.

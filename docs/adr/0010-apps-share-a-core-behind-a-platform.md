@@ -1,6 +1,6 @@
 # Apps share a core behind a platform
 
-taskhold is getting a React Native app next to the PWA. Most of what the web app knew had nothing to do with a browser: which requests to send, how an offline change shows and rolls back, what a tap says, how dates read. That code moved to `packages/core`, and both apps import it. Screens aren't shared: each app draws its own.
+taskhold has an Android app, in React Native, next to the PWA. Most of what the web app knew had nothing to do with a browser: which requests to send, how an offline change shows and rolls back, what a tap says, how dates read. That code moved to `packages/core`, and both apps import it. Screens aren't shared: each app draws its own.
 
 What a device does differently sits behind one typed interface, `Platform` (`packages/core/src/lib/platform.ts`): requests, the live stream, ids, storage, photos, toasts and notifications. Each app installs its own once, before it opens. A missing part is a type error, not a crash on someone's phone.
 
@@ -16,6 +16,6 @@ Core typechecks without the DOM's or Node's types. A lint rule could miss a glob
 ## Consequences
 
 - `platform()` fails until it's installed, so no module may ask for it while loading. A test loads every module to check.
-- Storage reads are synchronous, as `localStorage` is. A phone app needs a synchronous store (such as MMKV), not AsyncStorage.
+- Storage reads are synchronous, as `localStorage` is. The Android app uses `expo-sqlite`'s key-value store, which is synchronous; AsyncStorage isn't.
 - Client logic goes in core unless it needs the DOM. Lint, `test/core-package.test.ts` and the compiler refuse the common ways to get this wrong.
 - What's saved on people's devices kept its keys and shape in the move, so changes waiting offline carried over.

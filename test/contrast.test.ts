@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { DARK, LIGHT, MEMBER_TONES } from "../apps/mobile/src/lib/colours.ts";
+
 const STYLES = path.join(import.meta.dirname, "../apps/web/src/styles/globals.css");
 const css = readFileSync(STYLES, "utf8");
 
@@ -56,5 +58,24 @@ describe.each(Object.entries(THEMES))("text in the %s theme", (_, theme) => {
     const colours = [theme.get(text), theme.get(ground)];
     expect(colours).not.toContain(undefined);
     expect(contrast(colours[0] ?? "", colours[1] ?? "")).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+const cssName = (name: string) =>
+  `--${name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+
+describe("the phone app's colours", () => {
+  it.each([
+    ["light", LIGHT, THEMES.light],
+    ["dark", DARK, THEMES.dark],
+  ])("are the web app's in the %s theme", (_, phone, web) => {
+    const names = Object.keys(phone);
+    expect(Object.values(phone)).toEqual(names.map((name) => web.get(cssName(name))));
+  });
+
+  it("give each housemate the same tone", () => {
+    expect(MEMBER_TONES).toEqual(
+      MEMBER_TONES.map((_, index) => light.get(`--member-${index + 1}`)),
+    );
   });
 });

@@ -10,7 +10,17 @@ const RATCHET_STEP = 500;
 
 const SCAN_ROOTS = ["apps", "packages", "test", "e2e", "lint", "scripts"];
 const SOURCE_EXT = /\.(?:ts|tsx|js|mjs|cjs|sh)$/;
-const SKIP_DIRS = new Set(["node_modules", "dist", ".data", "drizzle", "public", "test-results"]);
+const SKIP_DIRS = new Set([
+  "node_modules",
+  "dist",
+  ".data",
+  "drizzle",
+  "public",
+  "test-results",
+  "android",
+  "ios",
+  ".expo",
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
