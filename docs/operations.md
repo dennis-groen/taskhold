@@ -80,7 +80,7 @@ Request bodies over 64 KB get 413 before any handler reads them (`bodyLimit` in 
 ## Security headers
 
 - **Web app:** `apps/web/content-security-policy.ts` is a Vite plugin that adds a Content Security Policy to the built `index.html` as a `<meta>` tag.
-  - **Scripts:** only the app's own files run, plus inline scripts allowed by their SHA-256 hash, today just the theme script. The build hashes every inline script in the final HTML, so editing the theme script can't break the policy.
+  - **Scripts:** only the app's own files run, plus inline scripts allowed by their SHA-256 hash, today the theme script and the import map. The policy is written last, from the finished HTML, because Vite adds the import map after every `transformIndexHtml` hook. A map the policy blocks leaves a blank page, so `test/bundle-size.test.ts` checks every inline script's hash is in it.
   - **Images:** only from the app itself, `data:` URLs and Google's profile-picture host (`*.googleusercontent.com`).
   - **Everything else:** data requests go only to the app's own origin, and plugins and `<base>` tags are blocked.
   - **Development:** the dev server has no policy, because Vite's hot reloading uses inline scripts. Use `pnpm --filter @taskhold/web exec vite preview` to try the production build with the policy; it proxies `/api` to port 3000 like the dev server.
