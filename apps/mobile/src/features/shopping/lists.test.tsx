@@ -38,6 +38,10 @@ describe("the lists", () => {
     ).toBeTruthy();
     expect(app.screen.getByText("Canal house · Shared with Noor Bakker")).toBeTruthy();
 
+    expect(app.screen.getByRole("link", { name: /^Groceries/ })).toHaveStyle({
+      flexDirection: "row",
+    });
+
     await app.tap(/^Groceries/, "link");
 
     expect(app.screen.getByRole("header", { name: "Groceries" })).toBeTruthy();

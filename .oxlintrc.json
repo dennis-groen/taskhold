@@ -1166,9 +1166,17 @@
         "import/no-unassigned-import": [
           "warn",
           {
-            "allow": ["temporal-polyfill/global", "expo-router/entry", "./src/lib/start-phone.ts"]
+            "allow": [
+              "temporal-polyfill/global",
+              "expo-router/entry",
+              "./src/lib/fill-engine-gaps.ts",
+              "@/lib/fill-engine-gaps.ts",
+              "./hermes.ts",
+              "./src/lib/start-phone.ts"
+            ]
           }
         ],
+        "react/style-prop-object": ["warn", { "allow": ["NavigationBar"] }],
         "react/react-in-jsx-scope": "off",
         "react/rules-of-hooks": "error",
         "react/only-export-components": [
@@ -1265,6 +1273,13 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["apps/mobile/src/lib/fill-engine-gaps.ts"],
+      "rules": {
+        "no-extend-native": "off",
+        "unicorn/no-array-sort": "off"
       }
     },
     {

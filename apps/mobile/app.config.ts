@@ -33,6 +33,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    ["expo-navigation-bar", { enforceContrast: false }],
     "expo-sqlite",
     ["expo-font", { android: { fonts: [{ fontFamily: "Archivo", fontDefinitions: ARCHIVO }] } }],
     ["expo-secure-store", { configureAndroidBackup: false }],

@@ -88,11 +88,11 @@ function ListRow({
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`${list.name}, ${list.openCount} to get. ${contents}`}
-        style={({ pressed }) => [
+        android_ripple={{ color: theme.muted }}
+        style={StyleSheet.flatten([
           styles.row,
           index > 0 && { borderTopWidth: 1, borderTopColor: theme.border },
-          pressed && { backgroundColor: theme.muted },
-        ]}
+        ])}
       >
         <View style={styles.names}>
           <Text numberOfLines={1} style={[font(20, "bold"), { color: theme.foreground }]}>

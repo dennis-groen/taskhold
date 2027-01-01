@@ -160,7 +160,7 @@ Every package uses the [Temporal API](https://developer.mozilla.org/en-US/docs/W
 - **Better Auth's tables** (`auth.table.ts`, generated) keep `Date`, because Better Auth reads and writes those columns itself.
 - **Responses:** Temporal values become ISO strings in JSON: instants like `2026-11-01T13:42:14.4528Z`, dates like `2026-11-01`. The web app's RPC types see them as strings.
 - **Web:** `main.tsx` loads `temporal-polyfill/global` with a dynamic import only in browsers without `Temporal` (Safari, and older Chrome and Firefox), and waits for it before it loads the app (`App.tsx`, and with it the router). Everything the app imports can use `Temporal` at module top level; `main.tsx` and what it imports statically (`instrument.ts`) can't.
-- **Android:** the phone's JavaScript engine has no `Temporal`, so `index.ts` loads `temporal-polyfill/global` first.
+- **Android:** the phone's JavaScript engine has no `Temporal`, so `index.ts` loads `temporal-polyfill/global` first. `lib/fill-engine-gaps.ts` adds what else core needs and the engine lacks (`toSorted`). The tests run in Node with what it lacks taken out (`apps/mobile/test/hermes.ts`): add to that list when a phone turns out to miss something.
 - **Comparing timestamps:** use `Temporal.Instant.compare`, not string comparison. ISO strings vary in precision (`…:00Z` vs `…:00.5Z`).
 - **Not converted:** `performance.now()` stays for measuring request durations, because it's monotonic and not a date. pino's log timestamps come from pino itself.
 
