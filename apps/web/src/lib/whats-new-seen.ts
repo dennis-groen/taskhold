@@ -38,6 +38,11 @@ export function unreadWhatsNew(): string[] {
   return readStorage(UNREAD_KEY)?.split(" ") ?? [];
 }
 
+export function openWhatsNew(entries: readonly WhatsNewEntry[]): string[] {
+  takeWhatsNew(entries);
+  return unreadWhatsNew();
+}
+
 export function markWhatsNewRead(): void {
   removeStorage(UNREAD_KEY);
 }

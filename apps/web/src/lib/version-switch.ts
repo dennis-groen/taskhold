@@ -89,7 +89,7 @@ export function createVersionSwitch(worker: NewVersionWorker, page: VersionSwitc
       stopWatching();
       if (installed !== true) return "failed";
     }
-    return worker.hasWaiting() ? "ready" : "latest";
+    return worker.hasWaiting() || takenOverElsewhere ? "ready" : "latest";
   };
 
   return {
@@ -118,6 +118,7 @@ export function createVersionSwitch(worker: NewVersionWorker, page: VersionSwitc
     async checkByHand(onDownload: (percent: number | null) => void): Promise<NewVersionCheck> {
       const found = await getNewVersion(onDownload);
       if (found !== "ready") return found;
+      if (page.somethingInUse()) return "waiting";
       page.rememberSwitchByHand();
       switchNow();
       return "switching";

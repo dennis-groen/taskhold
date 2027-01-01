@@ -35,6 +35,12 @@ export function byMonth(
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "version-at-the-top",
+    date: "2027-01-01",
+    title: "New versions, in one place",
+    body: "What's new now starts with the version you're on, and says when a newer one is ready. Tap it to switch, and what changed is listed right below.",
+  },
+  {
     id: "chore-notes",
     date: "2026-12-30",
     area: "chores",
