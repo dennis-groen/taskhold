@@ -12,6 +12,8 @@ import { account, session } from "./auth.table.ts";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 
+const ORIGIN = new URL(env.BETTER_AUTH_URL).origin;
+
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 function signInWithGoogle({ googleId, email }: { googleId: string; email: string }) {
@@ -30,7 +32,7 @@ function signInWithGoogle({ googleId, email }: { googleId: string; email: string
   const token = `${unsigned}.${sign("sha256", Buffer.from(unsigned), privateKey).toString("base64url")}`;
   return app.request("/api/auth/sign-in/social", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: new URL(env.BETTER_AUTH_URL).origin },
+    headers: { "content-type": "application/json", origin: ORIGIN },
     body: JSON.stringify({ provider: "google", idToken: { token } }),
   });
 }
@@ -76,5 +78,41 @@ describe("signing in with Google", () => {
     expect(response.status).toBe(401);
     expect(await sessionsOf(person.id)).toBe(before);
     expect(await db.$count(account, eq(account.accountId, googleId))).toBe(0);
+  });
+});
+
+const cookiesOf = (response: Response) =>
+  response.headers.getSetCookie().map((cookie) => cookie.split(";")[0] ?? "");
+
+describe("an app that keeps the session itself", () => {
+  it("can write with the session it was given, until it signs out", async () => {
+    const signedIn = await signInWithGoogle({
+      googleId: randomUUID(),
+      email: `${randomUUID()}@example.test`,
+    });
+    const headers = {
+      "content-type": "application/json",
+      origin: ORIGIN,
+      cookie: cookiesOf(signedIn).join("; "),
+    };
+    const makeHousehold = () =>
+      app.request("/api/households", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "Home" }),
+      });
+
+    expect((await makeHousehold()).status).toBe(201);
+
+    const signedOut = await app.request("/api/auth/sign-out", {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+    expect(signedOut.status).toBe(200);
+    expect(signedOut.headers.getSetCookie()).toContainEqual(
+      expect.stringMatching(/session_token=;.*Max-Age=0/),
+    );
+    expect((await makeHousehold()).status).toBe(401);
   });
 });

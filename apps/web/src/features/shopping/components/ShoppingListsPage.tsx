@@ -13,7 +13,7 @@ import { formFocusTarget } from "@/lib/form-focus.ts";
 import type { Housemate } from "@taskhold/core/lib/shared-with.ts";
 
 import { useBuyAgainChips } from "@taskhold/core/features/shopping/buy-again-chips.hooks.ts";
-import type { ListPreview } from "@taskhold/core/features/shopping/list-preview.ts";
+import { listContents } from "@taskhold/core/features/shopping/list-preview.ts";
 import { LOAD_AHEAD } from "@taskhold/core/features/shopping/lists-ahead.ts";
 import type { ShoppingListSummary } from "@taskhold/core/features/shopping/shopping.api.ts";
 import {
@@ -40,32 +40,6 @@ const STARTERS = [
   { name: "Corner shop", hint: "When something runs out" },
   { name: "Party", hint: "For the next birthday" },
 ];
-
-function Contents({
-  itemCount,
-  openCount,
-  preview,
-}: {
-  itemCount: number;
-  openCount: number;
-  preview: ListPreview | undefined;
-}) {
-  if (itemCount === 0) return <>Nothing on it yet</>;
-  if (openCount === 0) return <>All in the cart</>;
-  if (!preview || preview.next.length === 0) {
-    return (
-      <>
-        {itemCount} {itemCount === 1 ? "item" : "items"}
-      </>
-    );
-  }
-  return (
-    <>
-      {preview.next.join(", ")}
-      {preview.more > 0 && ` and ${preview.more} more`}
-    </>
-  );
-}
 
 export function ShoppingListsPage({ otherMembers }: { otherMembers: Housemate[] }) {
   const { data: lists } = useSuspenseQuery(listsQuery());
@@ -134,7 +108,7 @@ function ListRow({ list, index }: { list: ShoppingListSummary; index: number }) 
             </span>
           )}
           <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-            <Contents itemCount={list.itemCount} openCount={list.openCount} preview={preview} />
+            {listContents(list, preview)}
           </span>
         </span>
         <ProgressRing done={list.itemCount - list.openCount} total={list.itemCount} />

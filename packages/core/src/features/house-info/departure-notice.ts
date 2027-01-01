@@ -1,3 +1,5 @@
+import { andList } from "../../lib/and-list.ts";
+
 import { kindOf } from "./entry-kinds.ts";
 import type { Entry, HouseInfo } from "./house-info.api.ts";
 
@@ -13,7 +15,7 @@ export function departureNotice(info: HouseInfo): DepartureNotice | null {
     .map(secretOf);
   if (known.length === 0) return null;
   return {
-    text: `${listOf(departure.names)} left. They knew ${listOf(known)}.`,
+    text: `${andList(departure.names)} left. They knew ${andList(known)}.`,
     count: known.length,
     leftAt: departure.leftAt,
   };
@@ -28,6 +30,3 @@ const secretOf = (entry: Entry) => kindOf(entry.kind)?.secret(entry.title) ?? en
 function changedBefore(entry: Entry, instant: Temporal.Instant): boolean {
   return Temporal.Instant.compare(Temporal.Instant.from(entry.updatedAt), instant) < 0;
 }
-
-const listOf = (words: readonly string[]) =>
-  new Intl.ListFormat("en-GB", { type: "conjunction" }).format(words);

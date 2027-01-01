@@ -7,6 +7,7 @@ import {
 } from "@taskhold/api/chore-schedule";
 
 import type { api, InferRequestType, InferResponseType } from "./api.ts";
+import { andList } from "./and-list.ts";
 import { today } from "./dates.ts";
 
 export type Repeat = NonNullable<
@@ -51,7 +52,7 @@ function fixedLabel(repeat: FixedRepeatInput): string {
   }
   const { every, days } = repeat;
   if (every === 1 && days.length === 7) return "Every day";
-  const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(days.map(weekdayName));
+  const names = andList(days.map(weekdayName));
   if (every === 1) return `Every ${names}`;
   if (every === 2) return `Every other ${names}`;
   return `Every ${every} weeks on ${names}`;

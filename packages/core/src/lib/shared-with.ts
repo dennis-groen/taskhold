@@ -1,3 +1,5 @@
+import { andList } from "./and-list.ts";
+
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
@@ -27,7 +29,7 @@ export function otherHousemates(people: Housemate[], viewerId: string): Housemat
 
 export function namesList(names: string[]): string {
   if (names.length > 3) return `${names.slice(0, 2).join(", ")} and ${names.length - 2} others`;
-  return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
+  return andList(names);
 }
 
 export function sharedWith(otherNames: string[]): string {

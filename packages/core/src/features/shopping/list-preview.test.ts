@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { USUAL_AISLES } from "./aisles.ts";
-import { listPreview, nextToShop } from "./list-preview.ts";
+import { listContents, listPreview, nextToShop } from "./list-preview.ts";
 import type { ShoppingItem, ShoppingList } from "./shopping.api.ts";
 
 const noor = { id: "noor", name: "Noor Haddad" };
@@ -47,6 +47,22 @@ describe("a list's preview on the overview", () => {
     const trip = { id: "trip", shopper: noor, startedAt, shoppers };
     expect(listPreview(list([], trip), USUAL_AISLES, "sam").trip).toBe("Noor is out shopping");
     expect(listPreview(list([], trip), USUAL_AISLES, "noor").trip).toBe("You're out shopping");
+  });
+});
+
+const counts = (itemCount: number, openCount: number) => ({ itemCount, openCount });
+const preview = (next: string[], more = 0) => ({ next, more, trip: null });
+
+describe("what's on a list, in a line", () => {
+  it.each([
+    ["an empty list", counts(0, 0), undefined, "Nothing on it yet"],
+    ["a list that's all ticked", counts(3, 0), preview([]), "All in the cart"],
+    ["a list that hasn't loaded", counts(1, 1), undefined, "1 item"],
+    ["a longer one that hasn't loaded", counts(4, 2), undefined, "4 items"],
+    ["a loaded list", counts(2, 2), preview(["Milk", "Eggs"]), "Milk, Eggs"],
+    ["more than fits", counts(9, 8), preview(["Milk", "Eggs"], 6), "Milk, Eggs and 6 more"],
+  ])("says %s", (_case, summed, loaded, line) => {
+    expect(listContents(summed, loaded)).toBe(line);
   });
 });
 

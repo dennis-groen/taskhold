@@ -26,6 +26,19 @@ export function listPreview(list: ShoppingList, aisles: Aisles, viewerId: string
   };
 }
 
+export function listContents(
+  { itemCount, openCount }: Pick<ShoppingListSummary, "itemCount" | "openCount">,
+  preview: ListPreview | undefined,
+): string {
+  if (itemCount === 0) return "Nothing on it yet";
+  if (openCount === 0) return "All in the cart";
+  if (!preview || preview.next.length === 0) {
+    return `${itemCount} ${itemCount === 1 ? "item" : "items"}`;
+  }
+  const names = preview.next.join(", ");
+  return preview.more > 0 ? `${names} and ${preview.more} more` : names;
+}
+
 export function nextToShop(
   lists: readonly ShoppingListSummary[],
   doneId: string,

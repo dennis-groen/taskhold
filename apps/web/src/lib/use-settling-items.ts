@@ -7,7 +7,7 @@ import {
   splitAtViewTop,
   type Fold,
   type SettleClock,
-} from "./settling.ts";
+} from "@taskhold/core/lib/settling.ts";
 
 const browserClock: SettleClock = {
   now: () => performance.now(),

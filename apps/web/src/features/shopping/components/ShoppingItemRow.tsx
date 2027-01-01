@@ -8,7 +8,7 @@ import { firstName, youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
 import { cn } from "cn";
 
 import type { ShoppingItem } from "@taskhold/core/features/shopping/shopping.api.ts";
-import { addedByOther } from "@taskhold/core/features/shopping/shopping-items.ts";
+import { addedByOther, tickedByline } from "@taskhold/core/features/shopping/shopping-items.ts";
 
 export function ShoppingItemRow({
   item,
@@ -182,9 +182,8 @@ function whoDidIt(
   if (item.checked) {
     if (!item.checkedBy) return { tickedBy: null, addedBy: null, byline: photo };
     const tickedBy = youOrFirstName(item.checkedBy, viewerId);
-    const by = youOrFirstName(item.checkedBy, viewerId, { midSentence: true });
-    const ticked = `Ticked by ${by}${unsynced ? ", not synced yet" : ""}`;
-    return { tickedBy, addedBy: null, byline: sentences(ticked, photo) };
+    const byline = sentences(tickedByline(item, viewerId, { unsynced }), photo);
+    return { tickedBy, addedBy: null, byline };
   }
   const added = addedByOther(item, viewerId);
   const byline = sentences(isNew ? "New since you left" : null, added, photo);
