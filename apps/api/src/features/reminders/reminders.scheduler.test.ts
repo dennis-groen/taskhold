@@ -35,7 +35,7 @@ describe("the reminder scheduler", () => {
     finish[0]?.(nothingSent);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sendDueReminders).toHaveBeenCalledTimes(2);
-    stop();
+    await stop();
   });
 
   it("carries on after a run that throws", async () => {
@@ -45,6 +45,27 @@ describe("the reminder scheduler", () => {
     const stop = startReminders();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(sendDueReminders).toHaveBeenCalledTimes(2);
-    stop();
+    await stop();
+  });
+
+  it("waits for what it's sending when the server stops, and tells it to start no more", async () => {
+    const finish: ((result: typeof nothingSent) => void)[] = [];
+    vi.mocked(sendDueReminders).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish.push(resolve);
+      }),
+    );
+
+    const stop = startReminders();
+    let stopped = false;
+    const stopping = stop().then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(sendDueReminders).mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(stopped).toBe(false);
+
+    finish[0]?.(nothingSent);
+    await stopping;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(sendDueReminders).toHaveBeenCalledTimes(1);
   });
 });

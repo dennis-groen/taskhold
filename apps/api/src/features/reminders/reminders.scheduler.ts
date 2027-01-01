@@ -7,19 +7,18 @@ const INTERVAL = Temporal.Duration.from({ minutes: 1 });
 
 const remindersLogger = logger.child({ component: "reminders" });
 
-export function startReminders(): () => void {
+export function startReminders(): () => Promise<void> {
   if (!pushConfigured) {
     remindersLogger.info("VAPID keys aren't set, so chore reminders are off");
-    return () => {};
+    return async () => {};
   }
 
-  let running = false;
+  const stopping = new AbortController();
+  let running: Promise<void> | null = null;
   const run = async () => {
-    if (running) return;
-    running = true;
     const started = performance.now();
     try {
-      const result = await sendDueReminders(Temporal.Now.instant());
+      const result = await sendDueReminders(Temporal.Now.instant(), { signal: stopping.signal });
       if (result.people > 0) {
         remindersLogger.info(
           { ...result, duration_ms: Math.round(performance.now() - started) },
@@ -28,12 +27,19 @@ export function startReminders(): () => void {
       }
     } catch (err) {
       remindersLogger.error({ error: describeError(err) }, "Sending chore reminders failed");
-    } finally {
-      running = false;
     }
   };
+  const runUnlessRunning = () => {
+    running ??= run().finally(() => {
+      running = null;
+    });
+  };
 
-  const timer = setInterval(() => void run(), INTERVAL.total("milliseconds"));
-  void run();
-  return () => clearInterval(timer);
+  const timer = setInterval(runUnlessRunning, INTERVAL.total("milliseconds"));
+  runUnlessRunning();
+  return async () => {
+    clearInterval(timer);
+    stopping.abort();
+    await running;
+  };
 }

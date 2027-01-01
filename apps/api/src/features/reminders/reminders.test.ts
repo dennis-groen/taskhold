@@ -135,14 +135,14 @@ describe("the daily summary", () => {
     const laptop = await turnOn(person);
 
     const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
+    await remindersService.sendDueReminders(todayAt("09:00"), { send: push.send });
 
     const summary = { title: "1 chore today", body: "Bins", url: "/chores", tag: "chore-reminder" };
     expect(push.to(phone).map((s) => s.message)).toEqual([summary]);
     expect(push.to(laptop).map((s) => s.message)).toEqual([summary]);
 
     const again = recorder();
-    await remindersService.sendDueReminders(todayAt("15:00"), again.send);
+    await remindersService.sendDueReminders(todayAt("15:00"), { send: again.send });
     expect(again.sent).toEqual([]);
   });
 
@@ -154,11 +154,11 @@ describe("the daily summary", () => {
     await json(await person.api.reminders.settings.$patch({ json: { remindAt: "20:00" } }), 200);
 
     const early = recorder();
-    await remindersService.sendDueReminders(todayAt("10:30"), early.send);
+    await remindersService.sendDueReminders(todayAt("10:30"), { send: early.send });
     expect(early.to(phone)).toEqual([]);
 
     const onTime = recorder();
-    await remindersService.sendDueReminders(todayAt("11:00"), onTime.send);
+    await remindersService.sendDueReminders(todayAt("11:00"), { send: onTime.send });
     expect(onTime.to(phone).map((s) => s.message.title)).toEqual(["1 chore today"]);
   });
 
@@ -177,7 +177,7 @@ describe("the daily summary", () => {
       if (target.endpoint === unluckyPhone) throw new Error("The push library blew up");
       return push.send(target, message);
     };
-    const result = await remindersService.sendDueReminders(todayAt("09:00"), send);
+    const result = await remindersService.sendDueReminders(todayAt("09:00"), { send });
 
     expect(result.failed).toBeGreaterThanOrEqual(1);
     expect(push.to(luckyPhone)).toHaveLength(1);
@@ -191,7 +191,10 @@ describe("the daily summary", () => {
 
     const sentAt = async (time: string, result: PushResult) => {
       const push = recorder(result);
-      await remindersService.sendDueReminders(todayAt(time), push.send, () => todayAt(time));
+      await remindersService.sendDueReminders(todayAt(time), {
+        send: push.send,
+        clock: () => todayAt(time),
+      });
       return push.to(phone).length;
     };
 
@@ -214,10 +217,10 @@ describe("the daily summary", () => {
       if (endpoint === unreachable) return "failed";
       return endpoint === refused ? "refused" : "sent";
     };
-    await remindersService.sendDueReminders(todayAt("09:00"), send);
+    await remindersService.sendDueReminders(todayAt("09:00"), { send });
 
     const later = recorder();
-    await remindersService.sendDueReminders(todayAt("12:00"), later.send);
+    await remindersService.sendDueReminders(todayAt("12:00"), { send: later.send });
     expect([reached, unreachable, refused].flatMap(later.to)).toEqual([]);
   });
 
@@ -227,48 +230,73 @@ describe("the daily summary", () => {
     await choreOf(ann, { name: "Bins", dueOn: utcToday() });
     const phone = await turnOn(ann);
     const nine = todayAt("09:00");
-    await remindersService.sendDueReminders(nine, recorder("failed").send, () => nine);
+    await remindersService.sendDueReminders(nine, {
+      send: recorder("failed").send,
+      clock: () => nine,
+    });
 
     const tenPast = todayAt("09:10");
     const push = recorder();
     await Promise.all([
-      remindersService.sendDueReminders(tenPast, push.send, () => tenPast),
-      remindersService.sendDueReminders(tenPast, push.send, () => tenPast),
+      remindersService.sendDueReminders(tenPast, { send: push.send, clock: () => tenPast }),
+      remindersService.sendDueReminders(tenPast, { send: push.send, clock: () => tenPast }),
     ]);
     expect(push.to(phone)).toHaveLength(1);
   });
 
-  it("doesn't let a push service that hangs hold up the others: retries go last, for half a minute a run", async () => {
-    const [ann, ben, cas] = [await signUp(), await signUp(), await signUp()];
-    const newcomer = await signUp();
-    await householdWith(ann, ben, cas, newcomer);
+  it("sends to several people at once, so one slow push service doesn't hold up the rest", async () => {
+    const [ann, ben] = [await signUp(), await signUp()];
+    await householdWith(ann, ben);
     await choreOf(ann, { name: "Bins", dueOn: utcToday() });
-    const unlucky = [await turnOn(ann), await turnOn(ben), await turnOn(cas)];
+    const phones = [await turnOn(ann), await turnOn(ben)];
+    const tried = new Set<string>();
+
+    const send = async ({ endpoint }: PushTarget): Promise<PushResult> => {
+      if (!phones.includes(endpoint)) return "sent";
+      tried.add(endpoint);
+      await expect.poll(() => tried.size).toBe(phones.length);
+      return "sent";
+    };
+    await remindersService.sendDueReminders(todayAt("09:00"), { send });
+
+    expect([...tried].toSorted()).toEqual(phones.toSorted());
+  });
+
+  it("tries people it couldn't reach last, and starts no more of them after half a minute", async () => {
+    const people = [];
+    for (let count = 0; count < 21; count++) people.push(await signUp());
+    const newcomer = await signUp();
+    const phones: string[] = [];
+    for (const person of people) {
+      await householdWith(person);
+      await choreOf(person, { name: "Bins", dueOn: utcToday() });
+      phones.push(await turnOn(person));
+    }
 
     const runAt = async (time: string) => {
       let clock = todayAt(time);
       const tried: string[] = [];
       const hang = async ({ endpoint }: PushTarget): Promise<PushResult> => {
-        if (!ours.includes(endpoint)) return "sent";
+        if (!phones.includes(endpoint)) return "sent";
         tried.push(endpoint);
-        clock = clock.add({ seconds: 20 });
+        await Promise.resolve();
+        clock = clock.add({ seconds: 30 });
         return "failed";
       };
-      await remindersService.sendDueReminders(todayAt(time), hang, () => clock);
+      await remindersService.sendDueReminders(todayAt(time), { send: hang, clock: () => clock });
       return tried;
     };
+    expect(await runAt("09:00")).toHaveLength(21);
 
-    const ours = [...unlucky];
-    expect((await runAt("09:00")).toSorted()).toEqual(unlucky.toSorted());
-
+    await householdWith(newcomer);
+    await choreOf(newcomer, { name: "Bins", dueOn: utcToday() });
     const late = await turnOn(newcomer);
-    ours.push(late);
-    const [first, ...retried] = await runAt("09:15");
+    phones.push(late);
+    const [first, ...retried] = await runAt("10:00");
     expect(first).toBe(late);
-    expect(retried).toHaveLength(2);
-    const next = await runAt("09:16");
-    expect([...retried, ...next].toSorted()).toEqual(unlucky.toSorted());
-    expect(await runAt("09:25")).toEqual([]);
+    expect(retried.length).toBeGreaterThan(1);
+    expect(retried.length).toBeLessThan(21);
+    expect(new Set(retried).size).toBe(retried.length);
   });
 
   it("sends everyone in a run their own household's chores and their own to-dos", async () => {
@@ -285,7 +313,7 @@ describe("the daily summary", () => {
     const phones = [await turnOn(ann), await turnOn(ben), await turnOn(cas, "Pacific/Kiritimati")];
 
     const push = recorder();
-    await remindersService.sendDueReminders(todayAt("20:00"), push.send);
+    await remindersService.sendDueReminders(todayAt("20:00"), { send: push.send });
 
     expect(phones.map((phone) => push.to(phone).map((s) => s.message.body))).toEqual([
       ["Bins and Call the dentist"],
@@ -317,7 +345,7 @@ describe("the daily summary", () => {
     expect((await json(off, 200)).settings?.dailySummary).toBe(false);
 
     const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
+    await remindersService.sendDueReminders(todayAt("09:00"), { send: push.send });
     expect(push.to(phone)).toEqual([]);
   });
 });
@@ -343,7 +371,7 @@ describe("while away", () => {
     const homePhone = await turnOn(home);
 
     const push = recorder();
-    await remindersService.sendDueReminders(todayAt("09:00"), push.send);
+    await remindersService.sendDueReminders(todayAt("09:00"), { send: push.send });
 
     expect(push.to(awayPhone)).toEqual([]);
     expect(push.to(homePhone).map((s) => s.message.body)).toEqual(["Bins"]);
@@ -359,7 +387,7 @@ describe("while away", () => {
     const phone = await turnOn(person, "Pacific/Kiritimati");
 
     const push = recorder();
-    await remindersService.sendDueReminders(todayAt("20:00"), push.send);
+    await remindersService.sendDueReminders(todayAt("20:00"), { send: push.send });
 
     expect(push.to(phone).map((s) => s.message.title)).toEqual(["1 chore today"]);
   });

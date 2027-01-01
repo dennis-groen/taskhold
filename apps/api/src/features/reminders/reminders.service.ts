@@ -112,8 +112,11 @@ export async function sendTest(userId: string, send: SendPush = sendPush): Promi
 
 export async function sendDueReminders(
   now: Temporal.Instant,
-  send: SendPush = sendPush,
-  clock: () => Temporal.Instant = () => Temporal.Now.instant(),
+  {
+    send = sendPush,
+    clock = () => Temporal.Now.instant(),
+    signal,
+  }: { send?: SendPush; clock?: () => Temporal.Instant; signal?: AbortSignal } = {},
 ): Promise<{ people: number; notifications: number; failed: number }> {
   let people = 0;
   let notifications = 0;
@@ -145,7 +148,7 @@ export async function sendDueReminders(
     people += 1;
     notifications += sent;
   };
-  await inBatches(firstTries, { read: readReminders, handle, failed: fail });
+  await inBatches(firstTries, { read: readReminders, handle, failed: fail }, { signal });
 
   const stopRetriesAt = clock().add(RETRIES_START_WITHIN);
   await inBatches(
@@ -158,6 +161,7 @@ export async function sendDueReminders(
       },
       failed: fail,
     },
+    { signal },
   );
   return { people, notifications, failed };
 }

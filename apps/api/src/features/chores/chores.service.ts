@@ -42,6 +42,7 @@ import type {
 const MAX_CHORES = 200;
 
 const HISTORY_LENGTH = 10;
+const HISTORY_KEPT = 100;
 
 export const writeChores = householdsService.householdWrites("chores");
 
@@ -192,7 +193,7 @@ export async function completeChore(
     });
     if (done.kind !== "done") return loadDetail(householdId, choreId, tx);
 
-    const inserted = await choresRepo.insertCompletion(
+    const inserted = await addToHistory(
       {
         id: entryId,
         choreId,
@@ -208,6 +209,15 @@ export async function completeChore(
     scope.changed();
     return loadDetail(householdId, choreId, tx);
   });
+}
+
+async function addToHistory(
+  entry: Parameters<typeof choresRepo.insertCompletion>[0],
+  tx: Transaction,
+): Promise<boolean> {
+  const inserted = await choresRepo.insertCompletion(entry, tx);
+  if (inserted) await choresRepo.deleteOldestCompletions(entry.choreId, HISTORY_KEPT, tx);
+  return inserted;
 }
 
 export async function skipChore(
@@ -231,7 +241,7 @@ export async function skipChore(
     });
     if (skipped.kind !== "moved") return loadDetail(householdId, choreId, tx);
 
-    const inserted = await choresRepo.insertCompletion(
+    const inserted = await addToHistory(
       {
         id: entryId,
         choreId,

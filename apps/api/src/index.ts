@@ -37,14 +37,13 @@ const stopSweepingPhotos = startSweepingPhotos();
 
 function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, `${signal} received, shutting down`);
-  stopReminders();
+  const pushesSent = Promise.all([stopReminders(), stopTellingShoppers()]);
   stopDemoCleanup();
   stopSettlingTrips();
-  stopTellingShoppers();
   stopSweepingPhotos();
   void stopFeed();
   server.close(() => {
-    void pool.end().finally(() => process.exit(0));
+    void pushesSent.then(() => pool.end()).finally(() => process.exit(0));
   });
   if ("closeIdleConnections" in server) server.closeIdleConnections();
   setTimeout(() => {
