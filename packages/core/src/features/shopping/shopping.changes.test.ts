@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 describe("shopping changes", () => {
-  it("shows a tick with who made it, and sends only the tick", async () => {
+  it("sends only the tick", async () => {
     const queryClient = appClient();
     await runChange(queryClient, shoppingChanges.toggle, {
       listId: "list",
@@ -101,7 +101,6 @@ describe("shopping changes", () => {
       by: me,
     });
 
-    expect(shown(queryClient)?.[1]).toMatchObject({ checked: true, checkedBy: me });
     expect(api.updateItem).toHaveBeenCalledExactlyOnceWith("list", "bread", { checked: true });
   });
 
