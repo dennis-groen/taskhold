@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Executor, Transaction } from "../../db/db.ts";
@@ -298,6 +298,18 @@ export async function recordPurchase(
       set: { listId: ref.listId, name: values.name, quantity: values.quantity },
       setWhere: eq(shoppingPurchase.householdId, ref.householdId),
     });
+}
+
+export async function deletePurchasesBefore(
+  householdId: string,
+  before: Temporal.Instant,
+  executor: Executor,
+): Promise<void> {
+  await executor
+    .delete(shoppingPurchase)
+    .where(
+      and(eq(shoppingPurchase.householdId, householdId), lt(shoppingPurchase.boughtAt, before)),
+    );
 }
 
 export async function forgetPurchase(

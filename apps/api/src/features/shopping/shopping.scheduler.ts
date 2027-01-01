@@ -9,26 +9,32 @@ const SWEEP_INTERVAL = Temporal.Duration.from({ minutes: 5 });
 
 const shoppingLogger = logger.child({ component: "shopping" });
 
-export function startTellingShoppers(): () => void {
-  if (!pushConfigured) return () => {};
+export function startTellingShoppers(): () => Promise<void> {
+  if (!pushConfigured) return async () => {};
 
-  let running = false;
+  const stopping = new AbortController();
+  let running: Promise<void> | null = null;
   const run = async () => {
-    if (running) return;
-    running = true;
     try {
-      const told = await tellShoppersWhatsNew(Temporal.Now.instant());
+      const told = await tellShoppersWhatsNew(Temporal.Now.instant(), { signal: stopping.signal });
       if (told > 0) shoppingLogger.info({ trips_told: told }, "Told shoppers what's new");
     } catch (err) {
       shoppingLogger.error({ error: describeError(err) }, "Telling shoppers what's new failed");
-    } finally {
-      running = false;
     }
   };
+  const runUnlessRunning = () => {
+    running ??= run().finally(() => {
+      running = null;
+    });
+  };
 
-  const timer = setInterval(() => void run(), INTERVAL.total("milliseconds"));
-  void run();
-  return () => clearInterval(timer);
+  const timer = setInterval(runUnlessRunning, INTERVAL.total("milliseconds"));
+  runUnlessRunning();
+  return async () => {
+    clearInterval(timer);
+    stopping.abort();
+    await running;
+  };
 }
 
 export function startSweepingPhotos(): () => void {

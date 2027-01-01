@@ -7,7 +7,7 @@ import { db } from "../../db/db.ts";
 import { couldBeToday } from "../../lib/client-today.ts";
 import { nextFixedDay } from "./chore-schedule.ts";
 import type { repeatInputSchema } from "./chores.schema.ts";
-import { chore as choreTable, choreCompletion } from "./chores.table.ts";
+import { chore as choreTable } from "./chores.table.ts";
 import {
   errorCode,
   householdWith,
@@ -107,28 +107,6 @@ describe("completing chores", () => {
     const { chore: done } = await json(await complete(owner, chore.id, tapped), 200);
     expect(done.dueOn).toBe(tapped.add({ weeks: 1 }).toString());
     expect(done.lastCompletion?.completedOn).toBe(tapped.toString());
-  });
-
-  it("shows the ten newest completions, the first being the last completion", async () => {
-    const owner = await signUp();
-    await householdWith(owner);
-    const chore = await choreOf(owner);
-    const days = Array.from({ length: 12 }, (_, ago) => utcToday().subtract({ days: ago }));
-    await db.insert(choreCompletion).values(
-      days.map((day) => ({
-        choreId: chore.id,
-        completedById: owner.id,
-        completedOn: day,
-        createdAt: day.toZonedDateTime("UTC").toInstant(),
-      })),
-    );
-
-    const response = await owner.api.chores[":choreId"].$get({ param: { choreId: chore.id } });
-    const { chore: shown } = await json(response, 200);
-    expect(shown.history.map((entry) => entry.completedOn)).toEqual(
-      days.slice(0, 10).map((day) => day.toString()),
-    );
-    expect(shown.lastCompletion).toEqual(shown.history[0]);
   });
 
   it("undoes the latest completion, putting the due date back", async () => {

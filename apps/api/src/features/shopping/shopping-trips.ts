@@ -14,6 +14,7 @@ import { doneShopping, firstName, newOnList } from "./trip-news.ts";
 
 const TRIP_LASTS = Temporal.Duration.from({ hours: 2 });
 const QUIET_AFTER_PING = Temporal.Duration.from({ minutes: 30 });
+const KEPT_FOR = Temporal.Duration.from({ hours: 24 * 30 });
 const NEWS_SETTLES = Temporal.Duration.from({ seconds: 15 });
 
 const MAX_STAYS = 50;
@@ -86,6 +87,7 @@ export async function start(
   }
 
   await tripsRepo.endTrip(list.id, now, tx);
+  await tripsRepo.deleteTripsBefore(list.id, now.subtract(KEPT_FOR), tx);
   const notify = !(await tripsRepo.wasNotifiedSince(list.id, now.subtract(QUIET_AFTER_PING), tx));
   const started = await tripsRepo.insertTrip(
     { id: stayId, householdId, listId: list.id, shopperId: userId, notified: notify },
@@ -207,22 +209,26 @@ export async function tell(userId: string, news: TripNews, send: SendPush): Prom
 
 export async function tellShoppersWhatsNew(
   now: Temporal.Instant,
-  send: SendPush = sendPush,
+  { send = sendPush, signal }: { send?: SendPush; signal?: AbortSignal } = {},
 ): Promise<number> {
   const settledBefore = now.subtract(NEWS_SETTLES);
   const stays = await tripsRepo.findStaysWithNews(cutOff(now), settledBefore, noTransaction);
   let told = 0;
-  await inBatches(stays, {
-    read: (batch) => readNews(batch, settledBefore),
-    handle: async (stay, news) => {
-      if (await tellShopper(stay, news, settledBefore, send)) told += 1;
+  await inBatches(
+    stays,
+    {
+      read: (batch) => readNews(batch, settledBefore),
+      handle: async (stay, news) => {
+        if (await tellShopper(stay, news, settledBefore, send)) told += 1;
+      },
+      failed: (stay, err) =>
+        logger.warn(
+          { component: "shopping", trip_id: stay.tripId, error: describeError(err) },
+          "Couldn't tell a shopper what's new on their list",
+        ),
     },
-    failed: (stay, err) =>
-      logger.warn(
-        { component: "shopping", trip_id: stay.tripId, error: describeError(err) },
-        "Couldn't tell a shopper what's new on their list",
-      ),
-  });
+    { signal },
+  );
   return told;
 }
 

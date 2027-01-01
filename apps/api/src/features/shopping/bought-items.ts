@@ -6,6 +6,10 @@ import type { BoughtItem } from "./shopping.schema.ts";
 const BOUGHT_DAYS = 365;
 const BOUGHT_LIMIT = 300;
 
+function offeredSince(): Temporal.Instant {
+  return Temporal.Now.instant().subtract({ hours: 24 * BOUGHT_DAYS });
+}
+
 function boughtKey(name: string): string {
   return name.toLowerCase();
 }
@@ -31,6 +35,7 @@ export async function followItem(
       { name, quantity, boughtAt },
       tx,
     );
+    await shoppingRepo.deletePurchasesBefore(householdId, offeredSince(), tx);
   } else if (ticked === false) {
     await shoppingRepo.forgetPurchase(ref, tx);
   } else {
@@ -39,7 +44,7 @@ export async function followItem(
 }
 
 export async function boughtItems(householdId: string, executor: Executor): Promise<BoughtItem[]> {
-  const since = Temporal.Now.instant().subtract({ hours: 24 * BOUGHT_DAYS });
+  const since = offeredSince();
   const rows = await shoppingRepo.findPurchaseHistory(
     householdId,
     { since, limit: BOUGHT_LIMIT },

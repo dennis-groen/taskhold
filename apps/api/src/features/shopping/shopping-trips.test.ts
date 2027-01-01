@@ -21,6 +21,12 @@ import {
   turnOn,
 } from "../../../test/trip-setup.ts";
 
+async function tripsOf(listId: string) {
+  return (await db.select().from(shoppingTrip).where(eq(shoppingTrip.listId, listId))).map(
+    ({ id }) => id,
+  );
+}
+
 describe("shopping trips", () => {
   it("tell housemates with a phone, and not the shopper", async () => {
     const { shopper, housemate, list } = await tripSetup();
@@ -117,6 +123,28 @@ describe("shopping trips", () => {
     expect((await currentTrip(shopper, list.id))?.id).toBe(fresh.id);
   });
 
+  it("are deleted a month after they started, when the next one starts on that list", async () => {
+    const { shopper, list } = await tripSetup();
+    const other = await listOf(shopper, "Drugstore");
+    const tripOn = async (listId: string, daysAgo: number) => {
+      const id = randomUUID();
+      await shoppingService.startTrip(shopper.id, listId, { id });
+      await shoppingService.endTrip(shopper.id, listId);
+      const startedAt = Temporal.Now.instant().subtract({ hours: 24 * daysAgo });
+      await db.update(shoppingTrip).set({ startedAt }).where(eq(shoppingTrip.id, id));
+      return id;
+    };
+    const recent = await tripOn(list.id, 29);
+    await tripOn(list.id, 31);
+    const elsewhere = await tripOn(other.id, 31);
+
+    const next = randomUUID();
+    await shoppingService.startTrip(shopper.id, list.id, { id: next });
+
+    expect((await tripsOf(list.id)).toSorted()).toEqual([recent, next].toSorted());
+    expect(await tripsOf(other.id)).toEqual([elsewhere]);
+  });
+
   it("end when the shopper clears ticked items, but not when a housemate does", async () => {
     const { shopper, housemate, list } = await tripSetup();
     const push = recorder();
@@ -174,7 +202,7 @@ describe("telling the shopper what's new", () => {
     await add(housemate, list.id, "oat milk");
     await add(housemate, list.id, "eggs");
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
 
     expect(push.to(housematePhone)).toEqual([]);
     expect(push.to(shopperPhone).map((s) => s.message)).toEqual([
@@ -194,7 +222,7 @@ describe("telling the shopper what's new", () => {
     await add(sam, list.id, "eggs");
     push.sent.length = 0;
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
 
     const told = (phone: string) => push.to(phone).map((s) => s.message.body);
     expect(told(phones.sam)).toEqual(["Oat milk · from Hannah"]);
@@ -204,7 +232,7 @@ describe("telling the shopper what's new", () => {
     await shoppingService.endTrip(noor.id, list.id, push.send);
     push.sent.length = 0;
     await add(hannah, list.id, "tea");
-    await shoppingService.tellShoppersWhatsNew(settled().add({ seconds: 30 }), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled().add({ seconds: 30 }), { send: push.send });
     expect(told(phones.noor)).toEqual([]);
   });
 
@@ -214,7 +242,7 @@ describe("telling the shopper what's new", () => {
     await add(first.housemate, first.list.id, "oat milk");
     await add(second.housemate, second.list.id, "eggs");
 
-    await shoppingService.tellShoppersWhatsNew(settled(), first.push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: first.push.send });
 
     const told = (phone: string) => first.push.to(phone).map((s) => s.message.body);
     expect(told(first.shopperPhone)).toEqual(["Oat milk · from Hannah"]);
@@ -225,25 +253,25 @@ describe("telling the shopper what's new", () => {
     const { housemate, list, shopperPhone, push } = await outShopping();
     await add(housemate, list.id, "oat milk");
 
-    await shoppingService.tellShoppersWhatsNew(Temporal.Now.instant(), push.send);
+    await shoppingService.tellShoppersWhatsNew(Temporal.Now.instant(), { send: push.send });
     expect(push.to(shopperPhone)).toEqual([]);
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
     expect(push.to(shopperPhone)).toHaveLength(1);
   });
 
   it("replaces the last telling with everything new so far", async () => {
     const { housemate, list, trip, shopperPhone, push } = await outShopping();
     await add(housemate, list.id, "oat milk");
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
     await db
       .update(shoppingTripStay)
       .set({ toldUntil: Temporal.Now.instant().subtract({ seconds: 1 }) })
       .where(eq(shoppingTripStay.tripId, trip.id));
     await add(housemate, list.id, "eggs");
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
 
     expect(push.to(shopperPhone).map((s) => [s.message.tag, s.message.body])).toEqual([
       [`shopping-new-${trip.id}`, "Oat milk · from Hannah"],
@@ -256,7 +284,7 @@ describe("telling the shopper what's new", () => {
     const milk = await add(housemate, list.id, "oat milk");
     await tick(shopper, list.id, milk.id);
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
 
     expect(push.to(shopperPhone)).toEqual([]);
   });
@@ -267,7 +295,7 @@ describe("telling the shopper what's new", () => {
     await shoppingService.endTrip(shopper.id, list.id, push.send);
     push.sent.length = 0;
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
 
     expect(push.to(shopperPhone)).toEqual([]);
   });
@@ -277,7 +305,7 @@ describe("telling the shopper what's new", () => {
     await add(housemate, list.id, "oat milk");
     await householdsService.leaveHousehold(shopper.id);
 
-    await shoppingService.tellShoppersWhatsNew(settled(), push.send);
+    await shoppingService.tellShoppersWhatsNew(settled(), { send: push.send });
 
     expect(push.to(shopperPhone)).toEqual([]);
   });

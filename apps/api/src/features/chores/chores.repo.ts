@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import type { Executor, Transaction } from "../../db/db.ts";
 import { takeTurns } from "../../db/take-turns.ts";
@@ -291,6 +291,22 @@ export async function insertCompletion(
 
 export async function deleteCompletion(completionId: string, executor: Executor): Promise<void> {
   await executor.delete(choreCompletion).where(eq(choreCompletion.id, completionId));
+}
+
+export async function deleteOldestCompletions(
+  choreId: string,
+  keep: number,
+  executor: Executor,
+): Promise<void> {
+  const newest = executor
+    .select({ id: choreCompletion.id })
+    .from(choreCompletion)
+    .where(eq(choreCompletion.choreId, choreId))
+    .orderBy(...newestFirst)
+    .limit(keep);
+  await executor
+    .delete(choreCompletion)
+    .where(and(eq(choreCompletion.choreId, choreId), notInArray(choreCompletion.id, newest)));
 }
 
 export async function deleteCompletions(choreId: string, tx: Transaction): Promise<void> {

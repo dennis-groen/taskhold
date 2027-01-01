@@ -39,6 +39,19 @@ async function historyOf(person: TestUser) {
   return (await json(await person.api.shopping.history.$get(), 200)).items;
 }
 
+async function boughtNames(householdId: string) {
+  const rows = await db
+    .select({ name: shoppingPurchase.name })
+    .from(shoppingPurchase)
+    .where(eq(shoppingPurchase.householdId, householdId));
+  return rows.map(({ name }) => name).toSorted();
+}
+
+function bought(householdId: string, name: string, daysAgo: number) {
+  const boughtAt = Temporal.Now.instant().subtract({ hours: 24 * daysAgo });
+  return { id: randomUUID(), householdId, name, boughtAt };
+}
+
 describe("buy again", () => {
   it("records what's ticked off, and outlives the cart", async () => {
     const owner = await signUp();
@@ -325,6 +338,27 @@ describe("buy again", () => {
       Temporal.Instant.from(coffee?.lastBoughtAt ?? ""),
     );
     expect(Math.round(daysBetween.total("hours") / 24)).toBe(14);
+  });
+
+  it("deletes what's too old to offer when the household next ticks something off", async () => {
+    const [owner, neighbour] = [await signUp(), await signUp()];
+    const household = await householdWith(owner);
+    const nextDoor = await householdWith(neighbour);
+    await db
+      .insert(shoppingPurchase)
+      .values([
+        bought(household.id, "Candles", 366),
+        bought(household.id, "Flour", 364),
+        bought(nextDoor.id, "Candles", 366),
+      ]);
+
+    const list = await shop(owner);
+    const milk = await list.add("Milk");
+    expect(await boughtNames(household.id)).toEqual(["Candles", "Flour"]);
+    await json(await list.patch(milk.id, { checked: true }), 200);
+
+    expect(await boughtNames(household.id)).toEqual(["Flour", "Milk"]);
+    expect(await boughtNames(nextDoor.id)).toEqual(["Candles"]);
   });
 
   it("stays inside the household", async () => {

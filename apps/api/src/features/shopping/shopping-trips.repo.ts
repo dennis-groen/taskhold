@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 
 import type { Executor } from "../../db/db.ts";
 import { user } from "../auth/auth.table.ts";
@@ -230,6 +230,16 @@ export async function claimNews(
     )
     .returning({ id: shoppingTripStay.id });
   return rows.length > 0;
+}
+
+export async function deleteTripsBefore(
+  listId: string,
+  before: Temporal.Instant,
+  executor: Executor,
+): Promise<void> {
+  await executor
+    .delete(shoppingTrip)
+    .where(and(eq(shoppingTrip.listId, listId), lt(shoppingTrip.startedAt, before)));
 }
 
 export async function insertTrip(
