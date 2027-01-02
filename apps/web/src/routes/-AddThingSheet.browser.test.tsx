@@ -37,6 +37,10 @@ vi.mock("@taskhold/core/features/shopping/shopping.api.ts", async (original) => 
   fetchList: never,
   fetchLists: never,
 }));
+vi.mock("@taskhold/core/features/away/away.api.ts", async (original) => ({
+  ...(await original<object>()),
+  fetchTrips: never,
+}));
 vi.mock("@taskhold/core/features/chores/chores.api.ts", async (original) => ({
   ...(await original<object>()),
   createChore: api.createChore,
