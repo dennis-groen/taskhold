@@ -49,7 +49,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     area: "home",
     link: "/today",
     title: "Today, all on one page",
-    body: "taskhold now opens on Today: what's late, what's due, what's for lunch and who's out shopping. Tick things off right there. Meals opens from there too, and Household is the tab with your picture.",
+    body: "taskhold now opens on Today: what's late, what's due, what's for lunch and who's out shopping. Tick things off right there: a ring is a chore, a box is a to-do only you see, on every page. Meals opens from there too, and Household is the tab with your picture.",
   },
   {
     id: "version-at-the-top",

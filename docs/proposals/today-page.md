@@ -1,6 +1,6 @@
 # Proposal: a Today page
 
-Status: steps 1 and 2 are built on this branch, except their checks on a real iPhone ([Tests](#tests)); step 3 is not ([Steps](#steps)). Areas: a new page that composes Shopping, Chores, Meals, To-dos, Away and Household. Web and core only: no API, stored data or `defineChange` change, so installed apps and changes waiting on phones aren't affected.
+Status: all three [steps](#steps) are built on this branch, except their checks on a real iPhone ([Tests](#tests)). Areas: a new page that composes Shopping, Chores, Meals, To-dos, Away and Household. Web and core only: no API, stored data or `defineChange` change, so installed apps and changes waiting on phones aren't affected.
 
 ## The problem
 
@@ -101,7 +101,7 @@ A new household sees **Start here**: Make a shopping list, Add your first chore,
 
 1. **The Today page**: the page with everything under [The design](#the-design) except the add sheet; the tab, badge and opening on Today; docs and What's new. The dock's field opens today's Chore and To-do sheet. Useful on its own.
 2. **The add sheet**: Item in it, the new layout, kept drafts, and "Add to Groceries" opening the list with its field focused.
-3. **One look for ticks**: the ring and box on Chores and To-dos too, where a chore's tick is a tinted disc today.
+3. **One look for ticks**: the ring and box on Chores and To-dos too, where a chore's tick was a tinted disc.
 
 ## Tests
 

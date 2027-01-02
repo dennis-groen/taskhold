@@ -10,9 +10,6 @@ const checkboxVariants = cva(
       variant: {
         default: "size-4 rounded-[4px] after:-inset-x-3 after:-inset-y-2",
         tick: "size-[26px] rounded-full active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-line-strong bg-transparent after:-inset-[11px] hover:data-unchecked:border-primary/70 data-checked:border-primary data-checked:bg-primary [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
-        done: "size-[38px] rounded-full after:-inset-[3px] active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-0 bg-area-tint text-area-fg dark:bg-area-tint data-checked:bg-primary data-checked:text-primary-foreground [&_svg]:size-5! data-checked:[&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
-        square:
-          "size-[26px] rounded-[7px] active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-line-strong bg-transparent after:-inset-[11px] hover:data-unchecked:border-foreground/60 data-checked:border-foreground data-checked:bg-foreground data-checked:text-background [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
         ring: "size-7 rounded-full active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-(--cho-fg) bg-transparent after:-inset-4 data-checked:border-(--cho-btn) data-checked:bg-(--cho-btn) data-checked:text-(--cho-btn-on) [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
         box: "size-[26px] rounded-[8px] active:scale-[0.9] active:duration-100 motion-reduce:active:scale-100 border-2 border-(--todo-fg) bg-transparent after:-inset-4 data-checked:border-(--todo-btn) data-checked:bg-(--todo-btn) data-checked:text-(--todo-btn-on) [&_svg]:size-4 [&_svg]:animate-[check-pop_280ms_var(--ease-out)] motion-reduce:[&_svg]:animate-none",
       },
@@ -34,7 +31,6 @@ function Checkbox({
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        keepMounted={variant === "done"}
         className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
       >
         <CheckIcon weight="bold" />

@@ -45,11 +45,12 @@ export function TodosPage() {
     untick(todo);
   }
 
-  const row = (todo: Todo) => (
+  const row = (todo: Todo, soon = false) => (
     <TodoRow
       key={todo.id}
       todo={todo}
       today={today}
+      soon={soon}
       settling={settling.has(todo.id)}
       unsynced={unsynced.has(todo.id)}
       nextDueOn={isHeld(todo.id) ? (todos.find((now) => now.id === todo.id)?.dueOn ?? null) : null}
@@ -58,7 +59,7 @@ export function TodosPage() {
     />
   );
 
-  const section = ({ group, label, todos: inGroup, count, late }: TodoSection) => (
+  const section = ({ group, label, todos: inGroup, count, late, soon }: TodoSection) => (
     <section
       key={group}
       aria-label={label}
@@ -68,7 +69,7 @@ export function TodosPage() {
       <GroupHeading count={count} tone={late ? "alert" : "plain"}>
         {label}
       </GroupHeading>
-      <ul className="card-group">{inGroup.map(row)}</ul>
+      <ul className="card-group">{inGroup.map((todo) => row(todo, soon))}</ul>
     </section>
   );
 
@@ -115,7 +116,7 @@ export function TodosPage() {
                 {board.done.length > 0 && (
                   <section aria-labelledby="todos-done" className="mt-2">
                     <DoneHeading id="todos-done" onClear={clearDone} />
-                    <ul className="card-group">{board.done.map(row)}</ul>
+                    <ul className="card-group">{board.done.map((todo) => row(todo))}</ul>
                     <p className="px-1 pt-3 text-[0.8125rem] text-muted-foreground">
                       Clearing deletes them for good, after a moment to undo.
                     </p>

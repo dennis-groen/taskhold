@@ -1,8 +1,7 @@
 import { useId, type ReactNode } from "react";
 
 import { LockIcon, NoteIcon } from "@/components/icons.ts";
-import { MemberMark } from "@/components/MemberMark.tsx";
-import { Checkbox } from "@/components/ui/checkbox";
+import { TaskTick } from "@/components/TaskTick.tsx";
 import { cn } from "cn";
 
 import type { TodayTask } from "@taskhold/core/features/today/today-board.ts";
@@ -49,17 +48,15 @@ export function TodayRow({
         </span>
         <Detail id={detailId} task={task} />
       </button>
-      <span className="relative grid w-15 shrink-0 place-items-center">
-        <Checkbox
-          aria-label={`Mark ${task.name} done${unsynced ? ", not synced yet" : ""}`}
-          aria-describedby={detailId}
-          checked={task.done}
-          onCheckedChange={(checked) => (checked ? onTick() : onUntick())}
-          variant={task.kind === "chore" ? "ring" : "box"}
-          className={task.group === "coming" ? "border-line-strong" : undefined}
-        />
-        {unsynced && <MemberMark waiting className="bottom-3 left-3" />}
-      </span>
+      <TaskTick
+        kind={task.kind}
+        aria-label={`Mark ${task.name} done${unsynced ? ", not synced yet" : ""}`}
+        aria-describedby={detailId}
+        checked={task.done}
+        onCheckedChange={(checked) => (checked ? onTick() : onUntick())}
+        soon={task.group === "coming"}
+        unsynced={unsynced}
+      />
     </li>
   );
 }

@@ -8,6 +8,7 @@ export type TodoSection = {
   todos: Todo[];
   count: number | string;
   late: boolean;
+  soon: boolean;
 };
 
 export type TodoBoard = {
@@ -40,7 +41,7 @@ export function todoBoard(
   const sections = DUE_GROUPS.flatMap(({ group, label }): TodoSection[] => {
     const inGroup = open.filter((todo) => dueGroup(todo.dueOn, today) === group);
     return inGroup.length > 0
-      ? [{ group, label, todos: inGroup, ...groupCount(group, inGroup) }]
+      ? [{ group, label, todos: inGroup, soon: !isNow(group), ...groupCount(group, inGroup) }]
       : [];
   });
   const now = sections.filter((section) => isNow(section.group));
