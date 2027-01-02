@@ -13,6 +13,7 @@ type Shot = {
 };
 
 const SHOTS: Shot[] = [
+  { name: "today", path: "/today" },
   { name: "lists", path: "/lists" },
   { name: "list", path: "/lists/:first" },
   { name: "chores", path: "/chores" },

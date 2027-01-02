@@ -37,7 +37,7 @@ export function weekBoard(
   starterOn: string | null,
 ): WeekBoard {
   const days = weekDays(week).map((day) => boardDay(day, data));
-  const plannedCount = days.filter((day) => day.planned).length;
+  const plannedCount = lunchesPlanned(week, data);
   const { earlier, shown } = foldEarlier(days, today);
   const weeks = weeksFrom(today, week);
   const label = weekLabel(week, weeks);
@@ -60,6 +60,11 @@ export function weekBoard(
     lunches,
     noShop: noShopText(days, today, lunches.length),
   };
+}
+
+export function lunchesPlanned(week: string, { plannedMeals }: MealsData): number {
+  const days = new Set(weekDays(week));
+  return plannedMeals.filter(({ day }) => days.has(day)).length;
 }
 
 export function mealOn(day: string, data: MealsData): Meal | undefined {

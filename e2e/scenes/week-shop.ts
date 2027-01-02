@@ -1,7 +1,7 @@
 import type { Scene } from "../scenes.ts";
 
 export const weekShop: Scene = async (page, { shot }) => {
-  await page.getByRole("link", { name: "Meals" }).first().click();
+  await page.goto("/meals");
   await page.getByRole("button", { name: "Week after" }).click();
   const starter = page.getByRole("region", { name: "Plan the week" });
   for (let tap = 0; tap < 3; tap += 1) {

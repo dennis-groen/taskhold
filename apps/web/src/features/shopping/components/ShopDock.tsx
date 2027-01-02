@@ -16,6 +16,7 @@ import { Fold } from "@/components/layout/Fold.tsx";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { visibleTop } from "@/lib/use-settling-items.ts";
+import { useStartsAdding } from "@/lib/use-starts-adding.ts";
 import { cn } from "cn";
 
 import { useBuyAgainChips } from "@taskhold/core/features/shopping/buy-again-chips.hooks.ts";
@@ -26,8 +27,8 @@ import {
   readTyped,
   type Typed,
 } from "@taskhold/core/features/shopping/dock-typing.ts";
-import { keepFocus } from "../keep-focus.ts";
-import { pastedItems } from "@taskhold/core/features/shopping/several-items.ts";
+import { keepFocus } from "@/lib/keep-focus.ts";
+import { MAX_TYPED, withPasted } from "@taskhold/core/features/shopping/several-items.ts";
 import { useListEntry } from "@taskhold/core/features/shopping/list-entry.hooks.ts";
 import type { Outcome } from "@taskhold/core/features/shopping/list-entry.ts";
 import { addHint } from "@taskhold/core/features/shopping/plain-lists.ts";
@@ -52,7 +53,6 @@ import { TypedCard } from "./TypedCard.tsx";
 import { ListPicker } from "./ListPicker.tsx";
 
 const ADDED_FOR = 4_000;
-const MAX_TYPED = 1_000;
 
 export function ShopDock({ viewer }: { viewer: PersonSummary }) {
   const listId = useParams({ strict: false }).listId;
@@ -314,6 +314,7 @@ function ItemField({
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
+  useStartsAdding(inputRef);
   const listEntry = useListEntry(listId, viewer);
   const sendLines = useSendLines(viewer);
   const { data: list } = useQuery(listQuery(listId));
@@ -344,12 +345,11 @@ function ItemField({
   }
 
   function paste(event: ClipboardEvent<HTMLInputElement>) {
-    const lines = pastedItems(event.clipboardData.getData("text"));
-    if (lines === null) return;
+    const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
+    const pasted = withPasted({ value, from, to }, event.clipboardData.getData("text"));
+    if (pasted === null) return;
     event.preventDefault();
-    const { value, selectionStart, selectionEnd } = event.currentTarget;
-    const before = value.slice(0, selectionStart ?? value.length);
-    type((before + lines + value.slice(selectionEnd ?? value.length)).slice(0, MAX_TYPED));
+    type(pasted);
   }
 
   function type(value: string) {

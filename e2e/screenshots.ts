@@ -162,7 +162,7 @@ function errorsOn(page: Page): string[] {
 async function startDemo(page: Page): Promise<string | null> {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await page.waitForURL(/\/lists/);
+  await page.waitForURL(/\/today/);
   const firstList = page.getByRole("main").locator('a[href^="/lists/"]').first();
   await firstList.waitFor();
   return firstList.getAttribute("href");

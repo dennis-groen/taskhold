@@ -78,7 +78,7 @@ test("the notification switches turn the moment they're tapped", async ({ page }
 
   await page.goto("/");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/lists/);
+  await expect(page).toHaveURL(/\/today/);
   await page.goto("/household/notifications");
 
   const notifications = page.getByRole("switch", { name: /Notifications on this device/ });

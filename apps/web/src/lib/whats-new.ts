@@ -8,6 +8,7 @@ export type WhatsNewEntry = {
 };
 
 export type WhatsNewLink =
+  | "/today"
   | "/lists"
   | "/chores"
   | "/meals"
@@ -34,6 +35,22 @@ export function byMonth(
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  {
+    id: "add-anything",
+    date: "2027-01-02",
+    area: "home",
+    link: "/today",
+    title: "Add anything from Today",
+    body: "Items, chores and to-dos now go in one place: type it, then pick what it is. Leave halfway and your words wait for you in the add field.",
+  },
+  {
+    id: "today",
+    date: "2027-01-02",
+    area: "home",
+    link: "/today",
+    title: "Today, all on one page",
+    body: "taskhold now opens on Today: what's late, what's due, what's for lunch and who's out shopping. Tick things off right there: a ring is a chore, a box is a to-do only you see, on every page. Meals opens from there too, and Household is the tab with your picture.",
+  },
   {
     id: "version-at-the-top",
     date: "2027-01-01",

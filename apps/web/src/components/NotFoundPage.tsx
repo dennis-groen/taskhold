@@ -17,8 +17,8 @@ export function NotFoundPage({ inHousehold }: { inHousehold: boolean }) {
       <p className="mt-2 mb-6 text-center text-pretty text-muted-foreground">
         The link may be old, or have a typing mistake in it.
       </p>
-      <Link to={inHousehold ? "/household" : "/lists"} className={buttonVariants({ size: "xl" })}>
-        {inHousehold ? "Go to Household" : "Go to Shopping"}
+      <Link to={inHousehold ? "/household" : "/today"} className={buttonVariants({ size: "xl" })}>
+        {inHousehold ? "Go to Household" : "Go to Today"}
       </Link>
     </div>
   );

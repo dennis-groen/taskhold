@@ -49,7 +49,7 @@ The cloud environment's setup script installs Node 26, pnpm and Postgres (withou
 
 ## Features
 
-Folder names match in every package and follow the API path (`/api/<feature>`). The web app's URLs are older than some of the names: `/lists` is shopping, `/personal` is todos, `/household/info` is house-info, `/household`, `/invite`, `/onboarding` and `/join` are households, and `/dashboard` only redirects to `/lists`.
+Folder names match in every package and follow the API path (`/api/<feature>`). The web app's URLs are older than some of the names: `/today` is today, `/lists` is shopping, `/personal` is todos, `/household/info` is house-info, `/household`, `/invite`, `/onboarding` and `/join` are households, and `/dashboard` only redirects to `/today`.
 
 - auth: Google sign-in through Better Auth, sign-out, account deletion
 - households: create, join with an invite code, members, leave
@@ -57,6 +57,7 @@ Folder names match in every package and follow the API path (`/api/<feature>`). 
 - chores: shared chores with repeat rules, marking done, skipping a time or putting it off to tomorrow, history
 - away: time away. A member plans days away for everyone going; chores that wait for them are held (the API sends the day home as the due date, `heldDueOn` in `chore-schedule.ts`), and they get no reminders. On `/household/away`, with a banner on Chores
 - meals: the household's lunch for each day of the week, with a cook, ingredients and a note or link; Send to list puts ingredients on a shopping list (composed in `routes/_household/meals/`), and "Cook again" offers meals cooked before
+- today (core and web only): the first tab and where the app opens: your late and due chores and to-dos, lunch, who's out or away, the lists. No data of its own; `routes/_household/today.tsx` composes the areas and the rules are in core's `features/today/`
 - todos: private to-dos, once or repeating by the chores' rules, can be moved to chores
 - house-info: House info, the household's practical facts (Wi-Fi with a QR code, codes, contacts, notes), on `/household/info`. Lines can be shown as dots until their eye is tapped, and after someone leaves it lists the hidden entries they knew
 - reminders: push reminders for chores (API scheduler and device settings)

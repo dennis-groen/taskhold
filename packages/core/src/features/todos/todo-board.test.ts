@@ -54,6 +54,8 @@ describe("the sections on the To-dos page", () => {
       ["Later", ["later"]],
       ["No date", ["anytime"]],
     ]);
+    expect(board.now.map((section) => section.soon)).toEqual([false, false]);
+    expect(board.later.map((section) => section.soon)).toEqual([true, true, true]);
   });
 
   it("leaves out empty groups", () => {

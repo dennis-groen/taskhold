@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { inform, offerUndo } from "../../lib/feedback.ts";
 import { runChange, waitingVars, type Change } from "../../lib/offline-changes.ts";
-import { summaryOf, type PersonSummary } from "../../lib/shared-with.ts";
+import { summaryOf, youOrFirstName, type PersonSummary } from "../../lib/shared-with.ts";
 import { platform } from "../../lib/platform.ts";
 
 import { findOnList, itemKey, type Entry } from "./item-entry.ts";
@@ -47,6 +47,10 @@ export type ListEntry = {
   undo: (outcomes: readonly Outcome[]) => number;
   hold: () => () => void;
 };
+
+export function whoTicked({ checkedBy }: ShoppingItem, viewerId: string): string {
+  return checkedBy ? youOrFirstName(checkedBy, viewerId) : "Someone";
+}
 
 export function nextAmount(item: ShoppingItem, entry: Entry): string | null {
   if (item.checked) return null;

@@ -1,4 +1,5 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
+import { WINDOW, WINDOW_PANES, WINDOW_SILL } from "@/components/layout/scene-drawings.ts";
 import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 
 const TREE: Shape[] = [
@@ -11,8 +12,8 @@ const DOOR: Shape[] = [
   ["art-paper", "M-22 60v.1", 3.5],
 ];
 const PANES: Shape[] = [
-  ["art-paper", "M11 1v22M1 13h20", 2],
-  ["art-ink", "M-1 25h24", 2.5],
+  ["art-paper", WINDOW_PANES, 2],
+  ["art-ink", WINDOW_SILL, 2.5],
 ];
 
 const WINDOWS = 6;
@@ -44,7 +45,7 @@ export function StreetScene({ people }: { people: { id: string; name: string }[]
       </Piece>
       {home.map(({ id, name }, index) => (
         <Piece key={id} index={index + 2} x={left + 14 + index * 30} y={40}>
-          <path data-tone={toneFor(name)} fill="var(--tone-bg)" d="M0 24V11a11 11 0 0 1 22 0v13z" />
+          <path data-tone={toneFor(name)} fill="var(--tone-bg)" d={WINDOW} />
           <Shapes shapes={PANES} />
         </Piece>
       ))}

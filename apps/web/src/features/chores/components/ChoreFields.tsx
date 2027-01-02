@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 
 import { DueChoices } from "@/components/DueChoices.tsx";
 import { CalendarBlankIcon, NoteIcon, RepeatIcon } from "@/components/icons.ts";
-import { Tile, TilePanel } from "@/components/layout/AddSheet.tsx";
+import { Tile, TilePanel } from "@/components/layout/Tile.tsx";
 import { NotesField } from "@/components/NotesField.tsx";
 import { RepeatChoices } from "@/components/RepeatChoices.tsx";
 import { Button } from "@/components/ui/button";
@@ -71,7 +71,7 @@ export function ChoreFields({
           icon={<RepeatIcon aria-hidden weight="bold" className="size-4" />}
           label="Repeat"
           value={repeat ? repeatLabel(repeat) : "Once"}
-          wide
+          wide={repeat !== null}
           {...tile("repeat")}
         />
         <Tile
@@ -80,7 +80,7 @@ export function ChoreFields({
           value={
             <span className="line-clamp-1 wrap-anywhere">{firstNoteLine(notes) ?? "None"}</span>
           }
-          wide
+          wide={repeat !== null}
           {...tile("notes")}
         />
       </div>

@@ -1,9 +1,11 @@
 import { InfoIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
-import { firstName } from "@taskhold/core/lib/shared-with.ts";
-
-import { keepFocus } from "../keep-focus.ts";
-import type { Clash, ClashChoice } from "@taskhold/core/features/shopping/list-entry.ts";
+import { keepFocus } from "@/lib/keep-focus.ts";
+import {
+  whoTicked,
+  type Clash,
+  type ClashChoice,
+} from "@taskhold/core/features/shopping/list-entry.ts";
 import { DockCard } from "./DockCard.tsx";
 
 export function ClashCard({
@@ -15,12 +17,6 @@ export function ClashCard({
   viewerId: string;
   onSettle: (choice: ClashChoice) => void;
 }) {
-  const ticker = item.checkedBy
-    ? item.checkedBy.id === viewerId
-      ? "You"
-      : firstName(item.checkedBy.name)
-    : "Someone";
-
   return (
     <DockCard>
       <output className="flex items-start gap-2">
@@ -29,7 +25,7 @@ export function ClashCard({
           <b className="font-[700]">{item.name} is already on the list</b>
           <span className="block text-[0.8125rem] text-muted-foreground">
             {item.checked
-              ? `${ticker} ticked it. Untick it to get it again.`
+              ? `${whoTicked(item, viewerId)} ticked it. Untick it to get it again.`
               : item.quantity
                 ? `Still to buy: ${item.quantity}.`
                 : "Still to buy."}

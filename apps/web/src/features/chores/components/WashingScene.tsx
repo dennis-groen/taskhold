@@ -1,14 +1,10 @@
 import { Piece, Scene, Shapes, type Shape } from "@/components/layout/Scene.tsx";
+import { SHIRT, SOCKS, TROUSERS } from "@/components/layout/scene-drawings.ts";
 import { toneFor } from "@taskhold/core/lib/member-tone.ts";
 
 import type { Chore } from "@taskhold/core/features/chores/chores.api.ts";
 
-const WASHING = [
-  "M-9 0c2 5 16 5 18 0l12 7-5 11-6-3v25h-20V15l-6 3-5-11z",
-  "M-13 0h10v20c0 3 1 4 3 6 3 3 0 9-5 7-6-2-8-5-8-10zM4 0h10v20c0 3 1 4 3 6 3 3 0 9-5 7-6-2-8-5-8-10z",
-  "M-16 0h32v26h-32zm0 30h32v8h-32z",
-  "M-12 0h24l3 44H4L0 14l-4 30h-11z",
-];
+const WASHING = [SHIRT, SOCKS, "M-16 0h32v26h-32zm0 30h32v8h-32z", TROUSERS];
 
 const LINE: Shape[] = [
   ["art-paper", "M24 76V5M336 76V5", 5],

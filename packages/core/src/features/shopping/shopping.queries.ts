@@ -11,6 +11,7 @@ import { fetchAisles, fetchHistory, fetchList, fetchLists, fetchPhoto } from "./
 export const shoppingKeys = {
   all: ["shopping"] as const,
   lists: () => [...shoppingKeys.all, "lists"] as const,
+  openLists: () => [...shoppingKeys.all, "list"] as const,
   list: (listId: string) => [...shoppingKeys.all, "list", listId] as const,
   history: () => [...shoppingKeys.all, "history"] as const,
   aisles: () => [...shoppingKeys.all, "aisles"] as const,

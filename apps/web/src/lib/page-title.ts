@@ -1,6 +1,7 @@
 const APP = "taskhold";
 
 const TITLES: Record<string, string> = {
+  "/today": "Today",
   "/lists": "Shopping",
   "/chores": "Chores",
   "/meals": "Meals",

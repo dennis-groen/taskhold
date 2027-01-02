@@ -67,7 +67,9 @@ export function NameField({
         {...props}
         className={cn(
           "col-start-1 row-start-1 w-full resize-none overflow-hidden",
-          big ? "bg-transparent outline-none placeholder:text-muted-foreground/50" : "rounded-xl",
+          big
+            ? "bg-transparent outline-none placeholder:font-[550] placeholder:text-muted-foreground/75"
+            : "rounded-xl",
           text,
         )}
       />
@@ -78,6 +80,7 @@ export function NameField({
           "invisible col-start-1 row-start-1 min-w-0 wrap-break-word whitespace-pre-wrap",
           !big && "border",
           text,
+          big && !value && "font-[550]",
         )}
       >
         {`${value || placeholder} `}

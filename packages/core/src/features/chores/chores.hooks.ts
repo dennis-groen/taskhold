@@ -1,11 +1,9 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
-import { today } from "../../lib/dates.ts";
 import { useWaitingVars } from "../../lib/offline-changes.ts";
 import type { PersonSummary } from "../../lib/shared-with.ts";
 import { useOnScreen } from "../../lib/undo-hold.ts";
 
-import { overdueCount } from "./chore-board.ts";
 import type { Chore } from "./chores.api.ts";
 import {
   choreActionCommands,
@@ -33,10 +31,6 @@ export function usePendingCompletionIds(): Set<string> {
 export function useChoreList(): Chore[] {
   const { data: all = [] } = useQuery(choresQuery());
   return useOnScreen(deletedChores, all);
-}
-
-export function useOverdueCount(): number {
-  return overdueCount(useChoreList(), today());
 }
 
 export function useManageChores(members: NonNullable<Chore["assignee"]>[]): ManageChoreCommands {

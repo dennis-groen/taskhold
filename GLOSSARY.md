@@ -32,6 +32,16 @@ _Avoid_: update, release, upgrade
 A short note about a change people can see, written by hand and shown once on each device after it switches to the new version that has it. Only changes worth telling people about get one.
 _Avoid_: changelog, release notes, announcement
 
+### Today
+
+**Today**:
+The page taskhold opens on: what one member has to do now (their chores, chores for anyone, their to-dos) and what's going on at home. It shows the areas' data and has none of its own.
+_Avoid_: dashboard, home, overview, feed
+
+**Task**:
+A chore or a to-do, where it doesn't matter which: what Today lists and counts. Never said in the app, and never for only one of the two.
+_Avoid_: thing, item
+
 ### Shopping
 
 **Item**:
@@ -83,7 +93,7 @@ Where a member on a trip last ticked something, for the others on it: the aisle,
 _Avoid_: location, position, whereabouts
 
 **Visit**:
-The time a shopping list is open, from opening it until leaving it. While it lasts, the app remembers what was added or put back on the list, so a second tap on the same thing takes it back, and whether the dock's card saying something is already on the list is up.
+The time a shopping list is open, from opening it until leaving it. While it lasts, the app remembers what was added or put back on the list, so a second tap on the same thing takes it back, and whether the question about something that's already on the list is up, in the dock's card or the add sheet.
 _Avoid_: session
 
 ### Chores

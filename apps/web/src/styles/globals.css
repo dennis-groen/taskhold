@@ -359,7 +359,7 @@
 }
 
 :root,
-:root[data-area="shop"] {
+[data-area="shop"] {
   --area-slab: var(--shop-slab);
   --area-on: var(--shop-on);
   --area-fg: var(--shop-fg);
@@ -369,7 +369,7 @@
   --area-tab: var(--shop-tab);
   --area-tab-on: var(--shop-tab-on);
 }
-:root[data-area="chores"] {
+[data-area="chores"] {
   --area-slab: var(--cho-slab);
   --area-on: var(--cho-on);
   --area-fg: var(--cho-fg);
@@ -379,7 +379,7 @@
   --area-tab: var(--cho-tab);
   --area-tab-on: var(--cho-tab-on);
 }
-:root[data-area="meals"] {
+[data-area="meals"] {
   --area-slab: var(--meal-slab);
   --area-on: var(--meal-on);
   --area-fg: var(--meal-fg);
@@ -389,7 +389,7 @@
   --area-tab: var(--meal-tab);
   --area-tab-on: var(--meal-tab-on);
 }
-:root[data-area="todos"] {
+[data-area="todos"] {
   --area-slab: var(--todo-slab);
   --area-on: var(--todo-on);
   --area-fg: var(--todo-fg);
@@ -399,7 +399,8 @@
   --area-tab: var(--todo-tab);
   --area-tab-on: var(--todo-tab-on);
 }
-:root[data-area="home"] {
+[data-area="home"],
+[data-area="today"] {
   --area-slab: var(--home-slab);
   --area-on: var(--home-on);
   --area-fg: var(--home-fg);
@@ -431,7 +432,8 @@
   }
 }
 
-:root {
+:root,
+[data-area] {
   --primary: var(--area-btn);
   --primary-foreground: var(--area-btn-on);
   --primary-soft: var(--area-tint);
@@ -439,6 +441,8 @@
   --accent: var(--area-tint);
   --accent-foreground: var(--area-fg);
   --ring: var(--area-fg);
+}
+:root {
   --sidebar: var(--canvas);
   --sidebar-border: var(--border);
 }
@@ -620,6 +624,15 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+}
+
+@utility waits-for-taps {
+  animation: blocks-taps 600ms step-end;
+}
+@keyframes blocks-taps {
+  from {
+    pointer-events: none;
+  }
 }
 
 @utility tick-label {

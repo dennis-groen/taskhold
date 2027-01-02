@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 type KeyboardOffset = {
   offset: number;
@@ -33,4 +33,17 @@ export function useKeyboardOffset(active: boolean): KeyboardOffset | null {
   }, [active]);
 
   return active ? keyboard : null;
+}
+
+export const ABOVE_KEYBOARD =
+  "transition-[transform,height,opacity,filter,bottom,max-height] data-[swipe-direction=down]:bottom-(--kb,0px) motion-reduce:transition-[transform,height,opacity,filter]";
+
+export function aboveKeyboard(
+  keyboard: KeyboardOffset | null,
+): (CSSProperties & Record<`--${string}`, string>) | undefined {
+  if (!keyboard) return undefined;
+  return {
+    "--kb": `${keyboard.offset}px`,
+    "--drawer-content-max-height": `${keyboard.available}px`,
+  };
 }

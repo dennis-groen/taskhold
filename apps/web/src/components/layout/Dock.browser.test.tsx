@@ -25,6 +25,7 @@ function ChoresDock() {
       }
       addLabel="Add a chore"
       badges={{}}
+      viewer={undefined}
       connection={useConnectionStatus()}
       rowShown={false}
       onOpenWaiting={() => {}}

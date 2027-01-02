@@ -4,6 +4,7 @@ export type PageShape =
   | { slab: "none" };
 
 const OVERVIEWS: Record<string, string | undefined> = {
+  "/today": "Today",
   "/lists": "Shopping",
   "/chores": "Chores",
   "/meals": "Meals",

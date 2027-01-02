@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseEntry } from "./item-entry.ts";
-import { pastedItems, splitEntries } from "./several-items.ts";
+import { MAX_TYPED, pastedItems, splitEntries, withPasted } from "./several-items.ts";
 
 describe("several items typed at once", () => {
   it("are one each for every comma, semicolon or line, whatever the spacing", () => {
@@ -46,5 +46,18 @@ describe("pasting a note", () => {
   it("leaves a single line as it is, and an amount at its start alone", () => {
     expect(pastedItems("oat milk\n")).toBeNull();
     expect(pastedItems("2 milk\n1.5 kg flour")).toBe("2 milk, 1.5 kg flour");
+  });
+});
+
+describe("pasting a list into what's typed", () => {
+  it("takes the place of what was selected", () => {
+    const field = { value: "tea, old, jam", from: 5, to: 8 };
+    expect(withPasted(field, "milk\nbread")).toBe("tea, milk, bread, jam");
+  });
+
+  it("leaves one line to the browser, and keeps to what the field holds", () => {
+    const empty = { value: "", from: null, to: null };
+    expect(withPasted(empty, "milk")).toBeNull();
+    expect(withPasted(empty, `milk\n${"a".repeat(MAX_TYPED)}`)).toHaveLength(MAX_TYPED);
   });
 });

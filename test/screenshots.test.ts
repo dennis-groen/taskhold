@@ -13,7 +13,7 @@ const MAX_KB = 150;
 
 const NOT_LISTED = new Map([
   ["/$", "the page for addresses that aren't one; the wrong-address scene shows it"],
-  ["/dashboard", "only redirects to /lists"],
+  ["/dashboard", "only redirects to /today"],
   ["/lists/$listId", "added as the demo's first list, whose id differs every time"],
 ]);
 

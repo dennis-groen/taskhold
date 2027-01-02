@@ -13,9 +13,10 @@ import { useConnectionStatus } from "@taskhold/core/lib/use-connection-status.ts
 import { cn } from "cn";
 
 import { Dock } from "./Dock.tsx";
-import { NAV, type NavItem } from "./nav-items.ts";
+import { RAIL_NAV, type NavItem } from "./nav-items.ts";
 
 const AREA_ICON: Record<ShellArea, string> = {
+  today: "text-(--home-fg)",
   shop: "text-(--shop-fg)",
   chores: "text-(--cho-fg)",
   meals: "text-(--meal-fg)",
@@ -80,7 +81,7 @@ export function HouseholdShell({
       >
         <Wordmark className="px-3" />
         <ul className="-mx-1 mt-5 flex flex-col gap-0.5 overflow-y-auto px-1 py-1">
-          {NAV.map((item) => (
+          {RAIL_NAV.map((item) => (
             <li key={item.label}>
               <RailLink {...item} count={rail?.counts[item.area]} />
               {item.area === "shop" && rail && rail.lists.length > 0 && (
@@ -143,6 +144,7 @@ export function HouseholdShell({
         addButton={addButton}
         addLabel={addLabel}
         badges={badges}
+        viewer={rail?.viewer}
         connection={connection}
         rowShown={rowShown}
         onOpenWaiting={() => setWaitingOpen(true)}

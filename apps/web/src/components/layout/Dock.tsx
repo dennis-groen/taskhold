@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 
 import { ConnectionDockRow } from "@/components/ConnectionStatus.tsx";
 import { LockIcon, PlusIcon } from "@/components/icons.ts";
+import { UserAvatar } from "@/components/UserAvatar.tsx";
 import { focusAcrossFold, focusAfterRowFolds } from "@/lib/dock-focus.ts";
 import { useToastShown } from "@/lib/toasts.ts";
 import type { ShellArea } from "@/lib/theme.ts";
@@ -20,7 +21,9 @@ import { useMediaQuery } from "@/lib/use-media-query.ts";
 import { useScrollCollapse } from "@/lib/use-scroll-collapse.ts";
 import { cn } from "cn";
 
-import { NAV, type NavItem } from "./nav-items.ts";
+import { DOCK_NAV, type NavItem } from "./nav-items.ts";
+
+type Viewer = { name: string; image: string | null };
 
 const SHORT_WINDOW = "(width >= 40rem) and (height < 31.25rem)";
 
@@ -35,6 +38,7 @@ export function Dock({
   addButton,
   addLabel,
   badges,
+  viewer,
   connection,
   rowShown,
   onOpenWaiting,
@@ -44,6 +48,7 @@ export function Dock({
   addButton: ReactNode;
   addLabel: string;
   badges: Partial<Record<ShellArea, number>>;
+  viewer: Viewer | undefined;
   connection: ReturnType<typeof useConnectionStatus>;
   rowShown: boolean;
   onOpenWaiting: () => void;
@@ -144,6 +149,7 @@ export function Dock({
         )}
         <DockTabs
           badges={badges}
+          viewer={viewer}
           hidden={typing}
           folded={folded}
           underField={Boolean(addButton)}
@@ -158,6 +164,7 @@ export function Dock({
 
 function DockTabs({
   badges,
+  viewer,
   hidden,
   folded,
   underField,
@@ -166,6 +173,7 @@ function DockTabs({
   onAdd,
 }: {
   badges: Partial<Record<ShellArea, number>>;
+  viewer: Viewer | undefined;
   hidden: boolean;
   folded: boolean;
   underField: boolean;
@@ -194,9 +202,9 @@ function DockTabs({
             underField && !folded && "mt-0.5",
           )}
         >
-          {NAV.map((item) => (
+          {DOCK_NAV.map((item) => (
             <li key={item.label} className="flex">
-              <NavLink {...item} badge={badges[item.area] ?? 0} />
+              <NavLink {...item} viewer={viewer} badge={badges[item.area] ?? 0} />
             </li>
           ))}
           <li
@@ -246,8 +254,10 @@ function NavLink({
   icon: IconComponent,
   private: isPrivate = false,
   alsoOn = [],
+  yourPicture = false,
+  viewer,
   badge,
-}: NavItem & { badge: number }) {
+}: NavItem & { viewer: Viewer | undefined; badge: number }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const onRelatedPage = alsoOn.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
@@ -273,7 +283,15 @@ function NavLink({
                 lit && "bg-area-tab text-area-tab-on",
               )}
             >
-              <IconComponent className="size-[23px]" weight={lit ? "fill" : "regular"} />
+              {yourPicture && viewer ? (
+                <UserAvatar
+                  name={viewer.name}
+                  image={viewer.image}
+                  className={cn("size-6", lit && "ring-2 ring-area-tab-on after:hidden")}
+                />
+              ) : (
+                <IconComponent className="size-[23px]" weight={lit ? "fill" : "regular"} />
+              )}
               {badge > 0 && (
                 <b
                   aria-hidden
@@ -294,7 +312,7 @@ function NavLink({
                 <LockIcon
                   aria-hidden
                   weight="bold"
-                  className="size-3 max-[24rem]:group-data-folded/dock:hidden"
+                  className="size-3 max-[24rem]:group-data-folded/dock:hidden [@media(width<19rem)]:hidden"
                 />
               )}
             </span>

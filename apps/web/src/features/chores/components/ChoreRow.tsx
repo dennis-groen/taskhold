@@ -1,8 +1,7 @@
 import { useId, type ReactNode } from "react";
 
 import { NoteIcon, RepeatIcon, SuitcaseRollingIcon } from "@/components/icons.ts";
-import { MemberMark } from "@/components/MemberMark.tsx";
-import { Checkbox } from "@/components/ui/checkbox";
+import { TaskTick } from "@/components/TaskTick.tsx";
 import { youOrFirstName } from "@taskhold/core/lib/shared-with.ts";
 import {
   daysBetween,
@@ -51,13 +50,13 @@ export function ChoreRow({
   return (
     <li
       data-settling={settling ? (chore.done ? "checked" : "open") : undefined}
-      className="relative flex min-h-16 items-center gap-1 pr-4 pl-5 ticks-left:flex-row-reverse ticks-left:pr-5 ticks-left:pl-3 before:absolute before:top-0 before:right-0 before:left-[3.75rem] before:h-px before:bg-border first:before:hidden"
+      className="relative flex min-h-16 items-stretch overflow-hidden pl-5 ticks-left:flex-row-reverse ticks-left:pr-5 ticks-left:pl-0 before:pointer-events-none before:absolute before:top-0 before:right-0 before:left-[3.75rem] before:h-px before:bg-border first:before:hidden"
     >
       <button
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className="-ml-2 -mr-1 pl-2 pr-2 ticks-left:-ml-1 ticks-left:-mr-2 ticks-left:pl-1 ticks-left:pr-2 flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
+        className="-ml-2 -mr-1 pl-2 pr-2 ticks-left:-ml-1 ticks-left:-mr-2 ticks-left:pl-1 ticks-left:pr-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset active:opacity-60"
       >
         <AssigneeMark person={chore.assignee} />
         <span className="min-w-0 flex-1">
@@ -78,46 +77,22 @@ export function ChoreRow({
           {chore.assignee ? `Assigned to ${chore.assignee.name}` : "For anyone"}
         </span>
       </button>
-      <span className="relative grid size-11 shrink-0 place-items-center">
-        <Checkbox
-          aria-label={`Mark ${chore.name} done${unsynced ? ", not synced yet" : ""}`}
-          aria-describedby={sub.length > 0 ? subId : undefined}
-          checked={chore.done || Boolean(justDone)}
-          onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
-          variant="done"
-          className={cn(
-            "border-[1.5px] border-area-fg after:-inset-[5px]",
-            soon &&
-              "border-line-strong bg-transparent text-line-strong data-checked:border-primary dark:bg-transparent",
-          )}
-        />
-        <TickMark doneBy={chore.done ? doneBy : undefined} unsynced={unsynced} />
-      </span>
+      <TaskTick
+        kind="chore"
+        aria-label={`Mark ${chore.name} done${unsynced ? ", not synced yet" : ""}`}
+        aria-describedby={sub.length > 0 ? subId : undefined}
+        checked={chore.done || Boolean(justDone)}
+        onCheckedChange={(checked) => (checked ? onComplete() : onUndo())}
+        soon={soon}
+        unsynced={unsynced}
+        doneBy={chore.done ? doneBy : null}
+      />
     </li>
   );
 }
 
 function nameWeight(chore: Chore, soon: boolean, settling: boolean): string {
   return soon || (chore.done && !settling) ? "font-[480]" : "font-[680]";
-}
-
-function TickMark({
-  doneBy,
-  unsynced,
-}: {
-  doneBy: { name: string } | null | undefined;
-  unsynced: boolean;
-}) {
-  if (doneBy) {
-    return (
-      <MemberMark
-        name={doneBy.name}
-        waiting={unsynced}
-        className={unsynced ? undefined : "bottom-px left-px"}
-      />
-    );
-  }
-  return unsynced ? <MemberMark waiting /> : null;
 }
 
 function choreSubParts(

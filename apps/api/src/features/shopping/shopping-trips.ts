@@ -10,9 +10,9 @@ import * as shoppingRepo from "./shopping.repo.ts";
 import { tripFull, tripIdTaken } from "./shopping.errors.ts";
 import type { ShoppingTrip } from "./shopping.schema.ts";
 import { tripLeaving } from "./trip-leaving.ts";
+import { oldestRunningStart } from "./trip-length.ts";
 import { doneShopping, firstName, newOnList } from "./trip-news.ts";
 
-const TRIP_LASTS = Temporal.Duration.from({ hours: 2 });
 const QUIET_AFTER_PING = Temporal.Duration.from({ minutes: 30 });
 const KEPT_FOR = Temporal.Duration.from({ hours: 24 * 30 });
 const NEWS_SETTLES = Temporal.Duration.from({ seconds: 15 });
@@ -28,16 +28,16 @@ export type TripNews = {
 
 type List = Pick<shoppingRepo.ListRecord, "id" | "name">;
 
-function cutOff(now: Temporal.Instant): Temporal.Instant {
-  return now.subtract(TRIP_LASTS);
-}
-
 export async function runningTrips(
   listIds: readonly string[],
   viewerId: string,
   executor: Executor,
 ): Promise<Map<string, ShoppingTrip>> {
-  const trips = await tripsRepo.findRunningTrips(listIds, cutOff(Temporal.Now.instant()), executor);
+  const trips = await tripsRepo.findRunningTrips(
+    listIds,
+    oldestRunningStart(Temporal.Now.instant()),
+    executor,
+  );
   return new Map([...trips].map(([listId, trip]) => [listId, tripFor(trip, viewerId)]));
 }
 
@@ -59,7 +59,7 @@ export async function start(
 ): Promise<{ trip: ShoppingTrip; news: TripNews | null }> {
   const { householdId, tx } = scope;
   const now = Temporal.Now.instant();
-  const since = cutOff(now);
+  const since = oldestRunningStart(now);
   await shoppingRepo.lockList({ householdId, listId: list.id }, tx);
 
   const sentBefore = await tripsRepo.findStayById(stayId, tx);
@@ -111,7 +111,7 @@ async function join(
 ): Promise<ShoppingTrip> {
   if (!(await tripsRepo.insertStay({ id: stayId, tripId, userId }, scope.tx))) throw tripIdTaken();
   scope.changed();
-  const since = cutOff(Temporal.Now.instant());
+  const since = oldestRunningStart(Temporal.Now.instant());
   const trip = await tripsRepo.findRunningTrip(list.id, since, scope.tx);
   if (!trip) throw tripIdTaken();
   return tripFor(trip, userId);
@@ -126,7 +126,7 @@ export async function leave(
   const { householdId, tx } = scope;
   await shoppingRepo.lockList({ householdId, listId: list.id }, tx);
   const now = Temporal.Now.instant();
-  const running = await tripsRepo.findRunningTrip(list.id, cutOff(now), tx);
+  const running = await tripsRepo.findRunningTrip(list.id, oldestRunningStart(now), tx);
   if (!running) return { left: false, news: null };
 
   const items = await shoppingRepo.findItems(list.id, tx);
@@ -212,7 +212,11 @@ export async function tellShoppersWhatsNew(
   { send = sendPush, signal }: { send?: SendPush; signal?: AbortSignal } = {},
 ): Promise<number> {
   const settledBefore = now.subtract(NEWS_SETTLES);
-  const stays = await tripsRepo.findStaysWithNews(cutOff(now), settledBefore, noTransaction);
+  const stays = await tripsRepo.findStaysWithNews(
+    oldestRunningStart(now),
+    settledBefore,
+    noTransaction,
+  );
   let told = 0;
   await inBatches(
     stays,
