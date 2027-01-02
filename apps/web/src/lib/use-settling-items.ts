@@ -35,10 +35,15 @@ export function useSettlingItems<T extends { id: string } = { id: string }>({
       rows.scrolled();
       store.stir();
     };
+    const pressed = (event: KeyboardEvent) => {
+      if (event.key === "Tab") store.stir();
+    };
     window.addEventListener("pointerdown", store.stir, { passive: true });
+    window.addEventListener("keydown", pressed, { passive: true });
     window.addEventListener("scroll", scrolled, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", store.stir);
+      window.removeEventListener("keydown", pressed);
       window.removeEventListener("scroll", scrolled);
     };
   }, [steady, store, rows]);

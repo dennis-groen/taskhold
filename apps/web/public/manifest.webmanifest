@@ -30,6 +30,12 @@
   ],
   "shortcuts": [
     {
+      "name": "Today",
+      "short_name": "Today",
+      "description": "What's due and who's out",
+      "url": "/today"
+    },
+    {
       "name": "Shopping",
       "short_name": "Shopping",
       "description": "Your household's shopping lists",
@@ -52,12 +58,6 @@
       "short_name": "To-dos",
       "description": "Your private to-dos",
       "url": "/personal"
-    },
-    {
-      "name": "Household",
-      "short_name": "Household",
-      "description": "People, House info and settings",
-      "url": "/household"
     }
   ]
 }

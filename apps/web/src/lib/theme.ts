@@ -17,7 +17,7 @@ export function useTheme(): ThemeContextValue {
   return context;
 }
 
-export type ShellArea = "shop" | "chores" | "meals" | "todos" | "home";
+export type ShellArea = "today" | "shop" | "chores" | "meals" | "todos" | "home";
 
 export function syncStatusBar() {
   const color = getComputedStyle(document.documentElement).getPropertyValue("--status-bar").trim();

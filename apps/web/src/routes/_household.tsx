@@ -20,7 +20,7 @@ import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
 import { tripsQuery } from "@taskhold/core/features/away/away.queries.ts";
 import { choresQuery } from "@taskhold/core/features/chores/chores.queries.ts";
-import { useOverdueCount } from "@taskhold/core/features/chores/chores.hooks.ts";
+import { useChoreList } from "@taskhold/core/features/chores/chores.hooks.ts";
 import { ViewerUnavailableError } from "@taskhold/core/features/auth/auth.api.ts";
 import { DemoBanner } from "@/features/demo/components/DemoBanner.tsx";
 import {
@@ -38,10 +38,12 @@ import {
   listQuery,
   listsQuery,
 } from "@taskhold/core/features/shopping/shopping.queries.ts";
+import { todayCounts, todayTasks } from "@taskhold/core/features/today/today-board.ts";
 import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { useTodoList } from "@taskhold/core/features/todos/todos.hooks.ts";
 import { openTodoCount } from "@taskhold/core/features/todos/todo-board.ts";
 import { todosQuery } from "@taskhold/core/features/todos/todos.queries.ts";
+import { useToday } from "@taskhold/core/lib/use-today.ts";
 import { useLiveUpdates } from "@taskhold/core/lib/live-updates.ts";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
@@ -95,7 +97,8 @@ function HouseholdLayout() {
   useLiveUpdates(() => void router.invalidate());
   const { user, demoEndsAt } = Route.useRouteContext();
   const household = Route.useLoaderData();
-  const overdue = useOverdueCount();
+  const today = useToday();
+  const overdue = useYourOverdue(user.id, today);
   const rail = useRailInfo(household.name, user, overdue);
   const area = useShellArea();
   const notAPage = useNotAPage();
@@ -111,7 +114,7 @@ function HouseholdLayout() {
       area={area}
       addButton={notAPage ? null : dockAdd(area, user, startAdding)}
       addLabel={area === "shop" && rail.lists.length > 0 ? "Add an item" : ADD_LABEL[area]}
-      badges={{ chores: overdue }}
+      badges={{ today: overdue }}
       rail={rail}
       banner={demoEndsAt && <DemoBanner endsAt={demoEndsAt} />}
     >
@@ -124,6 +127,7 @@ function HouseholdLayout() {
         onNameChange={setName}
         members={household.members}
         viewerId={user.id}
+        todoDueOn={area === "today" ? today : null}
       />
     </HouseholdShell>
   );
@@ -131,6 +135,7 @@ function HouseholdLayout() {
 
 function useShellArea(): ShellArea {
   const matchRoute = useMatchRoute();
+  if (matchRoute({ to: "/today", fuzzy: true })) return "today";
   if (matchRoute({ to: "/chores", fuzzy: true })) return "chores";
   if (matchRoute({ to: "/meals", fuzzy: true })) return "meals";
   if (matchRoute({ to: "/personal", fuzzy: true })) return "todos";
@@ -151,6 +156,7 @@ function useNotAPage(): boolean {
 }
 
 const ADD_LABEL: Record<ShellArea, string | undefined> = {
+  today: "Add a chore or to-do",
   shop: "New list",
   chores: "Add a chore",
   meals: "Plan a lunch",
@@ -163,6 +169,9 @@ function dockAdd(
   viewer: PersonSummary,
   onAdd: (kind: AddKind) => void,
 ): ReactNode {
+  if (area === "today") {
+    return <JotButton label="Add a chore or to-do" onClick={() => onAdd("chore")} />;
+  }
   if (area === "chores") return <JotButton label="Add a chore" onClick={() => onAdd("chore")} />;
   if (area === "todos") return <JotButton label="Jot a to-do" onClick={() => onAdd("todo")} />;
   if (area === "meals") return <MealDock />;
@@ -177,6 +186,7 @@ function AddThingSheet({
   onNameChange,
   members,
   viewerId,
+  todoDueOn,
 }: {
   adding: AddKind | null;
   onAdding: (kind: AddKind | null) => void;
@@ -184,6 +194,7 @@ function AddThingSheet({
   onNameChange: (name: string) => void;
   members: ComponentProps<typeof NewChoreForm>["members"];
   viewerId: string;
+  todoDueOn: string | null;
 }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [shownKind, setShownKind] = useState<AddKind>("chore");
@@ -216,6 +227,7 @@ function AddThingSheet({
             />
           ) : (
             <NewTodoForm
+              dueOn={todoDueOn}
               name={name}
               onNameChange={onNameChange}
               nameRef={nameRef}
@@ -225,6 +237,11 @@ function AddThingSheet({
       </SheetContent>
     </Sheet>
   );
+}
+
+function useYourOverdue(viewerId: string, today: string): number {
+  const things = { chores: useChoreList(), todos: useTodoList() };
+  return todayCounts(todayTasks(things, { viewerId, today, alone: false })).overdue;
 }
 
 function useRailInfo(
@@ -239,7 +256,7 @@ function useRailInfo(
   return {
     counts: {
       shop: { text: String(toGet) },
-      ...(overdue > 0 && { chores: { text: `${overdue} overdue`, alert: true } }),
+      ...(overdue > 0 && { today: { text: `${overdue} overdue`, alert: true } }),
       todos: { text: String(openTodos) },
     },
     lists: lists.map((list) => ({ id: list.id, name: list.name, count: list.openCount })),

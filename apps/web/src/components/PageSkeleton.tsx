@@ -9,7 +9,7 @@ export function PageSkeleton() {
   return (
     <output
       aria-label="Loading"
-      data-wide-page={path.startsWith("/household") || undefined}
+      data-wide-page={path.startsWith("/household") || path.startsWith("/today") || undefined}
       className="block"
     >
       <SkeletonSlab shape={pageShape(path)} />

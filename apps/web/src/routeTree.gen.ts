@@ -9,6 +9,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as HouseholdSplatRouteImport } from './routes/_household/$'
 import { Route as HouseholdDashboardRouteImport } from './routes/_household/dashboard'
 import { Route as HouseholdInviteRouteImport } from './routes/_household/invite'
+import { Route as HouseholdTodayRouteImport } from './routes/_household/today'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as OnboardingCreateRouteImport } from './routes/onboarding/create'
@@ -53,6 +54,11 @@ const HouseholdDashboardRoute = HouseholdDashboardRouteImport.update({
 const HouseholdInviteRoute = HouseholdInviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => HouseholdRoute,
+} as any)
+const HouseholdTodayRoute = HouseholdTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
   getParentRoute: () => HouseholdRoute,
 } as any)
 const JoinCodeRoute = JoinCodeRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof HouseholdSplatRoute
   '/dashboard': typeof HouseholdDashboardRoute
   '/invite': typeof HouseholdInviteRoute
+  '/today': typeof HouseholdTodayRoute
   '/join/$code': typeof JoinCodeRoute
   '/onboarding/create': typeof OnboardingCreateRoute
   '/onboarding/join': typeof OnboardingJoinRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/$': typeof HouseholdSplatRoute
   '/dashboard': typeof HouseholdDashboardRoute
   '/invite': typeof HouseholdInviteRoute
+  '/today': typeof HouseholdTodayRoute
   '/join/$code': typeof JoinCodeRoute
   '/onboarding/create': typeof OnboardingCreateRoute
   '/onboarding/join': typeof OnboardingJoinRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/_household/$': typeof HouseholdSplatRoute
   '/_household/dashboard': typeof HouseholdDashboardRoute
   '/_household/invite': typeof HouseholdInviteRoute
+  '/_household/today': typeof HouseholdTodayRoute
   '/join/$code': typeof JoinCodeRoute
   '/onboarding/create': typeof OnboardingCreateRoute
   '/onboarding/join': typeof OnboardingJoinRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/dashboard'
     | '/invite'
+    | '/today'
     | '/join/$code'
     | '/onboarding/create'
     | '/onboarding/join'
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/dashboard'
     | '/invite'
+    | '/today'
     | '/join/$code'
     | '/onboarding/create'
     | '/onboarding/join'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/_household/$'
     | '/_household/dashboard'
     | '/_household/invite'
+    | '/_household/today'
     | '/join/$code'
     | '/onboarding/create'
     | '/onboarding/join'
@@ -331,6 +343,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof HouseholdInviteRouteImport
+      parentRoute: typeof HouseholdRoute
+    }
+    '/_household/today': {
+      id: '/_household/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof HouseholdTodayRouteImport
       parentRoute: typeof HouseholdRoute
     }
     '/join/$code': {
@@ -452,6 +471,7 @@ interface HouseholdRouteChildren {
   HouseholdSplatRoute: typeof HouseholdSplatRoute
   HouseholdDashboardRoute: typeof HouseholdDashboardRoute
   HouseholdInviteRoute: typeof HouseholdInviteRoute
+  HouseholdTodayRoute: typeof HouseholdTodayRoute
   HouseholdHouseholdAccountRoute: typeof HouseholdHouseholdAccountRoute
   HouseholdHouseholdAppearanceRoute: typeof HouseholdHouseholdAppearanceRoute
   HouseholdHouseholdAwayRoute: typeof HouseholdHouseholdAwayRoute
@@ -470,6 +490,7 @@ const HouseholdRouteChildren: HouseholdRouteChildren = {
   HouseholdSplatRoute: HouseholdSplatRoute,
   HouseholdDashboardRoute: HouseholdDashboardRoute,
   HouseholdInviteRoute: HouseholdInviteRoute,
+  HouseholdTodayRoute: HouseholdTodayRoute,
   HouseholdHouseholdAccountRoute: HouseholdHouseholdAccountRoute,
   HouseholdHouseholdAppearanceRoute: HouseholdHouseholdAppearanceRoute,
   HouseholdHouseholdAwayRoute: HouseholdHouseholdAwayRoute,

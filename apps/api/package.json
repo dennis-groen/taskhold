@@ -22,6 +22,7 @@
     "./todo-moves": "./src/features/todos/todo-moves.ts",
     "./trip-days": "./src/features/away/trip-days.ts",
     "./trip-leaving": "./src/features/shopping/trip-leaving.ts",
+    "./trip-length": "./src/features/shopping/trip-length.ts",
     "./week-plan": "./src/features/meals/week-plan.ts"
   },
   "scripts": {

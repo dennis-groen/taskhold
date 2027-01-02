@@ -22,14 +22,14 @@ export function InvitedElsewherePage({
   const { title, line, canSwitch } = inviteForMember(lookup, mine);
   const stay = (
     <Link
-      to="/lists"
+      to="/today"
       className={cn(
         buttonVariants({ size: "xl", variant: signIn ? "outline" : "default" }),
         "w-full",
       )}
     >
       <span className="truncate">
-        {signIn ? "Back to the demo" : canSwitch ? `Stay in ${mine.name}` : "Go to Shopping"}
+        {signIn ? "Back to the demo" : canSwitch ? `Stay in ${mine.name}` : "Go to Today"}
       </span>
     </Link>
   );

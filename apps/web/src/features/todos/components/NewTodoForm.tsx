@@ -14,11 +14,13 @@ import { useTodos } from "@taskhold/core/features/todos/todos.hooks.ts";
 import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
 
 export function NewTodoForm({
+  dueOn,
   name,
   onNameChange,
   nameRef,
   onAdded,
 }: {
+  dueOn: string | null;
   name: string;
   onNameChange: (name: string) => void;
   nameRef: RefObject<HTMLElement | null>;
@@ -28,7 +30,7 @@ export function NewTodoForm({
   const { add } = useTodos();
   const today = todayOnDevice();
   const [draft, setDraft] = useState<TodoDraft>(() => ({
-    when: draftOf({ repeat: null, dueOn: null }),
+    when: draftOf({ repeat: null, dueOn }),
     notes: "",
   }));
 

@@ -15,10 +15,10 @@ test("a visitor starts the demo and sees a housemate's change arrive", async ({ 
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
 
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page).toHaveURL(/\/lists/);
+  await expect(page).toHaveURL(/\/today/);
   await expect(page.getByRole("complementary", { name: "Demo" })).toBeVisible();
   const groceries = page.getByRole("main").getByRole("link", { name: /^Groceries/ });
-  const count = groceries.getByText(/^\d+ to get$/);
+  const count = groceries.getByText(/^\d+ to get$/).first();
   const toGet = Number.parseInt((await count.textContent()) ?? "", 10);
   expect(toGet).toBeGreaterThan(0);
 
@@ -29,15 +29,18 @@ test("a visitor starts the demo and sees a housemate's change arrive", async ({ 
   const nav = page.getByRole("navigation", { name: "Main" });
   for (const [label, url] of [
     [/^Chores/, /\/chores/],
-    [/^Meals/, /\/meals/],
     [/^To-dos/, /\/personal/],
-    [/^Household/, /\/household/],
     [/^Shopping/, /\/lists/],
+    [/^Household/, /\/household/],
+    [/^Today/, /\/today/],
   ] as const) {
     await nav.getByRole("link", { name: label }).click();
     await expect(page).toHaveURL(url);
     await expect(page.getByRole("main")).toBeVisible();
   }
+
+  await page.getByRole("main").getByRole("link", { name: "Meals", exact: true }).click();
+  await expect(page).toHaveURL(/\/meals/);
 
   await expect
     .poll(() =>

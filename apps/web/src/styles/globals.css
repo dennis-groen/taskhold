@@ -399,7 +399,8 @@
   --area-tab: var(--todo-tab);
   --area-tab-on: var(--todo-tab-on);
 }
-:root[data-area="home"] {
+:root[data-area="home"],
+:root[data-area="today"] {
   --area-slab: var(--home-slab);
   --area-on: var(--home-on);
   --area-fg: var(--home-fg);
@@ -620,6 +621,15 @@
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+}
+
+@utility waits-for-taps {
+  animation: blocks-taps 600ms step-end;
+}
+@keyframes blocks-taps {
+  from {
+    pointer-events: none;
+  }
 }
 
 @utility tick-label {

@@ -82,7 +82,7 @@ export function SignInPage({ demo }: { demo?: ReactNode }) {
               : "Shared shopping, chores and meals for everyone you live with, plus to-dos only you can see."}
           </p>
 
-          <GoogleSignInButton callbackURL={redirect ?? "/lists"} className="mt-5" />
+          <GoogleSignInButton callbackURL={redirect ?? "/today"} className="mt-5" />
           {demo && !joining && <div className="mt-2.5">{demo}</div>}
           <p className="mt-2.5 text-center text-[0.8125rem] text-muted-foreground">
             {joining

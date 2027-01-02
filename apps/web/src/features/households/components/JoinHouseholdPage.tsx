@@ -95,7 +95,7 @@ function JoinButton({ code, invite }: { code: string; invite: InvitePreview | nu
     setError(null);
     try {
       await acceptInvite(code);
-      await navigate({ to: "/lists" });
+      await navigate({ to: "/today" });
       if (invite) notify(`Welcome to ${invite.householdName}`);
     } catch (err) {
       setError(errorMessage(err, "Couldn't join the household. Try again."));

@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { pageShape } from "./page-shape.ts";
 
 it("knows the title of a tab's first page before the page has loaded", () => {
+  expect(pageShape("/today")).toEqual({ slab: "overview", title: "Today" });
   expect(pageShape("/chores")).toEqual({ slab: "overview", title: "Chores" });
   expect(pageShape("/lists/")).toEqual({ slab: "overview", title: "Shopping" });
 });

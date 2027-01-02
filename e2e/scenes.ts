@@ -16,6 +16,7 @@ import { serverTrouble } from "./scenes/server-trouble.ts";
 import { shoppingTogether } from "./scenes/shopping-together.ts";
 import { shoppingTrip } from "./scenes/shopping-trip.ts";
 import { timeAway } from "./scenes/time-away.ts";
+import { today } from "./scenes/today.ts";
 import { weekShop } from "./scenes/week-shop.ts";
 import { weekStarter } from "./scenes/week-starter.ts";
 import { whatsNew } from "./scenes/whats-new.ts";
@@ -46,6 +47,7 @@ export const SCENES: Record<string, Scene> = {
   "shopping-together": shoppingTogether,
   "shopping-trip": shoppingTrip,
   "time-away": timeAway,
+  today,
   "week-shop": weekShop,
   "week-starter": weekStarter,
   "whats-new": whatsNew,

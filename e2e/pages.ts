@@ -1,4 +1,5 @@
 export const DEFAULT_PATHS = [
+  "/today",
   "/lists",
   "/chores",
   "/meals",
