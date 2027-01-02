@@ -1,12 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  useDeferredValue,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import { useWaitingVars } from "@taskhold/core/lib/offline-changes.ts";
 
@@ -22,30 +15,6 @@ import { historyQuery, listQuery } from "@taskhold/core/features/shopping/shoppi
 
 export function afterPaint(fn: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(fn));
-}
-
-export function useTimedValue<T>(durationMs: number): {
-  value: T | null;
-  show: (next: T) => void;
-  clear: () => void;
-} {
-  const [value, setValue] = useState<T | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  function show(next: T) {
-    setValue(next);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setValue(null), durationMs);
-  }
-
-  function clear() {
-    clearTimeout(timerRef.current);
-    setValue(null);
-  }
-
-  return { value, show, clear };
 }
 
 export function useBuyAgainSheet(

@@ -761,6 +761,12 @@
       }
     },
     {
+      "files": ["apps/web/**", "packages/core/**"],
+      "rules": {
+        "local/no-effects": ["error", { "allowlist": "lint/effects-allowlist.json" }]
+      }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.test.tsx", "apps/api/test/**"],
       "rules": {
         "local/no-fixed-wait": "error"

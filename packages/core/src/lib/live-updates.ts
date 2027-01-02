@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { TOPICS, type Topic } from "@taskhold/api/live-topics";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { refetchArea, refetchEverything } from "./offline-changes.ts";
 import { platform } from "./platform.ts";
@@ -76,12 +76,9 @@ export function startLiveUpdates({
 
 export function useLiveUpdates(reloadRouteData: () => void) {
   const queryClient = useQueryClient();
-  const reload = useRef(reloadRouteData);
-  useEffect(() => {
-    reload.current = reloadRouteData;
-  });
+  const reload = useEffectEvent(reloadRouteData);
   useEffect(
-    () => startLiveUpdates({ queryClient, reloadRouteData: () => reload.current() }),
+    () => startLiveUpdates({ queryClient, reloadRouteData: () => reload() }),
     [queryClient],
   );
 }

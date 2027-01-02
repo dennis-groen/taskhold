@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useTimedValue } from "@/lib/use-timed-value.ts";
 
 const COPIED_FOR_MS = 1500;
 
@@ -6,19 +6,14 @@ export function useCopy(value: string): {
   copied: "copied" | "failed" | null;
   copy: () => Promise<void>;
 } {
-  const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(null), COPIED_FOR_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const copied = useTimedValue<"copied" | "failed">(COPIED_FOR_MS);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied("copied");
+      copied.show("copied");
     } catch {
-      setCopied("failed");
+      copied.show("failed");
     }
   };
-  return { copied, copy };
+  return { copied: copied.value, copy };
 }

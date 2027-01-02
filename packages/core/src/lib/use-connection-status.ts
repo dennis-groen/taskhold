@@ -4,7 +4,7 @@ import {
   type MutationStatus,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 import {
   createRowStore,
@@ -42,15 +42,19 @@ export function useConnectionStatus(): ConnectionStatus {
     createRowStore(onlineManager.isOnline(), countChanges(queryClient, "pending"), CLOCK),
   );
 
-  useEffect(() => {
-    const stopFollowing = followChanges(queryClient, store);
-    return () => {
-      stopFollowing();
-      store.stop();
-    };
-  }, [store, queryClient]);
-
-  const { row, now, text, said } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const unsubscribe = store.subscribe(onChange);
+      const stopFollowing = followChanges(queryClient, store);
+      return () => {
+        stopFollowing();
+        store.stop();
+        unsubscribe();
+      };
+    },
+    [store, queryClient],
+  );
+  const { row, now, text, said } = useSyncExternalStore(subscribe, store.getSnapshot);
   return {
     phase: row.phase,
     shown: isShown(row),

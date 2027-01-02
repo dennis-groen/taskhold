@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 
@@ -26,24 +26,25 @@ export function BuyAgainPanel({
     if (catalog.total === 0 && openCount === 0) opening.showOtherLists(true);
     return opening;
   });
-  const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const panel = panelRef.current;
-    const left = () => afterPaint(sheet.leave);
-    panel?.addEventListener("pointerleave", left);
-    panel?.addEventListener("focusout", left);
-    return () => {
-      panel?.removeEventListener("pointerleave", left);
-      panel?.removeEventListener("focusout", left);
-    };
-  }, [sheet]);
+  const followLeaving = useCallback(
+    (panel: HTMLElement) => {
+      const left = () => afterPaint(sheet.leave);
+      panel.addEventListener("pointerleave", left);
+      panel.addEventListener("focusout", left);
+      return () => {
+        panel.removeEventListener("pointerleave", left);
+        panel.removeEventListener("focusout", left);
+      };
+    },
+    [sheet],
+  );
 
   return (
     <section
-      ref={panelRef}
+      ref={followLeaving}
       data-buy-again-panel
       aria-labelledby="buy-again-panel"
       className="sticky top-[calc(var(--compact-header-bottom,0px)+0.5rem)] -mx-4 mt-2 flex h-[calc(100dvh-var(--compact-header-bottom,0px)-7rem)] flex-col"

@@ -3,6 +3,18 @@ import type { Probe } from "./probe.ts";
 const API = "apps/api/src";
 const WEB = "apps/web/src";
 
+const EFFECTS = `${WEB}/components/EffectsProbe.tsx`;
+const NO_RENAMING = "Don't rename, re-export or pass around React's effect hooks.";
+
+export const PROBE_EFFECTS = [
+  { file: `${WEB}/components/StatefulEffectsProbe.tsx`, effects: 2 },
+  { file: `${WEB}/components/CleanEffectsProbe.tsx`, effects: 2 },
+  { file: `${WEB}/components/FewerEffectsProbe.tsx`, effects: 2 },
+  { file: `${WEB}/lib/use-carried-probe.ts`, effects: 1 },
+  { file: `${WEB}/lib/use-cancel-probe.ts`, effects: 1 },
+  { file: "packages/core/src/lib/use-too-many-probe.ts", effects: 1 },
+];
+
 export const LOCAL_PROBES: Probe[] = [
   ...[
     `await new Promise((resolve) => setTimeout(resolve, 100));`,
@@ -86,4 +98,40 @@ export const LOCAL_PROBES: Probe[] = [
     line: `import { useEffect, useState } from "react"; export function CleanEffectsProbe() { const [a] = useState(0); useEffect(() => { document.title = String(a); }, [a]); useEffect(() => () => {}, []); return a; }`,
     expect: null,
   },
+
+  {
+    file: EFFECTS,
+    line: `import * as React from "react"; import { useLayoutEffect, useSyncExternalStore } from "react";`,
+    expect: null,
+  },
+  {
+    file: EFFECTS,
+    line: `export function EffectsProbe() { React.useEffect(() => {}, []);`,
+    expect: "No new effects: this file has 2 (allowed 0).",
+  },
+  {
+    file: EFFECTS,
+    line: `useLayoutEffect(() => {}, []); return useSyncExternalStore(() => () => {}, () => 1); }`,
+    expect: null,
+  },
+  ...[
+    `import { useEffect as onMount } from "react";`,
+    `export { useEffect } from "react";`,
+    `const { useEffect: whenMounted } = React;`,
+    `const afterMount = React.useEffect;`,
+  ].map((line) => ({ file: EFFECTS, line, expect: NO_RENAMING })),
+  {
+    file: `${WEB}/components/FewerEffectsProbe.tsx`,
+    line: `import { useEffect } from "react"; export function FewerEffectsProbe() { useEffect(() => {}, []); return null; }`,
+    expect: "File now has 1 effects, below the 2 in lint/effects-allowlist.json.",
+  },
+  ...[
+    `${WEB}/components/ui/effect-probe.tsx`,
+    `${WEB}/lib/effect-probe.test.ts`,
+    "packages/core/src/lib/use-effect-probe.ts",
+  ].map((file) => ({
+    file,
+    line: `import { useInsertionEffect } from "react"; export function useProbe() { useInsertionEffect(() => {}, []); }`,
+    expect: "No new effects: this file has 1 (allowed 0).",
+  })),
 ];

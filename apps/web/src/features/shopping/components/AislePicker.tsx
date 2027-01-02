@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { CaretDownIcon } from "@/components/icons.ts";
 import { Fold } from "@/components/layout/Fold.tsx";
@@ -25,12 +26,13 @@ export function AislePicker({
   const [open, setOpen] = useState(false);
   const AisleIcon = CATEGORY_ICONS[aisle];
 
-  useLayoutEffect(() => {
-    if (!open) return;
+  function toggle() {
+    flushSync(() => setOpen(!open));
+    if (open) return;
     const group = groupRef.current;
     group?.querySelector<HTMLElement>("input:checked")?.focus({ preventScroll: true });
     group?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [open]);
+  }
 
   function close() {
     setOpen(false);
@@ -49,7 +51,7 @@ export function AislePicker({
         aria-controls={ids.options}
         aria-labelledby={`${ids.label} ${ids.now}`}
         aria-describedby={note ? ids.note : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
         className="flex h-12 items-center gap-3 rounded-xl border border-input bg-card px-2.5 text-left outline-none transition-colors duration-150 ease-(--ease-out) hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/80"
       >
         <span
