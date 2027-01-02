@@ -36,13 +36,16 @@ What each part of the app does and the rules behind it. The [README](../README.m
 - **Under them**: up to four lists with what's to get, and Meals with how many of this week's lunches are planned.
 - **Start here** (`today-start.ts`) offers a new household to make a list, add a chore and invite people. Each goes once it's done, and all go once two are, so a household that skips one isn't asked forever.
 - The Today tab's badge is the page's Overdue number: yours, to-dos included.
-- The add field opens the add sheet for a chore or a to-do, both due today unless changed.
+- **The add sheet** (`routes/-AddThingSheet.tsx`, rules in `add-thing.ts`) adds an item, a chore or a to-do from one form: the field, its details, which of the three it is, who will see it, and the button. It opens on Item from Today, on Chore from Chores and on To-do from To-dos. A chore is due today unless changed, and so is a to-do from Today; one from To-dos has no date.
+  - **Items** (`item-adding.ts`) follow the rules of [adding from the dock](#shopping-lists): "2 milk", several at once, and no second row by accident. A name that's on the list already offers the next amount ("Make it 7") and "Add a new row"; a ticked one offers "Untick it". It adds to the list picked on Shopping, or makes one called Groceries when there's none. The chips are Buy again, or a few common items until something has been bought; a second tap takes one off again. The sheet stays open for the next item, with Undo beside what was added, and a second press within half a second of the first does nothing.
+  - **Leaving** the sheet by tapping outside, swiping or Escape keeps the words and the choices, and the dock's field shows them ("Birthday candles, Not added yet") on Today, Chores and To-dos until the app closes. The cross drops them.
+  - A chore or to-do that won't show on the page it was added from (a later date, someone else's, or the other kind) says where it went: "Added to Chores", with Open.
 
 ## Shopping lists
 
 - Every member of a household can create, open, change and delete all of its lists. Lists are on `/lists` (the Shopping tab), and each one opens at `/lists/:listId`.
 - Items have a name and an optional free-text quantity ("2", "500 g"). Checking one off records who did it; "Clear checked off" removes everything that's been bought.
-- The add field in the dock (over the bottom bar on phones, at the foot of the page on wide screens) adds straight to the open list, or on the Shopping overview to the list picked in it, and opens the add sheet on Chores and To-dos.
+- The add field in the dock (over the bottom bar on phones, at the foot of the page on wide screens) adds straight to the open list, or on the Shopping overview to the list picked in it, and opens [the add sheet](#today) on Today, Chores and To-dos. "Add to Groceries" on Today opens the list with the field ready to type in.
 - **Adding from the dock** (`ShopDock.tsx`; what's typed is read in `item-entry.ts` and `dock-typing.ts`):
   - While typing, the card over the field shows what's waiting on the list that matches first ("On the list: Oat milk · 2"), then how it will be read ("Adds Oat milk · 2 to Dairy & Eggs").
   - Commas, semicolons and pasted lines add several at once ("Adds 3: milk, bread, eggs · 6"), with one Undo (`send-lines.ts`). A comma between digits is a decimal ("1,5 kg potatoes"), an amount on its own goes with the item before it, and a pasted note loses its bullets, numbers and tick boxes.

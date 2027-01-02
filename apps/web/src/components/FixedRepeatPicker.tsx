@@ -1,5 +1,5 @@
 import { CaretDownIcon } from "@/components/icons.ts";
-import { Choices } from "@/components/layout/AddSheet.tsx";
+import { Choices } from "@/components/layout/Tile.tsx";
 import { Button } from "@/components/ui/button";
 import { EveryStepper } from "@/components/EveryStepper.tsx";
 import { monthlyOn, type MonthlyOn } from "@taskhold/core/lib/repeat-and-due.ts";

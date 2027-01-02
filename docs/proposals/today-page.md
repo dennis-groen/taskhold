@@ -1,6 +1,6 @@
 # Proposal: a Today page
 
-Status: step 1 is built on this branch, except its check on a real iPhone ([Tests](#tests)); steps 2 and 3 are not ([Steps](#steps)). Areas: a new page that composes Shopping, Chores, Meals, To-dos, Away and Household. Web and core only: no API, stored data or `defineChange` change, so installed apps and changes waiting on phones aren't affected.
+Status: steps 1 and 2 are built on this branch, except their checks on a real iPhone ([Tests](#tests)); step 3 is not ([Steps](#steps)). Areas: a new page that composes Shopping, Chores, Meals, To-dos, Away and Household. Web and core only: no API, stored data or `defineChange` change, so installed apps and changes waiting on phones aren't affected.
 
 ## The problem
 
@@ -67,16 +67,16 @@ A new household sees **Start here**: Make a shopping list, Add your first chore,
 ### The dock
 
 - Tabs: Today, Shopping, Chores, To-dos, Household. Today's badge counts what's late for you, to-dos included. The badge on Chores goes: it counted everyone's late chores, and one red number is enough.
-- The add field says "Add a chore or to-do" in step 1, "Add an item, chore or to-do" from step 2.
+- The add field says "Add an item, chore or to-do", and "Add something" on a screen narrow for its text.
 
 ### The add sheet (step 2)
 
 [Item](today-page/mockup-adding-item.light.png) · [already on the list](today-page/mockup-adding-item-twice.light.png) · [chore](today-page/mockup-adding-chore.light.png) · [to-do](today-page/mockup-adding-todo.light.png)
 
-- One form for all three: the field on top, its details under it, then the kinds (Item, Chore, To-do, each with its area's icon), then a line on who will see it and the Add button. It opens on Item and keeps one height whichever kind is picked, so nothing jumps.
+- One form for all three: the field on top, its details under it, then the kinds (Item, Chore, To-do, each with its area's icon), then a line on who will see it and the Add button. It opens on Item and keeps one height whichever kind is picked, so nothing jumps. Only the details scroll when there's little room, so the button stays in reach.
 - **Item follows the Shopping dock's rules**, from the same modules (`list-entry.ts`, `dock-typing.ts`, `several-items.ts`): it reads "2 milk", says what's on the list already while you type, and never adds a second row by accident. A duplicate offers "Make it 7" and "Add a new row"; a ticked item offers "Untick it". Undo is in the line, not in a toast that would cover the button. After an add the sheet stays for the next one.
 - Chore and To-do default to due today when opened from Today. A new chore or to-do that won't show on Today (a later date, someone else's) says where it went: "Added to Chores · Open".
-- Tapping outside keeps what you typed, and the dock's field shows it ("milk · not added yet"). ✕ drops it.
+- Tapping outside keeps what you typed, and the dock's field shows it ("milk, Not added yet"). ✕ drops it.
 - The sheet on Chores and To-dos becomes this one, so adding looks the same everywhere.
 
 ### Large text, small screens, hands

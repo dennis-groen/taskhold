@@ -8,13 +8,16 @@ import { listEntry, listVisit, type ListEntry } from "./list-entry.ts";
 import { shoppingChanges } from "./shopping.changes.ts";
 import { listQuery } from "./shopping.queries.ts";
 
-export function useListVisit(listId: string): void {
+export function useListVisit(listId: string | null): void {
   const queryClient = useQueryClient();
-  useQuery(listQuery(listId));
+  useQuery({ ...listQuery(listId ?? ""), enabled: listId !== null });
   useWaitingVars(shoppingChanges.add);
-  const visit = listVisit(queryClient, listId);
+  const visit = listVisit(queryClient, listId ?? "");
   useSyncExternalStore(visit.subscribe, visit.snapshot);
-  useEffect(() => listVisit(queryClient, listId).hold(), [queryClient, listId]);
+  useEffect(
+    () => (listId === null ? undefined : listVisit(queryClient, listId).hold()),
+    [queryClient, listId],
+  );
 }
 
 export function useListEntry(listId: string, viewer: PersonSummary): Omit<ListEntry, "hold"> {

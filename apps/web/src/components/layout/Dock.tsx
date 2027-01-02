@@ -312,7 +312,7 @@ function NavLink({
                 <LockIcon
                   aria-hidden
                   weight="bold"
-                  className="size-3 max-[24rem]:group-data-folded/dock:hidden"
+                  className="size-3 max-[24rem]:group-data-folded/dock:hidden [@media(width<19rem)]:hidden"
                 />
               )}
             </span>

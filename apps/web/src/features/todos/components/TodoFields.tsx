@@ -2,14 +2,14 @@ import { useId, useRef, useState } from "react";
 
 import { DueChoices } from "@/components/DueChoices.tsx";
 import { CalendarBlankIcon, NoteIcon, RepeatIcon } from "@/components/icons.ts";
-import { Tile, TilePanel } from "@/components/layout/AddSheet.tsx";
+import { Tile, TilePanel } from "@/components/layout/Tile.tsx";
 import { NotesField } from "@/components/NotesField.tsx";
 import { RepeatChoices } from "@/components/RepeatChoices.tsx";
 import { rowDueLabel } from "@taskhold/core/lib/dates.ts";
 import type { RepeatDraft } from "@taskhold/core/lib/repeat-and-due.ts";
 import { repeatLabel } from "@taskhold/core/lib/repeat-rules.ts";
 
-export type TodoDraft = { when: RepeatDraft; notes: string };
+import type { TodoDraft } from "@taskhold/core/features/todos/todo-draft.ts";
 
 export function TodoFields({
   value,

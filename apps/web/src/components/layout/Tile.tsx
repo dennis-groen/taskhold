@@ -1,54 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import { BroomIcon, LockIcon, XIcon, type Icon } from "@/components/icons.ts";
-import { SHEET_ICON_BUTTON } from "@/components/layout/Sheet.tsx";
-import { DrawerClose } from "@/components/ui/drawer";
 import { cn } from "cn";
-
-export type AddKind = "chore" | "todo";
-
-const KINDS: { kind: AddKind; label: string; icon: Icon }[] = [
-  { kind: "chore", label: "Chore", icon: BroomIcon },
-  { kind: "todo", label: "To-do", icon: LockIcon },
-];
-
-export function AddSheetTop({ kind, onKind }: { kind: AddKind; onKind?: (kind: AddKind) => void }) {
-  return (
-    <div className="flex items-center gap-2 pt-3 pr-3 pl-5">
-      {onKind ? (
-        <fieldset className="flex flex-1 rounded-[16px] bg-muted p-1">
-          <legend className="sr-only">Add a</legend>
-          {KINDS.map(({ kind: option, label, icon: KindIcon }) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={kind === option}
-              onClick={() => onKind(option)}
-              className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[12px] text-[0.9375rem] font-[700] outline-none transition-[background-color,color,box-shadow] duration-200 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80",
-                kind === option
-                  ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.12)] dark:bg-foreground/15"
-                  : "text-muted-foreground",
-              )}
-            >
-              <KindIcon
-                aria-hidden
-                weight="bold"
-                className={cn("size-5", kind === option && option === "chore" && "text-area-fg")}
-              />
-              {label}
-            </button>
-          ))}
-        </fieldset>
-      ) : (
-        <span className="flex-1" />
-      )}
-      <DrawerClose aria-label="Close" className={SHEET_ICON_BUTTON}>
-        <XIcon weight="bold" className="size-6" />
-      </DrawerClose>
-    </div>
-  );
-}
 
 export function Tile({
   ref,
@@ -79,7 +31,7 @@ export function Tile({
       className={cn(
         "min-w-0 flex-1 rounded-[16px] px-3.5 py-2.5 text-left outline-none transition-[background-color,box-shadow,scale] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-ring/80 active:scale-[0.97] motion-reduce:active:scale-100",
         wide && "col-span-full flex min-h-12 items-center justify-between gap-4",
-        open ? "bg-area-tint shadow-[inset_0_0_0_2px_var(--color-area-fg)]" : "bg-muted",
+        open ? "bg-area-tint shadow-[inset_0_0_0_2px_var(--area-fg)]" : "bg-muted",
       )}
     >
       <span className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] font-[600] text-muted-foreground">
@@ -98,9 +50,14 @@ export function Tile({
   );
 }
 
+function intoView(panel: HTMLElement | null) {
+  panel?.scrollIntoView({ block: "nearest" });
+}
+
 export function TilePanel({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div
+      ref={intoView}
       id={id}
       className="mt-3 border-t border-border pt-4 transition-[opacity,translate] duration-200 ease-(--ease-out) starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
     >

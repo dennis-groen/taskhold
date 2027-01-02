@@ -8,16 +8,12 @@ import {
   useParams,
   useRouter,
 } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
 import { JotButton } from "@/components/JotButton.tsx";
-import { AddSheetTop, type AddKind } from "@/components/layout/AddSheet.tsx";
 import { HouseholdShell, type RailInfo } from "@/components/layout/HouseholdShell.tsx";
-import { Sheet, SheetContent } from "@/components/layout/Sheet.tsx";
 import { PageSkeleton } from "@/components/PageSkeleton.tsx";
 import { WhatsNewToast } from "@/components/WhatsNewToast.tsx";
-import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
-import { NewChoreForm } from "@/features/chores/components/NewChoreForm.tsx";
 import { tripsQuery } from "@taskhold/core/features/away/away.queries.ts";
 import { choresQuery } from "@taskhold/core/features/chores/chores.queries.ts";
 import { useChoreList } from "@taskhold/core/features/chores/chores.hooks.ts";
@@ -39,7 +35,6 @@ import {
   listsQuery,
 } from "@taskhold/core/features/shopping/shopping.queries.ts";
 import { todayCounts, todayTasks } from "@taskhold/core/features/today/today-board.ts";
-import { NewTodoForm } from "@/features/todos/components/NewTodoForm.tsx";
 import { useTodoList } from "@taskhold/core/features/todos/todos.hooks.ts";
 import { openTodoCount } from "@taskhold/core/features/todos/todo-board.ts";
 import { todosQuery } from "@taskhold/core/features/todos/todos.queries.ts";
@@ -47,6 +42,8 @@ import { useToday } from "@taskhold/core/lib/use-today.ts";
 import { useLiveUpdates } from "@taskhold/core/lib/live-updates.ts";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { applyShellArea, type ShellArea } from "@/lib/theme.ts";
+
+import { AddThingSheet, useAddingThing, type AddingThing } from "./-AddThingSheet.tsx";
 
 export const Route = createFileRoute("/_household")({
   beforeLoad: ({ context }) => {
@@ -102,17 +99,12 @@ function HouseholdLayout() {
   const rail = useRailInfo(household.name, user, overdue);
   const area = useShellArea();
   const notAPage = useNotAPage();
-  const [adding, setAdding] = useState<AddKind | null>(null);
-  const [name, setName] = useState("");
-  const startAdding = (kind: AddKind) => {
-    setName("");
-    setAdding(kind);
-  };
+  const adding = useAddingThing(area);
 
   return (
     <HouseholdShell
       area={area}
-      addButton={notAPage ? null : dockAdd(area, user, startAdding)}
+      addButton={notAPage ? null : dockAdd(area, user, adding)}
       addLabel={area === "shop" && rail.lists.length > 0 ? "Add an item" : ADD_LABEL[area]}
       badges={{ today: overdue }}
       rail={rail}
@@ -120,15 +112,7 @@ function HouseholdLayout() {
     >
       <Outlet />
       <WhatsNewToast />
-      <AddThingSheet
-        adding={adding}
-        onAdding={setAdding}
-        name={name}
-        onNameChange={setName}
-        members={household.members}
-        viewerId={user.id}
-        todoDueOn={area === "today" ? today : null}
-      />
+      <AddThingSheet adding={adding} page={area} members={household.members} viewer={user} />
     </HouseholdShell>
   );
 }
@@ -155,87 +139,30 @@ function useNotAPage(): boolean {
   return wrongAddress || isListGone(error);
 }
 
-const ADD_LABEL: Record<ShellArea, string | undefined> = {
-  today: "Add a chore or to-do",
+const ADD_LABEL = {
+  today: "Add an item, chore or to-do",
   shop: "New list",
   chores: "Add a chore",
   meals: "Plan a lunch",
   todos: "Jot a to-do",
   home: undefined,
-};
+} satisfies Record<ShellArea, string | undefined>;
 
 function dockAdd(
   area: ShellArea,
   viewer: PersonSummary,
-  onAdd: (kind: AddKind) => void,
+  { start, unfinished }: AddingThing,
 ): ReactNode {
-  if (area === "today") {
-    return <JotButton label="Add a chore or to-do" onClick={() => onAdd("chore")} />;
-  }
-  if (area === "chores") return <JotButton label="Add a chore" onClick={() => onAdd("chore")} />;
-  if (area === "todos") return <JotButton label="Jot a to-do" onClick={() => onAdd("todo")} />;
+  if (area === "home") return null;
   if (area === "meals") return <MealDock />;
   if (area === "shop") return <ShopDock viewer={viewer} />;
-  return null;
-}
-
-function AddThingSheet({
-  adding,
-  onAdding,
-  name,
-  onNameChange,
-  members,
-  viewerId,
-  todoDueOn,
-}: {
-  adding: AddKind | null;
-  onAdding: (kind: AddKind | null) => void;
-  name: string;
-  onNameChange: (name: string) => void;
-  members: ComponentProps<typeof NewChoreForm>["members"];
-  viewerId: string;
-  todoDueOn: string | null;
-}) {
-  const nameRef = useRef<HTMLInputElement>(null);
-  const [shownKind, setShownKind] = useState<AddKind>("chore");
-  if (adding !== null && adding !== shownKind) setShownKind(adding);
-  const chore = shownKind === "chore";
-
   return (
-    <Sheet open={adding !== null} onOpenChange={(open) => !open && onAdding(null)}>
-      <SheetContent initialFocus={nameRef}>
-        <DrawerTitle className="sr-only">{chore ? "New chore" : "New to-do"}</DrawerTitle>
-        <DrawerDescription className="sr-only">
-          {chore ? "Everyone in the household sees it." : "Only you can see it."}
-        </DrawerDescription>
-        <AddSheetTop
-          kind={shownKind}
-          onKind={(kind) => {
-            onAdding(kind);
-            nameRef.current?.focus();
-          }}
-        />
-        {adding !== null &&
-          (chore ? (
-            <NewChoreForm
-              members={members}
-              viewerId={viewerId}
-              name={name}
-              onNameChange={onNameChange}
-              nameRef={nameRef}
-              onAdded={() => onAdding(null)}
-            />
-          ) : (
-            <NewTodoForm
-              dueOn={todoDueOn}
-              name={name}
-              onNameChange={onNameChange}
-              nameRef={nameRef}
-              onAdded={() => onAdding(null)}
-            />
-          ))}
-      </SheetContent>
-    </Sheet>
+    <JotButton
+      label={ADD_LABEL[area]}
+      shortLabel={area === "today" ? "Add something" : undefined}
+      unfinished={unfinished}
+      onClick={start}
+    />
   );
 }
 

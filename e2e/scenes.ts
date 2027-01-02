@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { adding } from "./scenes/adding.ts";
 import { aisleScroll } from "./scenes/aisle-scroll.ts";
 import { appearance } from "./scenes/appearance.ts";
 import { chores } from "./scenes/chores.ts";
@@ -31,6 +32,7 @@ export type SceneContext = {
 export type Scene = (page: Page, context: SceneContext) => Promise<void>;
 
 export const SCENES: Record<string, Scene> = {
+  adding,
   "aisle-scroll": aisleScroll,
   appearance,
   chores,

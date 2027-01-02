@@ -7,7 +7,7 @@ export type NowLine = {
   detail: string;
   asks: boolean;
   goesTo:
-    | { page: "list"; listId: string }
+    | { page: "list"; listId: string; adds: boolean }
     | { page: "meals"; day: string; plan: boolean }
     | { page: "away" };
 };
@@ -109,7 +109,7 @@ function shoppingLines({ shopping }: HouseholdNow): NowLine[] {
       title: who,
       detail: yours ? listName : `Add to ${listName}`,
       asks: !yours,
-      goesTo: { page: "list", listId },
+      goesTo: { page: "list", listId, adds: !yours },
     }));
 }
 

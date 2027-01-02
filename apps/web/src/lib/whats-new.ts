@@ -36,6 +36,14 @@ export function byMonth(
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "add-anything",
+    date: "2027-01-02",
+    area: "home",
+    link: "/today",
+    title: "Add anything from Today",
+    body: "Items, chores and to-dos now go in one place: type it, then pick what it is. Leave halfway and your words wait for you in the add field.",
+  },
+  {
     id: "today",
     date: "2027-01-02",
     area: "home",

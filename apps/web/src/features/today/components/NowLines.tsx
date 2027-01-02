@@ -69,7 +69,12 @@ function NowLink({ goesTo, children }: { goesTo: NowLine["goesTo"]; children: Re
   switch (goesTo.page) {
     case "list":
       return (
-        <Link to="/lists/$listId" params={{ listId: goesTo.listId }} className={look}>
+        <Link
+          to="/lists/$listId"
+          params={{ listId: goesTo.listId }}
+          state={{ startsAdding: goesTo.adds }}
+          className={look}
+        >
           {children}
         </Link>
       );

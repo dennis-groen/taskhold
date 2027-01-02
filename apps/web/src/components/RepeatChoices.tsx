@@ -1,6 +1,6 @@
 import { EveryStepper } from "@/components/EveryStepper.tsx";
 import { FixedRepeatPicker } from "@/components/FixedRepeatPicker.tsx";
-import { Choices } from "@/components/layout/AddSheet.tsx";
+import { Choices } from "@/components/layout/Tile.tsx";
 import { shortDate } from "@taskhold/core/lib/dates.ts";
 import {
   MAX_EVERY,

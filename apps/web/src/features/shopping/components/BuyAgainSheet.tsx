@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { ClockCounterClockwiseIcon } from "@/components/icons.ts";
 import { Sheet, SheetContent, SheetEyebrow } from "@/components/layout/Sheet.tsx";
 import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
-import { useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
+import { ABOVE_KEYBOARD, aboveKeyboard, useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
 import { cn } from "cn";
 
 import {
@@ -51,13 +51,6 @@ export function BuyAgainSheet({
 
   const keyboard = useKeyboardOffset(opening.mounted);
 
-  const sheetStyle: (CSSProperties & Record<`--${string}`, string>) | undefined = keyboard
-    ? {
-        "--kb": `${keyboard.offset}px`,
-        "--drawer-content-max-height": `${keyboard.available}px`,
-      }
-    : undefined;
-
   return (
     <Sheet
       open={open}
@@ -80,8 +73,11 @@ export function BuyAgainSheet({
     >
       <SheetContent
         initialFocus={(type) => (type === "touch" ? bodyRef.current : searchRef.current)}
-        style={sheetStyle}
-        className="bg-canvas transition-[transform,height,opacity,filter,bottom,max-height] after:bg-canvas [--drawer-content-max-height:min(86dvh,46rem)] data-[swipe-direction=down]:bottom-(--kb,0px) motion-reduce:transition-[transform,height,opacity,filter]"
+        style={aboveKeyboard(keyboard)}
+        className={cn(
+          ABOVE_KEYBOARD,
+          "bg-canvas after:bg-canvas [--drawer-content-max-height:min(86dvh,46rem)]",
+        )}
       >
         {opening.mounted && opening.sheet && (
           <BuyAgainBody

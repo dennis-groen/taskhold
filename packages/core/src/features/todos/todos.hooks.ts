@@ -3,7 +3,7 @@ import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-quer
 import { useWaitingVars } from "../../lib/offline-changes.ts";
 import { useOnScreen } from "../../lib/undo-hold.ts";
 
-import { leavingTodos, todoCommands } from "./todo-commands.ts";
+import { leavingTodos, todoCommands, type TodoCommands } from "./todo-commands.ts";
 import type { Todo } from "./todos.api.ts";
 import { todoChanges } from "./todos.changes.ts";
 import { todosQuery } from "./todos.queries.ts";
@@ -11,7 +11,11 @@ import { todosQuery } from "./todos.queries.ts";
 export function useTodos() {
   const { data: all } = useSuspenseQuery(todosQuery());
   const todos = useOnScreen(leavingTodos, all);
-  return { todos, ...todoCommands(useQueryClient()) };
+  return { todos, ...useManageTodos() };
+}
+
+export function useManageTodos(): TodoCommands {
+  return todoCommands(useQueryClient());
 }
 
 export function useTodoList(): Todo[] {

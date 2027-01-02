@@ -5,13 +5,13 @@ import { FieldError } from "@/components/FieldError.tsx";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { today as todayOnDevice } from "@taskhold/core/lib/dates.ts";
-import { draftOf } from "@taskhold/core/lib/repeat-and-due.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { cn } from "cn";
 
 import { forgetsLastDone } from "@taskhold/core/features/todos/todo-actions.ts";
 import type { Todo, TodoInput } from "@taskhold/core/features/todos/todos.api.ts";
-import { TodoFields, type TodoDraft } from "./TodoFields.tsx";
+import { todoDraftOf, todoInputOf } from "@taskhold/core/features/todos/todo-draft.ts";
+import { TodoFields } from "./TodoFields.tsx";
 
 export function TodoForm({
   todo,
@@ -29,10 +29,7 @@ export function TodoForm({
   const nameId = useId();
   const today = todayOnDevice();
   const [name, setName] = useState(todo.name);
-  const [draft, setDraft] = useState<TodoDraft>(() => ({
-    when: draftOf({ repeat: todo.repeat ?? null, dueOn: todo.dueOn }),
-    notes: todo.notes ?? "",
-  }));
+  const [draft, setDraft] = useState(() => todoDraftOf(todo));
   const errors = useFieldErrors<"name">();
   const forgets = forgetsLastDone(todo, draft.when.repeat);
 
@@ -45,13 +42,7 @@ export function TodoForm({
       );
       return;
     }
-    const { when, notes } = draft;
-    onSubmit({
-      name: name.trim(),
-      notes: notes.trim() || null,
-      dueOn: when.dueOn,
-      repeat: when.repeat,
-    });
+    onSubmit(todoInputOf(name, draft));
   }
 
   return (
