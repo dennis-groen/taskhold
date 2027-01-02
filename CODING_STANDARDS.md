@@ -64,7 +64,7 @@ New effects (`useEffect`, `useLayoutEffect`, `useInsertionEffect`) are banned: t
 - **A DOM node to focus, measure or observe:** a ref callback, which can return its cleanup.
 - **State that starts over for another item:** a `key`.
 
-If none fits, **stop and tell the user**: what it has to do, and why each of these falls short. Only the user approves an effect, and only then does its file's `maxEffects` go up, in the same diff. Replacing an effect with a different one in a file that has a cap needs the same yes, though lint can't see it. When nobody is there to answer, leave the effect out and report what it blocked.
+If none fits, **stop and tell the user**: what it has to do, and why each of these falls short. Only the user approves an effect, and only then does its file's `maxEffects` go up, in the same diff. Claude Code asks the user before each edit to the allowlist, lowering a cap included, and a hook refuses shell commands that write to it, so change it with the Edit tool. Replacing an effect with a different one in a file that has a cap needs the same yes, though lint can't see it. When nobody is there to answer, leave the effect out and report what it blocked.
 
 ## Docs follow the rules
 
