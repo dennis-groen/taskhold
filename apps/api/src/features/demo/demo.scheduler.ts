@@ -1,32 +1,24 @@
 import { env } from "../../env.ts";
 import { logger } from "../../lib/logger.ts";
-import { describeError } from "../../lib/wide-event.ts";
+import { startRepeating } from "../../lib/repeating-job.ts";
 import { removeExpiredDemos } from "./demo.service.ts";
 
 const INTERVAL = Temporal.Duration.from({ minutes: 10 });
 
 const demoLogger = logger.child({ component: "demo" });
 
-export function startDemoCleanup(): () => void {
-  if (!env.DEMO_MODE) return () => {};
+export function startDemoCleanup(): () => Promise<void> {
+  if (!env.DEMO_MODE) return async () => {};
 
-  let running = false;
-  const run = async () => {
-    if (running) return;
-    running = true;
-    try {
+  return startRepeating({
+    every: INTERVAL,
+    log: demoLogger,
+    failed: "Deleting expired demos failed",
+    run: async () => {
       const removed = await removeExpiredDemos(Temporal.Now.instant());
       if (removed.households > 0 || removed.accounts > 0) {
         demoLogger.info(removed, "Deleted expired demos");
       }
-    } catch (err) {
-      demoLogger.error({ error: describeError(err) }, "Deleting expired demos failed");
-    } finally {
-      running = false;
-    }
-  };
-
-  const timer = setInterval(() => void run(), INTERVAL.total("milliseconds"));
-  void run();
-  return () => clearInterval(timer);
+    },
+  });
 }

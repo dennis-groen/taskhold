@@ -1,6 +1,6 @@
 import { logger } from "../../lib/logger.ts";
 import { pushConfigured } from "../../lib/push.ts";
-import { describeError } from "../../lib/wide-event.ts";
+import { startRepeating } from "../../lib/repeating-job.ts";
 import { sendDueReminders } from "./reminders.service.ts";
 
 const INTERVAL = Temporal.Duration.from({ minutes: 1 });
@@ -13,33 +13,19 @@ export function startReminders(): () => Promise<void> {
     return async () => {};
   }
 
-  const stopping = new AbortController();
-  let running: Promise<void> | null = null;
-  const run = async () => {
-    const started = performance.now();
-    try {
-      const result = await sendDueReminders(Temporal.Now.instant(), { signal: stopping.signal });
+  return startRepeating({
+    every: INTERVAL,
+    log: remindersLogger,
+    failed: "Sending chore reminders failed",
+    run: async (signal) => {
+      const started = performance.now();
+      const result = await sendDueReminders(Temporal.Now.instant(), { signal });
       if (result.people > 0) {
         remindersLogger.info(
           { ...result, duration_ms: Math.round(performance.now() - started) },
           "Sent chore reminders",
         );
       }
-    } catch (err) {
-      remindersLogger.error({ error: describeError(err) }, "Sending chore reminders failed");
-    }
-  };
-  const runUnlessRunning = () => {
-    running ??= run().finally(() => {
-      running = null;
-    });
-  };
-
-  const timer = setInterval(runUnlessRunning, INTERVAL.total("milliseconds"));
-  runUnlessRunning();
-  return async () => {
-    clearInterval(timer);
-    stopping.abort();
-    await running;
-  };
+    },
+  });
 }
