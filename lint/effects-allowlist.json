@@ -1,0 +1,170 @@
+[
+  {
+    "file": "apps/web/src/components/ConnectionStatus.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/components/NewVersionSwitch.tsx",
+    "maxEffects": 3
+  },
+  {
+    "file": "apps/web/src/components/RootError.tsx",
+    "maxEffects": 2
+  },
+  {
+    "file": "apps/web/src/components/ThemeProvider.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/components/WhatsNewPage.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/components/WhatsNewToast.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/components/layout/AppShell.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/components/layout/AreaHeader.tsx",
+    "maxEffects": 2
+  },
+  {
+    "file": "apps/web/src/components/layout/Dock.tsx",
+    "maxEffects": 2
+  },
+  {
+    "file": "apps/web/src/components/layout/HouseholdShell.tsx",
+    "maxEffects": 5
+  },
+  {
+    "file": "apps/web/src/features/auth/components/SignInPage.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/house-info/use-copy.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/house-info/use-shown.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/households/components/CreateHouseholdPage.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/households/components/JoinHouseholdPage.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/reminders/reminders.hooks.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/buy-again-sheet.hooks.ts",
+    "maxEffects": 4
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/AisleOrderSheet.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/AislePicker.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/BuyAgainChips.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/BuyAgainPanel.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/BuyAgainSheet.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShopDock.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShoppingTripBar.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/features/shopping/shopping-card.hooks.ts",
+    "maxEffects": 3
+  },
+  {
+    "file": "apps/web/src/lib/use-kept-focus.ts",
+    "maxEffects": 2
+  },
+  {
+    "file": "apps/web/src/lib/use-keyboard-offset.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/lib/use-keyboard-room.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/lib/use-passed-under-header.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/lib/use-scroll-collapse.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/lib/use-settling-items.ts",
+    "maxEffects": 3
+  },
+  {
+    "file": "apps/web/src/lib/use-starts-adding.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/lib/use-wake-lock.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "apps/web/src/routes/__root.tsx",
+    "maxEffects": 2
+  },
+  {
+    "file": "apps/web/src/routes/_household.tsx",
+    "maxEffects": 1
+  },
+  {
+    "file": "packages/core/src/features/shopping/item-adding.hooks.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "packages/core/src/features/shopping/list-entry.hooks.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "packages/core/src/features/shopping/shopping-trip.hooks.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "packages/core/src/features/shopping/shopping.hooks.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "packages/core/src/lib/live-updates.ts",
+    "maxEffects": 2
+  },
+  {
+    "file": "packages/core/src/lib/use-connection-status.ts",
+    "maxEffects": 1
+  },
+  {
+    "file": "packages/core/src/lib/use-ticking-now.ts",
+    "maxEffects": 1
+  }
+]

@@ -13,7 +13,7 @@ const EFFECT_HOOKS = new Set(["useEffect", "useLayoutEffect"]);
 
 const allowlists = new Map();
 
-function readAllowlist(file) {
+export function readAllowlist(file) {
   if (!allowlists.has(file)) {
     const entries = JSON.parse(readFileSync(file, "utf8"));
     const byFile = new Map();
@@ -27,11 +27,11 @@ function readAllowlist(file) {
   return allowlists.get(file);
 }
 
-function toRepoPath(cwd, file) {
+export function toRepoPath(cwd, file) {
   return path.relative(cwd, file).split(path.sep).join("/");
 }
 
-function hookCallName(node) {
+export function hookCallName(node) {
   if (node.callee.type === "Identifier") return node.callee.name;
   if (
     node.callee.type === "MemberExpression" &&

@@ -53,6 +53,19 @@ The repo is public and anyone can open a demo, so read every new route and job a
 
 When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it; it now lives in `lib/version-switch.ts`, tested with a fake service worker and clock (`NewVersionWorker`, like `PushDevice` in `features/reminders/browser-push-device.ts`). `local/frontend-state` enforces a ceiling of 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter per web file, and in hooks and components 1 `let` that a callback changes and none at module level (the wake lock's guards were three such, and code review found three bugs in them; they now live in `lib/screen-wake-lock.ts`, tested with a fake `WakeLockDevice`), with a shrink-only allowlist in `lint/frontend-state-allowlist.json` for pre-existing files.
 
+## Effects
+
+New effects (`useEffect`, `useLayoutEffect`, `useInsertionEffect`) are banned: they run at times nobody reading the component expects, and bring stale values, loops and missed cleanups. `local/no-new-effects` holds each file to the effects it had when the ban came in, listed in `lint/effects-allowlist.json`. Those are debt, not examples to copy. Build it with one of these instead:
+
+- **A value that follows from props or state:** compute it while rendering.
+- **Something a person did:** do it in the event handler, or in the area's `*-commands.ts`.
+- **Data from the API:** a query in `*.queries.ts`.
+- **Something outside React that changes** (a browser API, a timer, a plain module's state): a module with `subscribe` and a snapshot, read with `useSyncExternalStore`. Copy `packages/core/src/lib/use-today.ts`.
+- **A DOM node to focus, measure or observe:** a ref callback, which can return its cleanup.
+- **State that starts over for another item:** a `key`.
+
+If none fits, **stop and tell the user**: what it has to do, and why each of these falls short. Only the user approves an effect, and only then does its file's `maxEffects` go up, in the same diff. Replacing an effect with a different one in a file that has a cap needs the same yes, though lint can't see it. When nobody is there to answer, leave the effect out and report what it blocked.
+
 ## Docs follow the rules
 
 A diff that changes what a feature does updates the rule where it's written down: [docs/features.md](docs/features.md) for the behaviour, [GLOSSARY.md](GLOSSARY.md) for a word that changed meaning, and an ADR in `docs/adr/` for a decision someone would otherwise reverse.

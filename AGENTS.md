@@ -91,6 +91,7 @@ Folder names match in every package and follow the API path (`/api/<feature>`). 
 ## Gotchas and invariants
 
 - **Older apps:** installed apps keep running the previous build against the new API, and changes made offline wait on phones in their old shape. Design any change to what the API sends or accepts, or to a `defineChange`, for both: see [CODING_STANDARDS.md](CODING_STANDARDS.md#older-apps)
+- **No new effects:** build it without `useEffect`, `useLayoutEffect` or `useInsertionEffect`; [CODING_STANDARDS.md](CODING_STANDARDS.md#effects) lists what to use instead. If you think you need one, stop and tell the user why: only they can approve it, and raising a cap in `lint/effects-allowlist.json` or suppressing the rule waits for their yes
 - **React Compiler is enabled** (`babel-plugin-react-compiler` in `apps/web`): skip manual `useMemo`/`useCallback` for ordinary renders; use them only when referential stability is needed at an effect or non-React boundary
 - **RPC type flow:** `apps/web` references `apps/api/tsconfig.build.json` (`tsc -b`), so after editing API routes run `pnpm typecheck` from the repo root rather than `tsc --noEmit` inside `apps/web`
 - **CI migration check:** CI runs `pnpm db:generate` and fails if `apps/api/drizzle` becomes dirty; always commit generated migrations with `*.table.ts` changes

@@ -738,6 +738,7 @@
     {
       "files": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx", "packages/core/src/**/*.ts"],
       "rules": {
+        "local/no-new-effects": ["error", { "allowlist": "lint/effects-allowlist.json" }],
         "local/frontend-state": [
           "error",
           {

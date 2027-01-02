@@ -28,7 +28,7 @@ Done when every point in the issue's implementation and testing decisions is bui
 
 Run `pnpm check` and `pnpm test` (Postgres is up in CI and `TEST_DATABASE_URL` is set). Fix what fails and run both again.
 
-Done when both are green on the final tree. If they can't be made green, or the issue can't be built as written (it contradicts an ADR, it's ambiguous on a point that changes behaviour), revert everything (`git checkout -- . && git clean -fd`) and report `blocked`.
+Done when both are green on the final tree. If they can't be made green, or the issue can't be built as written (it contradicts an ADR, it's ambiguous on a point that changes behaviour, it needs a new effect, which only the user can approve), revert everything (`git checkout -- . && git clean -fd`) and report `blocked`.
 
 ## 5. Report
 

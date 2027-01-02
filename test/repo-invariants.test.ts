@@ -424,6 +424,16 @@ describe("repository invariants", () => {
       "keep lint/frontend-state-allowlist.json shrink-only and matching existing files",
     ).toEqual([]);
   });
+
+  it("keeps lint/effects-allowlist.json valid, sorted, and free of stale entries", () => {
+    const parsed: unknown = JSON.parse(readText("lint/effects-allowlist.json"));
+    const entries = Array.isArray(parsed) ? parsed.filter(isRecord) : [];
+    const files = entries.map((entry) => String(entry.file));
+
+    expect(files).toEqual([...new Set(files)].toSorted());
+    expect(files.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
+    expect(entries.filter((entry) => invalidCap(entry.maxEffects, 0))).toEqual([]);
+  });
 });
 
 const FRONTEND_STATE_CAPS = [
