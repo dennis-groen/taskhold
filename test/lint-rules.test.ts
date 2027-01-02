@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { API_PROBES } from "./lint-probes/api.ts";
 import { CORE_PROBES } from "./lint-probes/core.ts";
-import { LOCAL_PROBES } from "./lint-probes/local.ts";
+import { LOCAL_PROBES, PROBE_EFFECTS } from "./lint-probes/local.ts";
 import type { Probe } from "./lint-probes/probe.ts";
 import { WEB_PROBES } from "./lint-probes/web.ts";
 
@@ -47,6 +47,7 @@ let diagnostics: Diagnostic[] = [];
 beforeAll(() => {
   tree = mkdtempSync(path.join(tmpdir(), "taskhold-lint-rules-"));
   cpSync(path.join(ROOT, "lint"), path.join(tree, "lint"), { recursive: true });
+  writeFileSync(path.join(tree, "lint/effects-allowlist.json"), JSON.stringify(PROBE_EFFECTS));
   writeFileSync(
     path.join(tree, ".oxlintrc.json"),
     configSource.replace(/"typeAware":\s*true/, '"typeAware": false'),
@@ -102,7 +103,7 @@ describe("lint rules", () => {
 
   it.each(PROBES.filter((probe) => probe.expect === null))("allows $file: $line", (probe) => {
     const restricted = diagnosticsAt(probe).filter((d) =>
-      /no-restricted|frontend-state|no-fixed-wait|own-feature/.test(d.code),
+      /no-restricted|frontend-state|no-effects|no-fixed-wait|own-feature/.test(d.code),
     );
     expect(restricted.map((d) => d.help ?? d.message)).toEqual([]);
   });

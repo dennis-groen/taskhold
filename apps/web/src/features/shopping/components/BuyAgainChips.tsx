@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { CheckIcon, PlusIcon } from "@/components/icons.ts";
 import { Button } from "@/components/ui/button";
@@ -21,35 +21,31 @@ export function BuyAgainChips({
   label: string;
   className?: string;
 }) {
-  const [listEl, setListEl] = useState<HTMLUListElement | null>(null);
   const [fade, setFade] = useState({ left: false, right: false });
 
-  const handleListRef = useCallback((el: HTMLUListElement | null) => {
-    setListEl(el);
-    if (!el) setFade((prev) => (!prev.left && !prev.right ? prev : { left: false, right: false }));
-  }, []);
-
-  const updateFade = useCallback((el: HTMLUListElement | null) => {
-    if (!el) return;
+  const updateFade = useCallback((el: HTMLUListElement) => {
     const left = el.scrollLeft > 2;
     const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
     setFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
   }, []);
 
-  useEffect(() => {
-    if (!listEl) return undefined;
-    const sync = () => updateFade(listEl);
-    sync();
-    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
-    resizeObserver?.observe(listEl);
-    const mutationObserver =
-      typeof MutationObserver !== "undefined" ? new MutationObserver(sync) : null;
-    mutationObserver?.observe(listEl, { childList: true, subtree: true });
-    return () => {
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
-    };
-  }, [listEl, updateFade]);
+  const followList = useCallback(
+    (el: HTMLUListElement) => {
+      const sync = () => updateFade(el);
+      sync();
+      const resizeObserver =
+        typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+      resizeObserver?.observe(el);
+      const mutationObserver =
+        typeof MutationObserver !== "undefined" ? new MutationObserver(sync) : null;
+      mutationObserver?.observe(el, { childList: true, subtree: true });
+      return () => {
+        resizeObserver?.disconnect();
+        mutationObserver?.disconnect();
+      };
+    },
+    [updateFade],
+  );
 
   if (chips.length === 0) return null;
 
@@ -64,9 +60,9 @@ export function BuyAgainChips({
 
   return (
     <ul
-      ref={handleListRef}
+      ref={followList}
       aria-label={label}
-      onScroll={() => updateFade(listEl)}
+      onScroll={(event) => updateFade(event.currentTarget)}
       className={cn(
         "flex gap-2",
         wrap

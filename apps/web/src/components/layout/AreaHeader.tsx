@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useState, type ReactNode, type RefCallback } from "react";
 
 import { CheckIcon } from "@/components/icons.ts";
 import { cn } from "cn";
@@ -18,8 +18,7 @@ export function AreaHeader({
   right?: ReactNode;
   cheer?: number;
 }) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const folded = useScrolledPast(titleRef);
+  const [folded, titleRef] = useScrolledPast();
 
   return (
     <>
@@ -199,11 +198,9 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-function useScrolledPast(ref: RefObject<HTMLElement | null>) {
+function useScrolledPast(): [past: boolean, ref: RefCallback<HTMLElement>] {
   const [past, setPast] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return () => {};
+  const ref = useCallback((element: HTMLElement) => {
     const observer = new IntersectionObserver(
       ([entry]) =>
         setPast(entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0),
@@ -211,8 +208,8 @@ function useScrolledPast(ref: RefObject<HTMLElement | null>) {
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
-  return past;
+  }, []);
+  return [past, ref];
 }
 
 export function CompactHeader({
@@ -230,10 +227,9 @@ export function CompactHeader({
   meter?: { done: number; total: number; yields?: boolean };
   cheer?: number;
 }) {
-  const ref = useStuckBottom();
   return (
     <header
-      ref={ref}
+      ref={followStuckBottom}
       className="sticky -top-px z-20 -mx-4 rounded-b-[22px] bg-area pt-[env(safe-area-inset-top)] text-area-on sm:top-[calc(1rem+env(safe-area-inset-top))] sm:mx-0 sm:rounded-[22px] sm:pt-0 sm:before:pointer-events-none sm:before:absolute sm:before:inset-x-0 sm:before:top-0 sm:before:h-[22px] sm:before:rounded-t-[22px] sm:before:shadow-[0_0_0_60px_var(--canvas)] sm:before:[clip-path:inset(calc(-1rem-env(safe-area-inset-top))_-16px_1px)]"
     >
       <Cheer count={cheer} />
@@ -261,28 +257,22 @@ export function CompactHeader({
   );
 }
 
-function useStuckBottom() {
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const header = ref.current;
-    if (!header) return () => {};
-    const root = document.documentElement;
-    const sync = () => {
-      const top = Number.parseFloat(getComputedStyle(header).top) || 0;
-      root.style.setProperty("--compact-header-bottom", `${top + header.offsetHeight}px`);
-    };
-    sync();
-    const observer = new ResizeObserver(sync);
-    observer.observe(header);
-    const wide = window.matchMedia("(min-width: 64rem)");
-    wide.addEventListener("change", sync);
-    return () => {
-      observer.disconnect();
-      wide.removeEventListener("change", sync);
-      root.style.removeProperty("--compact-header-bottom");
-    };
-  }, []);
-  return ref;
+function followStuckBottom(header: HTMLElement): () => void {
+  const root = document.documentElement;
+  const sync = () => {
+    const top = Number.parseFloat(getComputedStyle(header).top) || 0;
+    root.style.setProperty("--compact-header-bottom", `${top + header.offsetHeight}px`);
+  };
+  sync();
+  const observer = new ResizeObserver(sync);
+  observer.observe(header);
+  const wide = window.matchMedia("(min-width: 64rem)");
+  wide.addEventListener("change", sync);
+  return () => {
+    observer.disconnect();
+    wide.removeEventListener("change", sync);
+    root.style.removeProperty("--compact-header-bottom");
+  };
 }
 
 function Cheer({ count }: { count: number }) {

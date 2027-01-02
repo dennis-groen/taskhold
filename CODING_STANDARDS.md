@@ -53,6 +53,18 @@ The repo is public and anyone can open a demo, so read every new route and job a
 
 When a hook or component decides _when_ something happens (timers, guards, state carried across events), the decision goes in a plain module with tests next to it, and the hook only passes it the events and the time. Web tests run in Node without a DOM, so logic left inside a component goes untested. A diff that keeps such state in a component is a finding, not a smell. Copy `features/shopping/buy-again-chips.ts` (decides, tested) and `useBuyAgainChips` (connects it). This rule exists because the switch-on-return logic in `NewVersionSwitch.tsx` shipped untested and both reviewers found three bugs in it; it now lives in `lib/version-switch.ts`, tested with a fake service worker and clock (`NewVersionWorker`, like `PushDevice` in `features/reminders/browser-push-device.ts`). `local/frontend-state` enforces a ceiling of 4 `useState` calls and 1 `useEffect`/`useLayoutEffect` calling a local `useState` setter per web file, and in hooks and components 1 `let` that a callback changes and none at module level (the wake lock's guards were three such, and code review found three bugs in them; they now live in `lib/screen-wake-lock.ts`, tested with a fake `WakeLockDevice`), with a shrink-only allowlist in `lint/frontend-state-allowlist.json` for pre-existing files.
 
+## No effects
+
+An effect runs after a render instead of because of something a person did, so it can run late, twice, or with values that have moved on. `local/no-effects` allows no new `useEffect`, `useLayoutEffect` or `useInsertionEffect` in core or the web app, tests and `components/ui/` included. Reach for these instead:
+
+- **A value that follows from props or state:** work it out while rendering. To start over when something changes, give the component a `key`.
+- **Something a tap or key press causes:** do it in the handler. When it needs the new DOM, such as moving focus, wrap the state change in `flushSync` first (`AislePicker.tsx`).
+- **An outside source that changes by itself** (media query, online, a store): `useSyncExternalStore` (`use-today.ts`, `use-connection-status.ts`).
+- **Measuring or observing one element:** a ref callback that returns its cleanup (`followStuckBottom` in `AreaHeader.tsx`).
+- **Loading data:** a query.
+
+The effects from before the rule are counted per file in `lint/effects-allowlist.json`, each with what it does. The list only shrinks: removing an effect means lowering its file's count, and a diff that adds an entry or raises a count is a finding.
+
 ## Docs follow the rules
 
 A diff that changes what a feature does updates the rule where it's written down: [docs/features.md](docs/features.md) for the behaviour, [GLOSSARY.md](GLOSSARY.md) for a word that changed meaning, and an ADR in `docs/adr/` for a decision someone would otherwise reverse.

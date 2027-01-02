@@ -1,0 +1,172 @@
+[
+  {
+    "file": "apps/web/src/components/NewVersionSwitch.tsx",
+    "effects": 3,
+    "reason": "Starts the new-version checks and page listeners once the service worker registers; could start in onRegisteredSW."
+  },
+  {
+    "file": "apps/web/src/components/RootError.tsx",
+    "effects": 2,
+    "reason": "Switches version for a missing page, and retries on a timer while the server is out of reach."
+  },
+  {
+    "file": "apps/web/src/components/ThemeProvider.tsx",
+    "effects": 1,
+    "reason": "Puts the theme on <html> when the choice or the phone's own theme changes."
+  },
+  {
+    "file": "apps/web/src/components/WhatsNewPage.tsx",
+    "effects": 1,
+    "reason": "Marks the notes read once the page has shown which were new."
+  },
+  {
+    "file": "apps/web/src/components/WhatsNewToast.tsx",
+    "effects": 1,
+    "reason": "Loads the notes after the app opens and shows one toast."
+  },
+  {
+    "file": "apps/web/src/components/layout/AppShell.tsx",
+    "effects": 1,
+    "reason": "Puts the area's colours on <html> while the shell is open."
+  },
+  {
+    "file": "apps/web/src/components/layout/Dock.tsx",
+    "effects": 2,
+    "reason": "Moves focus when the dock folds by itself: a scroll or a toast, which no handler here sees."
+  },
+  {
+    "file": "apps/web/src/components/layout/HouseholdShell.tsx",
+    "effects": 5,
+    "reason": "Sets the area's colours and the page title outside React, and moves focus after a page change."
+  },
+  {
+    "file": "apps/web/src/features/auth/components/SignInPage.tsx",
+    "effects": 1,
+    "reason": "Ticks the picture's chore after a moment; could be a CSS animation."
+  },
+  {
+    "file": "apps/web/src/features/house-info/use-shown.ts",
+    "effects": 1,
+    "reason": "Hides a secret when the app goes to the background."
+  },
+  {
+    "file": "apps/web/src/features/households/components/CreateHouseholdPage.tsx",
+    "effects": 1,
+    "reason": "Focuses the only field when the page opens; jsx-a11y/no-autofocus bans autoFocus."
+  },
+  {
+    "file": "apps/web/src/features/households/components/JoinHouseholdPage.tsx",
+    "effects": 1,
+    "reason": "Focuses an empty code field when it opens; jsx-a11y/no-autofocus bans autoFocus."
+  },
+  {
+    "file": "apps/web/src/features/reminders/reminders.hooks.ts",
+    "effects": 1,
+    "reason": "Asks the browser for this device's push state; could be a query."
+  },
+  {
+    "file": "apps/web/src/features/shopping/buy-again-sheet.hooks.ts",
+    "effects": 3,
+    "reason": "Holds the list's memory, plays the sheet's effects, and sends waiting hides when the page closes."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/BuyAgainSheet.tsx",
+    "effects": 1,
+    "reason": "Waits a frame so the count doesn't animate as the sheet opens."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShopDock.tsx",
+    "effects": 1,
+    "reason": "Drops an unanswered clash when the field goes away."
+  },
+  {
+    "file": "apps/web/src/features/shopping/components/ShoppingTripBar.tsx",
+    "effects": 1,
+    "reason": "Moves focus across the button swap once the trip has changed."
+  },
+  {
+    "file": "apps/web/src/features/shopping/shopping-card.hooks.ts",
+    "effects": 3,
+    "reason": "Hands over housemates' ticks, delays the cart announcement, and measures the aisle labels."
+  },
+  {
+    "file": "apps/web/src/lib/use-kept-focus.ts",
+    "effects": 2,
+    "reason": "Notes the focused row and moves focus on when it leaves the list."
+  },
+  {
+    "file": "apps/web/src/lib/use-keyboard-offset.ts",
+    "effects": 1,
+    "reason": "Follows the visual viewport while a sheet is open."
+  },
+  {
+    "file": "apps/web/src/lib/use-keyboard-room.ts",
+    "effects": 1,
+    "reason": "Follows the window's size against the tallest seen."
+  },
+  {
+    "file": "apps/web/src/lib/use-passed-under-header.ts",
+    "effects": 1,
+    "reason": "Watches a shared element pass under the header while it is shown."
+  },
+  {
+    "file": "apps/web/src/lib/use-scroll-collapse.ts",
+    "effects": 1,
+    "reason": "Follows scrolling frame by frame while the dock can fold."
+  },
+  {
+    "file": "apps/web/src/lib/use-settling-items.ts",
+    "effects": 3,
+    "reason": "Stops the settling store, restarts its wait on touches, and restores the scroll before paint."
+  },
+  {
+    "file": "apps/web/src/lib/use-starts-adding.ts",
+    "effects": 1,
+    "reason": "Focuses the add field when another page's link asks for it."
+  },
+  {
+    "file": "apps/web/src/lib/use-wake-lock.ts",
+    "effects": 1,
+    "reason": "Keeps the screen on during a trip."
+  },
+  {
+    "file": "apps/web/src/routes/__root.tsx",
+    "effects": 2,
+    "reason": "Rechecks who is signed in while offline, and follows background sign-in changes."
+  },
+  {
+    "file": "apps/web/src/routes/_household.tsx",
+    "effects": 1,
+    "reason": "Puts the area's colours on <html> while the household loads."
+  },
+  {
+    "file": "packages/core/src/features/shopping/item-adding.hooks.ts",
+    "effects": 1,
+    "reason": "Ends the adding session when its sheet goes away."
+  },
+  {
+    "file": "packages/core/src/features/shopping/list-entry.hooks.ts",
+    "effects": 1,
+    "reason": "Holds the list's memory while a field shows it."
+  },
+  {
+    "file": "packages/core/src/features/shopping/shopping-trip.hooks.ts",
+    "effects": 1,
+    "reason": "Closes the trip's notification while its list is in view."
+  },
+  {
+    "file": "packages/core/src/features/shopping/shopping.hooks.ts",
+    "effects": 1,
+    "reason": "Takes a fresh time when the app comes back to the front."
+  },
+  {
+    "file": "packages/core/src/lib/live-updates.ts",
+    "effects": 1,
+    "reason": "Keeps the live stream open while the household is."
+  },
+  {
+    "file": "packages/core/src/lib/use-ticking-now.ts",
+    "effects": 1,
+    "reason": "Takes a fresh time every 30 seconds and on return."
+  }
+]

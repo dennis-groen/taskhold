@@ -17,10 +17,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { visibleTop } from "@/lib/use-settling-items.ts";
 import { useStartsAdding } from "@/lib/use-starts-adding.ts";
+import { useTimedValue } from "@/lib/use-timed-value.ts";
 import { cn } from "cn";
 
 import { useBuyAgainChips } from "@taskhold/core/features/shopping/buy-again-chips.hooks.ts";
-import { afterPaint, useTimedValue } from "../buy-again-sheet.hooks.ts";
+import { afterPaint } from "../buy-again-sheet.hooks.ts";
 import {
   listOffer,
   MAX_LIST_NAME,

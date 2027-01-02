@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { ABOVE_KEYBOARD, aboveKeyboard, useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
+import { useTimedValue } from "@/lib/use-timed-value.ts";
 import { cn } from "cn";
 
 import {
@@ -14,7 +15,7 @@ import {
   type BuyAgainSheetOpening,
   type SheetEffect,
 } from "@taskhold/core/features/shopping/buy-again-sheet.ts";
-import { afterPaint, useBuyAgainSheet, useTimedValue } from "../buy-again-sheet.hooks.ts";
+import { afterPaint, useBuyAgainSheet } from "../buy-again-sheet.hooks.ts";
 import { BuyAgainCatalog } from "./BuyAgainCatalog.tsx";
 import { BuyAgainFooter } from "./BuyAgainFooter.tsx";
 import { BuyAgainQuickAddCard } from "./BuyAgainQuickAddCard.tsx";

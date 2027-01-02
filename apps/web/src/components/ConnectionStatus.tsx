@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   ArrowClockwiseIcon,
@@ -27,6 +27,7 @@ function recordOfflineSince(online: boolean) {
   for (const listener of offlineListeners) listener();
 }
 
+recordOfflineSince(onlineManager.isOnline());
 onlineManager.subscribe(recordOfflineSince);
 
 function tone(status: Status): string {
@@ -151,7 +152,7 @@ export function ConnectionStatus({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const since = useOfflineSince(status.online);
+  const since = useOfflineSince();
   const { waiting } = status;
   const stuck = status.phase === "stuck";
   return (
@@ -173,18 +174,14 @@ export function ConnectionStatus({
   );
 }
 
-function useOfflineSince(online: boolean): number | null {
-  const since = useSyncExternalStore(
+function useOfflineSince(): number | null {
+  return useSyncExternalStore(
     (onChange) => {
       offlineListeners.add(onChange);
       return () => offlineListeners.delete(onChange);
     },
     () => offlineSince,
   );
-  useEffect(() => {
-    recordOfflineSince(online);
-  }, [online]);
-  return since;
 }
 
 function WaitingSummary({ count, stuck }: { count: number; stuck: boolean }) {

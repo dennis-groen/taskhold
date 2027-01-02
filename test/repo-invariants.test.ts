@@ -424,6 +424,22 @@ describe("repository invariants", () => {
       "keep lint/frontend-state-allowlist.json shrink-only and matching existing files",
     ).toEqual([]);
   });
+
+  it("keeps lint/effects-allowlist.json valid, sorted, and free of stale entries", () => {
+    const parsed: unknown = JSON.parse(readText("lint/effects-allowlist.json"));
+    expect(Array.isArray(parsed)).toBe(true);
+    const entries = Array.isArray(parsed) ? parsed : [];
+
+    const files: string[] = [];
+    const problems = entries.flatMap((entry) => effectsEntryProblems(entry, files));
+    if (files.join("\n") !== files.toSorted().join("\n")) {
+      problems.push("entries must be sorted alphabetically by file");
+    }
+    expect(
+      problems,
+      "keep lint/effects-allowlist.json shrink-only and matching existing files",
+    ).toEqual([]);
+  });
 });
 
 const FRONTEND_STATE_CAPS = [
@@ -432,6 +448,21 @@ const FRONTEND_STATE_CAPS = [
   "maxCarried",
   "maxModuleState",
 ] as const;
+
+function effectsEntryProblems(entry: unknown, files: string[]): string[] {
+  if (!isRecord(entry) || typeof entry.file !== "string" || typeof entry.reason !== "string") {
+    return [`malformed entry: ${JSON.stringify(entry)}`];
+  }
+  const problems: string[] = [];
+  if (!entry.reason.trim()) problems.push(`${entry.file}: missing reason`);
+  if (files.includes(entry.file)) problems.push(`${entry.file}: duplicate allowlist entry`);
+  files.push(entry.file);
+  if (invalidCap(entry.effects, 0)) problems.push(`${entry.file}: effects must be an integer > 0`);
+  if (!existsSync(path.join(ROOT, entry.file))) {
+    problems.push(`${entry.file}: file no longer exists`);
+  }
+  return problems;
+}
 
 function invalidCap(value: unknown, minExclusive: number): boolean {
   return typeof value !== "number" || !Number.isInteger(value) || value <= minExclusive;

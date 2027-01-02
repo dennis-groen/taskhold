@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { ArrowDownIcon, ArrowLineUpIcon, ArrowUpIcon, BasketIcon } from "@/components/icons.ts";
 import { Sheet, SheetContent, SheetEyebrow, SheetHeader } from "@/components/layout/Sheet.tsx";
@@ -64,20 +65,18 @@ function OrderForm({
   const listRef = useRef<HTMLOListElement>(null);
   const usual = isUsualOrder(draft);
 
-  useLayoutEffect(() => {
-    if (!lastMove) return;
-    const row = listRef.current?.querySelector(`[data-aisle="${lastMove.aisle}"]`);
+  function move(aisle: Category, by: Move["by"]) {
+    flushSync(() => {
+      setDraft(moveAisle(draft, aisle, by));
+      setLastMove({ aisle, by });
+    });
+    const row = listRef.current?.querySelector(`[data-aisle="${aisle}"]`);
     const buttons = [...(row?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    const same = buttons.find((button) => button.dataset.by === String(lastMove.by));
+    const same = buttons.find((button) => button.dataset.by === String(by));
     (same?.disabled ? buttons.find((button) => !button.disabled) : same)?.focus({
       preventScroll: true,
     });
     row?.scrollIntoView({ block: "nearest" });
-  }, [lastMove]);
-
-  function move(aisle: Category, by: Move["by"]) {
-    setDraft(moveAisle(draft, aisle, by));
-    setLastMove({ aisle, by });
   }
 
   const moved =
