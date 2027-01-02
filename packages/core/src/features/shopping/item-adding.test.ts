@@ -13,11 +13,11 @@ const api = vi.hoisted(() => ({
   updateItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   deleteItem: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   createList: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  deleteList: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("./shopping.api.ts", () => ({
   ...api,
   renameList: vi.fn(),
-  deleteList: vi.fn(),
   forgetHistory: vi.fn(),
   clearCheckedItems: vi.fn(),
   fetchHistory: vi.fn(),
@@ -66,7 +66,7 @@ function setup(items: ShoppingItem[] | null, history: BoughtItem[] = []) {
   const now = Temporal.Instant.from("2026-11-01T13:00:00Z");
   const listId = () =>
     items ? "list" : (queryClient.getQueryData(listsQuery().queryKey)?.[0]?.id ?? null);
-  const adding = () => itemAdding(queryClient, { listId: listId(), viewer: me, now });
+  const adding = () => itemAdding(queryClient, { listId: listId(), viewer: me, now, text });
   const later = (ms = 1_000) => (clock += ms);
 
   return {
@@ -77,16 +77,21 @@ function setup(items: ShoppingItem[] | null, history: BoughtItem[] = []) {
       ),
     chips: () => adding().chips.map(({ name, added }) => [name, added]),
     label: () => adding().chipsLabel,
-    line: () => adding().line(state, text)?.text ?? null,
-    button: () => adding().button(state, text),
+    line: () => adding().line(state)?.text ?? null,
+    button: () => adding().button(state),
     said: () => state.said,
+    asked: () => state.asked,
+    others: (change: (items: ShoppingItem[]) => ShoppingItem[]) =>
+      queryClient.setQueryData(listQuery(listId() ?? "").queryKey, (old) =>
+        old ? { ...old, items: change(old.items) } : old,
+      ),
     text: () => text,
     type(typed: string) {
       state = adding().typing(state);
       text = typed;
     },
     press(after?: number) {
-      const submitted = adding().submit(state, text, later(after));
+      const submitted = adding().submit(state, later(after));
       ({ state, text } = submitted);
       return submitted.next;
     },
@@ -98,10 +103,10 @@ function setup(items: ShoppingItem[] | null, history: BoughtItem[] = []) {
       state = adding().addAnyway(state, later(after));
     },
     tap(name: string) {
-      state = adding().tap(state, name, later());
+      ({ state, text } = adding().tap(state, name, later()));
     },
     undo() {
-      ({ state, text } = adding().undo(state, text));
+      ({ state, text } = adding().undo(state));
     },
   };
 }
@@ -130,7 +135,7 @@ describe("adding an item", () => {
     expect(sheet.button()).toBe("Add item");
     expect(sheet.add("2 milk")).toBe("stay");
     expect(sheet.rows()).toEqual([["milk", "2", false]]);
-    expect([sheet.text(), sheet.line(), sheet.button()]).toEqual(["", "milk added", "Done"]);
+    expect([sheet.text(), sheet.line(), sheet.button()]).toEqual(["", "milk · 2 added", "Done"]);
     expect(sheet.press()).toBe("close");
   });
 
@@ -143,6 +148,18 @@ describe("adding an item", () => {
     sheet.add("milk");
     expect(sheet.press(200)).toBe("stay");
     expect(sheet.press(600)).toBe("close");
+  });
+
+  it("shows how amounts and several at once will be read while you type", () => {
+    const sheet = setup([item("Bread"), item("Onions", ticked)]);
+    sheet.type("candles");
+    expect(sheet.line()).toBeNull();
+    sheet.type("2 milk");
+    expect(sheet.line()).toBe("Adds milk · 2");
+    sheet.type("2 milk, eggs, bread, onions");
+    expect(sheet.line()).toBe("Adds 3: milk · 2, eggs, Onions");
+    sheet.type("bread, 2 milk");
+    expect(sheet.line()).toBe("Adds milk · 2");
   });
 
   it("says what's on the list already while you type", () => {
@@ -201,7 +218,17 @@ describe("an item that's on the list already", () => {
     const sheet = tomatoes();
     sheet.add("tomatoes");
     sheet.type("leeks");
-    expect([sheet.line(), sheet.button()]).toEqual([null, "Add item"]);
+    expect([sheet.line(), sheet.button(), sheet.asked()]).toEqual([null, "Add item", ""]);
+  });
+
+  it("holds on to the words it asks about until they're settled", () => {
+    const sheet = tomatoes();
+    sheet.add("8 tomatoes");
+    expect([sheet.text(), sheet.asked()]).toEqual(["", "8 tomatoes"]);
+    sheet.press();
+    expect([sheet.line(), sheet.asked()]).toEqual(["Tomatoes · 8", ""]);
+    sheet.undo();
+    expect(sheet.text()).toBe("8 tomatoes");
   });
 });
 
@@ -214,11 +241,24 @@ describe("several at once", () => {
     expect(sheet.line()).toBe("leeks added, Tomatoes still 6");
   });
 
+  it("names every amount that stays, a ticked one's included", () => {
+    const sheet = setup([
+      item("Tomatoes", { quantity: "6" }),
+      item("Onions", { quantity: "3", ...ticked }),
+      item("Bread"),
+    ]);
+    sheet.add("leeks, 8 tomatoes, 5 onions, bread");
+    expect(sheet.line()).toBe("2 items added, Tomatoes still 6, Onions still 3, 1 already there");
+    expect(sheet.said()).toBe(
+      "leeks, Onions · 3 added, Tomatoes still 6, Onions still 3, 1 already there.",
+    );
+  });
+
   it("counts them, unticks ticked ones, and takes them all back with one Undo", () => {
     const sheet = setup([item("Onions", ticked)]);
     sheet.add("milk, bread, onions");
     expect(sheet.line()).toBe("3 items added");
-    expect(sheet.said()).toBe("milk, bread, onions added.");
+    expect(sheet.said()).toBe("milk, bread, Onions added.");
     expect(sheet.rows()).toContainEqual(["Onions", null, false]);
     sheet.undo();
     expect(sheet.rows()).toEqual([["Onions", null, true]]);
@@ -240,7 +280,16 @@ describe("Undo", () => {
     sheet.undo();
     expect([sheet.text(), sheet.line()]).toEqual(["2 leeks", "milk added"]);
     sheet.undo();
-    expect([sheet.text(), sheet.line(), sheet.rows()]).toEqual(["2 leeks", null, []]);
+    expect([sheet.text(), sheet.line(), sheet.rows()]).toEqual(["2 leeks", "Adds leeks · 2", []]);
+  });
+
+  it("says so when someone changed it since, and leaves it alone", () => {
+    const sheet = setup([]);
+    sheet.add("milk");
+    sheet.others((items) => items.map((one) => ({ ...one, ...ticked })));
+    sheet.undo();
+    expect([sheet.line(), sheet.text()]).toEqual(["Someone changed it since", ""]);
+    expect(sheet.rows()).toEqual([["milk", null, true]]);
   });
 
   it("puts an amount back", () => {
@@ -264,6 +313,24 @@ describe("the chips", () => {
     expect(sheet.rows()).toHaveLength(2);
   });
 
+  it("follow what's typed, take its amount, and take its place", () => {
+    const sheet = setup([], [bought("Coffee"), bought("Milk")]);
+    sheet.type("2 cof");
+    expect([sheet.label(), sheet.chips()]).toEqual(["Bought before", [["Coffee", false]]]);
+    sheet.tap("Coffee");
+    expect([sheet.text(), sheet.line()]).toEqual(["", "Coffee · 2 added"]);
+    sheet.undo();
+    expect([sheet.text(), sheet.rows()]).toEqual(["2 cof", []]);
+  });
+
+  it("follow what's typed among the common things too", () => {
+    const sheet = setup([]);
+    sheet.type("3 ban");
+    expect(sheet.chips()).toEqual([["Bananas", false]]);
+    sheet.tap("Bananas");
+    expect(sheet.rows()).toEqual([["Bananas", "3", false]]);
+  });
+
   it("offer common things until something has been bought", () => {
     const sheet = setup([item("Bread")]);
     expect(sheet.label()).toBe("Common items");
@@ -282,4 +349,25 @@ it("makes the first list for the first item, once", () => {
   sheet.add("bread");
   expect(sheet.lists().map(({ name }) => name)).toEqual(["Groceries"]);
   expect(sheet.rows().map(([name]) => name)).toEqual(expect.arrayContaining(["milk", "bread"]));
+});
+
+describe("taking back the first item", () => {
+  it("removes the list it made", () => {
+    const sheet = setup(null);
+    sheet.add("milk");
+    sheet.add("bread");
+    sheet.undo();
+    expect(sheet.lists()).toHaveLength(1);
+    sheet.undo();
+    expect([sheet.lists(), sheet.text()]).toEqual([[], "bread"]);
+  });
+
+  it("keeps the list when someone put something else on it", () => {
+    const sheet = setup(null);
+    sheet.add("milk");
+    sheet.others((items) => [...items, item("Eggs")]);
+    sheet.undo();
+    expect(sheet.lists()).toHaveLength(1);
+    expect(sheet.rows()).toEqual([["Eggs", null, false]]);
+  });
 });

@@ -73,10 +73,14 @@ A new household sees **Start here**: Make a shopping list, Add your first chore,
 
 [Item](today-page/mockup-adding-item.light.png) · [already on the list](today-page/mockup-adding-item-twice.light.png) · [chore](today-page/mockup-adding-chore.light.png) · [to-do](today-page/mockup-adding-todo.light.png)
 
-- One form for all three: the field on top, its details under it, then the kinds (Item, Chore, To-do, each with its area's icon), then a line on who will see it and the Add button. It opens on Item and keeps one height whichever kind is picked, so nothing jumps. Only the details scroll when there's little room, so the button stays in reach.
+- One form for all three: the field on top, its details under it, then the kinds (Item, Chore, To-do, each with its area's icon), then a line on who will see it and the Add button. It opens on Item from Today, on Chore from Chores and on To-do from To-dos, and keeps one height whichever kind is picked, so nothing jumps. Only the details scroll when there's little room, so the button stays in reach.
 - **Item follows the Shopping dock's rules**, from the same modules (`list-entry.ts`, `dock-typing.ts`, `several-items.ts`): it reads "2 milk", says what's on the list already while you type, and never adds a second row by accident. A duplicate offers "Make it 7" and "Add a new row"; a ticked item offers "Untick it". Undo is in the line, not in a toast that would cover the button. After an add the sheet stays for the next one.
-- Chore and To-do default to due today when opened from Today. A new chore or to-do that won't show on Today (a later date, someone else's) says where it went: "Added to Chores · Open".
-- Tapping outside keeps what you typed, and the dock's field shows it ("milk, Not added yet"). ✕ drops it.
+- **The line says what will happen, then what did**: "Adds milk · 2" or "Adds 3: milk, bread, eggs · 6" while you type, then "milk · 2 added". Several at once name every amount that stays as it was: "2 items added, Onions still 3". Undo that comes too late says "Someone changed it since".
+- **The chips** are Buy again, follow what you type, and take its amount; the one you tap takes the typed words' place. Until something has been bought they're a few common items.
+- **No list yet:** the first item makes one called Groceries, and taking that item back removes it again if it's empty.
+- Chore and To-do default to due today when opened from Today; a chore does from Chores too. A new chore or to-do that won't show on the page you're on (a later date, someone else's, one that waits while people are away) says where it went: "Added to Chores · Open".
+- Repeat and Notes sit side by side, in this sheet and when changing a chore, until it repeats.
+- Tapping outside keeps what you typed and chose, the words of a question you didn't answer included, and the dock's field shows it ("milk, Not added yet", or "New chore" when only its details were set). ✕ drops it. Kept until another day, a date that has passed moves to today, or to the next of its set days; one you picked in the past stays.
 - The sheet on Chores and To-dos becomes this one, so adding looks the same everywhere.
 
 ### Large text, small screens, hands
@@ -93,7 +97,7 @@ A new household sees **Start here**: Make a shopping list, Add your first chore,
 
 ## How it's built
 
-- **Core:** `packages/core/src/features/today/`. Core features can't import each other, so its modules take the fields they need, not `Chore` or `Todo`, and a real one fits. `today-board.ts` turns chores and to-dos into the page's groups, counts and words; `today-now.ts` decides the Now lines; `today-start.ts` the starters and where the app opens. Plain functions, tested without a browser.
+- **Core:** `packages/core/src/features/today/`. Core features can't import each other, so its modules take the fields they need, not `Chore` or `Todo`, and a real one fits. `today-board.ts` turns chores and to-dos into the page's groups, counts and words; `today-now.ts` decides the Now lines; `today-start.ts` the starters and where the app opens; `add-thing.ts` and `add-draft.ts` the add sheet's words and what it keeps. Plain functions, tested without a browser.
 - **Web:** `features/today/components/` draws it. `routes/_household/today.tsx` composes the areas: it reads their hooks, hands Today plain data and callbacks, and renders the chore and to-do sheets. Ticks run the areas' own commands, so offline, undo and reminders behave as they do there.
 - **Loading:** the household's loader already gets every area in the background; Today waits for chores and to-dos and shows the rest as it arrives.
 

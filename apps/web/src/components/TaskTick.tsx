@@ -2,11 +2,9 @@ import type { ComponentProps } from "react";
 
 import { MemberMark } from "@/components/MemberMark.tsx";
 import { Checkbox } from "@/components/ui/checkbox";
+import { KIND_AREA } from "@/lib/theme.ts";
 
-const LOOK = {
-  chore: { area: "chores", variant: "ring" },
-  todo: { area: "todos", variant: "box" },
-} as const;
+const SHAPE = { chore: "ring", todo: "box" } as const;
 
 export function TaskTick({
   kind,
@@ -18,18 +16,17 @@ export function TaskTick({
   ComponentProps<typeof Checkbox>,
   "aria-label" | "aria-labelledby" | "aria-describedby" | "checked"
 > & {
-  kind: keyof typeof LOOK;
+  kind: keyof typeof SHAPE;
   soon?: boolean;
   unsynced?: boolean;
   doneBy?: { name: string } | null;
   onCheckedChange: (checked: boolean) => void;
 }) {
-  const { area, variant } = LOOK[kind];
   return (
-    <span data-area={area} className="grid w-15 shrink-0 place-items-center">
+    <span data-area={KIND_AREA[kind]} className="grid w-15 shrink-0 place-items-center">
       <span className="relative grid size-11 place-items-center">
         <Checkbox
-          variant={variant}
+          variant={SHAPE[kind]}
           className={soon ? "border-line-strong" : undefined}
           {...checkbox}
         />

@@ -19,6 +19,12 @@ export function useTheme(): ThemeContextValue {
 
 export type ShellArea = "today" | "shop" | "chores" | "meals" | "todos" | "home";
 
+export const KIND_AREA = {
+  item: "shop",
+  chore: "chores",
+  todo: "todos",
+} as const satisfies Record<string, ShellArea>;
+
 export function syncStatusBar() {
   const color = getComputedStyle(document.documentElement).getPropertyValue("--status-bar").trim();
   if (!color) return;

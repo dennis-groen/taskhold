@@ -100,16 +100,39 @@ beforeEach(() => {
 });
 
 describe("the add sheet", () => {
-  it("adds items one after another from the keyboard, then closes", async () => {
+  it("adds items one after another from the keyboard, then closes with Done", async () => {
     const sheet = await openSheet();
     const field = sheet.getByRole("textbox", { name: "Item" });
     await expect.element(field).toHaveFocus();
     await userEvent.keyboard("2 milk{Enter}");
-    await expect.element(sheet.getByRole("status")).toHaveTextContent("milk added.");
+    await expect.element(sheet.getByRole("status")).toHaveTextContent("milk · 2 added.");
     await expect.element(field).toHaveFocus();
     await expect.element(field).toHaveValue("");
+    await userEvent.keyboard("bread{Enter}");
+    await expect.element(sheet.getByRole("status")).toHaveTextContent("bread added.");
+    const done = sheet.getByRole("button", { name: "Done" });
+    await vi.waitFor(() => {
+      done.query()?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      expect(sheet.query()).toBeNull();
+    });
+    await expect.element(page.getByRole("button", { name: "Add something" })).toBeVisible();
+    expect(api.addItem).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives the words back with Undo", async () => {
+    const sheet = await openSheet();
+    await userEvent.keyboard("2 milk{Enter}");
     await sheet.getByRole("button", { name: "Undo" }).click();
-    await expect.element(field).toHaveValue("2 milk");
+    await expect.element(sheet.getByRole("textbox", { name: "Item" })).toHaveValue("2 milk");
+  });
+
+  it("keeps the words of a question you leave open", async () => {
+    const sheet = await openSheet();
+    await userEvent.keyboard("8 tomatoes{Enter}");
+    await expect.element(sheet.getByRole("button", { name: "Make it 8" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await page.getByRole("button", { name: "8 tomatoes Not added yet" }).click();
+    await expect.element(sheet.getByRole("textbox", { name: "Item" })).toHaveValue("8 tomatoes");
   });
 
   it("asks about an item that's on the list, and gives the focus back to the field", async () => {

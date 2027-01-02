@@ -93,7 +93,7 @@ Where a member on a trip last ticked something, for the others on it: the aisle,
 _Avoid_: location, position, whereabouts
 
 **Visit**:
-The time a shopping list is open, from opening it until leaving it. While it lasts, the app remembers what was added or put back on the list, so a second tap on the same thing takes it back, and whether the dock's card saying something is already on the list is up.
+The time a shopping list is open, from opening it until leaving it. While it lasts, the app remembers what was added or put back on the list, so a second tap on the same thing takes it back, and whether the question about something that's already on the list is up, in the dock's card or the add sheet.
 _Avoid_: session
 
 ### Chores

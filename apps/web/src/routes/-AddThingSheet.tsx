@@ -26,98 +26,96 @@ import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { ChoreFields, type Member } from "@/features/chores/components/ChoreFields.tsx";
 import { ItemDetails } from "@/features/shopping/components/ItemDetails.tsx";
 import { TodoFields } from "@/features/todos/components/TodoFields.tsx";
-import type { ShellArea } from "@/lib/theme.ts";
+import { keepFocus } from "@/lib/keep-focus.ts";
+import { KIND_AREA } from "@/lib/theme.ts";
 import { useFieldErrors } from "@/lib/use-field-errors.ts";
 import { ABOVE_KEYBOARD, aboveKeyboard, useKeyboardOffset } from "@/lib/use-keyboard-offset.ts";
-import {
-  choreDraftOf,
-  choreInputOf,
-  type ChoreDraft,
-} from "@taskhold/core/features/chores/chore-draft.ts";
+import { useTrips } from "@taskhold/core/features/away/away.hooks.ts";
+import { dueOnceHome } from "@taskhold/core/features/chores/chore-dates.ts";
+import { choreInputOf } from "@taskhold/core/features/chores/chore-draft.ts";
 import { useManageChores } from "@taskhold/core/features/chores/chores.hooks.ts";
 import {
   useAddingItems,
   type AddingItems,
 } from "@taskhold/core/features/shopping/item-adding.hooks.ts";
-import { withPasted } from "@taskhold/core/features/shopping/several-items.ts";
+import { MAX_TYPED, withPasted } from "@taskhold/core/features/shopping/several-items.ts";
 import { useAddTarget } from "@taskhold/core/features/shopping/shopping.hooks.ts";
 import { listQuery, listsQuery } from "@taskhold/core/features/shopping/shopping.queries.ts";
 import { tripOf } from "@taskhold/core/features/shopping/shopping-trip.ts";
 import {
+  draftOnDay,
+  keptDraft,
+  newDraft,
+  openedDraft,
+  unfinishedWords,
+  type AddDraft,
+} from "@taskhold/core/features/today/add-draft.ts";
+import {
   ADD_WORDS,
-  firstKind,
   nameProblem,
   showsOn,
+  TASK_WORDS,
   whoWillSee,
   type AddKind,
+  type AddPage,
+  type AddTask,
 } from "@taskhold/core/features/today/add-thing.ts";
-import {
-  todoDraftOf,
-  todoInputOf,
-  type TodoDraft,
-} from "@taskhold/core/features/todos/todo-draft.ts";
+import { todoInputOf } from "@taskhold/core/features/todos/todo-draft.ts";
 import { useManageTodos } from "@taskhold/core/features/todos/todos.hooks.ts";
 import { notifyAction } from "@taskhold/core/lib/feedback.ts";
 import type { PersonSummary } from "@taskhold/core/lib/shared-with.ts";
 import { useToday } from "@taskhold/core/lib/use-today.ts";
 import { cn } from "cn";
 
-const KINDS: { kind: AddKind; icon: Icon; area: ShellArea }[] = [
-  { kind: "item", icon: BasketIcon, area: "shop" },
-  { kind: "chore", icon: BroomIcon, area: "chores" },
-  { kind: "todo", icon: ListChecksIcon, area: "todos" },
+const KINDS: { kind: AddKind; icon: Icon }[] = [
+  { kind: "item", icon: BasketIcon },
+  { kind: "chore", icon: BroomIcon },
+  { kind: "todo", icon: ListChecksIcon },
 ];
-
-type Thing = { kind: AddKind; text: string; chore: ChoreDraft; todo: TodoDraft };
 
 export type AddingThing = {
   open: boolean;
-  thing: Thing;
+  draft: AddDraft;
   unfinished: string | null;
   start: () => void;
-  change: (changes: Partial<Thing>) => void;
+  change: (changes: Partial<AddDraft>) => void;
   keep: () => void;
   drop: () => void;
 };
 
-export function useAddingThing(page: ShellArea): AddingThing {
+export function useAddingThing(page: AddPage): AddingThing {
   const today = useToday();
   const [open, setOpen] = useState(false);
-  const [thing, setThing] = useState(() => newThing(page, today));
-  const change = (changes: Partial<Thing>) => setThing((current) => ({ ...current, ...changes }));
+  const [saved, setSaved] = useState(() => newDraft(page, today));
+  const draft = draftOnDay(saved, today);
+  const change = (changes: Partial<AddDraft>) =>
+    setSaved((current) => ({ ...draftOnDay(current, today), ...changes }));
   return {
     open,
-    thing,
-    unfinished: open ? null : thing.text.trim() || null,
+    draft,
+    unfinished: open ? null : unfinishedWords(draft),
     start: () => {
-      if (!thing.text.trim()) setThing(newThing(page, today));
+      setSaved(openedDraft(draft, page, today));
       setOpen(true);
     },
     change,
-    keep: () => setOpen(false),
+    keep: () => {
+      setSaved(keptDraft(draft));
+      setOpen(false);
+    },
     drop: () => {
-      change({ text: "" });
+      change({ over: true });
       setOpen(false);
     },
   };
 }
 
-function newThing(page: ShellArea, today: string): Thing {
-  const blank = { repeat: null, notes: null };
-  return {
-    kind: firstKind(page),
-    text: "",
-    chore: choreDraftOf({ ...blank, assigneeId: null, dueOn: today }),
-    todo: todoDraftOf({ ...blank, dueOn: page === "today" ? today : null }),
-  };
-}
-
-type Household = { page: ShellArea; members: Member[]; viewer: PersonSummary };
+type Household = { page: AddPage; members: Member[]; viewer: PersonSummary };
 
 export function AddThingSheet({ adding, ...household }: Household & { adding: AddingThing }) {
   const nameRef = useRef<HTMLElement>(null);
   const keyboard = useKeyboardOffset(adding.open);
-  const { title } = ADD_WORDS[adding.thing.kind];
+  const { title } = ADD_WORDS[adding.draft.kind];
   return (
     <Sheet open={adding.open} onOpenChange={(open) => !open && adding.keep()}>
       <SheetContent
@@ -142,20 +140,16 @@ function AddThingForm({
   members,
   viewer,
 }: Household & { adding: AddingThing; nameRef: RefObject<HTMLElement | null> }) {
-  const { thing, change, drop } = adding;
-  const { kind, text } = thing;
+  const { draft, change, drop } = adding;
+  const { kind, text } = draft;
   const today = useToday();
   const { data: lists = [] } = useQuery(listsQuery());
   const { target = null, pick } = useAddTarget(lists);
   const { data: list } = useQuery({ ...listQuery(target?.id ?? ""), enabled: target !== null });
-  const items = useAddingItems(target?.id ?? null, viewer, [
-    text,
-    (typed) => change({ text: typed }),
-  ]);
+  const items = useAddingItems(target?.id ?? null, viewer, { text, onChange: change });
   const save = useSaveTask({ page, members, viewer, today });
   const errors = useFieldErrors<"name">();
   const words = ADD_WORDS[kind];
-  const isItem = kind === "item";
   const problemWithName = (message: string) =>
     errors.show({ field: "name", message }, nameRef.current);
 
@@ -166,7 +160,7 @@ function AddThingForm({
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isItem) {
+    if (kind === "item") {
       const next = items.submit();
       if (next === "say-what") problemWithName(words.nameless);
       if (next === "close") drop();
@@ -177,14 +171,14 @@ function AddThingForm({
       problemWithName(problem);
       return;
     }
-    save(thing, kind);
+    save(kind, draft);
     drop();
   }
 
   function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
     const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
     const pasted = withPasted({ value, from, to }, event.clipboardData.getData("text"));
-    if (!isItem || pasted === null) return;
+    if (kind !== "item" || pasted === null) return;
     event.preventDefault();
     type(pasted);
   }
@@ -198,7 +192,7 @@ function AddThingForm({
     <form
       noValidate
       onSubmit={submit}
-      data-area={KINDS.find((each) => each.kind === kind)?.area}
+      data-area={KIND_AREA[kind]}
       className="flex min-h-0 flex-col px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] short:pt-2 short:pb-3"
     >
       <div className="flex flex-none items-start gap-2">
@@ -208,12 +202,12 @@ function AddThingForm({
               big
               inputRef={nameRef}
               aria-label={words.title}
-              placeholder={isItem && items.started ? "Anything else?" : words.placeholder}
+              placeholder={kind === "item" && items.started ? "Anything else?" : words.placeholder}
               value={text}
               onChange={type}
               onPaste={paste}
-              maxLength={words.longest}
-              enterKeyHint={isItem ? "enter" : "done"}
+              maxLength={kind === "item" ? MAX_TYPED : TASK_WORDS[kind].longest}
+              enterKeyHint={kind === "item" ? "enter" : "done"}
               {...errors.describe("name")}
             />
           </div>
@@ -221,7 +215,7 @@ function AddThingForm({
         </div>
         <button
           type="button"
-          aria-label={text.trim() ? "Close and discard" : "Close"}
+          aria-label={unfinishedWords(draft) ? "Close and discard" : "Close"}
           onClick={drop}
           className={cn(SHEET_ICON_BUTTON, "-mr-2")}
         >
@@ -230,7 +224,7 @@ function AddThingForm({
       </div>
 
       <div className="-mx-5 mt-2 grid min-h-0 overflow-y-auto overscroll-contain px-5 py-1">
-        <Pane shown={isItem}>
+        <Pane shown={kind === "item"}>
           <ItemDetails
             lists={lists}
             target={target}
@@ -240,6 +234,7 @@ function AddThingForm({
             }}
             chips={items.chips}
             chipsLabel={items.chipsLabel}
+            chipsToggle={items.chipsToggle}
             onTapChip={(name) => {
               errors.clear();
               items.tap(name);
@@ -249,7 +244,7 @@ function AddThingForm({
         <Pane shown={kind === "chore"}>
           <ChoreFields
             key={String(kind === "chore")}
-            value={thing.chore}
+            value={draft.chore}
             members={members}
             viewerId={viewer.id}
             today={today}
@@ -260,7 +255,7 @@ function AddThingForm({
         <Pane shown={kind === "todo"}>
           <TodoFields
             key={String(kind === "todo")}
-            value={thing.todo}
+            value={draft.todo}
             today={today}
             next="First due"
             onChange={(todo) => change({ todo })}
@@ -275,7 +270,7 @@ function AddThingForm({
           change({ kind: next });
           nameRef.current?.focus();
         }}
-        items={isItem ? items : null}
+        items={kind === "item" ? items : null}
         who={who}
         nameRef={nameRef}
       />
@@ -287,20 +282,35 @@ function useSaveTask({ page, members, viewer, today }: Household & { today: stri
   const navigate = useNavigate();
   const chores = useManageChores(members);
   const todos = useManageTodos();
-  return ({ text, chore, todo }: Thing, kind: "chore" | "todo") => {
-    const isChore = kind === "chore";
-    if (isChore) chores.add(choreInputOf(text, chore));
-    else todos.add(todoInputOf(text, todo));
+  const trips = useTrips();
+  const memberIds = members.map(({ id }) => id);
 
-    const { dueOn } = (isChore ? chore : todo).when;
-    const assigneeId = isChore ? chore.assigneeId : null;
-    if (showsOn(page, { kind, dueOn, assigneeId }, { viewerId: viewer.id, today })) return;
-    notifyAction(`Added to ${isChore ? "Chores" : "To-dos"}`, {
+  function addChore({ text, chore }: AddDraft) {
+    const input = choreInputOf(text, chore);
+    chores.add(input);
+    return {
+      dueOn: dueOnceHome(input, { trips, memberIds, today }),
+      assigneeId: input.assigneeId,
+    };
+  }
+
+  function addTodo({ text, todo }: AddDraft) {
+    const input = todoInputOf(text, todo);
+    todos.add(input);
+    return { dueOn: input.dueOn, assigneeId: null };
+  }
+
+  return (kind: AddTask, draft: AddDraft) => {
+    const added = kind === "chore" ? addChore(draft) : addTodo(draft);
+    if (showsOn(page, { kind, ...added }, { viewerId: viewer.id, today })) return;
+    notifyAction(TASK_WORDS[kind].added, {
       label: "Open",
-      onClick: () => void navigate({ to: isChore ? "/chores" : "/personal" }),
+      onClick: () => void navigate({ to: TASK_PAGE[kind] }),
     });
   };
 }
+
+const TASK_PAGE = { chore: "/chores", todo: "/personal" } as const;
 
 function Pane({ shown, children }: { shown: boolean; children: ReactNode }) {
   return (
@@ -309,8 +319,6 @@ function Pane({ shown, children }: { shown: boolean; children: ReactNode }) {
     </div>
   );
 }
-
-const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 
 function Foot({
   kind,
@@ -388,15 +396,16 @@ function FootLine({
     <>
       <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-[600] text-muted-foreground">
         {secret && <LockIcon aria-hidden weight="bold" className="size-4 shrink-0" />}
-        <span className="line-clamp-2 min-w-0 text-balance wrap-anywhere">{text}</span>
+        <span className="line-clamp-3 min-w-0 text-balance wrap-anywhere">{text}</span>
       </span>
       {onUndo && (
         <Button
           type="button"
           variant="ghost"
+          size="lg"
           onMouseDown={keepFocus}
           onClick={onUndo}
-          className="h-11 shrink-0 px-3 text-area-fg"
+          className="shrink-0 px-3 text-area-fg"
         >
           Undo
         </Button>

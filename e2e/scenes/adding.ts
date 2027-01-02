@@ -15,7 +15,7 @@ export const adding: Scene = async (page, { shot }) => {
 
   await sheet.getByRole("textbox", { name: "Item" }).fill("2 dishwasher tablets");
   await page.keyboard.press("Enter");
-  await sheet.getByText("dishwasher tablets added", { exact: true }).waitFor();
+  await sheet.getByText("dishwasher tablets · 2 added", { exact: true }).waitFor();
   await look("item-added");
   await sheet.getByRole("textbox", { name: "Item" }).fill("dishwasher tablets");
   await look("item-on-the-list");
@@ -25,6 +25,14 @@ export const adding: Scene = async (page, { shot }) => {
   await look("item-twice");
   await button("Make it 3").tap();
   await sheet.getByText("dishwasher tablets · 3", { exact: true }).waitFor();
+
+  await sheet
+    .getByRole("textbox", { name: "Item" })
+    .fill("3 leeks, 8 dishwasher tablets, a birthday card");
+  await look("item-several");
+  await page.keyboard.press("Enter");
+  await sheet.getByText("2 items added, dishwasher tablets still 3", { exact: true }).waitFor();
+  await look("item-several-added");
 
   await sheet.getByRole("textbox", { name: "Item" }).fill("Birthday candles");
   await page.keyboard.press("Escape");

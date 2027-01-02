@@ -99,7 +99,8 @@ function HouseholdLayout() {
   const rail = useRailInfo(household.name, user, overdue);
   const area = useShellArea();
   const notAPage = useNotAPage();
-  const adding = useAddingThing(area);
+  const addPage = area === "chores" || area === "todos" ? area : "today";
+  const adding = useAddingThing(addPage);
 
   return (
     <HouseholdShell
@@ -112,7 +113,7 @@ function HouseholdLayout() {
     >
       <Outlet />
       <WhatsNewToast />
-      <AddThingSheet adding={adding} page={area} members={household.members} viewer={user} />
+      <AddThingSheet adding={adding} page={addPage} members={household.members} viewer={user} />
     </HouseholdShell>
   );
 }

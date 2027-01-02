@@ -27,7 +27,7 @@ import {
   readTyped,
   type Typed,
 } from "@taskhold/core/features/shopping/dock-typing.ts";
-import { keepFocus } from "../keep-focus.ts";
+import { keepFocus } from "@/lib/keep-focus.ts";
 import { MAX_TYPED, withPasted } from "@taskhold/core/features/shopping/several-items.ts";
 import { useListEntry } from "@taskhold/core/features/shopping/list-entry.hooks.ts";
 import type { Outcome } from "@taskhold/core/features/shopping/list-entry.ts";

@@ -17,6 +17,7 @@ export function ItemDetails({
   onPickList,
   chips,
   chipsLabel,
+  chipsToggle,
   onTapChip,
 }: {
   lists: readonly ListName[];
@@ -24,6 +25,7 @@ export function ItemDetails({
   onPickList: (listId: string) => void;
   chips: readonly BuyAgainChip[];
   chipsLabel: string;
+  chipsToggle: boolean;
   onTapChip: (name: string) => void;
 }) {
   const headingId = useId();
@@ -39,7 +41,7 @@ export function ItemDetails({
             chips={chips}
             label={chipsLabel}
             onTap={onTapChip}
-            toggles
+            toggles={chipsToggle}
             className="-mx-5 mt-1 scroll-px-5 px-5"
           />
         </>

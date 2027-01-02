@@ -4,13 +4,20 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { PersonSummary } from "../../lib/shared-with.ts";
 
 import type { BuyAgainChip } from "./buy-again-chips.ts";
-import { itemAdding, NOTHING_ADDED, type AddingLine, type Submitted } from "./item-adding.ts";
+import {
+  itemAdding,
+  NOTHING_ADDED,
+  type AddingLine,
+  type AddingState,
+  type Submitted,
+} from "./item-adding.ts";
 import { useListVisit } from "./list-entry.hooks.ts";
 import { historyQuery } from "./shopping.queries.ts";
 
 export type AddingItems = {
   chips: BuyAgainChip[];
   chipsLabel: string;
+  chipsToggle: boolean;
   line: AddingLine | null;
   button: string;
   said: string;
@@ -26,7 +33,7 @@ export type AddingItems = {
 export function useAddingItems(
   listId: string | null,
   viewer: PersonSummary,
-  [text, setText]: [text: string, setText: (text: string) => void],
+  { text, onChange }: { text: string; onChange: (words: { text: string; asked: string }) => void },
 ): AddingItems {
   // https://react.dev/reference/react-compiler/directives/use-no-memo
   "use no memo";
@@ -35,38 +42,41 @@ export function useAddingItems(
   useQuery(historyQuery());
   const [now] = useState(() => Temporal.Now.instant());
   const [state, setState] = useState(NOTHING_ADDED);
-  const adding = itemAdding(queryClient, { listId, viewer, now });
+  const adding = itemAdding(queryClient, { listId, viewer, now, text });
   const leave = useEffectEvent(() => adding.leave());
   useEffect(() => () => leave(), []);
 
-  const line = adding.line(state, text);
+  function become(next: AddingState, words = text) {
+    setState(next);
+    onChange({ text: words, asked: next.asked });
+  }
+  const line = adding.line(state);
   return {
     chips: adding.chips,
     chipsLabel: adding.chipsLabel,
+    chipsToggle: adding.chipsToggle,
     line,
-    button: adding.button(state, text),
+    button: adding.button(state),
     said: line?.kind === "asks" || line?.kind === "on-list" ? `${line.text}.` : state.said,
     started: state.steps.length > 0 || state.note !== null || line?.kind === "asks",
     submit: () => {
-      const submitted = adding.submit(state, text, performance.now());
-      setState(submitted.state);
-      setText(submitted.text);
+      const submitted = adding.submit(state, performance.now());
+      become(submitted.state, submitted.text);
       return submitted.next;
     },
-    addAnyway: () => setState(adding.addAnyway(state, performance.now())),
-    tap: (name) => setState(adding.tap(state, name, performance.now())),
+    addAnyway: () => become(adding.addAnyway(state, performance.now())),
+    tap: (name) => {
+      const tapped = adding.tap(state, name, performance.now());
+      become(tapped.state, tapped.text);
+    },
     undo: () => {
-      const undone = adding.undo(state, text);
-      setState(undone.state);
-      setText(undone.text);
+      const undone = adding.undo(state);
+      become(undone.state, undone.text);
     },
-    type: (typed) => {
-      setState(adding.typing(state));
-      setText(typed);
-    },
+    type: (typed) => become(adding.typing(state), typed),
     restart: () => {
       adding.leave();
-      setState(NOTHING_ADDED);
+      become(NOTHING_ADDED, text.trim() ? text : state.asked);
     },
   };
 }
